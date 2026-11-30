@@ -26,6 +26,14 @@ The YXSpec domain service. Read-mostly: consumers gate on it, it does not gate o
 
 ```ts cordis-catalog
 /**
+ * Whether the project adopted one information item, so its document is one the project
+ * already held rather than one this system generates.
+ * @param item - the information item's name.
+ * @returns true when an adoption binds the item.
+ */
+isAdopted(item: string): boolean
+
+/**
  * Every declared stage, in business order — requirement intake through system
  * verification.
  * @returns the stage model; never empty.

@@ -1154,6 +1154,16 @@ export class YxspecService extends Service {
     return this.workspaceRoot
   }
 
+  /**
+   * Whether the project adopted one information item, so its document is one the project
+   * already held rather than one this system generates.
+   * @param item - the information item's name.
+   * @returns true when an adoption binds the item.
+   */
+  isAdopted(item: string): boolean {
+    return this.adoptions.some(adoption => adoption.item === item)
+  }
+
   /** The declared spec identity. */
   get spec(): YxspecSpecIdentity {
     return this.identity

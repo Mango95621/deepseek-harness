@@ -121,9 +121,15 @@ async function call(ctx: Context, name: string, args: Record<string, unknown>, a
 async function harness(
   config: Parameters<typeof yxspecGate.apply>[1] = {},
   present: readonly string[] = [],
+  files: Readonly<Record<string, string>> = {},
+  stages: readonly YxspecStage[] = STAGES,
 ) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-yxspec-gate-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
+  for (const [rel, body] of Object.entries(files)) {
+    await mkdir(join(root, rel, '..'), { recursive: true })
+    await writeFile(join(root, rel), body, 'utf8')
+  }
   for (const rel of present) {
     await mkdir(join(root, rel, '..'), { recursive: true })
     await writeFile(join(root, rel), '{}', 'utf8')
@@ -133,7 +139,7 @@ async function harness(
   cleanups.push(() => ctx.fiber.dispose())
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
+  await ctx.plugin(YxspecService, { workspaceRoot: root, stages: [...stages] })
   const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
   cleanups.push(() => ledgerFiber.dispose())
   ctx.tools.register(probe)
@@ -142,6 +148,84 @@ async function harness(
   cleanups.push(() => fiber.dispose())
   return { ctx, root }
 }
+
+/** The document the conformance check reads, and the sidecar that describes it. */
+const DOC = 'project/specs/sw-srs/sw-srs-a.md'
+const SIDECAR = 'project/specs/sw-srs/sw-srs-a.meta.json'
+
+/** A stage whose one step builds on a document that realizes an information item. */
+const DOCUMENTED: YxspecStage[] = [{
+  id: 'swe-analysis',
+  title: '软件需求分析',
+  aspice: 'SWE.1',
+  group: 'requirements',
+  steps: [{
+    id: 'merge', cell: '07-merge.md', title: '需求合并编号', frozen: false,
+    consumes: [{ item: '软件需求规格书', path: DOC }],
+    produces: [],
+  }],
+}]
+
+/** The metadata the standard's own example carries, minus whatever a case removes. */
+function sidecar(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    doc_id: 'SWE1-SRS-001', doc_name: '软件需求规格书', process: 'SWE.1', info_item: '17-00',
+    version: '1.2', status: 'baselined', owner: '软件需求工程师', reviewers: ['系统架构师'],
+    approved_by: '项目经理', upstream: [], downstream: [], baseline_date: '2027-01-15',
+    ...overrides,
+  })
+}
+
+describe('document conformance', () => {
+  /** Mount the documented stage and put one agent on its only step. */
+  async function onTheStep(files: Readonly<Record<string, string>>) {
+    const { ctx } = await harness({}, [DOC], files, DOCUMENTED)
+    const who = fakeAgent()
+    ctx.yxspec.setActiveStep(who, 'swe-analysis', 'merge')
+    return { ctx, who }
+  }
+
+  it('denies a step whose document departs from the standard', async () => {
+    const { ctx, who } = await onTheStep({
+      [SIDECAR]: sidecar({ status: 'signed', owner: undefined }),
+    })
+    const { isError, text } = await call(ctx, 'probe', { file_path: DOC }, who)
+    expect(isError).toBe(true)
+    expect(text).toContain('status')
+    expect(text).toContain('owner')
+  })
+
+  it('lets the step through once the metadata conforms', async () => {
+    const { ctx, who } = await onTheStep({ [SIDECAR]: sidecar() })
+    expect((await call(ctx, 'probe', { file_path: DOC }, who)).isError).toBe(false)
+  })
+
+  it('leaves an adopted document alone, because keeping one is a migration', async () => {
+    const { ctx, who } = await onTheStep({
+      'yxspec.json': JSON.stringify({
+        mode: 'brownfield',
+        adopted: [{ item: '软件需求规格书', path: DOC }],
+      }),
+      [SIDECAR]: sidecar({ status: 'signed' }),
+    })
+    expect((await call(ctx, 'probe', { file_path: DOC }, who)).isError).toBe(false)
+  })
+
+  it('denies a sidecar that is not JSON', async () => {
+    const { ctx, who } = await onTheStep({ [SIDECAR]: 'not json' })
+    const { isError, text } = await call(ctx, 'probe', { file_path: DOC }, who)
+    expect(isError).toBe(true)
+    expect(text).toContain('metadata')
+  })
+
+  it('passes a document the flow has written no sidecar for', async () => {
+    // Whether the document is there at all is the input gate's question; a sidecar the
+    // flow never claimed to write would refuse every step of a project without the
+    // metadata convention.
+    const { ctx, who } = await onTheStep({})
+    expect((await call(ctx, 'probe', { file_path: DOC }, who)).isError).toBe(false)
+  })
+})
 
 describe('frozen-artifact protection', () => {
   it('denies a write whose target is a frozen step output', async () => {

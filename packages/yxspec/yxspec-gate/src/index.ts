@@ -23,8 +23,12 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
 import { spawn } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type {} from '@deepseek-ai/dsh-yxspec'
+import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
+import type { YxspecFinding } from '@deepseek-ai/dsh-yxspec/conformance'
+import type { YxspecArtifact } from '@deepseek-ai/dsh-yxspec'
 import type {} from '@deepseek-ai/dsh-yxspec-artifact'
 
 /** Plugin configuration. */
@@ -125,6 +129,52 @@ async function runGateScript(script: string, cwd: string, timeoutMs: number): Pr
 }
 
 /**
+ * The first consumed document whose metadata departs from the standard.
+ *
+ * Two kinds of artifact are passed over rather than reported. One that realizes no
+ * information item is a flow-internal product the standard says nothing about. One whose
+ * item the project adopted is a document the project already held, and holding a document
+ * that predates the standard is a migration rather than a defect — blocking it would be
+ * the regeneration the adoption exists to avoid.
+ *
+ * A document with no sidecar is passed over too. Whether the document is there at all is
+ * the input gate's question; denying a step for a sidecar the flow never claimed to write
+ * would refuse every step of a project that has not taken up the metadata convention.
+ * @param ctx - the registrant context.
+ * @param artifacts - the artifacts the active step consumes.
+ * @param root - the workspace root.
+ * @returns the sidecar path and its findings, or `undefined` when nothing failed.
+ */
+async function nonConforming(
+  ctx: Context,
+  artifacts: readonly YxspecArtifact[],
+  root: string,
+): Promise<{ path: string; findings: readonly YxspecFinding[] } | undefined> {
+  for (const artifact of artifacts) {
+    if (artifact.item === undefined || ctx.yxspec.isAdopted(artifact.item)) continue
+    const sidecar = conformanceSidecarPath(artifact.path)
+    if (sidecar === undefined) continue
+    let text: string
+    try {
+      text = await readFile(resolve(root, sidecar), 'utf8')
+    } catch {
+      // A document the flow has not written a sidecar for yet is not this rule's business.
+      continue
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      // A sidecar that is not JSON cannot be read for metadata, which is itself a finding.
+      return { path: sidecar, findings: [{ rule: 'metadata', detail: '侧车文件不是合法 JSON。' }] }
+    }
+    const findings = checkDocumentMetadata(parsed)
+    if (findings.length > 0) return { path: sidecar, findings }
+  }
+  return undefined
+}
+
+/**
  * Register the gate hook.
  * @param ctx - the registrant context carrying tools, the domain model, and the ledger.
  * @param config - deployment configuration.
@@ -162,7 +212,21 @@ export function apply(ctx: Context, config: Config = {}): void {
           reason: `gate: 阶段 ${stage.id} 步骤 ${step.id} 的输入缺失 → ${missing.join(', ')}`,
         }
       }
-      // 3. Optional deterministic gate script, routed on rc.
+      // 3. Conformance of the documents the step builds on. A document this system
+      // generates is held to the standard before anything reads it; an adopted document is
+      // not, because a project keeping a document that predates the standard is a migration
+      // rather than a defect, and blocking it would be the regeneration the adoption exists
+      // to avoid.
+      const failing = await nonConforming(ctx, step.consumes, root)
+      if (failing !== undefined) {
+        return {
+          kind: 'deny',
+          reason: `gate: 阶段 ${stage.id} 步骤 ${step.id} 的产物不符合标准（${failing.path}）→ `
+            + failing.findings.map(finding => `${finding.rule}: ${finding.detail}`).join('；'),
+        }
+      }
+
+      // 4. Optional deterministic gate script, routed on rc.
       if (runScripts && step.gateScript !== undefined) {
         const code = await runGateScript(resolve(root, step.gateScript), root, gateTimeoutMs)
         if (code !== 0) {

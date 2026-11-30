@@ -16,6 +16,24 @@
 
 import { ASPICE_INFORMATION_ITEMS, ASPICE_PROCESSES } from './types.ts'
 
+/**
+ * The sidecar that carries one document's metadata.
+ *
+ * The standard allows the metadata to live in a sidecar file or in the document's own
+ * properties. A sidecar is what this seam reads: a document's own properties are a
+ * format-specific store, while a sidecar sits beside the artifact at a path the ledger can
+ * find with the same wildcards its artifact was declared with.
+ * @param path - the document's workspace-relative path.
+ * @returns the sidecar path, or `undefined` for a path with no filename extension, which
+ *   is a tree rather than a document.
+ */
+export function conformanceSidecarPath(path: string): string | undefined {
+  const dot = path.lastIndexOf('.')
+  const slash = path.lastIndexOf('/')
+  if (dot <= slash || dot === path.length - 1) return undefined
+  return `${path.slice(0, dot)}.meta.json`
+}
+
 /** One departure from the standard, named by the rule it breaks. */
 export interface YxspecFinding {
   /** The field or rule that failed, e.g. `status`. */

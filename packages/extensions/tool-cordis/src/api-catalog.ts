@@ -5305,6 +5305,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'The YXSpec domain service. Read-mostly: consumers gate on it, it does not gate on them.',
     methods: [
       {
+        signature: 'isAdopted(item: string): boolean',
+        description: 'Whether the project adopted one information item, so its document is one the project already held rather than one this system generates.',
+        parameters: [{ name: 'item', description: 'the information item\'s name.' }],
+        returns: 'true when an adoption binds the item.',
+      },
+      {
         signature: 'stages(): readonly YxspecStage[]',
         description: 'Every declared stage, in business order — requirement intake through system verification.',
         parameters: [],
