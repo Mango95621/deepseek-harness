@@ -32,7 +32,11 @@
     },
     "./src/*": "./src/*",
     "./locale/*.json": "./locale/*.json",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./conformance": {
+      "types": "./lib/types/conformance.d.ts",
+      "default": "./lib/types/conformance.js"
+    }
   },
   "files": [
     "locale/*.json",

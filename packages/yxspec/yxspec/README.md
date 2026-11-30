@@ -81,6 +81,7 @@ The service extends Cordis `Service` under the `yxspec` key and holds three piec
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | The service, its configuration, and the default ASPICE 4.0 stage model |
+| [`src/conformance.ts`](src/conformance.ts) | The standard rules a host can check: document metadata, requirement entries, test cases |
 | [`src/types.ts`](src/types.ts) | The ASPICE 4.0 process catalog, and the stage, step, identity, domain, and status vocabulary consumers read |
 
 </details>

@@ -63,6 +63,7 @@
       // generated region below covers bare specifiers only: without these, a consumer's
       // `.../types` import falls through to the built declaration under `lib/`, and the typert
       // analyzer then cannot map the module back to the source it is supposed to analyse.
+      "@deepseek-ai/dsh-yxspec/conformance": ["./packages/yxspec/yxspec/src/conformance.ts"],
       "@deepseek-ai/dsh-yxspec/types": ["./packages/yxspec/yxspec/src/types.ts"],
       "@deepseek-ai/dsh-yxspec/project": ["./packages/yxspec/yxspec/src/project.ts"],
       "@deepseek-ai/dsh-yxspec/tool-output": ["./packages/yxspec/yxspec/src/tool-output.ts"],
