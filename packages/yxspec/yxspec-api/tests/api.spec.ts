@@ -40,7 +40,7 @@ const STAGES: YxspecStage[] = [{
     {
       id: 'mapping', cell: '01-mapping.md', title: 'SWR→模块映射', frozen: false,
       consumes: [],
-      produces: [{ path: MAPPING }],
+      produces: [{ item: '软件架构设计说明书', path: MAPPING }],
     },
     {
       id: 'freeze', cell: '02-freeze.md', title: '❄ 映射冻结', frozen: true,
@@ -85,6 +85,66 @@ async function boot(root: string, present: readonly string[] = []) {
   return { ctx, controller: ctx.yxspecController }
 }
 
+describe('informationItems', () => {
+  /** The sidecar that describes the fixture's tagged document. */
+  const SIDECAR = 'project/inputs/extracted/swe-arch/mod-swr-mapping.meta.json'
+
+  /** The metadata the standard's example carries. */
+  function sidecar(overrides: Record<string, unknown> = {}): string {
+    return JSON.stringify({
+      doc_id: 'SWE2-SAD-001', doc_name: '软件架构设计说明书', process: 'SWE.2', info_item: '04-06',
+      version: '1.0', status: 'baselined', owner: '软件架构师', reviewers: [],
+      approved_by: '项目经理', upstream: [], downstream: [], baseline_date: '2027-02-01',
+      ...overrides,
+    })
+  }
+
+  it('reports the document behind each item the model places', async () => {
+    const root = await scratch()
+    await seed(root, MAPPING)
+    const { controller } = await boot(root)
+    expect(await controller.informationItems()).toEqual([
+      {
+        item: '软件架构设计说明书',
+        process: 'SWE.2',
+        path: MAPPING,
+        adopted: false,
+        landed: true,
+        findings: [],
+      },
+    ])
+  })
+
+  it('reports what a document departs from the standard on', async () => {
+    const root = await scratch()
+    await seed(root, MAPPING)
+    await seed(root, SIDECAR, sidecar({ status: 'signed', doc_id: undefined }))
+    const { controller } = await boot(root)
+    const [entry] = await controller.informationItems()
+    const rules = entry?.findings.map(finding => finding.rule) ?? []
+    expect(rules).toContain('status')
+    expect(rules).toContain('doc_id')
+  })
+
+  it('reports a document as not landed without calling that a finding', async () => {
+    const root = await scratch()
+    const { controller } = await boot(root)
+    const [entry] = await controller.informationItems()
+    expect(entry).toMatchObject({ landed: false, findings: [] })
+  })
+
+  it('marks the document a project adopted', async () => {
+    const root = await scratch()
+    await seed(root, MAPPING)
+    await seed(root, 'yxspec.json', JSON.stringify({
+      mode: 'brownfield',
+      adopted: [{ item: '软件架构设计说明书', path: MAPPING }],
+    }))
+    const { controller } = await boot(root)
+    expect((await controller.informationItems())[0]).toMatchObject({ adopted: true, landed: true })
+  })
+})
+
 describe('the yxspec Remote namespace', () => {
   it('publishes the process namespace from its own service key', async () => {
     const { ctx, controller } = await boot(await scratch())
@@ -95,6 +155,7 @@ describe('the yxspec Remote namespace', () => {
       'documents',
       'declaredArtifacts',
       'declaredArtifactsOf',
+      'informationItems',
     ])
     // The remote surface mounts alongside it, unconditionally; its own data
     // source is the optional half.

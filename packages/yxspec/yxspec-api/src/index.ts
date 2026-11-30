@@ -12,6 +12,9 @@
 
 import { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import type {} from '@deepseek-ai/dsh-yxspec'
 import type {} from '@deepseek-ai/dsh-yxspec-artifact'
 // Type-only: pulls the `ctx.workspaceRegistry` service merge.
@@ -21,6 +24,8 @@ import { readDocumentListing } from './documents.ts'
 import type {
   YxspecDocumentListing,
   YxspecDomainView,
+  YxspecFindingView,
+  YxspecItemView,
   YxspecStageView,
   YxspecStatusValue,
   YxspecStepView,
@@ -226,6 +231,69 @@ export class YxspecController extends TypertRemoteService {
       throw new RemoteError('yxspec/service-unavailable', 'ctx.yxspec is not mounted', {})
     }
     return yxspec
+  }
+
+  /**
+   * Every information item this project's model covers, with the document behind it.
+   *
+   * This is what a client cannot derive for itself: the standard's rules live in the host,
+   * and reading a document's sidecar is a filesystem walk the browser has no path to. The
+   * report is the whole of what an operator needs to decide whether to bring a document to
+   * standard, which is the answer the standard gives for one a project already held —
+   * report and offer, rather than block.
+   * @returns one entry per item the model places, in stage order.
+   * @throws RemoteError when the domain service or its ledger is not mounted.
+   */
+  @Remote
+  async informationItems(): Promise<YxspecItemView[]> {
+    const yxspec = this.domain()
+    const ledger = this.ledger()
+    const out: YxspecItemView[] = []
+    const seen = new Set<string>()
+    for (const stage of yxspec.stages()) {
+      for (const step of stage.steps) {
+        for (const artifact of [...step.consumes, ...step.produces]) {
+          const item = artifact.item
+          // One item can be declared by several steps; the first placement is the binding.
+          if (item === undefined || seen.has(item)) continue
+          seen.add(item)
+          out.push({
+            item,
+            process: stage.aspice,
+            path: artifact.path,
+            adopted: yxspec.isAdopted(item),
+            landed: await ledger.landed(artifact.path),
+            findings: await this.findingsFor(artifact.path),
+          })
+        }
+      }
+    }
+    return out
+  }
+
+  /**
+   * What one document's metadata departs from the standard on.
+   * @param path - the document's workspace-relative path.
+   * @returns the findings; empty when the document conforms or carries no sidecar.
+   */
+  private async findingsFor(path: string): Promise<YxspecFindingView[]> {
+    const sidecar = conformanceSidecarPath(path)
+    if (sidecar === undefined) return []
+    let text: string
+    try {
+      text = await readFile(resolve(this.domain().root, sidecar), 'utf8')
+    } catch {
+      // A document the flow has written no sidecar for is not a finding; the report says
+      // what it can read, and a client tells "conforms" from "not checked" by `landed`.
+      return []
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      return [{ rule: 'metadata', detail: '侧车文件不是合法 JSON。' }]
+    }
+    return checkDocumentMetadata(parsed).map(finding => ({ rule: finding.rule, detail: finding.detail }))
   }
 
   /** Resolve the artifact ledger or fail with an actionable diagnostic. */

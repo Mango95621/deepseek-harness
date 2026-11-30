@@ -360,6 +360,8 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   YxspecTrack: 'yxspec.md',
   YxspecStatusValue: 'yxspec.md',
   YxspecDocumentListing: 'yxspec.md',
+  YxspecItemView: 'yxspec.md',
+  YxspecFindingView: 'yxspec.md',
   ArtifactWrite: 'yxspec.md',
   DispatchHandle: 'yxspec.md',
   DispatchRequest: 'yxspec.md',

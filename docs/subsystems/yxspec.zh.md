@@ -292,6 +292,19 @@ Host service backing the generated `ctx.remote.yxspec` namespace. Read-only: the
  * @throws RemoteError when the domain service is not mounted.
  */
 @Remote declaredArtifactsOf(stageId: string): string[]
+
+/**
+ * Every information item this project's model covers, with the document behind it.
+ *
+ * This is what a client cannot derive for itself: the standard's rules live in the host,
+ * and reading a document's sidecar is a filesystem walk the browser has no path to. The
+ * report is the whole of what an operator needs to decide whether to bring a document to
+ * standard, which is the answer the standard gives for one a project already held —
+ * report and offer, rather than block.
+ * @returns one entry per item the model places, in stage order.
+ * @throws RemoteError when the domain service or its ledger is not mounted.
+ */
+@Remote async informationItems(): Promise<YxspecItemView[]>
 ```
 
 Source: [`packages/yxspec/yxspec-api/src/index.ts`](../../packages/yxspec/yxspec-api/src/index.ts)

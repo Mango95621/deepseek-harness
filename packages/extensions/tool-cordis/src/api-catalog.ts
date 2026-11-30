@@ -5470,6 +5470,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the stage\'s declared artifact paths, de-duplicated and sorted; empty when the stage id is unknown.',
         throws: ['RemoteError when the domain service is not mounted.'],
       },
+      {
+        signature: '@Remote async informationItems(): Promise<YxspecItemView[]>',
+        description: 'Every information item this project\'s model covers, with the document behind it.\n\nThis is what a client cannot derive for itself: the standard\'s rules live in the host, and reading a document\'s sidecar is a filesystem walk the browser has no path to. The report is the whole of what an operator needs to decide whether to bring a document to standard, which is the answer the standard gives for one a project already held — report and offer, rather than block.',
+        parameters: [],
+        returns: 'one entry per item the model places, in stage order.',
+        throws: ['RemoteError when the domain service or its ledger is not mounted.'],
+      },
     ],
   },
   {
@@ -11968,8 +11975,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface YxspecDomainView {\n    domain: string;\n    track: string;\n    hasEvidence: boolean;\n}',
   },
   {
+    name: 'YxspecFindingView',
+    declaration: 'export interface YxspecFindingView {\n    rule: string;\n    detail: string;\n}',
+  },
+  {
     name: 'YxspecIdentityView',
     declaration: 'export interface YxspecIdentityView {\n    specId: string;\n    projectName: string;\n    customer: string;\n    productType: string;\n}',
+  },
+  {
+    name: 'YxspecItemView',
+    declaration: 'export interface YxspecItemView {\n    item: string;\n    process: string;\n    path: string;\n    adopted: boolean;\n    landed: boolean;\n    findings: YxspecFindingView[];\n}',
   },
   {
     name: 'YxspecMode',

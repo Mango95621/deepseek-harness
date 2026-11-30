@@ -5485,7 +5485,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-yxspec-gate`
 
 - `inject`: `tools` · `yxspec` · `yxspecArtifacts`
-- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:31`](../packages/yxspec/yxspec-gate/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:35`](../packages/yxspec/yxspec-gate/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */

@@ -37,6 +37,42 @@ export interface YxspecStepView {
   hasGateScript: boolean
 }
 
+/** One way a document departs from the standard, as a client shows it. */
+export interface YxspecFindingView {
+  /** The field or rule that failed. */
+  rule: string
+  /** What the document holds and what the standard requires instead. */
+  detail: string
+}
+
+/**
+ * One information item a project's model covers, and the document behind it.
+ *
+ * An item the model never places is absent rather than reported as unbound: the model says
+ * which of the standard's work products this flow touches, and a client can only act on
+ * the ones it does.
+ */
+export interface YxspecItemView {
+  /** The item's name, as the standard gives it. */
+  item: string
+  /** The ASPICE process that owns the item. */
+  process: string
+  /** The workspace-relative path the item is bound to. */
+  path: string
+  /** Whether the project adopted the document rather than generating it. */
+  adopted: boolean
+  /** Whether the document is on disk now. */
+  landed: boolean
+  /**
+   * What the document's metadata departs from the standard on.
+   *
+   * Empty both for a conforming document and for one the flow has written no sidecar for,
+   * because the two are the same thing to a caller: nothing to report. Read
+   * {@link YxspecItemView.landed} to tell "conforms" from "not checked".
+   */
+  findings: YxspecFindingView[]
+}
+
 /** One stage, as the client renders it. */
 export interface YxspecStageView {
   /** Stage id. */
