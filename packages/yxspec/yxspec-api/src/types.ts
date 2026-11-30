@@ -29,8 +29,10 @@ export interface YxspecStepView {
   title: string
   /** Whether the step is a ❄ point requiring human sign-off. */
   frozen: boolean
-  /** Workspace-relative artifacts the step requires before it may run. */
-  requiredInputs: string[]
+  /** Workspace-relative paths the step requires before it may run. */
+  consumes: string[]
+  /** Workspace-relative paths the step produces; what its completion is read from. */
+  produces: string[]
   /** Whether the deployment declared a deterministic gate script for this step. */
   hasGateScript: boolean
 }

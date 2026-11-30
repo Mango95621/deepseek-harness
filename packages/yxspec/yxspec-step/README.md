@@ -36,7 +36,7 @@ Choose it for any deployment where an agent is expected to follow the stage mode
 ```yaml
 - name: '@deepseek-ai/dsh-yxspec-step'
   config:
-    defaultStage: SWE.1
+    defaultStage: swe-analysis
 ```
 
 | Field | Default | Meaning |
@@ -111,10 +111,10 @@ A refused advance is returned as an `ok: false` payload rather than as a tool er
 ```markdown
 {
   "ok": false,
-  "stage": "SWE.1",
-  "blockedAt": "SWE.1.2",
-  "missing": ["project/inputs/requirements.md"],
-  "error": "上一步 SWE.1.2 的产物未落盘，不得推进。"
+  "stage": "swe-analysis",
+  "blockedAt": "merge",
+  "missing": ["project/specs/sw-srs"],
+  "error": "上一步 merge 的产物未落盘，不得推进。"
 }
 ```
 

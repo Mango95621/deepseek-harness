@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.2-rc.4/yxspec-aspice-4-process-model/guide.md
+/:
+  en: bb02f22743e95f1e
+  zh: 5316ac5acab2367e
+/the-yxspec-process-model-moves-to-aspice-4-0:
+  en: 7312ce9c07285f19
+  zh: 19da3dead49537d8
+/the-yxspec-process-model-moves-to-aspice-4-0/change:
+  en: f445c72cae48ca23
+  zh: 21117f4f5575754f
+/the-yxspec-process-model-moves-to-aspice-4-0/migration:
+  en: 226ec7523b4f9f29
+  zh: 6004f84d097656be

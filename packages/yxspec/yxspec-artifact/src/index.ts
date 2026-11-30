@@ -13,9 +13,41 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { stat } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { readdir, stat } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import type {} from '@deepseek-ai/dsh-yxspec'
+
+/**
+ * The most directory entries one pattern query may visit.
+ *
+ * A declared path is workspace data, so a pattern that fits nothing must not read the
+ * whole tree to learn that; the budget bounds the search without keeping a cache, which
+ * would be the stale answer the ledger exists to avoid.
+ */
+const PATTERN_ENTRY_BUDGET = 20_000
+
+/**
+ * Whether one path segment fits one directory entry name, where `*` matches any run of
+ * characters inside the segment and every other character is literal.
+ * @param pattern - the segment pattern, containing at least one `*`.
+ * @param name - the entry name to test.
+ * @returns whether the name fits.
+ */
+function segmentMatches(pattern: string, name: string): boolean {
+  const parts = pattern.split('*')
+  const head = parts[0] ?? ''
+  const tail = parts[parts.length - 1] ?? ''
+  if (!name.startsWith(head) || !name.endsWith(tail)) return false
+  let at = head.length
+  for (const part of parts.slice(1, -1)) {
+    // An empty part between two stars matches nothing, so it moves the cursor nowhere.
+    const found = name.indexOf(part, at)
+    if (found < 0) return false
+    at = found + part.length
+  }
+  // The middle parts must not run into the tail, which the ends already claimed.
+  return at <= name.length - tail.length
+}
 
 /** Plugin configuration. */
 export interface Config {
@@ -74,19 +106,27 @@ export class YxspecArtifactLedger extends Service {
   }
 
   /**
-   * Whether a workspace-relative path has landed as a readable file. Re-stats on every
-   * call; a path that vanished since an earlier call reads as absent.
+   * Whether a workspace-relative path has landed. Re-reads on every call; a path that
+   * vanished since an earlier call reads as absent.
+   *
+   * A path with no `*` is one entry, and counts whether it is a file or a directory: a
+   * cell that emits a tree declares the tree. A path containing `*` matches any entry the
+   * pattern fits, which is how a step that writes one file per module declares its
+   * product — see {@link PATTERN_ENTRY_BUDGET} for the bound on that search.
    * @param rel - the workspace-relative path (POSIX separators).
-   * @returns true when the path exists and is a file.
+   * @returns true when the path exists, or when some entry matches the pattern.
    */
   async landed(rel: string): Promise<boolean> {
-    const abs = this.resolveOne(rel)
-    try {
-      const info = await stat(abs)
-      return info.isFile()
-    } catch {
-      return false
+    const norm = this.normalize(rel)
+    if (!norm.includes('*')) {
+      try {
+        await stat(this.resolveOne(norm))
+        return true
+      } catch {
+        return false
+      }
     }
+    return await this.matchesPattern(norm.split('/'), this.root, 0, { left: PATTERN_ENTRY_BUDGET })
   }
 
   /**
@@ -145,8 +185,66 @@ export class YxspecArtifactLedger extends Service {
     const norm = this.normalize(rel)
     for (const stage of this.ctx.yxspec.stages()) {
       for (const step of stage.steps) {
-        if (step.requiredInputs.some(p => this.normalize(p) === norm)) return true
+        const declared = [...step.consumes, ...step.produces]
+        if (declared.some(artifact => this.normalize(artifact.path) === norm)) return true
       }
+    }
+    return false
+  }
+
+  /**
+   * Whether some entry under `dir` fits the remaining path segments.
+   *
+   * Literal segments descend without listing, so only the `*` segments pay for a
+   * `readdir`. The budget is shared across the whole walk, so a pattern like `**` cannot
+   * turn a query into a full-tree scan.
+   * @param segments - the pattern's path segments.
+   * @param dir - the absolute directory to search.
+   * @param at - the segment index to match at.
+   * @param budget - remaining entry visits for this query.
+   * @returns true when a matching entry exists.
+   */
+  private async matchesPattern(
+    segments: readonly string[],
+    dir: string,
+    at: number,
+    budget: { left: number },
+  ): Promise<boolean> {
+    const segment = segments[at]
+    /* v8 ignore next -- every recursive call is guarded by `last`, so `at` never runs past
+     * the pattern; the guard is here so a future caller cannot index off the end. */
+    if (segment === undefined) return false
+    const last = at === segments.length - 1
+
+    if (!segment.includes('*')) {
+      const next = join(dir, segment)
+      if (last) {
+        try {
+          await stat(next)
+          return true
+        } catch {
+          return false
+        }
+      }
+      return await this.matchesPattern(segments, next, at + 1, budget)
+    }
+
+    let entries
+    try {
+      entries = await readdir(dir, { withFileTypes: true })
+    } catch {
+      return false
+    }
+    for (const entry of entries) {
+      /* v8 ignore next -- the budget is a safety bound for a workspace far larger than any
+       * test builds; reaching it needs 20,000 entries under one wildcard. */
+      if (budget.left <= 0) return false
+      budget.left--
+      if (!segmentMatches(segment, entry.name)) continue
+      // Any entry that fits the last segment is the artifact, whatever kind it is.
+      if (last) return true
+      if (!entry.isDirectory()) continue
+      if (await this.matchesPattern(segments, join(dir, entry.name), at + 1, budget)) return true
     }
     return false
   }

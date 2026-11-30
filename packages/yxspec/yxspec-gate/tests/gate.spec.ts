@@ -47,16 +47,19 @@ const STAGES: YxspecStage[] = [{
   aspice: 'SWE.2',
   group: 'design',
   steps: [
-    { id: 'mapping', cell: '01.md', title: 'SWR→模块映射', frozen: false, requiredInputs: [] },
+    { id: 'mapping', cell: '01.md', title: 'SWR→模块映射', frozen: false, consumes: [], produces: [] },
     {
       id: 'freeze',
       cell: '03.md',
       title: '❄ 映射冻结',
       frozen: true,
-      requiredInputs: [FROZEN],
+      consumes: [
+        { path: FROZEN },
+      ],
+      produces: [],
       gateScript: 'scripts/gate.py',
     },
-    { id: 'docgen', cell: '05.md', title: '架构文档生成', frozen: false, requiredInputs: [INPUT] },
+    { id: 'docgen', cell: '05.md', title: '架构文档生成', frozen: false, consumes: [{ path: INPUT }], produces: [] },
   ],
 }]
 
@@ -219,7 +222,7 @@ describe('input gate', () => {
   it('denies a call while the active step declares inputs that never landed', async () => {
     const { ctx } = await harness()
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'docgen')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
     const { isError, text } = await call(ctx, 'probe', {}, agent)
     expect(isError).toBe(true)
     expect(text).toContain(INPUT)
@@ -228,7 +231,7 @@ describe('input gate', () => {
   it('allows the same call once those inputs have landed', async () => {
     const { ctx } = await harness({}, [INPUT])
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'docgen')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
     expect((await call(ctx, 'probe', {}, agent)).isError).toBe(false)
   })
 
@@ -252,7 +255,11 @@ describe('input gate', () => {
         ...STAGES[0]!,
         steps: [{
           id: 'docgen', cell: '05.md', title: '架构文档生成', frozen: false,
-          requiredInputs: [INPUT, 'project/inputs/second.json'],
+          consumes: [
+            { path: INPUT },
+            { path: 'project/inputs/second.json' },
+          ],
+          produces: [],
         }],
       }],
     })
@@ -263,7 +270,7 @@ describe('input gate', () => {
     cleanups.push(() => fiber.dispose())
 
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'docgen')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
     const { text } = await call(ctx, 'probe', {}, agent)
     expect(text).toContain(INPUT)
     expect(text).toContain('second.json')
@@ -274,7 +281,7 @@ describe('gate scripts', () => {
   it('does not run a declared gate script unless the deployment enables it', async () => {
     const { ctx } = await harness({}, [FROZEN])
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     // The script path does not exist; were it invoked, the spawn would fail and
     // the gate would deny. A pass proves the script was never run.
     expect((await call(ctx, 'probe', {}, agent)).isError).toBe(false)
@@ -283,7 +290,7 @@ describe('gate scripts', () => {
   it('denies when an enabled gate script exits nonzero', async () => {
     const { ctx } = await harness({ runGateScripts: true }, [FROZEN])
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     const { isError, text } = await call(ctx, 'probe', {}, agent)
     expect(isError).toBe(true)
     // The script is absent, so the spawn fails and the gate reports rc=127.
@@ -293,7 +300,7 @@ describe('gate scripts', () => {
   it('lets a step with no gate script through once its inputs landed', async () => {
     const { ctx } = await harness({ runGateScripts: true }, [INPUT])
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'docgen')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
     expect((await call(ctx, 'probe', {}, agent)).isError).toBe(false)
   })
 
@@ -321,7 +328,7 @@ describe('gate scripts', () => {
     cleanups.push(() => fiber.dispose())
 
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     const { isError, text } = await call(ctx, 'probe', {}, agent)
     expect(isError).toBe(true)
     expect(text).toContain('gate.py')
@@ -345,7 +352,7 @@ describe('plugin wiring', () => {
     // enabled, an active step is decided by its input contract alone — and this
     // step's input never landed, so the input gate is what denies.
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     const { isError, text } = await call(ctx, 'probe', {}, agent)
     expect(isError).toBe(true)
     expect(text).toContain(FROZEN)

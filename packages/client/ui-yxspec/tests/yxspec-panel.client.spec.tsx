@@ -51,7 +51,7 @@ function status(stages: readonly YxspecStageView[]): YxspecStatusValue {
 }
 
 function step(id: string, frozen = false): YxspecStageView['steps'][number] {
-  return { id, cell: `${id}.md`, title: id, frozen, requiredInputs: [], hasGateScript: false }
+  return { id, cell: `${id}.md`, title: id, frozen, consumes: [], produces: [], hasGateScript: false }
 }
 
 /** One declared server, with whatever its last probe concluded. */

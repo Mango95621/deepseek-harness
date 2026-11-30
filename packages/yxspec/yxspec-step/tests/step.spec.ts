@@ -34,15 +34,22 @@ afterEach(async () => {
   cleanups.length = 0
 })
 
-/** The artifact the first step's successors gate on. */
+/** The artifact the first step of the walk produces and its successor consumes. */
 const MAPPING = 'project/inputs/extracted/swe-arch/mod-swr-mapping.json'
+
+/** The artifact the second step produces, so the walk has a third completion to read. */
+const JUDGED = 'project/inputs/extracted/swe-arch/swr-impl-candidates.json'
 
 /** The artifact a stage's head step declares, used to hold a stage at "not started". */
 const EGRESS = 'project/inputs/extracted/swe-arch/swr-impl-symbols.json'
 
+/** What a held-back head step would produce, so its own completion stays unread. */
+const UT_REPORT = 'project/tests/reports/sw-ut-mod-001.md'
+
 /**
- * A three-step stage: `mapping` has no gate, `impl-judge` gates on `MAPPING`,
- * and `freeze` is both terminal and a ❄ point.
+ * A three-step stage in which each step consumes what the one before it produced:
+ * `mapping` writes `MAPPING`, `impl-judge` turns it into `JUDGED`, and `freeze` is both
+ * terminal and a ❄ point, writing nothing of its own.
  */
 const STAGES: YxspecStage[] = [{
   id: 'swe-arch',
@@ -50,22 +57,29 @@ const STAGES: YxspecStage[] = [{
   aspice: 'SWE.2',
   group: 'design',
   steps: [
-    { id: 'mapping', cell: '01-mapping.md', title: 'SWR→模块映射', frozen: false, requiredInputs: [] },
+    {
+      id: 'mapping', cell: '01-mapping.md', title: 'SWR→模块映射', frozen: false,
+      consumes: [],
+      produces: [{ path: MAPPING }],
+    },
     {
       id: 'impl-judge', cell: '02-impl-judge.md', title: '实现度精判', frozen: false,
-      requiredInputs: [MAPPING],
+      consumes: [{ path: MAPPING }],
+      produces: [{ path: JUDGED }],
     },
     {
       id: 'freeze', cell: '03-freeze.md', title: '❄ 映射冻结', frozen: true,
-      requiredInputs: [], gateScript: 'scripts/freeze-user-confirm.py',
+      consumes: [{ path: JUDGED }],
+      produces: [],
+      gateScript: 'scripts/freeze-user-confirm.py',
     },
   ],
 }]
 
 /**
- * A stage whose *head* step already declares inputs. `status()` only names a step once
- * that step's own inputs have landed, so while this one is absent the walk names no
- * current step at all — the state a caller sees before a stage has started for real.
+ * A stage whose *head* step is held back by an artifact that has not landed. Nothing in
+ * the stage can be called complete, so the walk names no current step at all — the state
+ * a caller sees before a stage has started for real.
  */
 const HEAD_GATED: YxspecStage[] = [{
   id: 'swe-unit-verify',
@@ -73,8 +87,12 @@ const HEAD_GATED: YxspecStage[] = [{
   aspice: 'SWE.4',
   group: 'verification',
   steps: [
-    { id: 'ut', cell: '01-ut.md', title: '单元测试', frozen: false, requiredInputs: [EGRESS] },
-    { id: 'static', cell: '02-static.md', title: '静态检查', frozen: false, requiredInputs: [] },
+    {
+      id: 'ut', cell: '01-ut.md', title: '单元测试', frozen: false,
+      consumes: [{ path: EGRESS }],
+      produces: [{ path: UT_REPORT }],
+    },
+    { id: 'static', cell: '02-static.md', title: '静态检查', frozen: false, consumes: [], produces: [] },
   ],
 }]
 
@@ -204,7 +222,7 @@ describe('yxspec_status', () => {
       stage: 'swe-arch',
       title: '软件架构设计',
       aspice: 'SWE.2',
-      currentStep: 'mapping',
+      currentStep: null,
       complete: false,
       stepCount: 3,
     })
@@ -228,22 +246,22 @@ describe('yxspec_status', () => {
   })
 
   it('derives progress from artifacts on disk, not from any claim', async () => {
-    const { ctx } = await harness({}, [MAPPING])
+    const { ctx } = await harness({}, [MAPPING, JUDGED])
     const stages = (await invoke(ctx, 'yxspec_status', {})).stages as Array<Record<string, unknown>>
-    // `mapping` declares no inputs and `impl-judge`'s input has landed, so both
-    // are satisfied; `freeze` declares none either, which makes it the last
-    // satisfied step and therefore the stage complete — without anyone having
+    // Both produced artifacts are on disk, so the walk reads `mapping` and
+    // `impl-judge` as done and stops at `freeze`, which produces nothing and is
+    // therefore complete once the step before it is — without anyone having
     // asserted that the earlier steps were done.
     expect(stages[0]?.currentStep).toBe('freeze')
     expect(stages[0]?.complete).toBe(true)
   })
 
-  it('stops at the first step whose declared inputs are absent', async () => {
+  it('stops at the first step that has not produced what it declares', async () => {
     const { ctx } = await harness()
     const stages = (await invoke(ctx, 'yxspec_status', {})).stages as Array<Record<string, unknown>>
-    // `impl-judge` needs `MAPPING`, which is not on disk, so the walk stops at
-    // `mapping` and the stage cannot be complete.
-    expect(stages[0]?.currentStep).toBe('mapping')
+    // `mapping` produces `MAPPING`, which is not on disk, so nothing in the stage
+    // is complete and the walk names no step at all.
+    expect(stages[0]?.currentStep).toBeNull()
     expect(stages[0]?.complete).toBe(false)
   })
 
@@ -268,15 +286,17 @@ describe('yxspec_next', () => {
     const { ctx } = await harness()
     const value = await invoke(ctx, 'yxspec_next', {})
 
-    // The driver holds no cursor of its own: the target is one past whatever the
-    // ledger says is the last satisfied step, so this is `impl-judge`.
-    expect(value).toMatchObject({ ok: true, stage: 'swe-arch', step: 'impl-judge', frozen: false })
+    // The driver holds no cursor of its own: the target is the first step the ledger
+    // cannot call complete, so a fresh stage opens on its head step rather than on the
+    // one after it.
+    expect(value).toMatchObject({ ok: true, stage: 'swe-arch', step: 'mapping', frozen: false })
     const contract = value.contract as string
     expect(contract).toContain('阶段：swe-arch')
     expect(contract).toContain('ASPICE SWE.2')
-    expect(contract).toContain('步骤：impl-judge — 实现度精判')
-    expect(contract).toContain('.agents/skills/yxspec-swe-arch/steps/02-impl-judge.md')
-    expect(contract).toContain('输入（须已落盘）')
+    expect(contract).toContain('步骤：mapping — SWR→模块映射')
+    expect(contract).toContain('.agents/skills/yxspec-swe-arch/steps/01-mapping.md')
+    // A head step consumes nothing, so what the contract names is what it owes.
+    expect(contract).toContain('产出（须落盘）')
   })
 
   it('marks a ❄ step in the contract it hands the agent', async () => {
@@ -316,7 +336,7 @@ describe('yxspec_next', () => {
   })
 
   it('reports completion rather than advancing past the last step', async () => {
-    const { ctx } = await harness({}, [MAPPING])
+    const { ctx } = await harness({}, [MAPPING, JUDGED])
     // The walk reaches `freeze`, the terminal step, so there is no step after it
     // to advance to; the driver reports the stage as complete instead.
     const done = await invoke(ctx, 'yxspec_next', {})
@@ -361,7 +381,7 @@ describe('yxspec_next', () => {
     const agent = fakeAgent()
     await invoke(ctx, 'yxspec_next', {}, agent)
     // The gate hook reads this to decide whose input contract to enforce.
-    expect(ctx.yxspec.activeStep(agent)?.step.id).toBe('impl-judge')
+    expect(ctx.yxspec.activeStep(agent)?.step.id).toBe('mapping')
   })
 
   it('leaves no active step when the call carried no agent', async () => {

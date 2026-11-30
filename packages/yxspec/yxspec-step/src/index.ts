@@ -73,10 +73,9 @@ function whenYxspecProject(ctx: Context) {
 
 /** The declared outputs of a step, which the driver requires before advancing. */
 function stepOutputs(step: YxspecStep): readonly string[] {
-  // YXSpec cells declare outputs as the artifacts the NEXT step lists as inputs. Using the
-  // same vocabulary keeps one source of truth; a step with no successors is terminal and
-  // has no gate to satisfy.
-  return step.requiredInputs
+  // A step declares what it produces, so advancing past it means exactly that those
+  // artifacts are on disk. A step producing none has nothing to hold the flow.
+  return step.produces.map(artifact => artifact.path)
 }
 
 /** Render the step contract the agent is to execute. */
@@ -89,8 +88,11 @@ function renderStep(stage: YxspecStage, step: YxspecStep, cellDir: string): stri
   if (step.frozen) {
     lines.push('❄ 本步为冻结点：必须由主会话向用户确认，禁止委派 subagent、禁止自动跳过。')
   }
-  if (step.requiredInputs.length > 0) {
-    lines.push(`输入（须已落盘）：${step.requiredInputs.join('、')}`)
+  if (step.consumes.length > 0) {
+    lines.push(`输入（须已落盘）：${step.consumes.map(artifact => artifact.path).join('、')}`)
+  }
+  if (step.produces.length > 0) {
+    lines.push(`产出（须落盘）：${step.produces.map(artifact => artifact.path).join('、')}`)
   }
   if (step.gateScript) {
     lines.push(`门脚本：${step.gateScript}`)
@@ -191,11 +193,12 @@ export function apply(ctx: Context, config: Config = {}): void {
       const leaving = status.currentStep === undefined
         ? undefined
         : stage.steps.find(s => s.id === status.currentStep)
-      /* v8 ignore start -- `leaving` is `currentStep`, and `status()` only names a step whose
-       * own declared inputs have all landed; `stepOutputs` is that same list, so `missing` is
-       * empty by construction. The guard stays because the two rules are stated in different
-       * places — a future change to either one would otherwise let a step advance on artifacts
-       * it never produced, and failing open here is the worst outcome. */
+      /* v8 ignore start -- `leaving` is `currentStep`, and `status()` only names a step it
+       * can call complete; a step is complete once the artifacts it produces have landed,
+       * which is the same list `stepOutputs` returns, so `missing` is empty by construction.
+       * The guard stays because the two rules are stated in different places — a future
+       * change to either one would otherwise let a step advance on artifacts it never
+       * produced, and failing open here is the worst outcome. */
       if (leaving !== undefined && !status.complete) {
         const missing = await ctx.yxspecArtifacts.missingOf(stepOutputs(leaving))
         if (missing.length > 0) {
@@ -210,7 +213,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       }
       /* v8 ignore stop */
 
-      if (exec.agent !== undefined) ctx.yxspec.setActiveStep(exec.agent, target.id)
+      if (exec.agent !== undefined) ctx.yxspec.setActiveStep(exec.agent, stage.id, target.id)
       return {
         ok: true,
         stage: stage.id,

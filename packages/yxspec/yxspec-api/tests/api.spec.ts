@@ -37,10 +37,18 @@ const STAGES: YxspecStage[] = [{
   aspice: 'SWE.2',
   group: 'design',
   steps: [
-    { id: 'mapping', cell: '01-mapping.md', title: 'SWR→模块映射', frozen: false, requiredInputs: [] },
+    {
+      id: 'mapping', cell: '01-mapping.md', title: 'SWR→模块映射', frozen: false,
+      consumes: [],
+      produces: [{ path: MAPPING }],
+    },
     {
       id: 'freeze', cell: '02-freeze.md', title: '❄ 映射冻结', frozen: true,
-      requiredInputs: [MAPPING, SYMBOLS],
+      consumes: [
+        { path: MAPPING },
+        { path: SYMBOLS },
+      ],
+      produces: [{ path: SYMBOLS }],
       gateScript: 'scripts/freeze-user-confirm.py',
     },
   ],
@@ -129,17 +137,22 @@ describe('the yxspec Remote namespace', () => {
 
     const unlanded = await controller.status()
     // `status` names its parameter as the *stages* to compute landing for, not
-    // the artifacts; nothing landed yet, so both inputs are reported missing.
+    // the artifacts. Landing is read from what the stage's steps produce, which is
+    // also what the step views report, so nothing landed means both are missing.
     expect(unlanded.stages[0]).toMatchObject({ id: 'swe-arch', landed: false })
     expect(unlanded.stages[0]?.missing).toEqual([MAPPING, SYMBOLS])
     expect(unlanded.stages[0]?.steps).toEqual([
       {
         id: 'mapping', cell: '01-mapping.md', title: 'SWR→模块映射', frozen: false,
-        requiredInputs: [], hasGateScript: false,
+        consumes: [],
+        produces: [MAPPING],
+        hasGateScript: false,
       },
       {
         id: 'freeze', cell: '02-freeze.md', title: '❄ 映射冻结', frozen: true,
-        requiredInputs: [MAPPING, SYMBOLS], hasGateScript: true,
+        consumes: [MAPPING, SYMBOLS],
+        produces: [SYMBOLS],
+        hasGateScript: true,
       },
     ])
   })

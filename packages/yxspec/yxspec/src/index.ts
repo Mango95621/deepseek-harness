@@ -7,9 +7,9 @@
  * (`yxspec-gate`, `yxspec-freeze`, `yxspec-step`, `yxspec-artifact`) gate on. It performs
  * no enforcement itself.
  *
- * Configuration is deployment-supplied; the default stage model mirrors the ASPICE
- * process names YXSpec's 92 skills implement, and the domain map is read from the
- * workspace's `swe-track-map.json` when present.
+ * Configuration is deployment-supplied; the default stage model is the ASPICE 4.0 chain
+ * the shipped `yxspec-*` skills implement, and the domain map is read from the workspace's
+ * `swe-track-map.json` when present.
  * @module @deepseek-ai/dsh-yxspec
  */
 
@@ -19,6 +19,7 @@ import { readFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { resolveProjectConfigPath } from './project.ts'
+import { ASPICE_PROCESSES, informationItemByTitle } from './types.ts'
 import type {
   YxspecDomainTarget,
   YxspecSnapshot,
@@ -29,8 +30,24 @@ import type {
   YxspecTrack,
 } from './types.ts'
 
+export {
+  ASPICE_INFORMATION_ITEMS,
+  ASPICE_PROCESSES,
+  ASPICE_PROCESS_CATALOG,
+  aspiceProcessDefinition,
+  informationItemByTitle,
+  informationItemsByCode,
+  informationItemsOf,
+  isAspiceProcess,
+} from './types.ts'
 export type {
+  AspiceDocumentClass,
+  AspiceInformationItem,
   AspiceProcess,
+  YxspecArtifact,
+  AspiceProcessDefinition,
+  AspiceProcessGroup,
+  AspiceProcessInclusion,
   YxspecDomainTarget,
   YxspecSnapshot,
   YxspecSpecIdentity,
@@ -48,8 +65,8 @@ export interface Config {
   identity?: Partial<YxspecSpecIdentity>
   /**
    * Path to the dual-track map, workspace-relative. Read on `snapshot()`; a missing file
-   * yields an empty domain list rather than a failure, so a workspace without SWE.1 yet
-   * still resolves its stage model.
+   * yields an empty domain list rather than a failure, so a workspace that has not declared
+   * its domains yet still resolves its stage model.
    */
   trackMapPath?: string
   /**
@@ -60,11 +77,49 @@ export interface Config {
   projectConfigPath?: string
   /**
    * The declared stage model. An empty or absent list falls back to
-   * {@link DEFAULT_STAGES}, which mirrors the SWE.1–SWE.5 stages the shipped skills
-   * implement.
+   * {@link DEFAULT_STAGES}, the ASPICE 4.0 chain the shipped skills implement. Each stage's
+   * `aspice` code is validated against {@link ASPICE_PROCESS_CATALOG}.
    */
   stages?: YxspecStage[]
 }
+
+/**
+ * One artifact of a declared step. Its path is required; `item` is present only when the
+ * artifact is one of the standard's information items.
+ */
+const ArtifactSchema = z.object({
+  item: z.string(),
+  path: z.string().required(),
+})
+
+/**
+ * One step of a declared stage, as the deployment supplies it.
+ *
+ * Every field the seam reads is required, so a stage missing its artifact contract fails
+ * at load rather than at the gate that indexes it.
+ */
+const StepSchema = z.object({
+  id: z.string().required(),
+  cell: z.string().required(),
+  title: z.string().required(),
+  frozen: z.boolean().required(),
+  consumes: z.array(ArtifactSchema).required(),
+  produces: z.array(ArtifactSchema).required(),
+  gateScript: z.string(),
+})
+
+/**
+ * One declared stage. Its `aspice` field is validated against
+ * {@link ASPICE_PROCESS_CATALOG}, so a stage naming a process the standard does not define
+ * is rejected when the composition loads instead of rendering as an unknown process.
+ */
+const StageSchema = z.object({
+  id: z.string().required(),
+  title: z.string().required(),
+  aspice: z.union(ASPICE_PROCESSES.map(code => z.const(code))).required(),
+  group: z.string().required(),
+  steps: z.array(StepSchema).required(),
+})
 
 /** Schemastery configuration for the YXSpec domain service. */
 const Config: z<Config> = z.object({
@@ -77,23 +132,475 @@ const Config: z<Config> = z.object({
   }),
   trackMapPath: z.string(),
   projectConfigPath: z.string(),
-  stages: z.array(z.any()).default([]),
+  stages: z.array(StageSchema).default([]),
 })
 
 /**
- * The default stage model. These are the SWE-domain stages YXSpec's `yxspec-swe-*` skills
- * implement, each naming its real ASPICE process. Deployments override via `Config.stages`.
+ * Reject an artifact naming an information item its stage's process does not own.
+ *
+ * The stage supplies the process, so `(stage.aspice, artifact.item)` has to resolve in
+ * {@link ASPICE_INFORMATION_ITEMS}; a stage model claiming a work product the standard
+ * never asks that process for is a misconfiguration, and the flow would otherwise carry a
+ * conformance obligation against a document nothing defines.
+ * @param stages - the resolved stage model.
+ * @throws Error when an artifact names an item the catalog does not hold.
+ */
+function assertDeclaredItems(stages: readonly YxspecStage[]): void {
+  for (const stage of stages) {
+    for (const step of stage.steps) {
+      for (const artifact of [...step.consumes, ...step.produces]) {
+        if (artifact.item === undefined) continue
+        if (informationItemByTitle(stage.aspice, artifact.item) !== undefined) continue
+        throw new Error(
+          `yxspec: 阶段 ${stage.id}（${stage.aspice}）步骤 ${step.id} 的产物声明了信息项`
+          + `「${artifact.item}」，但该过程在标准中没有这一项。`,
+        )
+      }
+    }
+  }
+}
+
+/**
+ * The default stage model: the ASPICE 4.0 chain the shipped `yxspec-*` skills implement,
+ * from requirement intake through system verification.
+ *
+ * Every stage names the process it realizes and every step names the cell file that
+ * carries it, so `.agents/skills/yxspec-<stage>/steps/<cell>` resolves in a workspace that
+ * carries those skills.
+ *
+ * A step's artifacts name paths the flow's own layout fixes, with `*` where the cell emits
+ * one file per module, domain, or batch. Artifacts whose paths the cells compute from the
+ * active track (`${SWR}`, `$EX`) are given the path that resolves when no track is
+ * selected, which is what the cells themselves do; artifacts whose location the cell never
+ * states, and the steps that write no file at all, declare none — a gate that stats a path
+ * nothing will create never opens.
+ *
+ * Deployments override the model wholesale via `Config.stages`.
  */
 const DEFAULT_STAGES: readonly YxspecStage[] = [
+  {
+    id: 'init',
+    title: 'SOR 资料解析',
+    aspice: 'ACQ.4',
+    group: 'ingestion',
+    steps: [
+      {
+        id: 'scan-manifest', cell: '01-scan-manifest.md', title: '❄ 资料清单确认', frozen: true,
+        consumes: [{ path: 'project/inputs/raw' }],
+        produces: [{ path: 'project/inputs/manifest.json' }],
+      },
+      {
+        id: 'bucket-plan', cell: '02-bucket-plan.md', title: '切桶方案生成', frozen: false,
+        consumes: [{ path: 'project/inputs/manifest.json' }],
+        produces: [{ path: 'project/inputs/bucket_plan.json' }],
+      },
+      {
+        id: 'pre-copy', cell: '03-pre-copy.md', title: '副本复制落地', frozen: false,
+        consumes: [
+          { path: 'project/inputs/raw' },
+          { path: 'project/inputs/manifest.json' },
+          { path: 'project/inputs/bucket_plan.json' },
+        ],
+        produces: [{ path: 'project/inputs/parsed' }],
+      },
+      {
+        id: 'worker-spawn', cell: '04-worker-spawn.md', title: '歧义识别派发', frozen: false,
+        consumes: [
+          { path: 'project/inputs/bucket_plan.json' },
+          { path: 'project/inputs/manifest.json' },
+          { path: 'project/inputs/parsed' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/init/bucket_ambiguity_*.json' },
+          { path: 'project/inputs/extracted/init/init-brief-*.md' },
+        ],
+      },
+      {
+        id: 'ambiguity-merge', cell: '05-ambiguity-merge.md', title: '歧义编号汇总', frozen: false,
+        consumes: [{ path: 'project/inputs/extracted/init' }, { path: 'project/inputs/parsed' }],
+        produces: [{ path: 'project/inputs/extracted/init/amb_index.json' }],
+      },
+      {
+        id: 'summary-gen', cell: '06-summary-gen.md', title: '解析摘要生成', frozen: false,
+        consumes: [
+          { path: 'project/inputs/manifest.json' },
+          { path: 'project/inputs/extracted/init/amb_index.json' },
+          { path: 'project/inputs/bucket_plan.json' },
+        ],
+        produces: [{ path: 'project/inputs/parse-summary.md' }],
+      },
+    ],
+  },
+  {
+    id: 'prd-analysis',
+    title: 'PRD 生成',
+    aspice: 'SYS.1',
+    group: 'requirements',
+    steps: [
+      {
+        id: 'session-init', cell: '01-session-init.md', title: '台账初始化', frozen: false,
+        consumes: [
+          { path: 'project/config/yxspec.json' },
+        ],
+        produces: [
+          { path: 'project/tasks/task_prd.md' },
+        ],
+      },
+      {
+        id: 'gen-config', cell: '02-gen-config.md', title: '流水线配置生成', frozen: false,
+        consumes: [
+          { path: 'project/config/yxspec.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/clarify/prd/prd-pipeline-config.yaml' },
+        ],
+      },
+      {
+        id: 'gate', cell: '03-gate.md', title: '前置门控校验', frozen: false,
+        consumes: [
+          { path: 'project/inputs/clarify/prd/prd-pipeline-config.yaml' },
+        ],
+        produces: [],
+      },
+      {
+        id: 'build-anchor-index', cell: '04-build-anchor-index.md', title: '锚点索引构建', frozen: false,
+        consumes: [
+          { path: 'project/inputs/clarify/prd/prd-pipeline-config.yaml' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/prd/anchor_index.json' },
+        ],
+      },
+      {
+        id: 'gen-batch-plan', cell: '05-gen-batch-plan.md', title: '分批方案生成', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/anchor_index.json' },
+          { path: 'project/inputs/parsed' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/prd/batch-plan.yaml' },
+        ],
+      },
+      {
+        id: 'gen-briefs', cell: '06-gen-briefs.md', title: '分片简报生成', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/batch-plan.yaml' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/prd/briefs' },
+        ],
+      },
+      {
+        id: 'extract-spawn', cell: '07-extract-spawn.md', title: '抽取滑窗派发', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/briefs' },
+          { path: 'project/inputs/extracted/prd/batch-plan.yaml' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/prd/partial' },
+          { path: 'project/inputs/extracted/prd/worker_prompts/worker_prompts_extract.json' },
+        ],
+      },
+      {
+        id: 'anchor-judge', cell: '08-anchor-judge.md', title: '锚点裁决归位', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/partial' },
+        ],
+        produces: [],
+      },
+      {
+        id: 'merge', cell: '09-merge.md', title: '条目合并去重', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/partial' },
+          { path: 'project/inputs/extracted/prd/batch-plan.yaml' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/prd/prd-merged.md' },
+        ],
+      },
+      {
+        id: 'merge-judge', cell: '10-merge-judge.md', title: '合并裁决执行', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/prd-merged.md' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/prd/prd-merged.md' },
+          { path: 'project/inputs/extracted/prd/adjudicate-audit.json' },
+        ],
+      },
+      {
+        id: 'pre-gate', cell: '11-pre-gate.md', title: '臆造值前置拦截', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/prd-merged.md' },
+        ],
+        produces: [],
+      },
+      {
+        id: 'generate-spawn', cell: '12-generate-spawn.md', title: 'PRD 章节生成', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/prd-merged.md' },
+          { path: 'project/inputs/extracted/prd/batch-plan.yaml' },
+        ],
+        produces: [
+          { item: '利益相关方需求清单', path: 'project/specs/prd/prd-*.md' },
+        ],
+      },
+      {
+        id: 'review-spawn', cell: '13-review-spawn.md', title: 'PRD 三通道复核', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/prd-merged.md' },
+          { path: 'project/specs/prd' },
+        ],
+        produces: [
+          { path: 'project/specs/prd/review-report-*.md' },
+        ],
+      },
+      {
+        id: 'verify', cell: '14-verify.md', title: '全量质量终验', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/prd/prd-merged.md' },
+          { path: 'project/specs/prd' },
+        ],
+        produces: [],
+      },
+      {
+        id: 'finalize', cell: '15-finalize.md', title: '定稿提交收口', frozen: false,
+        consumes: [
+          { path: 'project/specs/prd' },
+        ],
+        produces: [],
+      },
+    ],
+  },
+  {
+    id: 'sys-analysis',
+    title: '系统需求分析',
+    aspice: 'SYS.2',
+    group: 'requirements',
+    steps: [
+      {
+        id: 'brief-gen', cell: '01-brief-gen.md', title: '❄ 批次方案确认', frozen: true,
+        consumes: [
+          { path: 'project/specs/prd' },
+          { path: 'project/config/yxspec.json' },
+          { path: 'project/inputs/clarify' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sys/sys-briefing.yaml' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/batching-domain-greedy.py',
+      },
+      {
+        id: 'worker-spawn', cell: '02-worker-spawn.md', title: '需求派生派发', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/sys/sys-briefing.yaml' },
+          { path: 'project/specs/prd' },
+          { path: 'project/config/yxspec.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sys/sys-extract-batch*-checked.md' },
+          { path: 'project/inputs/extracted/sys/quality-report-batch*.md' },
+          { path: 'project/inputs/extracted/sys/prd-valid-ids.txt' },
+        ],
+      },
+      {
+        id: 'finalizer-merge', cell: '03-finalizer-merge.md', title: '定稿合并汇总', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/sys' },
+          { path: 'project/specs/prd' },
+          { path: 'project/inputs/extracted/sys/prd-valid-ids.txt' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sys/sys-merged.yaml' },
+          { path: 'project/inputs/extracted/sys/sys-maps.yaml' },
+          { item: '系统需求规格书', path: 'project/specs/sys/sys-req-*.md' },
+        ],
+      },
+      {
+        id: 'quality-merge', cell: '04-quality-merge.md', title: '质量汇总判定', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/sys' },
+          { path: 'project/specs/sys' },
+        ],
+        produces: [
+          { item: '系统需求分析结果', path: 'project/inputs/extracted/sys/quality-summary.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/quality-cross-phase.py',
+      },
+      {
+        id: 'cr-close', cell: '05-cr-close.md', title: '变更回填收口', frozen: false,
+        consumes: [
+          { path: 'project/specs/sys' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sys/cr-close-status.json' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sys-arch',
+    title: '系统架构设计',
+    aspice: 'SYS.3',
+    group: 'design',
+    steps: [
+      {
+        id: 'brief-gen', cell: '01-brief-gen.md', title: '❄ 架构备料确认', frozen: true,
+        consumes: [
+          { path: 'project/specs/sys' },
+          { path: 'project/config/yxspec.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sys/sys-arch-brief.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/brief-consolidated.py',
+      },
+      {
+        id: 'arch-spawn', cell: '02-arch-spawn.md', title: '架构设计派发', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/sys/sys-arch-brief.md' },
+          { path: 'project/specs/sys' },
+        ],
+        produces: [
+          { item: '系统架构设计说明书', path: 'project/specs/sys/sys-arch-*.md' },
+        ],
+      },
+      {
+        id: 'arch-verify', cell: '03-arch-verify.md', title: '架构独立复核', frozen: false,
+        consumes: [
+          { path: 'project/specs/sys' },
+          { path: 'project/config/yxspec.json' },
+        ],
+        produces: [
+          { path: 'project/specs/sys/sys-arch-qa-*.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/quality-gate-four-state.py',
+      },
+      {
+        id: 'cr-close', cell: '04-cr-close.md', title: '变更回填收口', frozen: false,
+        consumes: [
+          { path: 'project/specs/sys' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sys/cr-close-status.json' },
+        ],
+      },
+    ],
+  },
   {
     id: 'swe-analysis',
     title: '软件需求分析',
     aspice: 'SWE.1',
     group: 'requirements',
     steps: [
-      { id: 'scan', cell: '01-scan.md', title: '源码扫描', frozen: false, requiredInputs: [] },
-      { id: 'swr', cell: '02-swr.md', title: 'SWR 产出', frozen: false, requiredInputs: [] },
-      { id: 'review', cell: '03-review.md', title: '需求评审', frozen: false, requiredInputs: [] },
+      {
+        id: 'gen-config', cell: '01-gen-config.md', title: '软件配置生成', frozen: false,
+        consumes: [
+          { path: 'project/specs/parsed_ui_ue' },
+          { path: 'project/config/uiue-screen-map.json' },
+          { path: 'project/config/swe-track-map.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.base.yaml' },
+          { path: 'project/inputs/extracted/swe-swr/prd_index.json' },
+        ],
+      },
+      {
+        id: 'parse-prd', cell: '02-parse-prd.md', title: '需求索引解析', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/prd_index.json' },
+        ],
+      },
+      {
+        id: 'doc-anchor-index', cell: '03-doc-anchor-index.md', title: '文档锚点索引', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/doc_anchor_index.json' },
+        ],
+      },
+      {
+        id: 'uiue-link', cell: '03a-uiue-link.md', title: '❄ 交互链路挂接', frozen: true,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+          { path: 'project/inputs/extracted/swe-swr/prd_index.json' },
+          { path: 'project/config/uiue-screen-map.json' },
+          { path: 'project/specs/protocols' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/uiue_facts.json' },
+          { path: 'project/inputs/extracted/swe-swr/uiue_link_matrix.json' },
+        ],
+      },
+      {
+        id: 'shard-plan', cell: '04-shard-plan.md', title: '❄ 分域方案确认', frozen: true,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/shard_plan.json' },
+        ],
+      },
+      {
+        id: 'brief-gen', cell: '05-brief-gen.md', title: '域简报生成', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+          { path: 'project/inputs/extracted/swe-swr/prd_index.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-brief-*.md' },
+        ],
+      },
+      {
+        id: 'worker-spawn', cell: '06-worker-spawn.md', title: '域并行派发', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+          { path: 'project/inputs/extracted/swe-swr/prd_index.json' },
+          { path: 'project/inputs/extracted/swe-swr' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/worker_prompts.json' },
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-partial-*.md' },
+        ],
+      },
+      {
+        id: 'merge', cell: '07-merge.md', title: '需求合并编号', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+          { path: 'project/inputs/extracted/swe-swr/prd_index.json' },
+          { path: 'project/inputs/extracted/swe-swr' },
+        ],
+        produces: [
+          { item: '软件需求规格书', path: 'project/specs/sw-srs/sw-srs-*.md' },
+          { path: 'project/specs/sw-srs/id-map-*.json' },
+        ],
+      },
+      {
+        id: 'verify', cell: '08-verify.md', title: '软件需求终验', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-swr/swe-swr-config.yaml' },
+          { path: 'project/inputs/extracted/swe-swr/prd_index.json' },
+          { path: 'project/specs/sw-srs' },
+        ],
+        produces: [
+          { item: '软件需求分析结果', path: 'project/specs/sw-srs/verify-*.md' },
+        ],
+        gateScript: '.agents/skills/yxspec-swe-analysis/scripts/verify-swr-audit.py',
+      },
+      {
+        id: 'cr-finalize', cell: '09-cr-finalize.md', title: '变更回填定稿', frozen: false,
+        consumes: [
+          { path: 'project/specs/sw-srs' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-swr/cr-finalize-status.json' },
+          { path: 'project/specs/sw-srs/sw-srs-*.md' },
+        ],
+      },
     ],
   },
   {
@@ -104,34 +611,63 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
     steps: [
       {
         id: 'mapping', cell: '01-mapping.md', title: 'SWR→模块映射', frozen: false,
-        requiredInputs: [],
+        consumes: [],
+        produces: [
+          { path: 'project/inputs/extracted/swe-arch/baseline-modules.json' },
+          { path: 'project/inputs/extracted/swe-arch/code-module-inventory.json' },
+          { path: 'project/inputs/extracted/swe-arch/mod-swr-mapping.json' },
+        ],
       },
       {
         id: 'impl-judge', cell: '02-impl-judge.md', title: '实现度精判', frozen: false,
-        requiredInputs: ['project/inputs/extracted/swe-arch/mod-swr-mapping.json'],
+        consumes: [
+          { path: 'project/inputs/extracted/swe-arch/mod-swr-mapping.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-arch/swr-impl-candidates.json' },
+          { path: 'project/inputs/extracted/swe-arch/swr-impl-symbols.json' },
+        ],
       },
       {
         id: 'freeze', cell: '03-freeze.md', title: '❄ 映射冻结', frozen: true,
-        requiredInputs: [
-          'project/inputs/extracted/swe-arch/mod-swr-mapping.json',
-          'project/inputs/extracted/swe-arch/swr-impl-candidates.json',
-          'project/inputs/extracted/swe-arch/swr-impl-symbols.json',
-          'project/inputs/extracted/swe-arch/baseline-modules.json',
-          'project/inputs/extracted/swe-arch/code-module-inventory.json',
+        consumes: [
+          { path: 'project/inputs/extracted/swe-arch/mod-swr-mapping.json' },
+          { path: 'project/inputs/extracted/swe-arch/swr-impl-candidates.json' },
+          { path: 'project/inputs/extracted/swe-arch/swr-impl-symbols.json' },
+          { path: 'project/inputs/extracted/swe-arch/baseline-modules.json' },
+          { path: 'project/inputs/extracted/swe-arch/code-module-inventory.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-arch/sw-arch-framework-preview.md' },
+          { path: 'project/inputs/extracted/swe-arch/sw-arch-mapping-review.md' },
         ],
         gateScript: '.agents/skills/yxspec-swe-arch/scripts/freeze-user-confirm.py',
       },
       {
         id: 'contract', cell: '04-contract.md', title: '❄ 契约冻结', frozen: true,
-        requiredInputs: ['project/inputs/extracted/swe-arch/sw-arch-framework-preview.md'],
+        consumes: [
+          { path: 'project/inputs/extracted/swe-arch/sw-arch-framework-preview.md' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-arch/mod-swr-mapping.json' },
+        ],
       },
       {
         id: 'docgen', cell: '05-docgen.md', title: '架构文档生成', frozen: false,
-        requiredInputs: ['project/inputs/extracted/swe-arch/sw-arch-if-contract.json'],
+        consumes: [
+          { item: '软件接口描述', path: 'project/inputs/extracted/swe-arch/sw-arch-if-contract.json' },
+        ],
+        produces: [
+          { item: '软件架构设计说明书', path: 'project/specs/sw-arch/sw-arch-*.md' },
+          { path: 'project/inputs/extracted/swe-arch/sw-arch-if-contract.json' },
+        ],
       },
       {
         id: 'cr-finalize', cell: '06-cr-finalize.md', title: 'CR 收尾', frozen: false,
-        requiredInputs: [],
+        consumes: [],
+        produces: [
+          { path: 'project/inputs/extracted/swe-arch/cr-finalize-status.json' },
+        ],
       },
     ],
   },
@@ -141,9 +677,38 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
     aspice: 'SWE.3',
     group: 'implementation',
     steps: [
-      { id: 'plan', cell: '01-plan.md', title: '编码计划', frozen: false, requiredInputs: [] },
-      { id: 'do', cell: '02-do.md', title: '编码执行', frozen: false, requiredInputs: [] },
-      { id: 'verify', cell: '03-verify.md', title: '编码验证', frozen: false, requiredInputs: [] },
+      {
+        id: 'contract-slice', cell: '01-contract-slice.md', title: '模块切片备料', frozen: false,
+        consumes: [],
+        produces: [
+          { path: 'project/tasks/coding-*/coding-plan-index.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/gate_check.py',
+      },
+      {
+        id: 'plan-dispatch', cell: '02-plan-dispatch.md', title: '编码计划派发', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+        ],
+        produces: [
+          { path: 'project/tasks/coding-*/plan/coding-plan-mod-*.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/collect_check.py',
+      },
+      {
+        id: 'unresolved-resolve', cell: '03-unresolved-resolve.md', title: '未决项决议', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+        ],
+        produces: [
+          { path: 'project/tasks/coding-*/plan/.spawn/auto_resolve_result.json' },
+        ],
+      },
+      {
+        id: 'report', cell: '04-report.md', title: '批次完成报告', frozen: false,
+        consumes: [],
+        produces: [],
+      },
     ],
   },
   {
@@ -152,8 +717,90 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
     aspice: 'SWE.4',
     group: 'verification',
     steps: [
-      { id: 'ut', cell: '01-ut.md', title: '单元测试', frozen: false, requiredInputs: [] },
-      { id: 'static', cell: '02-static.md', title: '静态检查', frozen: false, requiredInputs: [] },
+      {
+        id: 'module-list-confirm', cell: '01-module-list-confirm.md', title: '❄ 模块清单确认', frozen: true,
+        consumes: [
+          { path: 'project/specs/sw-arch' },
+          { path: 'project/source' },
+          { path: 'project/tests' },
+        ],
+        produces: [
+          { path: 'project/tasks/task_sw_ut.json' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/scope_scan.py',
+      },
+      {
+        id: 'dep-analysis', cell: '02-dep-analysis.md', title: '依赖原型分析', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+          { path: 'project/specs/sw-arch' },
+          { path: 'project/specs/sw-arch/sw-if' },
+          { path: 'project/source/app_src' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-ut/dep-mod-*.json' },
+        ],
+      },
+      {
+        id: 'scenario-derive', cell: '03-scenario-derive.md', title: '场景矩阵推导', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+          { path: 'project/inputs/extracted/swe-ut' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-ut/mod-*-scenarios.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/scenario_check.py',
+      },
+      {
+        id: 'brief-pack', cell: '04-brief-pack.md', title: '简报包组装', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+          { path: 'project/inputs/extracted/swe-ut' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-ut/sw-ut-brief-mod-*.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/brief_check.py',
+      },
+      {
+        id: 'spawn-ut-workers', cell: '05-spawn-ut-workers.md', title: '单测生成派发', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+          { path: 'project/inputs/extracted/swe-ut' },
+        ],
+        produces: [
+          { path: 'project/tests/unit/test_*.c' },
+          { path: 'project/tests/reports/traceability/mod-*_trace.yml' },
+        ],
+      },
+      {
+        id: 'build-coverage-gate', cell: '06-build-coverage-gate.md', title: '编译覆盖率门', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+          { path: 'project/inputs/extracted/swe-ut' },
+          { path: 'project/tests/unit' },
+        ],
+        produces: [
+          { item: '覆盖率报告', path: 'project/tests/reports/coverage/*.info' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/lcov_gate.py',
+      },
+      {
+        id: 'report', cell: '07-report.md', title: '单测报告汇总', frozen: false,
+        consumes: [
+          { path: 'project/tasks' },
+          { path: 'project/tests/reports/coverage' },
+          { path: 'project/tests/reports' },
+          { path: 'project/tests/reports/traceability' },
+        ],
+        produces: [
+          { path: 'project/tests/reports/coverage/mod-*-result.json' },
+          { path: 'project/tests/reports/sw-ut-mod-*.md' },
+          { item: '软件单元验证结果记录', path: 'project/specs/ts-ut-*.md' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/report_check.py',
+      },
     ],
   },
   {
@@ -162,8 +809,150 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
     aspice: 'SWE.5',
     group: 'verification',
     steps: [
-      { id: 'integration', cell: '01-integration.md', title: '集成测试', frozen: false, requiredInputs: [] },
-      { id: 'release', cell: '02-release.md', title: '发布验证', frozen: false, requiredInputs: [] },
+      {
+        id: 'sandbox-prepare', cell: '01-sandbox-prepare.md', title: '❄ 沙盒准备确认', frozen: true,
+        consumes: [
+          { path: 'project/source/app_src' },
+          { path: 'project/source/app_src/app/app_main.c' },
+        ],
+        produces: [
+          { path: 'project/tasks/.it-sandbox-meta.json' },
+        ],
+      },
+      {
+        id: 'gate-check', cell: '02-gate-check.md', title: '五门前置检查', frozen: false,
+        consumes: [
+          { path: 'project/specs/sw-arch' },
+          { path: 'project/specs/sw-arch/sw-if' },
+          { path: 'project/tests/CMakeLists.txt' },
+          { path: 'project/tests/integration/CMakeLists.txt' },
+          { path: 'project/tests/reports/generate_it_report.py' },
+          { path: 'project/source/app_src/al/linux' },
+        ],
+        produces: [
+          { path: 'project/traceability/invocations/swe-integration-verify/gate.json' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/check.py',
+      },
+      {
+        id: 'grouping', cell: '03-grouping.md', title: '❄ 集成分组确认', frozen: true,
+        consumes: [
+          { path: 'project/specs/sw-arch' },
+          { path: 'project/specs/sw-arch/sw-if' },
+          { path: 'project/source/app_src/app/app_main.c' },
+          { path: 'project/tasks/.it-sandbox-meta.json' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-it/derive-inventory.json' },
+          { path: 'project/inputs/extracted/swe-it/it-grouping-proposal.md' },
+        ],
+      },
+      {
+        id: 'brief-pack', cell: '04-brief-pack.md', title: '集成简报包', frozen: false,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-it' },
+          { path: 'project/tasks/.it-sandbox-meta.json' },
+          { path: 'project/specs/sw-arch/sw-if' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/swe-it/brief-groups.json' },
+          { path: 'project/inputs/extracted/swe-it/sw-it-brief-*.md' },
+        ],
+      },
+      {
+        id: 'spawn-it-workers', cell: '05-spawn-it-workers.md', title: '❄ 集成用例派发', frozen: true,
+        consumes: [
+          { path: 'project/inputs/extracted/swe-it' },
+          { path: 'project/tasks/.it-sandbox-meta.json' },
+          { path: 'project/tests/integration/CMakeLists.txt' },
+        ],
+        produces: [
+          { path: 'project/tasks/task_sw_it.json' },
+          { path: 'project/tests/integration/test_it_*.c' },
+        ],
+      },
+      {
+        id: 'build-run', cell: '06-build-run.md', title: '编译运行修复', frozen: false,
+        consumes: [
+          { path: 'project/tests/integration' },
+          { path: 'project/tasks/task_sw_it.json' },
+        ],
+        produces: [
+          { path: 'project/tests/build' },
+        ],
+      },
+      {
+        id: 'report', cell: '07-report.md', title: '集成报告汇总', frozen: false,
+        consumes: [
+          { path: 'project/tasks/task_sw_it.json' },
+          { path: 'project/tests/reports/generate_it_report.py' },
+          { path: 'project/tests/reports/traceability' },
+        ],
+        produces: [
+          { path: 'project/tests/reports/sw-it-*.md' },
+          { item: '软件集成验证报告', path: 'project/specs/ts-it-*.md' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'sqt-strategy',
+    title: '测试策略方案',
+    aspice: 'SYS.5',
+    group: 'verification',
+    steps: [
+      {
+        id: 'fresh-archive', cell: '01-fresh-archive.md', title: '旧产物隔离归档', frozen: false,
+        consumes: [
+          { path: 'project/config/yxspec.json' },
+        ],
+        produces: [
+          { path: 'project/.fresh-archive' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/guard.py',
+      },
+      {
+        id: 'gate-check', cell: '02-gate-check.md', title: '策略门控检查', frozen: false,
+        consumes: [
+          { path: 'project/config/yxspec.json' },
+          { path: 'project/specs/prd' },
+          { path: 'project/specs/sys' },
+          { path: 'project/inputs/parsed' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sqt-strategy/gate-status.json' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/gate.py',
+      },
+      {
+        id: 'tp-render', cell: '03-tp-render.md', title: '测试策略生成', frozen: false,
+        consumes: [
+          { path: 'project/specs/sqt-tp' },
+          { path: 'project/traceability/mounts/templates/sqt-tp.md.tpl' },
+          { path: 'project/specs/sqt-tp/step_capability.md' },
+          { path: 'project/specs/sqt-tp/stimulus_observation_map.md' },
+          { path: 'project/specs/sqt-tp/peripheral_skill_capability_api.md' },
+          { path: 'project/inputs/extracted/sqt-strategy/gate-status.json' },
+          { path: 'project/specs/prd' },
+          { path: 'project/specs/sys' },
+          { path: 'project/inputs/parsed' },
+        ],
+        produces: [
+          { item: '系统验证规范', path: 'project/specs/sqt-tp/sqt-tp-*.md' },
+          { path: 'project/inputs/extracted/sqt-strategy/tp-structure-audit.json' },
+        ],
+        gateScript: 'project/traceability/mounts/scripts/audit.py',
+      },
+      {
+        id: 'cr-finalize', cell: '04-cr-finalize.md', title: '变更回填定稿', frozen: false,
+        consumes: [
+          { path: 'project/specs/sqt-tp' },
+          { path: 'project/changes' },
+        ],
+        produces: [
+          { path: 'project/inputs/extracted/sqt-strategy/cr-finalize-status.json' },
+        ],
+      },
     ],
   },
 ]
@@ -235,7 +1024,7 @@ export class YxspecService extends Service {
   private readonly identity: YxspecSpecIdentity
   private domainCache: readonly YxspecDomainTarget[] | undefined
   /** Per-agent active step, keyed by an identity minted onto the agent object. */
-  private readonly activeSteps = new Map<string, { stepId: string }>()
+  private readonly activeSteps = new Map<string, { stageId: string; stepId: string }>()
   private agentSeq = 0
 
   /**
@@ -245,7 +1034,9 @@ export class YxspecService extends Service {
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'yxspec')
     this.workspaceRoot = resolve(config.workspaceRoot ?? process.cwd())
-    this.stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
+    const stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
+    assertDeclaredItems(stageModel)
+    this.stageModel = stageModel
     this.trackMapPath = config.trackMapPath ?? 'project/config/swe-track-map.json'
 
     // Identity resolution order: explicit config → project's own yxspec.json → placeholder.
@@ -282,7 +1073,8 @@ export class YxspecService extends Service {
   }
 
   /**
-   * Every declared stage, in business order (SWE.1 → SWE.5, then SUP/SPL when present).
+   * Every declared stage, in business order — requirement intake through system
+   * verification.
    * @returns the stage model; never empty.
    */
   stages(): readonly YxspecStage[] {
@@ -301,7 +1093,12 @@ export class YxspecService extends Service {
   /**
    * Resolve one step across the whole model. Enumerated so a caller holding only a step id
    * (as a gate hook does) can find its stage and frozen-ness.
-   * @param stepId - the step id, unique across the model by convention.
+   *
+   * Step ids repeat across stages — `report`, `verify`, and `brief-gen` each appear in more
+   * than one — so this answers with the first stage that declares one and is only
+   * unambiguous for a step id a deployment keeps unique. Resolving one the model can place
+   * exactly is {@link stageStep}.
+   * @param stepId - the step id to scan for.
    * @returns the step and its owning stage, or `undefined`.
    */
   step(stepId: string): { stage: YxspecStage; step: YxspecStep } | undefined {
@@ -313,12 +1110,25 @@ export class YxspecService extends Service {
   }
 
   /**
+   * Resolve one step inside the stage that declares it.
+   * @param stageId - the stage to search.
+   * @param stepId - the step id within that stage.
+   * @returns the step and its stage, or `undefined` when either id is unknown.
+   */
+  stageStep(stageId: string, stepId: string): { stage: YxspecStage; step: YxspecStep } | undefined {
+    const stage = this.stage(stageId)
+    const step = stage?.steps.find(s => s.id === stepId)
+    return stage === undefined || step === undefined ? undefined : { stage, step }
+  }
+
+  /**
    * Whether a step is a frozen ❄ point requiring main-session human confirmation.
-   * @param stepId - the step id.
+   * @param stageId - the stage that declares the step.
+   * @param stepId - the step id within that stage.
    * @returns true when the step is frozen; false when unknown or not frozen.
    */
-  isFrozenStep(stepId: string): boolean {
-    return this.step(stepId)?.step.frozen === true
+  isFrozenStep(stageId: string, stepId: string): boolean {
+    return this.stageStep(stageId, stepId)?.step.frozen === true
   }
 
   /**
@@ -332,29 +1142,35 @@ export class YxspecService extends Service {
    * @returns the active step and its stage, or `undefined` when the agent has none.
    */
   activeStep(agent: object): { stage: YxspecStage; step: YxspecStep } | undefined {
-    const key = this.agentKey(agent)
-    const held = this.activeSteps.get(key)
+    const held = this.activeSteps.get(this.agentKey(agent))
     if (held === undefined) return undefined
-    return this.step(held.stepId)
+    return this.stageStep(held.stageId, held.stepId)
   }
 
   /**
    * Set the step an agent is working on. The step driver calls this when it hands out a
    * step; the gate hook reads it.
+   *
+   * The stage is a parameter because a step id alone does not identify a step: the model
+   * declares the same ids in several stages, and an owner that resolved by id would report
+   * — and gate on — whichever stage the scan reached first.
    * @param agent - the agent taking the step.
-   * @param stepId - the step id, or `undefined` to clear.
-   * @returns true when the step id resolved in the stage model.
+   * @param stageId - the stage that declares the step.
+   * @param stepId - the step id within that stage.
+   * @returns true when the stage and step resolved in the stage model.
    */
-  setActiveStep(agent: object, stepId: string | undefined): boolean {
-    const key = this.agentKey(agent)
-    if (stepId === undefined) {
-      this.activeSteps.delete(key)
-      return true
-    }
-    const found = this.step(stepId)
-    if (found === undefined) return false
-    this.activeSteps.set(key, { stepId })
+  setActiveStep(agent: object, stageId: string, stepId: string): boolean {
+    if (this.stageStep(stageId, stepId) === undefined) return false
+    this.activeSteps.set(this.agentKey(agent), { stageId, stepId })
     return true
+  }
+
+  /**
+   * Clear the step an agent is working on, so no step gate applies to its calls.
+   * @param agent - the agent whose active step to clear.
+   */
+  clearActiveStep(agent: object): void {
+    this.activeSteps.delete(this.agentKey(agent))
   }
 
   private agentKey(agent: object): string {
@@ -402,8 +1218,15 @@ export class YxspecService extends Service {
   }
 
   /**
-   * Progress of one stage, derived from the artifact ledger rather than from any agent
-   * self-report. A stage is complete only when its terminal step's outputs have landed.
+   * Progress of one stage, derived from the artifacts on disk rather than from any agent
+   * self-report.
+   *
+   * A step is complete once the artifacts it produces have landed. A step producing none —
+   * a review, a pure gate, an aggregation reported in the conversation — writes nothing
+   * anyone can observe, so it is complete exactly when the step after it is; a terminal
+   * such step is complete on arrival. That is what keeps a stage from reading complete
+   * before its work is done: the reading comes from artifacts, not from a step merely
+   * declaring no inputs.
    *
    * This is the seam `yxspec-step` and `yxspec-artifact` cooperate on; the domain service
    * exposes the hook so a UI can read the same answer without duplicating the rule.
@@ -415,10 +1238,9 @@ export class YxspecService extends Service {
     const stage = this.stage(stageId)
     if (!stage) return { stage: stageId, currentStep: undefined, complete: false }
     let currentStep: string | undefined
-    for (const step of stage.steps) {
-      const ready = await this.inputsLanded(step, landed)
-      if (!ready) break
-      currentStep = step.id
+    for (let at = 0; at < stage.steps.length; at++) {
+      if (!(await this.stepComplete(stage, at, landed))) break
+      currentStep = stage.steps[at]?.id
     }
     const last = stage.steps.at(-1)
     return {
@@ -429,14 +1251,50 @@ export class YxspecService extends Service {
   }
 
   /**
-   * Whether every declared input of a step has landed.
+   * Whether one step is complete.
+   *
+   * A step that declares outputs is complete when they have all landed. A step that
+   * declares none is complete when the step after it is, which is the only reading the
+   * ledger can support for a step that writes nothing.
+   * @param stage - the stage that declares the step.
+   * @param at - the step's index within the stage.
+   * @param landed - the path predicate.
+   * @returns whether the step is complete.
+   */
+  async stepComplete(
+    stage: YxspecStage,
+    at: number,
+    landed: (path: string) => Promise<boolean>,
+  ): Promise<boolean> {
+    const step = stage.steps[at]
+    if (step === undefined) return true
+    if (step.produces.length > 0) return await this.producedLanded(step, landed)
+    const next = stage.steps[at + 1]
+    return next === undefined ? true : await this.stepComplete(stage, at + 1, landed)
+  }
+
+  /**
+   * Whether every artifact one step produces has landed.
+   * @param step - the step whose products to test.
+   * @param landed - the path predicate.
+   * @returns true when all products are present (or the step declares none).
+   */
+  async producedLanded(step: YxspecStep, landed: (path: string) => Promise<boolean>): Promise<boolean> {
+    for (const artifact of step.produces) {
+      if (!(await landed(artifact.path))) return false
+    }
+    return true
+  }
+
+  /**
+   * Whether every artifact a step consumes has landed.
    * @param step - the step whose inputs to test.
    * @param landed - the path predicate.
    * @returns true when all inputs are present (or the step declares none).
    */
   async inputsLanded(step: YxspecStep, landed: (path: string) => Promise<boolean>): Promise<boolean> {
-    for (const rel of step.requiredInputs) {
-      if (!(await landed(rel))) return false
+    for (const artifact of step.consumes) {
+      if (!(await landed(artifact.path))) return false
     }
     return true
   }
@@ -482,7 +1340,8 @@ export class YxspecService extends Service {
       return parsed
     } catch {
       // Absent or malformed deployment configuration is not a service failure: a workspace
-      // before SWE.1 simply has no domain map yet, and callers fall back to `both`.
+      // that has not declared its domains simply has no map yet, and callers fall back to
+      // `both`.
       return undefined
     }
   }

@@ -1,0 +1,43 @@
+# Bilingual-pair consistency record for 2026-11-30-aspice-artifact-provenance-and-adoption.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/proposed/architecture/2026-11-30-aspice-artifact-provenance-and-adoption.md
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate:
+  en: 8d1bf7edbef86827
+  zh: f6d99fffded77925
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/problem:
+  en: aedf308ae8611ebe
+  zh: cd78d8d7adebbeaf
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal:
+  en: 986dd8097aac4d3d
+  zh: 986dd8097aac4d3d
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal/the-project-declares-its-mode:
+  en: d914573a776e88ec
+  zh: 38653ce037ec4796
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal/the-standard-s-information-items-become-the-unit-of-contract:
+  en: 1f62358f9ea6844c
+  zh: 2b47578cd9215a07
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal/a-binding-carries-provenance:
+  en: 256d9d764fb50547
+  zh: aa44eee3f33a17f6
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal/the-gate-enforces-bindings:
+  en: 0fa79c870b298990
+  zh: ed2f430854dcdffb
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal/adoption-is-the-brownfield-path:
+  en: 04b7afa0c89b4aa4
+  zh: eee46b175f25b59a
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal/conformance-is-checked-and-blocks-only-what-the-system-produced:
+  en: de969980ba1c8ce0
+  zh: 9027ada5975a6266
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/proposal/what-each-package-owns:
+  en: 34ae9997d3703d62
+  zh: 28601b2688af13c2
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/alternatives-considered:
+  en: a371c99559b52e52
+  zh: da70b18995eac533
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/acceptance-criteria:
+  en: bf3ec01add84947f
+  zh: b5a075b003ff0d9c
+/agent-note-artifact-provenance-adoption-and-the-aspice-4-0-gate/risks:
+  en: 57363bda41e5ee53
+  zh: 41fe32fd45143cbe

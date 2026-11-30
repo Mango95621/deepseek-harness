@@ -15,6 +15,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import YxspecService from '@deepseek-ai/dsh-yxspec'
+import type { YxspecStage } from '@deepseek-ai/dsh-yxspec'
 import * as yxspecArtifact from '../src/index.ts'
 import { YxspecArtifactLedger } from '../src/index.ts'
 
@@ -52,9 +53,35 @@ describe('landed', () => {
     expect(await ledger.landed('project/inputs/absent.json')).toBe(false)
   })
 
-  it('reports a directory as not landed, because only files count', async () => {
+  it('counts a directory, because a cell can declare a tree as its product', async () => {
     const { ledger } = await harness()
-    expect(await ledger.landed('project/inputs')).toBe(false)
+    expect(await ledger.landed('project/inputs')).toBe(true)
+    expect(await ledger.landed('project/absent-dir')).toBe(false)
+  })
+
+  it('matches a `*` against the entries a step emits one of per shard', async () => {
+    const { ledger, root } = await harness()
+    const partials = 'project/inputs/extracted/prd/partial'
+    const rel = `${partials}/partial-extract-*.md`
+    expect(await ledger.landed(rel)).toBe(false)
+
+    await mkdir(join(root, partials), { recursive: true })
+    await writeFile(join(root, partials, 'partial-extract-01.md'), 'x', 'utf8')
+    await writeFile(join(root, partials, 'partial-extract-02.md'), 'x', 'utf8')
+    expect(await ledger.landed(rel)).toBe(true)
+    // The pattern is anchored at both ends, so a name that only starts the same way
+    // does not answer for the artifact.
+    expect(await ledger.landed(`${partials}/partial-*.txt`)).toBe(false)
+    expect(await ledger.landed(`${partials}/other-*.md`)).toBe(false)
+  })
+
+  it('descends literal segments and matches only the `*` ones', async () => {
+    const { ledger, root } = await harness()
+    await mkdir(join(root, 'project/tasks/coding-B7/plan'), { recursive: true })
+    await writeFile(join(root, 'project/tasks/coding-B7/plan/coding-plan-mod-001.md'), 'x', 'utf8')
+    expect(await ledger.landed('project/tasks/coding-*/plan/coding-plan-mod-*.md')).toBe(true)
+    // A literal segment that is not there ends the walk, whatever the rest would match.
+    expect(await ledger.landed('project/tasks/absent-*/plan/coding-plan-mod-*.md')).toBe(false)
   })
 
   it('re-stats on every query, so a file removed out of band reads as gone', async () => {
@@ -85,10 +112,26 @@ describe('landedOf and missingOf', () => {
       'project/inputs/absent.json',
       'project/inputs/nested',
     ]
-    expect(await ledger.landedOf(rels)).toEqual(['project/inputs/landed.json'])
-    expect(await ledger.missingOf(rels)).toEqual([
-      'project/inputs/absent.json',
+    // `nested` is a directory the fixture created, and a tree a cell declares counts.
+    expect(await ledger.landedOf(rels)).toEqual([
+      'project/inputs/landed.json',
       'project/inputs/nested',
+    ])
+    expect(await ledger.missingOf(rels)).toEqual(['project/inputs/absent.json'])
+  })
+
+  it('tells a landed directory from an absent one, and a pattern from both', async () => {
+    const { ledger, root } = await harness()
+    await mkdir(join(root, 'project/specs/prd'), { recursive: true })
+    const rels = [
+      'project/specs/prd',
+      'project/specs/sys',
+      'project/specs/prd/prd-*.md',
+    ]
+    expect(await ledger.landedOf(rels)).toEqual(['project/specs/prd'])
+    expect(await ledger.missingOf(rels)).toEqual([
+      'project/specs/sys',
+      'project/specs/prd/prd-*.md',
     ])
   })
 
@@ -101,7 +144,7 @@ describe('landedOf and missingOf', () => {
 
 describe('isDeclared', () => {
   /** A stage whose one step gates on the artifact under test. */
-  const stages = [{
+  const stages: YxspecStage[] = [{
     id: 'swe-arch',
     title: '软件架构设计',
     aspice: 'SWE.2',
@@ -111,7 +154,10 @@ describe('isDeclared', () => {
       cell: '02.md',
       title: '实现度精判',
       frozen: false,
-      requiredInputs: ['project/inputs/landed.json'],
+      consumes: [
+        { path: 'project/inputs/landed.json' },
+      ],
+      produces: [],
     }],
   }]
 

@@ -84,7 +84,11 @@ const STAGES: YxspecStage[] = [{
   group: 'design',
   steps: [{
     id: 'freeze', cell: '03.md', title: '❄ 映射冻结', frozen: true,
-    requiredInputs: [FROZEN], gateScript: 'scripts/gate.py',
+    consumes: [
+      { path: FROZEN },
+    ],
+    produces: [],
+    gateScript: 'scripts/gate.py',
   }],
 }]
 
@@ -139,7 +143,7 @@ async function harness(gateTimeoutMs?: number) {
   cleanups.push(() => fiber.dispose())
 
   const agent = fakeAgent()
-  ctx.yxspec.setActiveStep(agent, 'freeze')
+  ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
   return { ctx, agent }
 }
 

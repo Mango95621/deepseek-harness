@@ -9,8 +9,8 @@
   en: 0364221c72864dcf
   zh: 0048202941906f7f
 /deepseek-ai-dsh-yxspec/summary:
-  en: 3f5794f196e49b20
-  zh: 9e1f8cbc078e4906
+  en: 97891458a4c1e592
+  zh: fd90fe1eced11a22
 /deepseek-ai-dsh-yxspec/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -18,20 +18,23 @@
   en: 2d6d3c42ab93c7c0
   zh: de9a6df2177439a2
 /deepseek-ai-dsh-yxspec/use-this-package/when-to-choose-it:
-  en: dae4b317f6901e68
-  zh: 8a9d37469804a1e2
+  en: b1a2e5a16ed5b453
+  zh: 0674a03ca70fdf63
 /deepseek-ai-dsh-yxspec/use-this-package/minimal-configuration:
   en: 41ec04287c133d0b
   zh: c63d861ccf39f2f0
+/deepseek-ai-dsh-yxspec/use-this-package/the-two-halves-of-the-4-0-vocabulary:
+  en: e797dd0668f96bed
+  zh: a222954317eba6f5
 /deepseek-ai-dsh-yxspec/use-this-package/per-agent-step-ownership:
-  en: 1a7d2e07df2f7f89
-  zh: ab5da1f3c4f5b3ab
+  en: d2c2f8f02b752b34
+  zh: ae6414cb9e3ae235
 /deepseek-ai-dsh-yxspec/understand-the-implementation:
-  en: 4fca0e4cc819988e
-  zh: 36468011c57869cb
+  en: ee2c22f13850da10
+  zh: 8fe8a47a00e056a3
 /deepseek-ai-dsh-yxspec/understand-the-implementation/source-map:
-  en: 7cbfea21ad2627d0
-  zh: 86207d157da8e7c9
+  en: 61da6921a2820ae4
+  zh: 89aa09da7378ed95
 /deepseek-ai-dsh-yxspec/further-exploration:
   en: 518781f960ed54b1
   zh: 48c272328d0c22a0
@@ -42,8 +45,8 @@
   en: e7ba08477bf22c4e
   zh: f365439c69beb722
 /deepseek-ai-dsh-yxspec/known-limitations-and-deferred-work:
-  en: 2e2ce4173605565a
-  zh: 7d3d40ff8e88409f
+  en: 6554f9be35e3da9d
+  zh: 57fd224bb5568ac3
 /deepseek-ai-dsh-yxspec/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

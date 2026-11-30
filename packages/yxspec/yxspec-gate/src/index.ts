@@ -95,7 +95,7 @@ function frozenPaths(ctx: Context): readonly string[] {
   for (const stage of ctx.yxspec.stages()) {
     for (const step of stage.steps) {
       if (!step.frozen) continue
-      for (const p of step.requiredInputs) out.add(p.replace(/\\/g, '/'))
+      for (const artifact of step.consumes) out.add(artifact.path.replace(/\\/g, '/'))
     }
   }
   return [...out]
@@ -155,7 +155,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const active = exec.agent === undefined ? undefined : ctx.yxspec.activeStep?.(exec.agent)
     if (active !== undefined) {
       const { step, stage } = active
-      const missing = await ctx.yxspecArtifacts.missingOf(step.requiredInputs)
+      const missing = await ctx.yxspecArtifacts.missingOf(step.consumes.map(artifact => artifact.path))
       if (missing.length > 0) {
         return {
           kind: 'deny',

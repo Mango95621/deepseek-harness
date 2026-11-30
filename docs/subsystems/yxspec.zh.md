@@ -4,9 +4,9 @@
 
 YXSpec 是项目为满足 ASPICE 软件过程要求而走的受控研发流程。[领域服务](../../packages/yxspec/yxspec/README.zh.md) 持有阶段模型、双轨映射与规格标识；本组的强制插件都以它为门禁依据。本页记录这些包之间交换的词汇：服务、产物台账，以及两个事件。
 
-阶段、阶段下的步骤，以及每一步声明的输入都是部署配置。`Config.stages` 会整体替换默认的 SWE.1–SWE.5 阶段模型，工作区的 `yxspec.json` 则为上报的身份提供种子，因此本页描述的是结构形状而非某个项目的阶段表。只挂载领域服务不施加任何约束：每条规则都位于注入 `ctx.yxspec` 的调用方中。
+阶段、阶段下的步骤，以及每一步声明的输入都是部署配置。默认模型即随发行版提供的技能所实现的 ASPICE 4.0 全链——ACQ.4 资料解析直至 SYS.5 系统验证——`Config.stages` 会整体替换它；工作区的 `yxspec.json` 则为上报的身份提供种子，因此本页描述的是结构形状而非某个项目的阶段表。只挂载领域服务不施加任何约束：每条规则都位于注入 `ctx.yxspec` 的调用方中。
 
-共四条规则，每条由一个包执行。[产物台账](../../packages/yxspec/yxspec-artifact/README.zh.md) 依据文件系统回答"该路径是否已落盘"，因此完成状态读自磁盘而非来自声明。[步骤驱动](../../packages/yxspec/yxspec-step/README.zh.md) 一次只推进一个步骤，并在离开的步骤声明输入缺失时拒绝推进。[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 会拒绝任何改写已冻结产物的工具调用，以及在当前步骤输入缺失时执行的调用。[冻结点](../../packages/yxspec/yxspec-freeze/README.zh.md) 将 ❄ 步骤的调用路由到 `ctx.approval`，在无人授权时保持关闭。
+共四条规则，每条由一个包执行。[产物台账](../../packages/yxspec/yxspec-artifact/README.zh.md) 依据文件系统回答"该路径是否已落盘"，因此完成状态读自磁盘而非来自声明。[步骤驱动](../../packages/yxspec/yxspec-step/README.zh.md) 一次只推进一个步骤，并在声明的产物尚未落盘时拒绝越过该步骤。[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 会拒绝任何改写已冻结产物的工具调用，以及在当前步骤输入缺失时执行的调用。[冻结点](../../packages/yxspec/yxspec-freeze/README.zh.md) 将 ❄ 步骤的调用路由到 `ctx.approval`，在无人授权时保持关闭。
 
 两条 seam 负责向外传递数据。[盲派发](../../packages/yxspec/yxspec-dispatch/README.zh.md) 渲染 worker 提示词、将其落盘并计算哈希，只返回句柄，因此控制器无法把提示词正文泄漏进自己的上下文。[远程编译](../../packages/yxspec/yxspec-remote/README.zh.md) 声明构建服务器，并通过平台自带的 OpenSSH 客户端执行编译配方。两者都由[流程面板](../../packages/client/ui-yxspec/README.zh.md) 消费：该面板在浏览器中渲染阶段状态，并把空白会话挡在引导向导之后。
 
@@ -26,7 +26,8 @@ The YXSpec domain service. Read-mostly: consumers gate on it, it does not gate o
 
 ```ts cordis-catalog
 /**
- * Every declared stage, in business order (SWE.1 → SWE.5, then SUP/SPL when present).
+ * Every declared stage, in business order — requirement intake through system
+ * verification.
  * @returns the stage model; never empty.
  */
 stages(): readonly YxspecStage[]
@@ -41,17 +42,31 @@ stage(id: string): YxspecStage | undefined
 /**
  * Resolve one step across the whole model. Enumerated so a caller holding only a step id
  * (as a gate hook does) can find its stage and frozen-ness.
- * @param stepId - the step id, unique across the model by convention.
+ *
+ * Step ids repeat across stages — `report`, `verify`, and `brief-gen` each appear in more
+ * than one — so this answers with the first stage that declares one and is only
+ * unambiguous for a step id a deployment keeps unique. Resolving one the model can place
+ * exactly is {@link stageStep}.
+ * @param stepId - the step id to scan for.
  * @returns the step and its owning stage, or `undefined`.
  */
 step(stepId: string): { stage: YxspecStage; step: YxspecStep } | undefined
 
 /**
+ * Resolve one step inside the stage that declares it.
+ * @param stageId - the stage to search.
+ * @param stepId - the step id within that stage.
+ * @returns the step and its stage, or `undefined` when either id is unknown.
+ */
+stageStep(stageId: string, stepId: string): { stage: YxspecStage; step: YxspecStep } | undefined
+
+/**
  * Whether a step is a frozen ❄ point requiring main-session human confirmation.
- * @param stepId - the step id.
+ * @param stageId - the stage that declares the step.
+ * @param stepId - the step id within that stage.
  * @returns true when the step is frozen; false when unknown or not frozen.
  */
-isFrozenStep(stepId: string): boolean
+isFrozenStep(stageId: string, stepId: string): boolean
 
 /**
  * The step a given agent is currently on, as set by the step driver. The gate hook reads
@@ -68,11 +83,22 @@ activeStep(agent: object): { stage: YxspecStage; step: YxspecStep } | undefined
 /**
  * Set the step an agent is working on. The step driver calls this when it hands out a
  * step; the gate hook reads it.
+ *
+ * The stage is a parameter because a step id alone does not identify a step: the model
+ * declares the same ids in several stages, and an owner that resolved by id would report
+ * — and gate on — whichever stage the scan reached first.
  * @param agent - the agent taking the step.
- * @param stepId - the step id, or `undefined` to clear.
- * @returns true when the step id resolved in the stage model.
+ * @param stageId - the stage that declares the step.
+ * @param stepId - the step id within that stage.
+ * @returns true when the stage and step resolved in the stage model.
  */
-setActiveStep(agent: object, stepId: string | undefined): boolean
+setActiveStep(agent: object, stageId: string, stepId: string): boolean
+
+/**
+ * Clear the step an agent is working on, so no step gate applies to its calls.
+ * @param agent - the agent whose active step to clear.
+ */
+clearActiveStep(agent: object): void
 
 /**
  * The whole declarative model plus the read track map, for a UI or a step driver that
@@ -96,8 +122,15 @@ async domains(): Promise<readonly YxspecDomainTarget[]>
 async trackOf(domain: string): Promise<YxspecTrack>
 
 /**
- * Progress of one stage, derived from the artifact ledger rather than from any agent
- * self-report. A stage is complete only when its terminal step's outputs have landed.
+ * Progress of one stage, derived from the artifacts on disk rather than from any agent
+ * self-report.
+ *
+ * A step is complete once the artifacts it produces have landed. A step producing none —
+ * a review, a pure gate, an aggregation reported in the conversation — writes nothing
+ * anyone can observe, so it is complete exactly when the step after it is; a terminal
+ * such step is complete on arrival. That is what keeps a stage from reading complete
+ * before its work is done: the reading comes from artifacts, not from a step merely
+ * declaring no inputs.
  *
  * This is the seam `yxspec-step` and `yxspec-artifact` cooperate on; the domain service
  * exposes the hook so a UI can read the same answer without duplicating the rule.
@@ -108,7 +141,28 @@ async trackOf(domain: string): Promise<YxspecTrack>
 async status(stageId: string, landed: (path: string) => Promise<boolean>): Promise<YxspecStageStatus>
 
 /**
- * Whether every declared input of a step has landed.
+ * Whether one step is complete.
+ *
+ * A step that declares outputs is complete when they have all landed. A step that
+ * declares none is complete when the step after it is, which is the only reading the
+ * ledger can support for a step that writes nothing.
+ * @param stage - the stage that declares the step.
+ * @param at - the step's index within the stage.
+ * @param landed - the path predicate.
+ * @returns whether the step is complete.
+ */
+async stepComplete( stage: YxspecStage, at: number, landed: (path: string) => Promise<boolean>, ): Promise<boolean>
+
+/**
+ * Whether every artifact one step produces has landed.
+ * @param step - the step whose products to test.
+ * @param landed - the path predicate.
+ * @returns true when all products are present (or the step declares none).
+ */
+async producedLanded(step: YxspecStep, landed: (path: string) => Promise<boolean>): Promise<boolean>
+
+/**
+ * Whether every artifact a step consumes has landed.
  * @param step - the step whose inputs to test.
  * @param landed - the path predicate.
  * @returns true when all inputs are present (or the step declares none).
@@ -126,10 +180,15 @@ The artifact ledger. Answers existence queries against the workspace root the YX
 
 ```ts cordis-catalog
 /**
- * Whether a workspace-relative path has landed as a readable file. Re-stats on every
- * call; a path that vanished since an earlier call reads as absent.
+ * Whether a workspace-relative path has landed. Re-reads on every call; a path that
+ * vanished since an earlier call reads as absent.
+ *
+ * A path with no `*` is one entry, and counts whether it is a file or a directory: a
+ * cell that emits a tree declares the tree. A path containing `*` matches any entry the
+ * pattern fits, which is how a step that writes one file per module declares its
+ * product — see {@link PATTERN_ENTRY_BUDGET} for the bound on that search.
  * @param rel - the workspace-relative path (POSIX separators).
- * @returns true when the path exists and is a file.
+ * @returns true when the path exists, or when some entry matches the pattern.
  */
 async landed(rel: string): Promise<boolean>
 
@@ -219,7 +278,7 @@ Host service backing the generated `ctx.remote.yxspec` namespace. Read-only: the
 /**
  * The declared artifact paths belonging to one stage. A client rendering a stage detail
  * view calls this instead of filtering {@link declaredArtifacts}.
- * @param stageId - the stage whose declared inputs to return.
+ * @param stageId - the stage whose declared artifacts to return.
  * @returns the stage's declared artifact paths, de-duplicated and sorted; empty when the
  *   stage id is unknown.
  * @throws RemoteError when the domain service is not mounted.

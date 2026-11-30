@@ -40,8 +40,8 @@ const STAGES: YxspecStage[] = [{
   aspice: 'SWE.2',
   group: 'design',
   steps: [
-    { id: 'mapping', cell: '01.md', title: 'SWR→模块映射', frozen: false, requiredInputs: [] },
-    { id: 'freeze', cell: '03.md', title: '❄ 映射冻结', frozen: true, requiredInputs: [] },
+    { id: 'mapping', cell: '01.md', title: 'SWR→模块映射', frozen: false, consumes: [], produces: [] },
+    { id: 'freeze', cell: '03.md', title: '❄ 映射冻结', frozen: true, consumes: [], produces: [] },
   ],
 }]
 
@@ -132,7 +132,7 @@ describe('freeze confirmation', () => {
   it('denies a guarded call on a frozen step until the user allows it once', async () => {
     const { ctx } = await harness('rejected')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     const { isError, text } = await call(ctx, 'write', agent)
     expect(isError).toBe(true)
     expect(text).toContain('冻结点未获人工确认')
@@ -142,7 +142,7 @@ describe('freeze confirmation', () => {
   it('lets the call proceed on a one-shot grant', async () => {
     const { ctx } = await harness('allowed-once')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     const { isError, text } = await call(ctx, 'write', agent)
     // Reaching the tool's own output is the proof the hook returned `next()`
     // rather than a denial; a denied call never runs the tool body.
@@ -156,7 +156,7 @@ describe('freeze confirmation', () => {
     // the keyboard settles.
     const { ctx } = await harness('none')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     const { isError, text } = await call(ctx, 'write', agent)
     expect(isError).toBe(true)
     expect(text).toContain('unavailable')
@@ -165,7 +165,7 @@ describe('freeze confirmation', () => {
   it('passes through a call on a step that is not a freeze point', async () => {
     const { ctx } = await harness('rejected')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'mapping')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'mapping')
     expect((await call(ctx, 'write', agent)).isError).toBe(false)
   })
 
@@ -179,7 +179,7 @@ describe('freeze confirmation', () => {
   it('guards the whole writing family plus the shell', async () => {
     const { ctx } = await harness('rejected')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     for (const name of ['write', 'edit', 'multi_edit', 'apply_patch', 'str_replace', 'bash']) {
       expect((await call(ctx, name, agent)).isError, name).toBe(true)
     }
@@ -188,7 +188,7 @@ describe('freeze confirmation', () => {
   it('leaves a tool outside the guarded family alone', async () => {
     const { ctx } = await harness('rejected')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     // `read` cannot produce a signed-off artifact, so freezing it would stop
     // the operator from reading the very file being confirmed.
     expect((await call(ctx, 'read', agent)).isError).toBe(false)
@@ -197,7 +197,7 @@ describe('freeze confirmation', () => {
   it('honours a deployment-supplied guarded-tool list', async () => {
     const { ctx } = await harness('rejected', { guardedTools: ['read'] })
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     expect((await call(ctx, 'read', agent)).isError).toBe(true)
     // The built-in family is replaced, not extended.
     expect((await call(ctx, 'write', agent)).isError).toBe(false)
@@ -206,7 +206,7 @@ describe('freeze confirmation', () => {
   it('asks the user with a reason naming the stage, the step, and its title', async () => {
     const { ctx, seen } = await harness('rejected')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
 
     await call(ctx, 'write', agent)
     expect(seen).toHaveLength(1)
@@ -221,7 +221,7 @@ describe('disablement and wiring', () => {
   it('reverts to prose-only enforcement when the hook is disabled', async () => {
     const { ctx } = await harness('rejected', { enabled: false })
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     expect((await call(ctx, 'write', agent)).isError).toBe(false)
   })
 
@@ -237,7 +237,7 @@ describe('disablement and wiring', () => {
     expect(yxspecFreeze.Config).toBeDefined()
     const { ctx } = await harness('rejected')
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     expect((await call(ctx, 'bash', agent)).isError).toBe(true)
   })
 
@@ -258,7 +258,7 @@ describe('disablement and wiring', () => {
     yxspecFreeze.apply(ctx)
 
     const agent = fakeAgent()
-    ctx.yxspec.setActiveStep(agent, 'freeze')
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
     // The built-in guarded family and `enabled` both apply.
     const decision = await call(ctx, 'write', agent)
     expect(decision.isError).toBe(true)

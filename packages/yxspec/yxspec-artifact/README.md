@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-artifact` as the one place the flow asks whether a step's work actually happened: it answers existence queries for the workspace-relative paths a stage model declares, and every query re-stats the filesystem. Mount it beside the domain service in any deployment that runs a gated flow; the step driver and both gate hooks inject `ctx.yxspecArtifacts`. Because the answer comes from disk rather than from the agent's word, a step whose outputs never landed cannot advance, and deleting a file out of band sends its step back to failing its gate. It optionally emits an observation event per write.
+Use `dsh-yxspec-artifact` as the one place the flow asks whether a step's work actually happened: it answers existence queries for the workspace-relative paths a stage model declares, counting a directory as landed and matching a `*` against the entries a cell emits one of per shard, and re-reading the filesystem each time. Because the answer comes from disk, not the agent's word, a step whose outputs never landed cannot advance, and deleting a file out of band sends its step back to failing that gate. It optionally emits an observation event per write.
 
 ## Table of Contents
 
@@ -47,7 +47,7 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 ### Asking what landed
 
-`landed(rel)` answers for one path, `landedOf(rels)` and `missingOf(rels)` answer for a batch in input order. Both batch methods call the single-path check per entry rather than issuing one filesystem walk, because the paths a stage declares are not necessarily under a common directory and a partial answer would be worse than a slower one.
+`landed(rel)` answers for one path, `landedOf(rels)` and `missingOf(rels)` answer for a batch in input order. Both batch methods call the single-path check per entry rather than issuing one filesystem walk, because the paths a stage declares are not necessarily under a common directory and a partial answer would be worse than a slower one. A path with no `*` is one entry and counts whether it is a file or a directory; a path containing `*` descends its literal segments without listing and matches the rest against directory entries, bounded by an entry budget so a pattern fitting nothing cannot read the whole tree to learn that.
 
 `isDeclared(rel)` reports whether any stage step names the path as a required input, which is what lets a deployment distinguish an artifact the flow cares about from an ordinary file write. `observe(rel)` records one write and is public so an out-of-band watcher can feed the ledger; the plugin's own hook calls it for writes the harness performs.
 
@@ -59,7 +59,7 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-`YxspecArtifactLedger` extends Cordis `Service` under the `yxspecArtifacts` key and resolves its root from `ctx.yxspec.root`, so every path it answers for is relative to the same base the gates relativize against. `landed` performs one `stat` inside a `try` and returns `false` for any failure, which folds "absent", "a directory", and "unreadable" into one honest answer: the gate wants to know whether the artifact is there to be read, and all three mean it is not.
+`YxspecArtifactLedger` extends Cordis `Service` under the `yxspecArtifacts` key and resolves its root from `ctx.yxspec.root`, so every path it answers for is relative to the same base the gates relativize against. `landed` performs one `stat` inside a `try` and returns `false` for any failure, so "absent" and "unreadable" both read as not landed: the gate wants to know whether the artifact is there to be read.
 
 The class deliberately keeps no set of observed writes. An accumulated set would answer from history and report a deleted file as present, so `landed` re-stats on every call and `observe` exists only for the optional event and for the byte count it returns. `emitIntervalMs` is a positive-integer setting because the event is a diagnostic tap rather than a correctness mechanism; the ledger behaves identically at zero.
 
@@ -97,7 +97,7 @@ Nothing here enters a model request, so provider cache reuse is unaffected.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Existence is the whole criterion** — the ledger answers whether a path is a readable file and nothing about its content, size, or freshness. A step gated on an artifact that was written but never filled in passes, because a stale file is still a file.
+- **Existence is the whole criterion** — the ledger answers whether a path is there and nothing about its content, size, or freshness. A step gated on an artifact that was written but never filled in passes, because a stale file is still a file.
 - **A batch check costs one stat per path** — `landedOf` and `missingOf` call the single-path check per entry, so a stage declaring many inputs pays that many stats on every call, and the Remote `status` route repeats it for each requested stage.
 - **The observation hook sees only harness writes** — `yxspec/artifact-write` fires for writes the harness performs, so a file created by an out-of-band process is visible to `landed` but never produces an event. Feeding the event from a watcher requires calling `observe` directly.
 - **Missing directories are indistinguishable from missing files** — a root that does not exist makes every path under it read as absent, so a misconfigured `workspaceRoot` looks exactly like a project that has produced nothing.

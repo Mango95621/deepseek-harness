@@ -5300,7 +5300,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-yxspec`
 
-- `source`: [`packages/yxspec/yxspec/src/index.ts:44`](../packages/yxspec/yxspec/src/index.ts)
+- `source`: [`packages/yxspec/yxspec/src/index.ts:61`](../packages/yxspec/yxspec/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration: every deployment-specific constant lives here. */
@@ -5311,8 +5311,8 @@ export interface Config {
   identity?: Partial<YxspecSpecIdentity>
   /**
    * Path to the dual-track map, workspace-relative. Read on `snapshot()`; a missing file
-   * yields an empty domain list rather than a failure, so a workspace without SWE.1 yet
-   * still resolves its stage model.
+   * yields an empty domain list rather than a failure, so a workspace that has not declared
+   * its domains yet still resolves its stage model.
    */
   trackMapPath?: string
   /**
@@ -5323,8 +5323,8 @@ export interface Config {
   projectConfigPath?: string
   /**
    * The declared stage model. An empty or absent list falls back to
-   * {@link DEFAULT_STAGES}, which mirrors the SWE.1–SWE.5 stages the shipped skills
-   * implement.
+   * {@link DEFAULT_STAGES}, the ASPICE 4.0 chain the shipped skills implement. Each stage's
+   * `aspice` code is validated against {@link ASPICE_PROCESS_CATALOG}.
    */
   stages?: YxspecStage[]
 }
@@ -5351,13 +5351,20 @@ export interface YxspecStage {
   readonly id: string
   /** The Chinese display name used across the toolchain. */
   readonly title: string
-  /** The ASPICE process this stage realizes (e.g. `SWE.2`). */
-  readonly aspice: string
+  /**
+   * The ASPICE 4.0 process this stage realizes (e.g. `SWE.2`). The service resolves it
+   * against {@link ASPICE_PROCESS_CATALOG} when the stage model is built, so a code the
+   * standard does not define fails at load.
+   */
+  readonly aspice: AspiceProcess
   /** The worktable group that owns this stage (e.g. `design`). */
   readonly group: string
   /** The ordered step ids this stage decomposes into. */
-  readonly steps: readonly YxspecStep[]
+  readonly steps: YxspecStep[]
 }
+
+/** One ASPICE 4.0 process code, e.g. `SWE.4`. */
+export type AspiceProcess = typeof ASPICE_PROCESS_CATALOG[number]['code']
 
 /** One numbered step inside a stage. */
 export interface YxspecStep {
@@ -5373,12 +5380,41 @@ export interface YxspecStep {
    */
   readonly frozen: boolean
   /**
-   * Workspace-relative artifacts that must already exist before this step may run.
-   * An empty list means the step has no declared input gate.
+   * Artifacts that must have landed before this step may run. An empty list means the step
+   * has no declared input gate.
    */
-  readonly requiredInputs: readonly string[]
+  readonly consumes: YxspecArtifact[]
+  /**
+   * Artifacts this step produces — what makes its completion observable. A step that
+   * writes nothing (a review, a pure gate, an aggregation reported in the conversation)
+   * declares none, and is then complete exactly when the step after it is.
+   */
+  readonly produces: YxspecArtifact[]
   /** Optional deterministic gate script, workspace-relative. */
   readonly gateScript?: string
+}
+
+/**
+ * One artifact a step consumes or produces.
+ *
+ * An artifact is one of two things. It is either an information item the standard
+ * requires — in which case `item` names it, a conformance check applies, and the file is
+ * part of what an assessment reads — or an intermediate product the flow passes from one
+ * step to the next, which no process owns and which therefore carries a path and nothing
+ * else. Both are artifacts; only the first is evidence.
+ */
+export interface YxspecArtifact {
+  /**
+   * The information item this artifact realizes, named as {@link ASPICE_INFORMATION_ITEMS}
+   * names it. Absent for a flow-internal product.
+   */
+  readonly item?: string
+  /**
+   * Workspace-relative path. A `*` matches any run of characters within one path segment,
+   * so a step that emits one file per module declares `project/…/dep-mod-*.json` rather
+   * than a path it cannot know before the modules are known.
+   */
+  readonly path: string
 }
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-yxspec -->
@@ -5389,7 +5425,7 @@ export interface YxspecStep {
 ## `@deepseek-ai/dsh-yxspec-artifact`
 
 - `inject`: `yxspec`
-- `source`: [`packages/yxspec/yxspec-artifact/src/index.ts:21`](../packages/yxspec/yxspec-artifact/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-artifact/src/index.ts:53`](../packages/yxspec/yxspec-artifact/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -5479,7 +5515,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-yxspec-remote`
 
 - `inject`: `subprocess` · `storageDomain`
-- `source`: [`packages/yxspec/yxspec-remote/src/index.ts:76`](../packages/yxspec/yxspec-remote/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-remote/src/index.ts:80`](../packages/yxspec/yxspec-remote/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */

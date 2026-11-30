@@ -36,7 +36,7 @@ kind: "package-reference"
 ```yaml
 - name: '@deepseek-ai/dsh-yxspec-step'
   config:
-    defaultStage: SWE.1
+    defaultStage: swe-analysis
 ```
 
 | 字段 | 默认值 | 含义 |
@@ -111,10 +111,10 @@ kind: "package-reference"
 ```markdown
 {
   "ok": false,
-  "stage": "SWE.1",
-  "blockedAt": "SWE.1.2",
-  "missing": ["project/inputs/requirements.md"],
-  "error": "上一步 SWE.1.2 的产物未落盘，不得推进。"
+  "stage": "swe-analysis",
+  "blockedAt": "merge",
+  "missing": ["project/specs/sw-srs"],
+  "error": "上一步 merge 的产物未落盘，不得推进。"
 }
 ```
 

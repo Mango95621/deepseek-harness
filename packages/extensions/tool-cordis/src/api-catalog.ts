@@ -5306,7 +5306,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     methods: [
       {
         signature: 'stages(): readonly YxspecStage[]',
-        description: 'Every declared stage, in business order (SWE.1 → SWE.5, then SUP/SPL when present).',
+        description: 'Every declared stage, in business order — requirement intake through system verification.',
         parameters: [],
         returns: 'the stage model; never empty.',
       },
@@ -5318,14 +5318,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'step(stepId: string): { stage: YxspecStage; step: YxspecStep } | undefined',
-        description: 'Resolve one step across the whole model. Enumerated so a caller holding only a step id (as a gate hook does) can find its stage and frozen-ness.',
-        parameters: [{ name: 'stepId', description: 'the step id, unique across the model by convention.' }],
+        description: 'Resolve one step across the whole model. Enumerated so a caller holding only a step id (as a gate hook does) can find its stage and frozen-ness.\n\nStep ids repeat across stages — `report`, `verify`, and `brief-gen` each appear in more than one — so this answers with the first stage that declares one and is only unambiguous for a step id a deployment keeps unique. Resolving one the model can place exactly is stageStep.',
+        parameters: [{ name: 'stepId', description: 'the step id to scan for.' }],
         returns: 'the step and its owning stage, or `undefined`.',
       },
       {
-        signature: 'isFrozenStep(stepId: string): boolean',
+        signature: 'stageStep(stageId: string, stepId: string): { stage: YxspecStage; step: YxspecStep } | undefined',
+        description: 'Resolve one step inside the stage that declares it.',
+        parameters: [{ name: 'stageId', description: 'the stage to search.' }, { name: 'stepId', description: 'the step id within that stage.' }],
+        returns: 'the step and its stage, or `undefined` when either id is unknown.',
+      },
+      {
+        signature: 'isFrozenStep(stageId: string, stepId: string): boolean',
         description: 'Whether a step is a frozen ❄ point requiring main-session human confirmation.',
-        parameters: [{ name: 'stepId', description: 'the step id.' }],
+        parameters: [{ name: 'stageId', description: 'the stage that declares the step.' }, { name: 'stepId', description: 'the step id within that stage.' }],
         returns: 'true when the step is frozen; false when unknown or not frozen.',
       },
       {
@@ -5335,10 +5341,15 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the active step and its stage, or `undefined` when the agent has none.',
       },
       {
-        signature: 'setActiveStep(agent: object, stepId: string | undefined): boolean',
-        description: 'Set the step an agent is working on. The step driver calls this when it hands out a step; the gate hook reads it.',
-        parameters: [{ name: 'agent', description: 'the agent taking the step.' }, { name: 'stepId', description: 'the step id, or `undefined` to clear.' }],
-        returns: 'true when the step id resolved in the stage model.',
+        signature: 'setActiveStep(agent: object, stageId: string, stepId: string): boolean',
+        description: 'Set the step an agent is working on. The step driver calls this when it hands out a step; the gate hook reads it.\n\nThe stage is a parameter because a step id alone does not identify a step: the model declares the same ids in several stages, and an owner that resolved by id would report — and gate on — whichever stage the scan reached first.',
+        parameters: [{ name: 'agent', description: 'the agent taking the step.' }, { name: 'stageId', description: 'the stage that declares the step.' }, { name: 'stepId', description: 'the step id within that stage.' }],
+        returns: 'true when the stage and step resolved in the stage model.',
+      },
+      {
+        signature: 'clearActiveStep(agent: object): void',
+        description: 'Clear the step an agent is working on, so no step gate applies to its calls.',
+        parameters: [{ name: 'agent', description: 'the agent whose active step to clear.' }],
       },
       {
         signature: 'async snapshot(): Promise<YxspecSnapshot>',
@@ -5360,13 +5371,25 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'async status(stageId: string, landed: (path: string) => Promise<boolean>): Promise<YxspecStageStatus>',
-        description: 'Progress of one stage, derived from the artifact ledger rather than from any agent self-report. A stage is complete only when its terminal step\'s outputs have landed.\n\nThis is the seam `yxspec-step` and `yxspec-artifact` cooperate on; the domain service exposes the hook so a UI can read the same answer without duplicating the rule.',
+        description: 'Progress of one stage, derived from the artifacts on disk rather than from any agent self-report.\n\nA step is complete once the artifacts it produces have landed. A step producing none — a review, a pure gate, an aggregation reported in the conversation — writes nothing anyone can observe, so it is complete exactly when the step after it is; a terminal such step is complete on arrival. That is what keeps a stage from reading complete before its work is done: the reading comes from artifacts, not from a step merely declaring no inputs.\n\nThis is the seam `yxspec-step` and `yxspec-artifact` cooperate on; the domain service exposes the hook so a UI can read the same answer without duplicating the rule.',
         parameters: [{ name: 'stageId', description: 'the stage id.' }, { name: 'landed', description: 'predicate answering whether a workspace-relative path has landed.' }],
         returns: 'the stage\'s status.',
       },
       {
+        signature: 'async stepComplete( stage: YxspecStage, at: number, landed: (path: string) => Promise<boolean>, ): Promise<boolean>',
+        description: 'Whether one step is complete.\n\nA step that declares outputs is complete when they have all landed. A step that declares none is complete when the step after it is, which is the only reading the ledger can support for a step that writes nothing.',
+        parameters: [{ name: 'stage', description: 'the stage that declares the step.' }, { name: 'at', description: 'the step\'s index within the stage.' }, { name: 'landed', description: 'the path predicate.' }],
+        returns: 'whether the step is complete.',
+      },
+      {
+        signature: 'async producedLanded(step: YxspecStep, landed: (path: string) => Promise<boolean>): Promise<boolean>',
+        description: 'Whether every artifact one step produces has landed.',
+        parameters: [{ name: 'step', description: 'the step whose products to test.' }, { name: 'landed', description: 'the path predicate.' }],
+        returns: 'true when all products are present (or the step declares none).',
+      },
+      {
         signature: 'async inputsLanded(step: YxspecStep, landed: (path: string) => Promise<boolean>): Promise<boolean>',
-        description: 'Whether every declared input of a step has landed.',
+        description: 'Whether every artifact a step consumes has landed.',
         parameters: [{ name: 'step', description: 'the step whose inputs to test.' }, { name: 'landed', description: 'the path predicate.' }],
         returns: 'true when all inputs are present (or the step declares none).',
       },
@@ -5379,9 +5402,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     methods: [
       {
         signature: 'async landed(rel: string): Promise<boolean>',
-        description: 'Whether a workspace-relative path has landed as a readable file. Re-stats on every call; a path that vanished since an earlier call reads as absent.',
+        description: 'Whether a workspace-relative path has landed. Re-reads on every call; a path that vanished since an earlier call reads as absent.\n\nA path with no `*` is one entry, and counts whether it is a file or a directory: a cell that emits a tree declares the tree. A path containing `*` matches any entry the pattern fits, which is how a step that writes one file per module declares its product — see PATTERN_ENTRY_BUDGET for the bound on that search.',
         parameters: [{ name: 'rel', description: 'the workspace-relative path (POSIX separators).' }],
-        returns: 'true when the path exists and is a file.',
+        returns: 'true when the path exists, or when some entry matches the pattern.',
       },
       {
         signature: 'async landedOf(rels: readonly string[]): Promise<readonly string[]>',
@@ -5437,7 +5460,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       {
         signature: '@Remote declaredArtifactsOf(stageId: string): string[]',
         description: 'The declared artifact paths belonging to one stage. A client rendering a stage detail view calls this instead of filtering declaredArtifacts.',
-        parameters: [{ name: 'stageId', description: 'the stage whose declared inputs to return.' }],
+        parameters: [{ name: 'stageId', description: 'the stage whose declared artifacts to return.' }],
         returns: 'the stage\'s declared artifact paths, de-duplicated and sorted; empty when the stage id is unknown.',
         throws: ['RemoteError when the domain service is not mounted.'],
       },
@@ -6657,6 +6680,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'AskUserQuestionRequestEvent',
     declaration: 'export interface AskUserQuestionRequestEvent {\n    questions: AskUserQuestionItem[];\n    agent?: Agent;\n    signal?: AbortSignal;\n    wait?: {\n        callId: ToolCallId;\n        timed?: boolean;\n    };\n}',
+  },
+  {
+    name: 'AspiceProcess',
+    declaration: 'export type AspiceProcess = typeof ASPICE_PROCESS_CATALOG[number][\'code\'];',
   },
   {
     name: 'AssembleContext',
@@ -11911,6 +11938,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface WorktreeCleanup {\n    readonly revision: number;\n    readonly status: \'scheduled\' | \'retained\' | \'removed\' | \'failed\';\n}',
   },
   {
+    name: 'YxspecArtifact',
+    declaration: 'export interface YxspecArtifact {\n    readonly item?: string;\n    readonly path: string;\n}',
+  },
+  {
     name: 'YxspecDocumentListing',
     declaration: 'export interface YxspecDocumentListing {\n    documents: YxspecDocumentView[];\n    searched: string[];\n    truncated: boolean;\n}',
   },
@@ -11932,11 +11963,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecRemoteBrowse',
-    declaration: 'export interface YxspecRemoteBrowse {\n    readonly directory: string;\n    readonly parent?: string;\n    readonly directories: readonly string[];\n    readonly truncated: boolean;\n    readonly error?: string;\n}',
+    declaration: 'export interface YxspecRemoteBrowse {\n    readonly directory: string;\n    readonly parent?: string;\n    readonly entries: readonly string[];\n    readonly depth: number;\n    readonly truncated: boolean;\n    readonly error?: string;\n}',
   },
   {
     name: 'YxspecRemoteBrowseRequest',
-    declaration: 'export interface YxspecRemoteBrowseRequest {\n    readonly destination: string;\n    readonly directory?: string;\n    readonly sshExecutable?: string;\n    readonly timeoutMs?: number;\n}',
+    declaration: 'export interface YxspecRemoteBrowseRequest {\n    readonly destination: string;\n    readonly directory?: string;\n    readonly sshExecutable?: string;\n    readonly timeoutMs?: number;\n    readonly depth?: number;\n}',
   },
   {
     name: 'YxspecRemoteFetched',
@@ -11988,7 +12019,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecStage',
-    declaration: 'export interface YxspecStage {\n    readonly id: string;\n    readonly title: string;\n    readonly aspice: string;\n    readonly group: string;\n    readonly steps: readonly YxspecStep[];\n}',
+    declaration: 'export interface YxspecStage {\n    readonly id: string;\n    readonly title: string;\n    readonly aspice: AspiceProcess;\n    readonly group: string;\n    readonly steps: YxspecStep[];\n}',
   },
   {
     name: 'YxspecStageStatus',
@@ -12004,11 +12035,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecStep',
-    declaration: 'export interface YxspecStep {\n    readonly id: string;\n    readonly cell: string;\n    readonly title: string;\n    readonly frozen: boolean;\n    readonly requiredInputs: readonly string[];\n    readonly gateScript?: string;\n}',
+    declaration: 'export interface YxspecStep {\n    readonly id: string;\n    readonly cell: string;\n    readonly title: string;\n    readonly frozen: boolean;\n    readonly consumes: YxspecArtifact[];\n    readonly produces: YxspecArtifact[];\n    readonly gateScript?: string;\n}',
   },
   {
     name: 'YxspecStepView',
-    declaration: 'export interface YxspecStepView {\n    id: string;\n    cell: string;\n    title: string;\n    frozen: boolean;\n    requiredInputs: string[];\n    hasGateScript: boolean;\n}',
+    declaration: 'export interface YxspecStepView {\n    id: string;\n    cell: string;\n    title: string;\n    frozen: boolean;\n    consumes: string[];\n    produces: string[];\n    hasGateScript: boolean;\n}',
   },
   {
     name: 'YxspecTrack',

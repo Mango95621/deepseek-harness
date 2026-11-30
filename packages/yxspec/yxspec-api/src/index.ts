@@ -94,7 +94,8 @@ export class YxspecController extends TypertRemoteService {
         cell: step.cell,
         title: step.title,
         frozen: step.frozen,
-        requiredInputs: [...step.requiredInputs],
+        consumes: step.consumes.map(artifact => artifact.path),
+        produces: step.produces.map(artifact => artifact.path),
         hasGateScript: step.gateScript !== undefined,
       }))
       const base = {
@@ -108,9 +109,10 @@ export class YxspecController extends TypertRemoteService {
         stages.push({ ...base })
         continue
       }
-      // A stage is landed when every declared input across its steps exists on disk. The
-      // ledger re-stats on every query, so this reflects the filesystem now, not a cache.
-      const declared = stage.steps.flatMap(step => step.requiredInputs)
+      // A stage is landed when every artifact its steps produce exists on disk, which is
+      // the same reading `status()` completes the stage on. The ledger re-stats on every
+      // query, so this reflects the filesystem now, not a cache.
+      const declared = stage.steps.flatMap(step => step.produces.map(artifact => artifact.path))
       const missing = await ledger.missingOf(declared)
       stages.push({ ...base, landed: missing.length === 0, missing })
     }
@@ -185,7 +187,9 @@ export class YxspecController extends TypertRemoteService {
     const out = new Set<string>()
     for (const stage of this.domain().stages()) {
       for (const step of stage.steps) {
-        for (const path of step.requiredInputs) out.add(path.replace(/\\/g, '/'))
+        for (const artifact of [...step.consumes, ...step.produces]) {
+          out.add(artifact.path.replace(/\\/g, '/'))
+        }
       }
     }
     return [...out].sort()
@@ -194,7 +198,7 @@ export class YxspecController extends TypertRemoteService {
   /**
    * The declared artifact paths belonging to one stage. A client rendering a stage detail
    * view calls this instead of filtering {@link declaredArtifacts}.
-   * @param stageId - the stage whose declared inputs to return.
+   * @param stageId - the stage whose declared artifacts to return.
    * @returns the stage's declared artifact paths, de-duplicated and sorted; empty when the
    *   stage id is unknown.
    * @throws RemoteError when the domain service is not mounted.
@@ -205,7 +209,9 @@ export class YxspecController extends TypertRemoteService {
     if (stage === undefined) return []
     const out = new Set<string>()
     for (const step of stage.steps) {
-      for (const path of step.requiredInputs) out.add(path.replace(/\\/g, '/'))
+      for (const artifact of [...step.consumes, ...step.produces]) {
+        out.add(artifact.path.replace(/\\/g, '/'))
+      }
     }
     return [...out].sort()
   }

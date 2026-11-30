@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec` as the one place a YXSpec flow's shape is declared: the ASPICE stages, the steps inside each, the artifacts a step must have before it runs, and the frozen ❄ points that need a human. It also owns spec identity and the dual-track (MCU/MPU) domain map. Mount it in any deployment that runs the gated flow; the gate, freeze, step-driver, and ledger packages all inject `ctx.yxspec`, and the browser panel reads the same model. The service enforces nothing by itself — it answers queries. Per-agent step ownership keeps a fan-out workflow's workers from gating on each other's progress.
+Use `dsh-yxspec` as the one place a YXSpec flow's shape is declared: the ASPICE 4.0 stages, the steps inside each, the artifacts a step must have before it runs, and the frozen ❄ points that need a human. It also owns spec identity and the dual-track (MCU/MPU) domain map. Mount it in any deployment that runs the gated flow; the gate, freeze, step-driver, and ledger packages all inject `ctx.yxspec`, and the browser panel reads the same model. The service enforces nothing by itself — it answers queries. Per-agent step ownership keeps fan-out workers from gating on each other's progress.
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ Mount the service and declare your stage model; the enforcement packages read it
 
 ### When to choose it
 
-Choose it for every deployment that runs a gated YXSpec flow, because it is the seam the enforcement packages inject — without it they stay pending and no rule is enforced. Its default stage model mirrors the SWE.1–SWE.5 stages the shipped `yxspec-swe-*` skills implement, so a project that follows that layout needs no `stages` config at all. A deployment running a different process replaces the list wholesale; a workspace carrying a `yxspec.json` seeds identity from the project's own file rather than restating it in the composition.
+Choose it for every deployment that runs a gated YXSpec flow, because it is the seam the enforcement packages inject — without it they stay pending and no rule is enforced. Its default stage model is the ASPICE 4.0 chain the shipped `yxspec-*` skills implement — ACQ.4 intake, the SYS.1–SYS.3 system processes, SWE.1–SWE.5, then SYS.5 system verification — so a project that follows that layout needs no `stages` config at all. A deployment running a different process replaces the list wholesale; a workspace carrying a `yxspec.json` seeds identity from the project's own file rather than restating it in the composition.
 
 ### Minimal configuration
 
@@ -52,9 +52,13 @@ When `projectConfigPath` is omitted the service looks under `workspaceRoot` for 
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-yxspec) is the exhaustive source for every accepted field.
 
+### The two halves of the 4.0 vocabulary
+
+`ASPICE_PROCESS_CATALOG` names the processes a stage may realize; `ASPICE_INFORMATION_ITEMS` names the work products the standard requires of them — the VDA category code each carries (`17-00` requirements, `04-06` architectural design, `08-50` verification specifications, `13-50` verification results), its document class, and whether the standard makes it required. `informationItemsOf(process)` and `informationItemsByCode(process, code)` read it; a code alone does not identify an item, because several processes own an item of the same category.
+
 ### Per-agent step ownership
 
-`ctx.yxspec.activeStep(agent)` reads the step one agent is on, and the [step driver](../yxspec-step/README.md) is the only writer. Ownership is per-agent rather than global because a fan-out workflow's workers must not gate on each other's progress: two workers on different steps each enforce their own input contract. A gate hook with no active step enforces no step gate at all.
+`ctx.yxspec.activeStep(agent)` reads the step one agent is on, and the [step driver](../yxspec-step/README.md) is the only writer. Ownership is per-agent rather than global because a fan-out workflow's workers must not gate on each other's progress: two workers on different steps each enforce their own input contract. A gate hook with no active step enforces no step gate at all. The writer names the stage as well as the step, because the model declares the same step id in several stages and an id alone would gate on whichever stage a scan reached first.
 
 -----
 
@@ -64,7 +68,7 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-The service extends Cordis `Service` under the `yxspec` key and holds three pieces of state: the resolved stage model, the resolved identity, and a per-agent active-step map. `Config.stages` is validated as `z.array(z.any())` because a stage is deployment data whose shape is already fixed by the exported `YxspecStage` type; the default list is used when the array is empty, so an accidental `stages: []` behaves like an absent key rather than silently declaring no process.
+The service extends Cordis `Service` under the `yxspec` key and holds three pieces of state: the resolved stage model, the resolved identity, and a per-agent active-step map. `Config.stages` is validated by a structural schema whose `aspice` field accepts only the codes [`ASPICE_PROCESS_CATALOG`](src/types.ts) defines, so a stage missing its artifact contract or naming a process the standard does not define is rejected when the composition loads; the default list is used when the array is empty, so an accidental `stages: []` behaves like an absent key rather than silently declaring no process.
 
 `snapshot()` reads the dual-track map from `trackMapPath` on every call and treats an unreadable file as an empty domain list, so a workspace that has not yet run SWE.1 still resolves its stage model. Identity fields resolve in precedence order: an explicit `Config.identity` value, then the project's `yxspec.json`, then the defaults. `status()` is the one method that takes a landing predicate rather than reading the filesystem itself — that inversion is what keeps this package free of an I/O dependency on the ledger, and it lets a deployment compute landing from something other than a stat.
 
@@ -72,8 +76,8 @@ The service extends Cordis `Service` under the `yxspec` key and holds three piec
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | The service, its configuration, and the default SWE.1–SWE.5 stage model |
-| [`src/types.ts`](src/types.ts) | The stage, step, identity, domain, and status vocabulary consumers read |
+| [`src/index.ts`](src/index.ts) | The service, its configuration, and the default ASPICE 4.0 stage model |
+| [`src/types.ts`](src/types.ts) | The ASPICE 4.0 process catalog, and the stage, step, identity, domain, and status vocabulary consumers read |
 
 </details>
 
@@ -104,11 +108,15 @@ Nothing here enters a model request, so provider cache reuse is unaffected.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **The model is deployment data, not schema** — `Config.stages` validates only that it is an array, so a malformed stage or step fails at the consumer that indexes it rather than at load. A deployment editing the stage model has no schema error to guide it.
+- **A declared cell is not checked against the workspace** — the schema validates a step's structure and its stage's process code, but not that `.agents/skills/yxspec-<stage>/steps/<cell>` exists, so a stage model out of step with its skills fails when the step is handed to an agent rather than at load.
+- **An artifact path is not expanded** — a declared path is literal apart from `*`, so an artifact whose cell computes its location from the active track, a batch id, or a shard id is declared at the path that resolves when no track is selected, and one the cell never places is declared nowhere.
+- **The item mapping is partial** — a flow artifact carries an `item` only where the standard asks for a document the step really produces. The intermediate products a flow passes between its steps belong to no process, and a step whose cell writes a document the catalog does not name declares a path alone. Which of the standard's items a project owes is therefore readable from the model only where the mapping exists.
+- **A step that writes nothing is not observable** — a review, a pure gate, or an aggregation reported in the conversation declares no products, so the ledger reads it as complete exactly when the step after it is. Its own execution is never confirmed on disk.
+- **Most declared gate scripts come from the traceability mount** — all but two of the shipped model's `gateScript` paths live under `project/traceability/mounts/scripts/`, which the traceability toolchain mounts rather than the repository carrying it. Their absence is invisible while `runGateScripts` is off; switching it on without that mount makes every such gate fail closed.
 - **The dual-track map is read per snapshot** — `snapshot()` re-reads `trackMapPath` on every call, and an unreadable or malformed file yields an empty domain list rather than a diagnostic, so a typo in the map is indistinguishable from a workspace that has not produced one yet.
 - **Active steps live only in memory** — per-agent step ownership is not persisted, so a Host restart forgets where each agent was. The ledger remains the source of truth for what has landed, and a driver re-derives the position from disk on the next call.
 - **Identity precedence is not reported** — the resolved identity does not record which source supplied each field, so a composition debugging a surprising spec id must inspect the project file and the config separately.
-- **Step ids are assumed unique across the model** — `step(stepId)` scans for the first match, so two stages declaring the same step id silently shadow one another rather than raising.
+- **`step()` is ambiguous for a repeated step id** — the shipped model declares `report`, `verify`, and `brief-gen` in more than one stage, and the model-wide scan answers with the first match rather than raising. Callers holding a stage use `stageStep()`, and per-agent ownership records the stage, so the ambiguity reaches only a caller that passes a bare step id.
 
 <a id="dev-note"></a>
 ### Dev Note

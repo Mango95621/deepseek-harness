@@ -55,7 +55,7 @@ kind: "package-reference"
 <details>
 <summary>实现细节——点击展开</summary>
 
-`YxspecController` 在 `yxspec` 命名空间下扩展 `TypertRemoteService`，并在自身构造函数中把 `YxspecRemoteController` 作为子插件挂载，因为 `src/index.ts` 是部署点名的 Loader 入口，而每个命名空间都是独立的 Remote owner。阶段状态通过展平某个阶段内每个步骤的 `requiredInputs`、再问台账哪些缺失来计算；台账每次查询都重新 stat，因此 `landed` 反映的是当下文件系统而非缓存集合。投影出的视图携带 `hasGateScript` 而非脚本路径，因为浏览器只需要区分"这一步有决定性检查"与"没有"。
+`YxspecController` 在 `yxspec` 命名空间下扩展 `TypertRemoteService`，并在自身构造函数中把 `YxspecRemoteController` 作为子插件挂载，因为 `src/index.ts` 是部署点名的 Loader 入口，而每个命名空间都是独立的 Remote owner。阶段状态通过展平某个阶段内每个步骤产出的产物、再问台账哪些缺失来计算；台账每次查询都重新 stat，因此 `landed` 反映的是当下文件系统而非缓存集合。投影出的视图携带 `hasGateScript` 而非脚本路径，因为浏览器只需要区分"这一步有决定性检查"与"没有"。
 
 `readDocumentListing` 是对"本流程存放规范文档的两个目录"的有界枚举——每个注册根下的 `project` 与 `YX_Docs/projects`——外加上操作者在该步骤手动添加的目录，受深度与数量上限约束。候选只认 Office 文档（`.doc`、`.docx`、`.xls`、`.xlsx`、`.ppt`、`.pptx`、`.pdf`），从不认 markdown：受门禁流程的规范是交付文档，而这些树里的 markdown 是工作性文字，会把真正要找的那一份埋掉。未知项目、不存在的目录与未挂载的注册表都得到带其搜索目录的空清单，因为"还没有规范文档"是向导要渲染的一种状态（旁边就是"暂不选择"控件）而非失败。搜索结果与候选同行于同一份响应，使二者描述的是同一个文件系统状态。
 

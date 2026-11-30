@@ -16,7 +16,16 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import YxspecService from '../src/index.ts'
-import type { YxspecSpecIdentity, YxspecStage, YxspecStep } from '../src/index.ts'
+import {
+  ASPICE_INFORMATION_ITEMS,
+  ASPICE_PROCESS_CATALOG,
+  aspiceProcessDefinition,
+  informationItemByTitle,
+  informationItemsByCode,
+  informationItemsOf,
+  isAspiceProcess,
+} from '../src/index.ts'
+import type { YxspecArtifact, YxspecSpecIdentity, YxspecStage, YxspecStep } from '../src/index.ts'
 import { sessionDeclaresYxspecProcess } from '../src/project.ts'
 import type { ProjectScope } from '../src/project.ts'
 import { JSON_TOOL_OUTPUT } from '../src/tool-output.ts'
@@ -60,10 +69,18 @@ async function mount(root: string, config: ConfigShape = {}) {
 
 /** One step with the fields a test does not care about filled in. */
 function step(id: string, overrides: Partial<YxspecStep> = {}): YxspecStep {
-  return { id, cell: `${id}.md`, title: id, frozen: false, requiredInputs: [], ...overrides }
+  return { id, cell: `${id}.md`, title: id, frozen: false, consumes: [], produces: [], ...overrides }
 }
 
-/** A two-step stage whose second step is a ❄ point. */
+/** One artifact of a flow that carries no standard information item. */
+function at(path: string): YxspecArtifact {
+  return { path }
+}
+
+/**
+ * A two-step stage whose second step is a ❄ point. The first produces the artifact the
+ * second consumes, so the walk has something to read the first step's completion from.
+ */
 function twoStepStage(): YxspecStage {
   return {
     id: 'swe-arch',
@@ -71,8 +88,12 @@ function twoStepStage(): YxspecStage {
     aspice: 'SWE.2',
     group: 'design',
     steps: [
-      step('mapping', { requiredInputs: ['project/inputs/mapping.json'] }),
-      step('freeze', { frozen: true, requiredInputs: ['project/inputs/frozen.json'] }),
+      step('mapping', { produces: [at('project/inputs/mapping.json')] }),
+      step('freeze', {
+        frozen: true,
+        consumes: [at('project/inputs/mapping.json')],
+        produces: [at('project/inputs/frozen.json')],
+      }),
     ],
   }
 }
@@ -197,11 +218,21 @@ describe('identity resolution', () => {
 })
 
 describe('stage model', () => {
-  it('ships the SWE.1–SWE.5 default model when the deployment declares none', async () => {
+  it('ships the 4.0 chain from requirement intake to system verification when none is declared', async () => {
     const { service } = await mount(await workspace())
     expect(service.stages().map(stage => stage.aspice)).toEqual([
-      'SWE.1', 'SWE.2', 'SWE.3', 'SWE.4', 'SWE.5',
+      'ACQ.4', 'SYS.1', 'SYS.2', 'SYS.3', 'SWE.1', 'SWE.2', 'SWE.3', 'SWE.4', 'SWE.5', 'SYS.5',
     ])
+  })
+
+  it('names a cell file for every default step', async () => {
+    const { service } = await mount(await workspace())
+    for (const stage of service.stages()) {
+      expect(stage.steps.length).toBeGreaterThan(0)
+      for (const declared of stage.steps) {
+        expect(declared.cell).toMatch(/^\d+[a-z]?-.*\.md$/)
+      }
+    }
   })
 
   it('uses the deployment stage model when one is declared', async () => {
@@ -225,11 +256,12 @@ describe('stage model', () => {
     expect(service.step('ghost')).toBeUndefined()
   })
 
-  it('answers frozen-ness, and treats an unknown step as not frozen', async () => {
+  it('answers frozen-ness, and treats an unknown stage or step as not frozen', async () => {
     const { service } = await mount(await workspace(), { stages: [twoStepStage()] })
-    expect(service.isFrozenStep('freeze')).toBe(true)
-    expect(service.isFrozenStep('mapping')).toBe(false)
-    expect(service.isFrozenStep('ghost')).toBe(false)
+    expect(service.isFrozenStep('swe-arch', 'freeze')).toBe(true)
+    expect(service.isFrozenStep('swe-arch', 'mapping')).toBe(false)
+    expect(service.isFrozenStep('swe-arch', 'ghost')).toBe(false)
+    expect(service.isFrozenStep('no-such-stage', 'freeze')).toBe(false)
   })
 
   it('answers status for only the stages it is asked about', async () => {
@@ -238,7 +270,7 @@ describe('stage model', () => {
     expect(status).toEqual({ stage: 'ghost', currentStep: undefined, complete: false })
   })
 
-  it('walks a stage from the first step that lacks its inputs', async () => {
+  it('walks a stage as far as the artifacts its steps produced', async () => {
     const { service } = await mount(await workspace(), { stages: [twoStepStage()] })
     const first = await service.status('swe-arch', landedAmong(['project/inputs/mapping.json']))
     expect(first.currentStep).toBe('mapping')
@@ -256,11 +288,192 @@ describe('stage model', () => {
     expect(none.complete).toBe(false)
   })
 
-  it('treats a step with no declared inputs as satisfied, and one with a miss as not', async () => {
+  it('reads completion from what a step produced, not from what it consumes', async () => {
+    const { service } = await mount(await workspace(), { stages: [twoStepStage()] })
+    // The second step's inputs are all present, and it has still produced nothing, so the
+    // walk cannot call the stage complete on them.
+    const consuming = await service.status(
+      'swe-arch',
+      landedAmong(['project/inputs/mapping.json']),
+    )
+    expect(consuming.complete).toBe(false)
+  })
+
+  it('treats a step that writes nothing as complete exactly when the next one is', async () => {
+    const review: YxspecStage = {
+      id: 'swe-arch', title: '软件架构设计', aspice: 'SWE.2', group: 'design',
+      steps: [
+        step('mapping', { produces: [at('project/inputs/mapping.json')] }),
+        step('review'),
+        step('docgen', { produces: [at('project/specs/sw-arch/sw-arch-a.md')] }),
+      ],
+    }
+    const { service } = await mount(await workspace(), { stages: [review] })
+
+    // `review` produces nothing, so it is not a completion point: it is complete only once
+    // `docgen` has landed its own artifact.
+    const started = await service.status('swe-arch', landedAmong(['project/inputs/mapping.json']))
+    expect(started.currentStep).toBe('mapping')
+
+    const documented = await service.status(
+      'swe-arch',
+      landedAmong(['project/inputs/mapping.json', 'project/specs/sw-arch/sw-arch-a.md']),
+    )
+    expect(documented.currentStep).toBe('docgen')
+    expect(documented.complete).toBe(true)
+  })
+
+  it('completes a stage whose last step writes nothing once the one before it landed', async () => {
+    const trailing: YxspecStage = {
+      id: 'swe-arch', title: '软件架构设计', aspice: 'SWE.2', group: 'design',
+      steps: [
+        step('mapping', { produces: [at('project/inputs/mapping.json')] }),
+        step('report'),
+      ],
+    }
+    const { service } = await mount(await workspace(), { stages: [trailing] })
+    const status = await service.status('swe-arch', landedAmong(['project/inputs/mapping.json']))
+    expect(status.currentStep).toBe('report')
+    expect(status.complete).toBe(true)
+  })
+
+  it('treats a step consuming nothing as satisfied, and one with a miss as not', async () => {
     const { service } = await mount(await workspace())
     expect(await service.inputsLanded(step('open'), landedAmong([]))).toBe(true)
-    expect(await service.inputsLanded(step('gated', { requiredInputs: ['a'] }), landedAmong(['a']))).toBe(true)
-    expect(await service.inputsLanded(step('gated', { requiredInputs: ['a'] }), landedAmong([]))).toBe(false)
+    expect(await service.inputsLanded(step('gated', { consumes: [at('a')] }), landedAmong(['a']))).toBe(true)
+    expect(await service.inputsLanded(step('gated', { consumes: [at('a')] }), landedAmong([]))).toBe(false)
+  })
+
+  it('answers whether a step produced everything it declared', async () => {
+    const { service } = await mount(await workspace())
+    expect(await service.producedLanded(step('open'), landedAmong([]))).toBe(true)
+    expect(await service.producedLanded(step('p', { produces: [at('a'), at('b')] }), landedAmong(['a', 'b']))).toBe(true)
+    expect(await service.producedLanded(step('p', { produces: [at('a'), at('b')] }), landedAmong(['a']))).toBe(false)
+  })
+
+  it('names the information item behind the shipped model’s main documents', async () => {
+    const { service } = await mount(await workspace())
+    const tagged = service.stages().flatMap(stage => stage.steps.flatMap(step =>
+      [...step.consumes, ...step.produces]
+        .filter(artifact => artifact.item !== undefined)
+        .map(artifact => `${stage.aspice}/${artifact.item}`),
+    ))
+    // The mapping is deliberately partial: a flow also passes internal products no process
+    // owns, and only the documents an assessment reads carry an item.
+    expect(tagged).toContain('SWE.1/软件需求规格书')
+    expect(tagged).toContain('SWE.2/软件架构设计说明书')
+    expect(tagged).toContain('SWE.4/覆盖率报告')
+    expect(tagged).toContain('SYS.5/系统验证规范')
+    for (const entry of tagged) {
+      const [process, title] = entry.split('/')
+      expect(informationItemByTitle(process as never, title as string)).toBeDefined()
+    }
+  })
+
+  it('refuses an artifact naming an item its process does not own', async () => {
+    const root = await workspace()
+    const wrongItem = {
+      ...twoStepStage(),
+      steps: [
+        step('mapping', { produces: [{ item: '软件需求规格书', path: 'project/specs/sw-srs' }] }),
+        step('freeze', { frozen: true }),
+      ],
+    }
+    // `swe-arch` realizes SWE.2, which owns no requirement document.
+    await expect(mount(root, { stages: [wrongItem] })).rejects.toThrow()
+  })
+
+  it('refuses a stage whose process the catalog does not define', async () => {
+    const root = await workspace()
+    const outsideTheModel = { ...twoStepStage(), aspice: 'SWE.9' }
+    await expect(mount(root, { stages: [outsideTheModel as never] })).rejects.toThrow()
+  })
+})
+
+describe('ASPICE 4.0 process catalog', () => {
+  it('names each process once, under the group its own id prefix declares', () => {
+    const codes = ASPICE_PROCESS_CATALOG.map(process => process.code)
+    expect(new Set(codes).size).toBe(codes.length)
+    for (const process of ASPICE_PROCESS_CATALOG) {
+      expect(process.code.startsWith(`${process.group}.`)).toBe(true)
+    }
+  })
+
+  it('covers the process groups 4.0 adds to the software process model', () => {
+    const groups = new Set(ASPICE_PROCESS_CATALOG.map(process => process.group))
+    for (const group of ['HWE', 'MLE', 'VAL', 'MAN', 'SUP', 'SPL', 'ACQ', 'PIM', 'REU']) {
+      expect(groups.has(group as never)).toBe(true)
+    }
+  })
+
+  it('takes the machine-learning processes into scope only conditionally', () => {
+    const conditional = ASPICE_PROCESS_CATALOG
+      .filter(process => process.inclusion === 'conditional')
+      .map(process => process.code)
+    expect(conditional).toEqual(['MLE.1', 'MLE.2', 'MLE.3', 'MLE.4', 'SUP.11'])
+  })
+
+  it('marks the Basic Scope subset a project cannot tailor away', () => {
+    const basic = ASPICE_PROCESS_CATALOG.filter(process => process.basicScope).map(process => process.code)
+    expect(basic).toEqual(['MAN.3', 'SUP.1', 'SUP.8', 'SUP.9', 'SUP.10'])
+  })
+
+  it('resolves a code to its 4.0 name, and reports an unknown one as absent', () => {
+    expect(aspiceProcessDefinition('SWE.5')?.title).toBe('软件组件验证与集成验证')
+    expect(aspiceProcessDefinition('SWE.5')?.titleEn)
+      .toBe('Software Component Verification and Integration Verification')
+    expect(aspiceProcessDefinition('SWE.9')).toBeUndefined()
+    expect(isAspiceProcess('SYS.4')).toBe(true)
+    expect(isAspiceProcess('SYS.9')).toBe(false)
+  })
+})
+
+describe('ASPICE 4.0 information-item catalog', () => {
+  it('names each item once, under a process the process catalog defines', () => {
+    const seen = new Set<string>()
+    for (const item of ASPICE_INFORMATION_ITEMS) {
+      expect(isAspiceProcess(item.process)).toBe(true)
+      const key = `${item.process}/${item.code ?? ''}/${item.title}`
+      expect(seen.has(key)).toBe(false)
+      seen.add(key)
+    }
+  })
+
+  it('carries the VDA category code on every engineering item', () => {
+    const engineering = ASPICE_INFORMATION_ITEMS.filter(item => /^(SYS|SWE|HWE|MLE|VAL)\./.test(item.process))
+    expect(engineering.length).toBeGreaterThan(0)
+    for (const item of engineering) expect(item.code).toBeDefined()
+  })
+
+  it('codes what the standard classifies and leaves the rest uncoded', () => {
+    for (const item of ASPICE_INFORMATION_ITEMS) {
+      if (item.code !== undefined) expect(item.code).toMatch(/^\d{2}-\d{2}$/)
+    }
+    // SUP.11 is the one process that is both: its data-management plan carries the
+    // standard's `08-60` category while its compliance record carries none.
+    expect(ASPICE_INFORMATION_ITEMS.filter(item => item.process === 'SUP.11').map(item => item.code))
+      .toEqual(['08-60', undefined])
+    // The management, release, and improvement processes are uncoded throughout.
+    for (const process of ['MAN.3', 'MAN.5', 'MAN.6', 'SUP.1', 'SUP.8', 'SUP.9', 'SUP.10'] as const) {
+      expect(informationItemsOf(process).every(item => item.code === undefined)).toBe(true)
+    }
+    expect(informationItemsOf('SPL.2')).toHaveLength(3)
+  })
+
+  it('answers the items one process owns', () => {
+    expect(informationItemsOf('SWE.4').map(item => item.title)).toEqual([
+      '软件单元验证规范与用例', '软件单元验证结果记录', '覆盖率报告', '代码评审记录',
+    ])
+    expect(informationItemsOf('REU.2')).toHaveLength(1)
+    expect(informationItemsOf('SWE.9' as never)).toEqual([])
+  })
+
+  it('needs the owning process to resolve a code, because a code is not unique', () => {
+    expect(informationItemsByCode('SWE.1', '17-00').map(item => item.title)).toEqual(['软件需求规格书'])
+    expect(informationItemsByCode('SYS.2', '17-00').map(item => item.title)).toEqual(['系统需求规格书'])
+    // SYS.3 owns two design items under the same code, so a code alone cannot name one.
+    expect(informationItemsByCode('SYS.3', '04-06')).toHaveLength(2)
+    expect(informationItemsByCode('SWE.1', undefined).map(item => item.title)).toEqual([])
   })
 })
 
@@ -270,34 +483,48 @@ describe('active step ownership', () => {
     const agent = {}
     expect(service.activeStep(agent)).toBeUndefined()
 
-    expect(service.setActiveStep(agent, 'mapping')).toBe(true)
+    expect(service.setActiveStep(agent, 'swe-arch', 'mapping')).toBe(true)
     expect(service.activeStep(agent)?.step.id).toBe('mapping')
   })
 
-  it('clears the active step when handed undefined', async () => {
+  it('clears the active step', async () => {
     const { service } = await mount(await workspace(), { stages: [twoStepStage()] })
     const agent = {}
-    service.setActiveStep(agent, 'mapping')
-    expect(service.setActiveStep(agent, undefined)).toBe(true)
+    service.setActiveStep(agent, 'swe-arch', 'mapping')
+    service.clearActiveStep(agent)
     expect(service.activeStep(agent)).toBeUndefined()
   })
 
   it('refuses a step id the model does not declare', async () => {
     const { service } = await mount(await workspace(), { stages: [twoStepStage()] })
-    expect(service.setActiveStep({}, 'ghost')).toBe(false)
+    expect(service.setActiveStep({}, 'swe-arch', 'ghost')).toBe(false)
+  })
+
+  it('refuses a stage the model does not declare', async () => {
+    const { service } = await mount(await workspace(), { stages: [twoStepStage()] })
+    expect(service.setActiveStep({}, 'no-such-stage', 'mapping')).toBe(false)
+  })
+
+  it('resolves a step id repeated across stages to the stage that was named', async () => {
+    const { service } = await mount(await workspace())
+    const agent = {}
+    // `report` closes three of the default model's stages; only the named one may answer.
+    expect(service.setActiveStep(agent, 'swe-unit-verify', 'report')).toBe(true)
+    expect(service.activeStep(agent)?.stage.id).toBe('swe-unit-verify')
+    expect(service.step('report')?.stage.id).toBe('swe-coding-plan')
   })
 
   it('keys progress per agent, so a fan-out does not gate on a sibling', async () => {
     const { service } = await mount(await workspace(), { stages: [twoStepStage()] })
     const first = {}
     const second = {}
-    service.setActiveStep(first, 'mapping')
-    service.setActiveStep(second, 'freeze')
+    service.setActiveStep(first, 'swe-arch', 'mapping')
+    service.setActiveStep(second, 'swe-arch', 'freeze')
     expect(service.activeStep(first)?.step.id).toBe('mapping')
     expect(service.activeStep(second)?.step.id).toBe('freeze')
     // Re-reading the same agent reuses the minted key rather than minting another.
     expect(service.activeStep(first)?.step.id).toBe('mapping')
-    service.setActiveStep(first, undefined)
+    service.clearActiveStep(first)
     expect(service.activeStep(second)?.step.id).toBe('freeze')
   })
 })
