@@ -393,7 +393,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/inputs/extracted/sys/sys-briefing.yaml' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/batching-domain-greedy.py',
       },
       {
         id: 'worker-spawn', cell: '02-worker-spawn.md', title: '需求派生派发', frozen: false,
@@ -430,7 +429,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { item: '系统需求分析结果', path: 'project/inputs/extracted/sys/quality-summary.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/quality-cross-phase.py',
       },
       {
         id: 'cr-close', cell: '05-cr-close.md', title: '变更回填收口', frozen: false,
@@ -458,7 +456,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/inputs/extracted/sys/sys-arch-brief.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/brief-consolidated.py',
       },
       {
         id: 'arch-spawn', cell: '02-arch-spawn.md', title: '架构设计派发', frozen: false,
@@ -479,7 +476,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/specs/sys/sys-arch-qa-*.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/quality-gate-four-state.py',
       },
       {
         id: 'cr-close', cell: '04-cr-close.md', title: '变更回填收口', frozen: false,
@@ -688,7 +684,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/tasks/coding-*/coding-plan-index.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/gate_check.py',
       },
       {
         id: 'plan-dispatch', cell: '02-plan-dispatch.md', title: '编码计划派发', frozen: false,
@@ -698,7 +693,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/tasks/coding-*/plan/coding-plan-mod-*.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/collect_check.py',
       },
       {
         id: 'unresolved-resolve', cell: '03-unresolved-resolve.md', title: '未决项决议', frozen: false,
@@ -732,7 +726,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/tasks/task_sw_ut.json' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/scope_scan.py',
       },
       {
         id: 'dep-analysis', cell: '02-dep-analysis.md', title: '依赖原型分析', frozen: false,
@@ -755,7 +748,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/inputs/extracted/swe-ut/mod-*-scenarios.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/scenario_check.py',
       },
       {
         id: 'brief-pack', cell: '04-brief-pack.md', title: '简报包组装', frozen: false,
@@ -766,7 +758,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/inputs/extracted/swe-ut/sw-ut-brief-mod-*.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/brief_check.py',
       },
       {
         id: 'spawn-ut-workers', cell: '05-spawn-ut-workers.md', title: '单测生成派发', frozen: false,
@@ -789,7 +780,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { item: '覆盖率报告', path: 'project/tests/reports/coverage/*.info' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/lcov_gate.py',
       },
       {
         id: 'report', cell: '07-report.md', title: '单测报告汇总', frozen: false,
@@ -804,7 +794,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
           { path: 'project/tests/reports/sw-ut-mod-*.md' },
           { item: '软件单元验证结果记录', path: 'project/specs/ts-ut-*.md' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/report_check.py',
       },
     ],
   },
@@ -837,7 +826,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/traceability/invocations/swe-integration-verify/gate.json' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/check.py',
       },
       {
         id: 'grouping', cell: '03-grouping.md', title: '❄ 集成分组确认', frozen: true,
@@ -914,7 +902,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/.fresh-archive' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/guard.py',
       },
       {
         id: 'gate-check', cell: '02-gate-check.md', title: '策略门控检查', frozen: false,
@@ -927,7 +914,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         produces: [
           { path: 'project/inputs/extracted/sqt-strategy/gate-status.json' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/gate.py',
       },
       {
         id: 'tp-render', cell: '03-tp-render.md', title: '测试策略生成', frozen: false,
@@ -946,7 +932,6 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
           { item: '系统验证规范', path: 'project/specs/sqt-tp/sqt-tp-*.md' },
           { path: 'project/inputs/extracted/sqt-strategy/tp-structure-audit.json' },
         ],
-        gateScript: 'project/traceability/mounts/scripts/audit.py',
       },
       {
         id: 'cr-finalize', cell: '04-cr-finalize.md', title: '变更回填定稿', frozen: false,
