@@ -52,6 +52,10 @@ kind: "package-reference"
 
 生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-yxspec)是全部可接受字段的完整来源。
 
+### 项目把文档放在哪里
+
+项目在自己的 `yxspec.json` 里用 `mode` 声明产物从何而来：`greenfield`（默认）表示产物是本系统的输出，`brownfield` 表示项目带着文档进来。两种模式下，`adopted` 数组都把某个信息项绑定到项目已有的文档——`[{ "item": "软件需求规格书", "path": "project/legacy/…" }]`——服务随即把该信息项的产物指向绑定路径，于是台账、门禁与步骤驱动读到的都是项目持有的那份文档，而它们都不需要知道"采纳"这个概念。采纳只说明文档在，从不说明它合规。
+
 ### 4.0 词汇表的两半
 
 `ASPICE_PROCESS_CATALOG` 命名阶段可实现的过程；`ASPICE_INFORMATION_ITEMS` 命名标准对这些过程所要求的工作产品——它们各自携带的 VDA 类别编号（`17-00` 需求、`04-06` 架构设计、`08-50` 验证规范、`13-50` 验证结果）、文档类别，以及标准是否将其列为必需。`informationItemsOf(process)` 与 `informationItemsByCode(process, code)` 读取它；单凭编号无法识别一个信息项，因为多个过程都拥有同一类别的信息项。

@@ -2,7 +2,7 @@
 
 Status: proposed
 
-[English](2026-11-30-aspice-artifact-provenance-and-adoption.md) | 中文
+[English](2026-11-30-aspice-artifact-source-and-adoption.md) | 中文
 
 ## Problem
 

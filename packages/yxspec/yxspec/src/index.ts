@@ -19,9 +19,12 @@ import { readFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { resolveProjectConfigPath } from './project.ts'
-import { ASPICE_PROCESSES, informationItemByTitle } from './types.ts'
+import { ASPICE_INFORMATION_ITEMS, ASPICE_PROCESSES, informationItemByTitle } from './types.ts'
 import type {
+  YxspecAdoption,
+  YxspecArtifact,
   YxspecDomainTarget,
+  YxspecMode,
   YxspecSnapshot,
   YxspecSpecIdentity,
   YxspecStage,
@@ -45,6 +48,8 @@ export type {
   AspiceInformationItem,
   AspiceProcess,
   YxspecArtifact,
+  YxspecAdoption,
+  YxspecMode,
   AspiceProcessDefinition,
   AspiceProcessGroup,
   AspiceProcessInclusion,
@@ -970,6 +975,8 @@ interface ProjectConfigFile {
   project_name?: unknown
   customer?: unknown
   product_type?: unknown
+  mode?: unknown
+  adopted?: unknown
 }
 
 /** Coerce a config value to a non-empty string, or `undefined`. */
@@ -984,19 +991,105 @@ function asText(value: unknown): string | undefined {
  * @param path - absolute path to the project config.
  * @returns the identity fields the file declares, or `undefined`.
  */
-function readProjectIdentity(path: string): Partial<YxspecSpecIdentity> | undefined {
+function readProjectDeclaration(path: string): ProjectConfigFile | undefined {
   let raw: string
   try {
     raw = readFileSync(path, 'utf8')
   } catch {
     return undefined
   }
-  let parsed: ProjectConfigFile
+  let parsed: unknown
   try {
-    parsed = JSON.parse(raw) as ProjectConfigFile
+    parsed = JSON.parse(raw)
   } catch {
     return undefined
   }
+  return typeof parsed === 'object' && parsed !== null ? parsed as ProjectConfigFile : undefined
+}
+
+/**
+ * How a project's artifacts come to exist, as its own file declares it.
+ *
+ * An undeclared mode is `greenfield`: a project that says nothing about holding documents
+ * is one whose artifacts are this system's output, which is the stricter reading.
+ * @param declared - the `mode` value the file carried.
+ * @returns the mode.
+ * @throws Error when the file names a mode the seam does not define.
+ */
+function asMode(declared: unknown): YxspecMode {
+  if (declared === undefined) return 'greenfield'
+  if (declared === 'greenfield' || declared === 'brownfield') return declared
+  throw new Error(`yxspec: yxspec.json 的 mode 只能是 greenfield 或 brownfield，收到「${String(declared)}」。`)
+}
+
+/**
+ * The information items a project satisfies with documents it already holds.
+ *
+ * An adoption naming an item the standard does not define is rejected rather than
+ * ignored: the project is claiming a conformance obligation against nothing, and a silent
+ * skip would leave the gate reading the declared path the operator meant to replace.
+ * @param declared - the `adopted` value the file carried.
+ * @returns the adoptions.
+ * @throws Error when an entry is malformed or names an unknown item.
+ */
+function asAdoptions(declared: unknown): readonly YxspecAdoption[] {
+  if (declared === undefined) return []
+  if (!Array.isArray(declared)) {
+    throw new Error('yxspec: yxspec.json 的 adopted 必须是数组，每项形如 { "item": "…", "path": "…" }。')
+  }
+  return declared.map((entry) => {
+    const record = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    const item = asText(record.item)
+    const path = asText(record.path)
+    if (item === undefined || path === undefined) {
+      throw new Error('yxspec: adopted 的每一项都必须同时给出 item 与 path。')
+    }
+    // The name is the identity: a VDA category code is shared by several items of one
+    // process, so only the name says which work product the project is binding.
+    if (!ASPICE_INFORMATION_ITEMS.some(candidate => candidate.title === item)) {
+      throw new Error(`yxspec: adopted 声明了信息项「${item}」，但标准目录中没有这一项。`)
+    }
+    return { item, path }
+  })
+}
+
+/**
+ * Point every adopted item's artifact at the document the project bound it to.
+ *
+ * An adoption replaces where the artifact is looked for, so the ledger, the gate, and the
+ * step driver all read the document the project actually holds without any of them
+ * learning what an adoption is. The path a greenfield project would have generated is
+ * dropped for that item: a project that has the document is not going to produce it again,
+ * and a check that read both would pass on whichever landed first.
+ * @param stages - the resolved stage model.
+ * @param adoptions - the project's adoptions.
+ * @returns the stage model with adopted artifacts bound to their documents.
+ */
+function applyAdoptions(
+  stages: readonly YxspecStage[],
+  adoptions: readonly YxspecAdoption[],
+): readonly YxspecStage[] {
+  if (adoptions.length === 0) return stages
+  const bound = new Map(adoptions.map(adoption => [adoption.item, adoption.path]))
+  return stages.map(stage => ({
+    ...stage,
+    steps: stage.steps.map(step => ({
+      ...step,
+      consumes: step.consumes.map(artifact => bindArtifact(artifact, bound)),
+      produces: step.produces.map(artifact => bindArtifact(artifact, bound)),
+    })),
+  }))
+}
+
+/** Rebind one artifact when the project adopted the item it realizes. */
+function bindArtifact(artifact: YxspecArtifact, bound: ReadonlyMap<string, string>): YxspecArtifact {
+  const to = artifact.item === undefined ? undefined : bound.get(artifact.item)
+  return to === undefined ? artifact : { ...artifact, path: to }
+}
+
+function readProjectIdentity(path: string): Partial<YxspecSpecIdentity> | undefined {
+  const parsed = readProjectDeclaration(path)
+  if (parsed === undefined) return undefined
   const out: { specId?: string; projectName?: string; customer?: string; productType?: string } = {}
   const specId = asText(parsed.spec_id)
   const projectName = asText(parsed.project_name)
@@ -1019,6 +1112,8 @@ export class YxspecService extends Service {
   static Config = Config
 
   private readonly workspaceRoot: string
+  private readonly mode: YxspecMode
+  private readonly adoptions: readonly YxspecAdoption[]
   private readonly stageModel: readonly YxspecStage[]
   private readonly trackMapPath: string
   private readonly identity: YxspecSpecIdentity
@@ -1034,9 +1129,6 @@ export class YxspecService extends Service {
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'yxspec')
     this.workspaceRoot = resolve(config.workspaceRoot ?? process.cwd())
-    const stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
-    assertDeclaredItems(stageModel)
-    this.stageModel = stageModel
     this.trackMapPath = config.trackMapPath ?? 'project/config/swe-track-map.json'
 
     // Identity resolution order: explicit config → project's own yxspec.json → placeholder.
@@ -1051,6 +1143,16 @@ export class YxspecService extends Service {
     const projectPath = config.projectConfigPath !== undefined
       ? resolve(this.workspaceRoot, config.projectConfigPath)
       : resolveProjectConfigPath(this.workspaceRoot)
+    const declaration = projectPath === undefined ? undefined : readProjectDeclaration(projectPath)
+    // The project's own mode and adoptions are read before the stage model is bound, because
+    // an adoption decides where the model's artifacts are looked for.
+    this.mode = asMode(declaration?.mode)
+    this.adoptions = asAdoptions(declaration?.adopted)
+
+    const stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
+    assertDeclaredItems(stageModel)
+    this.stageModel = applyAdoptions(stageModel, this.adoptions)
+
     const fromFile = projectPath === undefined ? undefined : readProjectIdentity(projectPath)
     const pick = (key: keyof YxspecSpecIdentity): string =>
       asText(config.identity?.[key]) ?? asText(fromFile?.[key]) ?? 'unspecified'
@@ -1190,6 +1292,8 @@ export class YxspecService extends Service {
   async snapshot(): Promise<YxspecSnapshot> {
     return {
       identity: this.identity,
+      mode: this.mode,
+      adoptions: this.adoptions,
       stages: this.stageModel,
       domains: await this.domains(),
       tracks: await this.declaredTracks(),

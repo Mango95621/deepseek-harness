@@ -11938,6 +11938,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface WorktreeCleanup {\n    readonly revision: number;\n    readonly status: \'scheduled\' | \'retained\' | \'removed\' | \'failed\';\n}',
   },
   {
+    name: 'YxspecAdoption',
+    declaration: 'export interface YxspecAdoption {\n    readonly item: string;\n    readonly path: string;\n}',
+  },
+  {
     name: 'YxspecArtifact',
     declaration: 'export interface YxspecArtifact {\n    readonly item?: string;\n    readonly path: string;\n}',
   },
@@ -11960,6 +11964,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'YxspecIdentityView',
     declaration: 'export interface YxspecIdentityView {\n    specId: string;\n    projectName: string;\n    customer: string;\n    productType: string;\n}',
+  },
+  {
+    name: 'YxspecMode',
+    declaration: 'export type YxspecMode = \'greenfield\' | \'brownfield\';',
   },
   {
     name: 'YxspecRemoteBrowse',
@@ -12011,7 +12019,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecSnapshot',
-    declaration: 'export interface YxspecSnapshot {\n    readonly identity: YxspecSpecIdentity;\n    readonly stages: readonly YxspecStage[];\n    readonly domains: readonly YxspecDomainTarget[];\n    readonly tracks: readonly YxspecTrack[];\n}',
+    declaration: 'export interface YxspecSnapshot {\n    readonly identity: YxspecSpecIdentity;\n    readonly mode: YxspecMode;\n    readonly adoptions: readonly YxspecAdoption[];\n    readonly stages: readonly YxspecStage[];\n    readonly domains: readonly YxspecDomainTarget[];\n    readonly tracks: readonly YxspecTrack[];\n}',
   },
   {
     name: 'YxspecSpecIdentity',

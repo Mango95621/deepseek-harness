@@ -52,6 +52,10 @@ When `projectConfigPath` is omitted the service looks under `workspaceRoot` for 
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-yxspec) is the exhaustive source for every accepted field.
 
+### Where a project keeps its documents
+
+A project declares how its artifacts come to exist in the `mode` key of its own `yxspec.json`: `greenfield` (the default) means they are this system's output, `brownfield` means the project arrives holding documents. Under either, the `adopted` array binds an information item to a document the project already has — `[{ "item": "软件需求规格书", "path": "project/legacy/…" }]` — and the service points that item's artifact at the bound path, so the ledger, the gate, and the step driver read the document the project holds without any of them knowing what an adoption is. Adoption says the document is present, never that it conforms.
+
 ### The two halves of the 4.0 vocabulary
 
 `ASPICE_PROCESS_CATALOG` names the processes a stage may realize; `ASPICE_INFORMATION_ITEMS` names the work products the standard requires of them — the VDA category code each carries (`17-00` requirements, `04-06` architectural design, `08-50` verification specifications, `13-50` verification results), its document class, and whether the standard makes it required. `informationItemsOf(process)` and `informationItemsByCode(process, code)` read it; a code alone does not identify an item, because several processes own an item of the same category.

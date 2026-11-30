@@ -529,6 +529,92 @@ describe('active step ownership', () => {
   })
 })
 
+describe('mode and adoption', () => {
+  /** A one-step stage whose artifact realizes an information item. */
+  function declaringStage(): YxspecStage {
+    return {
+      id: 'swe-analysis', title: '软件需求分析', aspice: 'SWE.1', group: 'requirements',
+      steps: [
+        step('merge', {
+          produces: [{ item: '软件需求规格书', path: 'project/specs/sw-srs/sw-srs-a.md' }],
+        }),
+      ],
+    }
+  }
+
+  it('reads a project that says nothing about its documents as greenfield', async () => {
+    const root = await workspace()
+    const { service } = await mount(root)
+    const snapshot = await service.snapshot()
+    expect(snapshot.mode).toBe('greenfield')
+    expect(snapshot.adoptions).toEqual([])
+  })
+
+  it('reads the mode and the adoptions a project declares', async () => {
+    const root = await workspace()
+    await writeJson(join(root, 'yxspec.json'), {
+      mode: 'brownfield',
+      adopted: [{ item: '软件需求规格书', path: 'project/legacy/已维护的软件需求.md' }],
+    })
+    const snapshot = await (await mount(root)).service.snapshot()
+    expect(snapshot.mode).toBe('brownfield')
+    expect(snapshot.adoptions).toEqual([
+      { item: '软件需求规格书', path: 'project/legacy/已维护的软件需求.md' },
+    ])
+  })
+
+  it('binds an adopted item’s artifact where the project keeps the document', async () => {
+    const root = await workspace()
+    await writeJson(join(root, 'yxspec.json'), {
+      mode: 'brownfield',
+      adopted: [{ item: '软件需求规格书', path: 'project/legacy/已维护的软件需求.md' }],
+    })
+    const { service } = await mount(root, { stages: [declaringStage()] })
+    // The declared path a greenfield project would have generated is gone: a project that
+    // already holds the document is not going to produce it again, and a check reading both
+    // would pass on whichever landed first.
+    expect(service.stages()[0]?.steps[0]?.produces).toEqual([
+      { item: '软件需求规格书', path: 'project/legacy/已维护的软件需求.md' },
+    ])
+  })
+
+  it('leaves the declared path alone when nothing was adopted for the item', async () => {
+    const root = await workspace()
+    await writeJson(join(root, 'yxspec.json'), {
+      mode: 'brownfield',
+      adopted: [{ item: '系统验证规范', path: 'project/legacy/tp.md' }],
+    })
+    const { service } = await mount(root, { stages: [declaringStage()] })
+    expect(service.stages()[0]?.steps[0]?.produces).toEqual([
+      { item: '软件需求规格书', path: 'project/specs/sw-srs/sw-srs-a.md' },
+    ])
+  })
+
+  it('refuses a mode the seam does not define', async () => {
+    const root = await workspace()
+    await writeJson(join(root, 'yxspec.json'), { mode: 'legacy' })
+    await expect(mount(root)).rejects.toThrow()
+  })
+
+  it('refuses an adoption naming an item the standard does not define', async () => {
+    const root = await workspace()
+    await writeJson(join(root, 'yxspec.json'), {
+      adopted: [{ item: '并不存在的信息项', path: 'project/legacy/x.md' }],
+    })
+    await expect(mount(root)).rejects.toThrow()
+  })
+
+  it('refuses a malformed adoption rather than skipping it', async () => {
+    const root = await workspace()
+    await writeJson(join(root, 'yxspec.json'), { adopted: [{ item: '软件需求规格书' }] })
+    await expect(mount(root)).rejects.toThrow()
+
+    const other = await workspace()
+    await writeJson(join(other, 'yxspec.json'), { adopted: '软件需求规格书' })
+    await expect(mount(other)).rejects.toThrow()
+  })
+})
+
 describe('track map and snapshot', () => {
   it('reports the default tracks when the workspace has no track map', async () => {
     const { service } = await mount(await workspace())

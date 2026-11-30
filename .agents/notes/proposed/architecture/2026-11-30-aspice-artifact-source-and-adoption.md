@@ -1,8 +1,8 @@
-# Agent Note: Artifact provenance, adoption, and the ASPICE 4.0 gate
+# Agent Note: Artifact source, adoption, and the ASPICE 4.0 gate
 
 Status: proposed
 
-English | [中文](2026-11-30-aspice-artifact-provenance-and-adoption.zh.md)
+English | [中文](2026-11-30-aspice-artifact-source-and-adoption.zh.md)
 
 ## Problem
 
@@ -24,11 +24,11 @@ Underneath both is a missing distinction. Nothing makes a step's *outputs* obser
 
 A catalog of ASPICE 4.0 information items — code, owning process, document class, title — carrying the standard's own classification (`17-00` requirements, `04-06` design, `08-50` verification specification, `13-50` verification results, `15-51` analysis, `13-52` evidence). A step declares which items it **produces** and which it **consumes**, in place of today's bare path list. `produces` is what makes completion observable, including at a terminal step.
 
-### A binding carries provenance
+### A binding carries source
 
 An information item is bound to a workspace path, and the binding records how it got there:
 
-| Provenance | Meaning |
+| Source | Meaning |
 |---|---|
 | `generated` | This system wrote the artifact |
 | `adopted` | An operator supplied it — chosen from local disk, or fetched from a URL the system collects |
@@ -51,7 +51,7 @@ Each information item carries a deterministic conformance check, following the s
 | Package | Change |
 |---|---|
 | `yxspec` | The information-item catalog, the mode, bindings, and the per-item conformance check |
-| `yxspec-artifact` | Landing answers with provenance, not only existence |
+| `yxspec-artifact` | Landing answers with source, not only existence |
 | `yxspec-gate` | Blocks on unbound required items and non-conforming generated items; reports non-conforming adopted items |
 | `yxspec-step` | Renders each step's produced and consumed items |
 | `client/ui-yxspec` | The adoption surface (local pick, URL) and the non-blocking update prompt |
@@ -64,7 +64,7 @@ Each information item carries a deterministic conformance check, following the s
 
 **Accept any pre-existing file as satisfying the contract.** Cheapest for brownfield projects and abandons enforcement exactly where the standard matters most: an assessed project's documents are what the assessment reads.
 
-**Require every artifact to be regenerated.** Removes the provenance question by fiat, and destroys maintained documents. It is also unrecoverable — the flow has no way to tell a rewritten document from an original.
+**Require every artifact to be regenerated.** Removes the source question by fiat, and destroys maintained documents. It is also unrecoverable — the flow has no way to tell a rewritten document from an original.
 
 ## Acceptance criteria
 

@@ -526,10 +526,39 @@ export interface YxspecDomainTarget {
   readonly evidence?: string
 }
 
+/**
+ * How a project's artifacts come to exist.
+ *
+ * `greenfield` — the artifacts are this system's output, so every artifact the standard
+ * requires is one the flow is expected to write.
+ * `brownfield` — the project arrives holding documents, so an artifact the standard
+ * requires may be satisfied by a document the project already has rather than regenerated.
+ */
+export type YxspecMode = 'greenfield' | 'brownfield'
+
+/**
+ * One information item a project satisfies with a document it already holds.
+ *
+ * An adoption is what a project declares for an item it is not going to regenerate: the
+ * document is bound where the project keeps it, and every check that reads the artifact
+ * reads it there. Nothing about the document's conformance is implied — an adopted item is
+ * present, not necessarily to standard.
+ */
+export interface YxspecAdoption {
+  /** The information item's name, as {@link ASPICE_INFORMATION_ITEMS} names it. */
+  readonly item: string
+  /** Workspace-relative path of the document that satisfies the item. */
+  readonly path: string
+}
+
 /** A snapshot of everything a consumer needs to render or gate on. */
 export interface YxspecSnapshot {
   /** The resolved spec identity. */
   readonly identity: YxspecSpecIdentity
+  /** How this project's artifacts come to exist. */
+  readonly mode: YxspecMode
+  /** The items this project satisfies with documents it already holds. */
+  readonly adoptions: readonly YxspecAdoption[]
   /** Every declared stage, in business order. */
   readonly stages: readonly YxspecStage[]
   /** The functional-domain track map. */

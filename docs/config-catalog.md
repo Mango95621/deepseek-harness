@@ -5298,7 +5298,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-yxspec`
 
-- `source`: [`packages/yxspec/yxspec/src/index.ts:61`](../packages/yxspec/yxspec/src/index.ts)
+- `source`: [`packages/yxspec/yxspec/src/index.ts:66`](../packages/yxspec/yxspec/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration: every deployment-specific constant lives here. */
