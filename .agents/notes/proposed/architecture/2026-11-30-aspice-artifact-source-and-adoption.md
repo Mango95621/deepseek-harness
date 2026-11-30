@@ -60,7 +60,11 @@ Each information item carries a deterministic conformance check, following the s
 
 Landed, in this repository: the information-item catalog; `consumes`/`produces` on every step with completion read from `produces`; the ledger counting a directory and matching `*`; a project's `mode` and `adopted` bindings, applied by rebinding an adopted item's artifact to the document the project holds; the standard's document rules as checks in `@deepseek-ai/dsh-yxspec/conformance`; and the gate holding a generated document to them while passing over an adopted one and one with no sidecar.
 
-Not landed: the URL collection, the operator's adoption surface, and the report that offers to update an adopted document. The last of those is the half of the rule the gate cannot carry — a gate denies or lets through, and the standard's answer for an adopted document is to report and offer, which needs the surface an operator reads.
+The report an operator reads has landed too: `ctx.remote.yxspec.informationItems()` answers with one entry per item the model places — its name, process, bound path, whether the project adopted the document, whether it is on disk, and what its metadata departs from the standard on. That is the half of the rule the gate cannot carry, because a gate denies or lets through and the standard's answer for an adopted document is to report and offer.
+
+Not landed: recording an adoption, the URL collection, and the client surface.
+
+**An adoption recorded through the host is held in host storage, not written back to `yxspec.json`.** The project file is hand-maintained — nineteen top-level keys carrying decision records — so a read-modify-write would reorder its keys and reformat it, and a failed write would leave it half-written. The file's own `adopted` key stays as the declaration an operator writes by hand, and the service merges that with what the host recorded; the format it is written in is the storage domain's, following the build-server declarations in `yxspec-remote`.
 
 The gate's treatment of a document with no sidecar is a decision this work made rather than one the standard states: denying for a sidecar a flow never declared would refuse every step of a project that has not taken up the metadata convention, so the check is opt-in per document.
 
