@@ -56,6 +56,14 @@ Each information item carries a deterministic conformance check, following the s
 | `yxspec-step` | Renders each step's produced and consumed items |
 | `client/ui-yxspec` | The adoption surface (local pick, URL) and the non-blocking update prompt |
 
+## What has landed, and what has not
+
+Landed, in this repository: the information-item catalog; `consumes`/`produces` on every step with completion read from `produces`; the ledger counting a directory and matching `*`; a project's `mode` and `adopted` bindings, applied by rebinding an adopted item's artifact to the document the project holds; the standard's document rules as checks in `@deepseek-ai/dsh-yxspec/conformance`; and the gate holding a generated document to them while passing over an adopted one and one with no sidecar.
+
+Not landed: the URL collection, the operator's adoption surface, and the report that offers to update an adopted document. The last of those is the half of the rule the gate cannot carry — a gate denies or lets through, and the standard's answer for an adopted document is to report and offer, which needs the surface an operator reads.
+
+The gate's treatment of a document with no sidecar is a decision this work made rather than one the standard states: denying for a sidecar a flow never declared would refuse every step of a project that has not taken up the metadata convention, so the check is opt-in per document.
+
 ## Alternatives considered
 
 **Give steps an explicit `produces` list and stop there.** This closes the deadlock and the premature-completion hole, but leaves the brownfield case with no answer but "regenerate", which is the outcome that makes a gated flow unusable on a project already in maintenance.
