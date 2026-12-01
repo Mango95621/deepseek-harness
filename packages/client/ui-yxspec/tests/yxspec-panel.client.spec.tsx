@@ -17,6 +17,7 @@ import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/c
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {
   YxspecItemView,
+  YxspecMetadataRequestView,
   YxspecRemoteProbe,
   YxspecRemoteServerView,
   YxspecStatusValue,
@@ -92,6 +93,8 @@ function view(load: YxspecSectionProps['load'], options: {
   adoptItem?: YxspecSectionProps['adoptItem']
   collectItem?: YxspecSectionProps['collectItem']
   unadoptItem?: YxspecSectionProps['unadoptItem']
+  loadMetadataRequest?: YxspecSectionProps['loadMetadataRequest']
+  conformMetadata?: YxspecSectionProps['conformMetadata']
 } = {}) {
   const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
   const probeServer = options.probeServer ?? (async (workspaceId: string, serverId: string) => {
@@ -107,6 +110,8 @@ function view(load: YxspecSectionProps['load'], options: {
     adoptItem: options.adoptItem ?? write(options.items ?? []),
     collectItem: options.collectItem ?? write(options.items ?? []),
     unadoptItem: options.unadoptItem ?? write(options.items ?? []),
+    loadMetadataRequest: options.loadMetadataRequest ?? (async () => METADATA_REQUEST),
+    conformMetadata: options.conformMetadata ?? write(options.items ?? []),
     useWorkspaces: <S,>(select: (value: WorkspaceSnapshot) => S): S => select(WORKSPACES),
     useSessions: <S,>(select: (value: SessionListState) => S): S => select(SESSIONS),
   } as unknown as YxspecSectionProps
@@ -313,6 +318,21 @@ function item(overrides: Partial<YxspecItemView> = {}): YxspecItemView {
   }
 }
 
+/** What the host answers when a spec asks what an adopted document's metadata needs. */
+const METADATA_REQUEST = {
+  item: '软件需求规格书',
+  path: 'project/legacy/sw-srs.md',
+  sidecar: 'project/legacy/sw-srs.meta.json',
+  derived: [
+    { name: 'doc_name', value: '软件需求规格书' },
+    { name: 'process', value: 'SWE.1' },
+  ],
+  fields: [
+    { name: 'doc_id', detail: '缺少必填字段 doc_id。' },
+    { name: 'status', detail: '状态「signed」不在 draft / in_review 之内。', value: 'signed', choices: ['draft', 'baselined'] },
+  ],
+} as unknown as YxspecMetadataRequestView
+
 /**
  * Wait for the items block to draw and hand back its rows.
  * @param container - the rendered section.
@@ -502,5 +522,76 @@ describe('YxspecSection information items', () => {
     // Reported, not refused: the withdrawal control is still there and the row keeps its tone.
     expect(row?.querySelector('.yxspec-item-actions button')).toBeTruthy()
     expect(row?.getAttribute('data-tone')).toBe('ok')
+  })
+
+  it('offers the migration only on a row that departs from the standard', async () => {
+    const conforming = view(resolving(status([])), {
+      items: [item({ adoption: 'local', landed: true })],
+    })
+    const [clean] = await itemRows(conforming.container)
+    expect(clean?.querySelector('.yxspec-item-conform')).toBeNull()
+    expect(clean?.textContent).not.toContain(zh['item.conform'])
+
+    const departing = view(resolving(status([])), {
+      items: [item({ adoption: 'local', landed: true, findings: [{ rule: 'doc_id', detail: '缺少必填字段 doc_id。' }] })],
+    })
+    const [dirty] = await itemRows(departing.container)
+    expect(dirty?.textContent).toContain(zh['item.conform'])
+  })
+
+  it('asks the host what the metadata needs, and writes the answers', async () => {
+    const conformMetadata = vi.fn(async () => [item({ adoption: 'local', landed: true })])
+    const section = view(resolving(status([])), {
+      items: [item({ adoption: 'local', landed: true, findings: [{ rule: 'doc_id', detail: '缺少必填字段 doc_id。' }] })],
+      conformMetadata,
+    })
+    const [row] = await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.conform']))
+
+    // The form is the host's request: the fields the item determines are stated, and the ones the
+    // document does not satisfy are inputs, each with what the standard allows under it.
+    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-item-conform')).toBeTruthy() })
+    const form = section.container.querySelector('.yxspec-item-conform')
+    expect(form?.querySelector('.yxspec-item-derived')?.textContent)
+      .toBe(`${zh['item.conform.derived']}doc_name=软件需求规格书 · process=SWE.1`)
+    expect(screen.getByLabelText('doc_id')).toBeTruthy()
+    expect(form?.textContent).toContain('draft / baselined')
+
+    fireEvent.change(screen.getByLabelText('doc_id'), { target: { value: 'SWE1-SRS-001' } })
+    fireEvent.change(screen.getByLabelText('status'), { target: { value: 'baselined' } })
+    fireEvent.click(screen.getByText(zh['item.confirm']))
+
+    await vi.waitFor(() => { expect(row?.querySelector('.yxspec-item-findings')).toBeNull() })
+    // The status field starts from what the document holds, and the answers are what the host is
+    // asked to write.
+    expect(conformMetadata).toHaveBeenCalledWith('软件需求规格书', { doc_id: 'SWE1-SRS-001', status: 'baselined' })
+  })
+
+  it('reports a refused metadata offer in place, with no form', async () => {
+    const section = view(resolving(status([])), {
+      items: [item({ adoption: 'local', landed: true, findings: [{ rule: 'doc_id', detail: '缺少必填字段 doc_id。' }] })],
+      loadMetadataRequest: async () => { throw new Error('yxspec: 信息项「软件需求规格书」没有被采纳，没有可迁移的元数据。') },
+    })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.conform']))
+    await vi.waitFor(() => {
+      expect(screen.getByRole('alert').textContent)
+        .toBe('操作未完成：yxspec: 信息项「软件需求规格书」没有被采纳，没有可迁移的元数据。')
+    })
+    expect(section.container.querySelector('.yxspec-item-conform')).toBeNull()
+  })
+
+  it('closes the migration form without calling the host', async () => {
+    const conformMetadata = vi.fn(async () => [item()])
+    const section = view(resolving(status([])), {
+      items: [item({ adoption: 'local', landed: true, findings: [{ rule: 'doc_id', detail: '缺少必填字段 doc_id。' }] })],
+      conformMetadata,
+    })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.conform']))
+    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-item-conform')).toBeTruthy() })
+    fireEvent.click(screen.getByText(zh['item.cancel']))
+    expect(section.container.querySelector('.yxspec-item-conform')).toBeNull()
+    expect(conformMetadata).not.toHaveBeenCalled()
   })
 })

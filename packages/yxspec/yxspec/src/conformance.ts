@@ -56,6 +56,15 @@ export const DOCUMENT_METADATA_FIELDS = [
   'reviewers', 'approved_by', 'upstream', 'downstream', 'baseline_date',
 ] as const
 
+/**
+ * The fields the standard stores as lists.
+ *
+ * A list is written as an empty array rather than omitted, so a document that carries no
+ * reviewers or references still states that it has none — the difference between "none" and
+ * "not recorded" is one the standard's readers ask about.
+ */
+export const DOCUMENT_METADATA_LIST_FIELDS = ['reviewers', 'upstream', 'downstream'] as const
+
 /** The values the standard allows for a requirement's `type`. */
 export const REQUIREMENT_TYPES = ['functional', 'nonfunctional', 'safety', 'security'] as const
 

@@ -25,6 +25,7 @@ import { YxspecRemoteController } from './remote.ts'
 import { readDocumentListing } from './documents.ts'
 import type {
   YxspecDocumentListing,
+  YxspecMetadataRequestView,
   YxspecDomainView,
   YxspecFindingView,
   YxspecItemView,
@@ -322,6 +323,46 @@ export class YxspecController extends TypertRemoteService {
   async collect(item: string, url: string): Promise<YxspecItemView[]> {
     try {
       await this.domain().collectAdoption(item, url)
+    } catch (error) {
+      throw new RemoteError('yxspec/record-refused', messageOf(error), {})
+    }
+    return await this.informationItems()
+  }
+
+  /**
+   * What bringing one adopted document's metadata to the standard needs.
+   *
+   * The standard's answer for an adopted document that departs from it is to report and offer,
+   * and this is the offer's first half: the fields the information item determines, which the
+   * host will write, and the fields only the project can state, which the form asks for.
+   * @param item - the information item whose document to bring to standard.
+   * @returns the request the client renders as a form.
+   * @throws RemoteError when the domain service is not mounted, or it refused the request.
+   */
+  @Remote
+  async metadataRequest(item: string): Promise<YxspecMetadataRequestView> {
+    try {
+      return await this.domain().metadataRequestOf(item)
+    } catch (error) {
+      throw new RemoteError('yxspec/record-refused', messageOf(error), {})
+    }
+  }
+
+  /**
+   * Write the metadata an adopted document needs to meet the standard.
+   *
+   * A migration that would leave the document short of the standard is refused with the fields
+   * still missing, so a half-conforming sidecar is never written; the refused answer carries the
+   * domain service's own words for the form to show.
+   * @param item - the information item whose document to migrate.
+   * @param values - what the operator stated for the fields the request named.
+   * @returns the refreshed item report.
+   * @throws RemoteError when the domain service is not mounted, or it refused the migration.
+   */
+  @Remote
+  async conformMetadata(item: string, values: Record<string, string>): Promise<YxspecItemView[]> {
+    try {
+      await this.domain().migrateMetadata(item, values)
     } catch (error) {
       throw new RemoteError('yxspec/record-refused', messageOf(error), {})
     }

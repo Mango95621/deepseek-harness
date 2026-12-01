@@ -58,6 +58,8 @@ kind: "package-reference"
 
 采纳有两个来源，服务把两者合并。其一是项目自己的文件在 `adopted` 下声明的——`[{ "item": "软件需求规格书", "path": "project/legacy/…" }]`——这样这句声明随它所描述的代码树一起走。其二由操作者通过宿主记录：`recordAdoption(item, path)` 绑定工作区里已有的文档，`collectAdoption(item, url)` 则从 URL 取回文档，落到流程为该信息项声明的路径上。记录保存在 `yxspec_adoption` 领域里，而不是写回该文件：那个文件是手工维护的，读-改-写会重排它的键，写失败还会留下半截文件。同一信息项上，记录压过文件里的声明，因为记录是更晚的动作；`forgetAdoption(item)` 撤销记录而保留声明——声明属于项目，由项目自己改。
 
+采纳来的文档也正是标准「报告」那一半的落点，而 `metadataRequestOf(item)` 就是那份提议的形态：由信息项本身确定的字段（名称、所属过程、类别编号），以及只有项目能声明的字段，后者由表单来问。`migrateMetadata(item, values)` 把结果作为侧车写在文档旁边，并且拒绝写入一份仍不符合标准的结果。文档正文一个字节都不动。
+
 ### 4.0 词汇表的两半
 
 `ASPICE_PROCESS_CATALOG` 命名阶段可实现的过程；`ASPICE_INFORMATION_ITEMS` 命名标准对这些过程所要求的工作产品——它们各自携带的 VDA 类别编号（`17-00` 需求、`04-06` 架构设计、`08-50` 验证规范、`13-50` 验证结果）、文档类别，以及标准是否将其列为必需。`informationItemsOf(process)` 与 `informationItemsByCode(process, code)` 读取它；单凭编号无法识别一个信息项，因为多个过程都拥有同一类别的信息项。

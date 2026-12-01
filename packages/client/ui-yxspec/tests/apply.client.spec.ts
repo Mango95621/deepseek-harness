@@ -342,6 +342,52 @@ describe('the section data face', () => {
     b.setYxspec(namespace)
     await expect(b.section.adoptItem('软件需求规格书', 'a.md')).rejects.toThrow()
   })
+
+  it('carries the metadata offer and its answers', async () => {
+    const b = await bench()
+    const request = {
+      item: '软件需求规格书',
+      path: 'project/legacy/srs.md',
+      sidecar: 'project/legacy/srs.meta.json',
+      derived: [{ name: 'doc_name', value: '软件需求规格书' }],
+      fields: [{ name: 'doc_id', detail: '缺少必填字段 doc_id。' }],
+    }
+    const items = [{ item: '软件需求规格书', process: 'SWE.1', path: 'project/legacy/srs.md', adoption: 'local', landed: true, findings: [] }]
+    const asked: Record<string, string>[] = []
+    b.setYxspec({
+      metadataRequest: () => Promise.resolve({ ok: true, value: request }),
+      conformMetadata: (_item: string, values: Record<string, string>) => {
+        asked.push(values)
+        return Promise.resolve({ ok: true, value: items })
+      },
+    })
+    await expect(b.section.loadMetadataRequest('软件需求规格书')).resolves.toEqual(request)
+    await expect(b.section.conformMetadata('软件需求规格书', { doc_id: 'SWE1-SRS-001' })).resolves.toEqual(items)
+    // The answers travel as the operator stated them: the host owns which fields the standard
+    // wants and what values it accepts.
+    expect(asked).toEqual([{ doc_id: 'SWE1-SRS-001' }])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined],
+    ['the call is refused', { metadataRequest: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }],
+  ])('throws the host’s own reason when the metadata offer fails because %s', async (_name, namespace) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.section.loadMetadataRequest('软件需求规格书')).rejects.toThrow()
+  })
+
+  it('throws the host’s own reason when a migration is refused', async () => {
+    const b = await bench()
+    b.setYxspec({
+      conformMetadata: () => Promise.resolve({
+        ok: false,
+        error: new RemoteError('gateway/internal', 'yxspec: 元数据仍需填写字段「doc_id」', {}),
+      }),
+    })
+    // The domain service's words name the field still missing, which is what the form shows.
+    await expect(b.section.conformMetadata('软件需求规格书', {})).rejects.toThrow('仍需填写字段')
+  })
 })
 
 describe('the wizard data face', () => {

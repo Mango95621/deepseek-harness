@@ -10,7 +10,7 @@ YXSpec 是项目为满足 ASPICE 软件过程要求而走的受控研发流程�
 
 两条 seam 负责向外传递数据。[盲派发](../../packages/yxspec/yxspec-dispatch/README.zh.md) 渲染 worker 提示词、将其落盘并计算哈希，只返回句柄，因此控制器无法把提示词正文泄漏进自己的上下文。[远程编译](../../packages/yxspec/yxspec-remote/README.zh.md) 声明构建服务器，并通过平台自带的 OpenSSH 客户端执行编译配方。两者都由[流程面板](../../packages/client/ui-yxspec/README.zh.md) 消费：该面板在浏览器中渲染阶段状态与采纳界面，并把空白会话挡在引导向导之后。
 
-领域服务还持有"哪个文档满足标准的哪一个信息项"的绑定。项目可在自己的 `yxspec.json` 中声明一个，操作者也可通过宿主记录一个——绑定工作区里已有的文档，或按 URL 取回一份并落到流程为该信息项声明的路径上。记录保存在 `yxspec_adoption` 领域里，而不是写回手工维护的文件；被采纳信息项的产物随即在该文档处查找，而不是在流程本会生成的路径处。该声明只说明文档在，从不说明它合规：[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 把本系统生成的文档按标准规则约束，而对已采纳的文档放行。
+领域服务还持有"哪个文档满足标准的哪一个信息项"的绑定。项目可在自己的 `yxspec.json` 中声明一个，操作者也可通过宿主记录一个——绑定工作区里已有的文档，或按 URL 取回一份并落到流程为该信息项声明的路径上。记录保存在 `yxspec_adoption` 领域里，而不是写回手工维护的文件；被采纳信息项的产物随即在该文档处查找，而不是在流程本会生成的路径处。该声明只说明文档在，从不说明它合规：[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 把本系统生成的文档按标准规则约束，而对已采纳的文档放行；已采纳文档若偏离标准则只被报告——`metadataRequestOf` 与 `migrateMetadata` 就是报告之后的提议：把标准要求的元数据写在文档旁边，而不改写文档本身。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -94,6 +94,43 @@ async recordAdoption(item: string, path: string): Promise<YxspecAdoption>
  *   or the deployment mounts no domain storage.
  */
 async collectAdoption(item: string, url: string): Promise<YxspecAdoption>
+
+/**
+ * What bringing one adopted document's metadata to the standard needs.
+ *
+ * A document the project adopted is reported against the standard rather than blocked on it,
+ * and the answer the standard gives for one that departs is to migrate it: fill what the
+ * information item itself determines, and ask the project for what only it can state. This
+ * reads the sidecar the document carries and answers with both halves, so the operator
+ * answers one form and the host writes one file.
+ *
+ * The document's own bytes are never touched: its metadata is a sidecar beside it, which is
+ * what this migrates.
+ * @param item - the information item whose document to migrate.
+ * @returns the derived fields and the fields the operator has to state.
+ * @throws Error when the item is not adopted, its document is not a document path, or the
+ *   sidecar cannot be read as JSON.
+ */
+async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>
+
+/**
+ * Write the metadata an adopted document needs to meet the standard.
+ *
+ * Everything the request derived is written whatever the operator answered, and only the
+ * fields the request named are taken from the answers: a document's other statements — its
+ * references, its version — are the project's, and a migration that rewrote them would be
+ * editing text nobody asked it to edit.
+ *
+ * The result is checked before it is written. A migration that would leave the document
+ * short of the standard is refused with the fields still missing rather than written as a
+ * half-conforming sidecar.
+ * @param item - the information item whose document to migrate.
+ * @param values - what the operator stated for the fields the request named.
+ * @returns the metadata that was written.
+ * @throws Error when the request cannot be built, an answer is missing, or the result still
+ *   departs from the standard.
+ */
+async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>
 
 /**
  * Drop the adoption recorded for one item.
@@ -413,6 +450,31 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * @throws RemoteError when the domain service is not mounted, or it refused the collection.
  */
 @Remote async collect(item: string, url: string): Promise<YxspecItemView[]>
+
+/**
+ * What bringing one adopted document's metadata to the standard needs.
+ *
+ * The standard's answer for an adopted document that departs from it is to report and offer,
+ * and this is the offer's first half: the fields the information item determines, which the
+ * host will write, and the fields only the project can state, which the form asks for.
+ * @param item - the information item whose document to bring to standard.
+ * @returns the request the client renders as a form.
+ * @throws RemoteError when the domain service is not mounted, or it refused the request.
+ */
+@Remote async metadataRequest(item: string): Promise<YxspecMetadataRequestView>
+
+/**
+ * Write the metadata an adopted document needs to meet the standard.
+ *
+ * A migration that would leave the document short of the standard is refused with the fields
+ * still missing, so a half-conforming sidecar is never written; the refused answer carries the
+ * domain service's own words for the form to show.
+ * @param item - the information item whose document to migrate.
+ * @param values - what the operator stated for the fields the request named.
+ * @returns the refreshed item report.
+ * @throws RemoteError when the domain service is not mounted, or it refused the migration.
+ */
+@Remote async conformMetadata(item: string, values: Record<string, string>): Promise<YxspecItemView[]>
 
 /**
  * Withdraw the adoption recorded for one item.

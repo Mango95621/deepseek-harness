@@ -581,6 +581,43 @@ export interface YxspecAdoption {
   readonly source: YxspecAdoptionSource
 }
 
+/**
+ * One field a document's metadata has to state and does not.
+ *
+ * The name is the standard's own field name, which is also what the conformance check reports
+ * as the rule it broke — an operator fixing a document reads the finding and answers it here.
+ */
+export interface YxspecMetadataField {
+  /** The standard's field name, e.g. `doc_id`. */
+  readonly name: string
+  /** What the document holds and what the standard requires, as the check reported it. */
+  readonly detail: string
+  /** What the document states now, when it states anything. */
+  readonly value?: string
+  /** The closed set the standard allows, for a field that has one. */
+  readonly choices?: readonly string[]
+}
+
+/**
+ * What bringing one adopted document's metadata to the standard needs.
+ *
+ * The request carries both halves so an operator answers one form: the fields the item itself
+ * determines, which the host will write, and the fields only the project can state, which are
+ * what the form asks for.
+ */
+export interface YxspecMetadataRequest {
+  /** The information item whose document is being brought to standard. */
+  readonly item: string
+  /** Workspace-relative path of the adopted document. */
+  readonly path: string
+  /** Workspace-relative path of the sidecar the migration writes. */
+  readonly sidecar: string
+  /** Fields the item determines; the host writes these whatever the operator answers. */
+  readonly derived: readonly { readonly name: string; readonly value: string }[]
+  /** Fields the document does not satisfy and the operator has to state. */
+  readonly fields: readonly YxspecMetadataField[]
+}
+
 /** A snapshot of everything a consumer needs to render or gate on. */
 export interface YxspecSnapshot {
   /** The resolved spec identity. */

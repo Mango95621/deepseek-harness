@@ -42,6 +42,7 @@ import type {} from '@deepseek-ai/dsh-yxspec-api/remote'
 import type {
   YxspecDocumentListing,
   YxspecItemView,
+  YxspecMetadataRequestView,
   YxspecRemoteBrowse,
   YxspecRemoteBrowseRequest,
   YxspecRemoteProbe,
@@ -157,6 +158,24 @@ export function apply(ctx: ClientContext): void {
       adoptItem: itemWriteFor(ctx, 'adopt'),
       collectItem: itemWriteFor(ctx, 'collect'),
       unadoptItem: itemWriteFor(ctx, 'unadopt'),
+      loadMetadataRequest: async (item: string) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) throw new Error('the process namespace is not mounted')
+        const result = await namespace.metadataRequest(item) as RemoteOutcome<YxspecMetadataRequestView>
+        if (!result.ok || result.value === undefined) {
+          throw new Error(result.error?.message ?? 'the request was refused')
+        }
+        return result.value
+      },
+      conformMetadata: async (item: string, values: Record<string, string>) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) throw new Error('the process namespace is not mounted')
+        const result = await namespace.conformMetadata(item, values) as RemoteOutcome<YxspecItemView[]>
+        if (!result.ok || result.value === undefined) {
+          throw new Error(result.error?.message ?? 'the migration was refused')
+        }
+        return result.value
+      },
     }),
   }, YxspecSection))
 

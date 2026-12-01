@@ -250,6 +250,54 @@ describe('recording an adoption', () => {
       .toBe('# 软件架构设计说明书\n')
   })
 
+  it('offers the metadata an adopted document needs, and answers with the migrated report', async () => {
+    const root = await scratch()
+    await seed(root, HELD)
+    const { controller } = await boot(root, [], { domainStorage: true })
+    await controller.adopt('软件架构设计说明书', HELD)
+
+    const request = await controller.metadataRequest('软件架构设计说明书')
+    expect(request).toMatchObject({
+      item: '软件架构设计说明书',
+      path: HELD,
+      sidecar: 'project/legacy/已维护的软件架构设计.meta.json',
+      derived: [
+        { name: 'doc_name', value: '软件架构设计说明书' },
+        { name: 'process', value: 'SWE.2' },
+        { name: 'info_item', value: '04-06' },
+      ],
+    })
+    // The document carries no metadata at all, so every field is asked for.
+    expect(request.fields.map(field => field.name)).toContain('doc_id')
+
+    const values = Object.fromEntries(request.fields.map(field => [field.name, 'x']))
+    const report = await controller.conformMetadata('软件架构设计说明书', {
+      ...values,
+      // The closed sets are the standard's: a status outside them is refused by the host.
+      status: 'baselined',
+      upstream: '',
+      downstream: '',
+      reviewers: '',
+    })
+    expect(report[0]).toMatchObject({ adoption: 'local', landed: true, findings: [] })
+  })
+
+  it.each([
+    ['reads a request for an item nothing adopted', 'metadataRequest', '软件架构设计说明书'],
+    ['refuses a migration that would not conform', 'conformMetadata', '软件架构设计说明书'],
+  ] as const)('reports %s with the domain service’s reason', async (_name, method, item) => {
+    const root = await scratch()
+    await seed(root, HELD)
+    const { controller } = await boot(root, [], { domainStorage: true })
+    try {
+      if (method === 'metadataRequest') await controller.metadataRequest(item)
+      else await controller.conformMetadata(item, { doc_id: 'x' })
+      throw new Error('expected the call to fail')
+    } catch (error) {
+      expect(remoteErrorOf(error)?.code).toBe('yxspec/record-refused')
+    }
+  })
+
   it('refuses to record or withdraw on a deployment that mounts no domain storage', async () => {
     const root = await scratch()
     await seed(root, HELD)
@@ -283,6 +331,8 @@ describe('the yxspec Remote namespace', () => {
       'informationItems',
       'adopt',
       'collect',
+      'metadataRequest',
+      'conformMetadata',
       'unadopt',
     ])
     // The remote surface mounts alongside it, unconditionally; its own data

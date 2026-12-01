@@ -10,7 +10,7 @@ Four rules are enforced, each by one package. The [artifact ledger](../../packag
 
 Two seams carry data outward. The [blind dispatcher](../../packages/yxspec/yxspec-dispatch/README.md) renders a worker prompt, lands it, hashes it, and returns only a handle, so a controller cannot leak the body into its own context. The [remote build service](../../packages/yxspec/yxspec-remote/README.md) declares build servers and runs compile recipes over the platform's own OpenSSH client. Both are consumed by the [process panel](../../packages/client/ui-yxspec/README.md), which renders stage state and the adoption surface in the browser and gates a blank Conversation behind the onboarding wizard.
 
-The domain service also owns the bindings that say which document satisfies each of the standard's information items. A project declares one in its own `yxspec.json`, or an operator records one through the host — binding a document the workspace holds, or collecting one from a URL at the path the flow declares for the item. A record is held in the `yxspec_adoption` domain rather than written back to a hand-maintained file, and an adopted item's artifact is looked up at the document instead of at the path the flow would have generated. The declaration means the document is there, never that it conforms: the [stage gate](../../packages/yxspec/yxspec-gate/README.md) holds a generated document to the standard's rules and passes over an adopted one.
+The domain service also owns the bindings that say which document satisfies each of the standard's information items. A project declares one in its own `yxspec.json`, or an operator records one through the host — binding a document the workspace holds, or collecting one from a URL at the path the flow declares for the item. A record is held in the `yxspec_adoption` domain rather than written back to a hand-maintained file, and an adopted item's artifact is looked up at the document instead of at the path the flow would have generated. The declaration means the document is there, never that it conforms: the [stage gate](../../packages/yxspec/yxspec-gate/README.md) holds a generated document to the standard's rules and passes over an adopted one, and an adopted document that departs from them is reported — with `metadataRequestOf` and `migrateMetadata` as the offer that report ends in, writing the metadata the standard requires beside the document rather than rewriting it.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -94,6 +94,43 @@ async recordAdoption(item: string, path: string): Promise<YxspecAdoption>
  *   or the deployment mounts no domain storage.
  */
 async collectAdoption(item: string, url: string): Promise<YxspecAdoption>
+
+/**
+ * What bringing one adopted document's metadata to the standard needs.
+ *
+ * A document the project adopted is reported against the standard rather than blocked on it,
+ * and the answer the standard gives for one that departs is to migrate it: fill what the
+ * information item itself determines, and ask the project for what only it can state. This
+ * reads the sidecar the document carries and answers with both halves, so the operator
+ * answers one form and the host writes one file.
+ *
+ * The document's own bytes are never touched: its metadata is a sidecar beside it, which is
+ * what this migrates.
+ * @param item - the information item whose document to migrate.
+ * @returns the derived fields and the fields the operator has to state.
+ * @throws Error when the item is not adopted, its document is not a document path, or the
+ *   sidecar cannot be read as JSON.
+ */
+async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>
+
+/**
+ * Write the metadata an adopted document needs to meet the standard.
+ *
+ * Everything the request derived is written whatever the operator answered, and only the
+ * fields the request named are taken from the answers: a document's other statements — its
+ * references, its version — are the project's, and a migration that rewrote them would be
+ * editing text nobody asked it to edit.
+ *
+ * The result is checked before it is written. A migration that would leave the document
+ * short of the standard is refused with the fields still missing rather than written as a
+ * half-conforming sidecar.
+ * @param item - the information item whose document to migrate.
+ * @param values - what the operator stated for the fields the request named.
+ * @returns the metadata that was written.
+ * @throws Error when the request cannot be built, an answer is missing, or the result still
+ *   departs from the standard.
+ */
+async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>
 
 /**
  * Drop the adoption recorded for one item.
@@ -413,6 +450,31 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * @throws RemoteError when the domain service is not mounted, or it refused the collection.
  */
 @Remote async collect(item: string, url: string): Promise<YxspecItemView[]>
+
+/**
+ * What bringing one adopted document's metadata to the standard needs.
+ *
+ * The standard's answer for an adopted document that departs from it is to report and offer,
+ * and this is the offer's first half: the fields the information item determines, which the
+ * host will write, and the fields only the project can state, which the form asks for.
+ * @param item - the information item whose document to bring to standard.
+ * @returns the request the client renders as a form.
+ * @throws RemoteError when the domain service is not mounted, or it refused the request.
+ */
+@Remote async metadataRequest(item: string): Promise<YxspecMetadataRequestView>
+
+/**
+ * Write the metadata an adopted document needs to meet the standard.
+ *
+ * A migration that would leave the document short of the standard is refused with the fields
+ * still missing, so a half-conforming sidecar is never written; the refused answer carries the
+ * domain service's own words for the form to show.
+ * @param item - the information item whose document to migrate.
+ * @param values - what the operator stated for the fields the request named.
+ * @returns the refreshed item report.
+ * @throws RemoteError when the domain service is not mounted, or it refused the migration.
+ */
+@Remote async conformMetadata(item: string, values: Record<string, string>): Promise<YxspecItemView[]>
 
 /**
  * Withdraw the adoption recorded for one item.

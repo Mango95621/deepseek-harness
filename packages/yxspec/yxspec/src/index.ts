@@ -22,6 +22,9 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { DomainFacility, KvTable } from '@deepseek-ai/dsh-storage-domain'
 // Type-only: pulls the `ctx.web` service merge the URL collection reads.
 import type {} from '@deepseek-ai/dsh-web'
+import {
+  checkDocumentMetadata, conformanceSidecarPath, DOCUMENT_METADATA_LIST_FIELDS, DOCUMENT_STATUSES,
+} from './conformance.ts'
 import { resolveProjectConfigPath } from './project.ts'
 import { adoptionDomainSpec, adoptionKey } from './spec.ts'
 import type { AdoptionRecord } from './spec.ts'
@@ -33,6 +36,7 @@ import {
 import type {
   YxspecAdoption,
   YxspecArtifact,
+  YxspecMetadataRequest,
   YxspecDomainTarget,
   YxspecMode,
   YxspecSnapshot,
@@ -60,6 +64,8 @@ export type {
   YxspecArtifact,
   YxspecAdoption,
   YxspecAdoptionSource,
+  YxspecMetadataField,
+  YxspecMetadataRequest,
   YxspecMode,
   AspiceProcessDefinition,
   AspiceProcessGroup,
@@ -970,6 +976,17 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/**
+ * What one metadata field holds now, when it holds something a form can start from.
+ *
+ * Only text is offered back: a field the standard rejected holds a value of the wrong kind, and
+ * handing that value to a text input would be offering the wrong starting point rather than none.
+ */
+function metadataTextOf(metadata: Record<string, unknown>, name: string): { value?: string } {
+  const held = metadata[name]
+  return typeof held === 'string' && held.length > 0 ? { value: held } : {}
+}
+
 /** The subset of a project's `yxspec.json` this service consumes. */
 interface ProjectConfigFile {
   spec_id?: unknown
@@ -1341,14 +1358,15 @@ export class YxspecService extends Service {
    * only names where it expects to find it.
    * @param item - the information item's name.
    * @returns the workspace-relative path.
-   * @throws Error when the model places no artifact for the item.
+   * @throws Error when the model places no artifact for the item, or places it at a pattern.
    */
   private declaredDocument(item: string): string {
     let consumed: string | undefined
     for (const stage of this.declaredStages) {
       for (const step of stage.steps) {
         for (const artifact of step.produces) {
-          if (artifact.item === item) return artifact.path
+          if (artifact.item !== item) continue
+          return this.documentPathOf(item, artifact.path)
         }
         for (const artifact of step.consumes) {
           if (artifact.item === item && consumed === undefined) consumed = artifact.path
@@ -1358,7 +1376,167 @@ export class YxspecService extends Service {
     if (consumed === undefined) {
       throw new Error(`yxspec: 阶段模型没有为信息项「${item}」声明文档路径，无法按 URL 收集。`)
     }
-    return consumed
+    return this.documentPathOf(item, consumed)
+  }
+
+  /**
+   * Resolve one declared artifact path as the place a collected document lands.
+   *
+   * A path may be a pattern — the ledger matches `*` against what the flow generated — and a
+   * pattern names no single place to write: a document collected there would land under a
+   * filename carrying the `*` itself. Those items are bound locally instead, where the project
+   * holds the document.
+   * @param item - the information item the artifact realizes.
+   * @param path - the declared artifact path.
+   * @returns the workspace-relative document path.
+   * @throws Error when the declared path is a pattern.
+   */
+  private documentPathOf(item: string, path: string): string {
+    if (path.includes('*')) {
+      throw new Error(
+        `yxspec: 阶段模型为信息项「${item}」声明的是路径模式「${path}」，落不下收集来的文档；`
+        + '请改为绑定项目已有的那份文档。',
+      )
+    }
+    return path
+  }
+
+  /**
+   * What bringing one adopted document's metadata to the standard needs.
+   *
+   * A document the project adopted is reported against the standard rather than blocked on it,
+   * and the answer the standard gives for one that departs is to migrate it: fill what the
+   * information item itself determines, and ask the project for what only it can state. This
+   * reads the sidecar the document carries and answers with both halves, so the operator
+   * answers one form and the host writes one file.
+   *
+   * The document's own bytes are never touched: its metadata is a sidecar beside it, which is
+   * what this migrates.
+   * @param item - the information item whose document to migrate.
+   * @returns the derived fields and the fields the operator has to state.
+   * @throws Error when the item is not adopted, its document is not a document path, or the
+   *   sidecar cannot be read as JSON.
+   */
+  async metadataRequestOf(item: string): Promise<YxspecMetadataRequest> {
+    const adoption = this.adoptionOf(item)
+    if (adoption === undefined) {
+      throw new Error(`yxspec: 信息项「${item}」没有被采纳，没有可迁移的元数据。`)
+    }
+    const sidecar = conformanceSidecarPath(adoption.path)
+    if (sidecar === undefined) {
+      throw new Error(`yxspec: 「${adoption.path}」不是一个文档文件，没有元数据侧车可迁移。`)
+    }
+    const catalog = informationItemByName(item)
+    const derived = [
+      { name: 'doc_name', value: item },
+      ...catalog === undefined ? [] : [{ name: 'process', value: catalog.process }],
+      ...catalog?.code === undefined ? [] : [{ name: 'info_item', value: catalog.code }],
+    ]
+    const current = await this.readSidecar(sidecar)
+    const proposed: Record<string, unknown> = { ...current }
+    for (const entry of derived) proposed[entry.name] = entry.value
+    return {
+      item,
+      path: adoption.path,
+      sidecar,
+      derived,
+      fields: checkDocumentMetadata(proposed).map(finding => ({
+        name: finding.rule,
+        detail: finding.detail,
+        ...metadataTextOf(current, finding.rule),
+        // A field the standard closes is answered from that set rather than from memory.
+        ...finding.rule === 'status' ? { choices: DOCUMENT_STATUSES } : {},
+      })),
+    }
+  }
+
+  /**
+   * Write the metadata an adopted document needs to meet the standard.
+   *
+   * Everything the request derived is written whatever the operator answered, and only the
+   * fields the request named are taken from the answers: a document's other statements — its
+   * references, its version — are the project's, and a migration that rewrote them would be
+   * editing text nobody asked it to edit.
+   *
+   * The result is checked before it is written. A migration that would leave the document
+   * short of the standard is refused with the fields still missing rather than written as a
+   * half-conforming sidecar.
+   * @param item - the information item whose document to migrate.
+   * @param values - what the operator stated for the fields the request named.
+   * @returns the metadata that was written.
+   * @throws Error when the request cannot be built, an answer is missing, or the result still
+   *   departs from the standard.
+   */
+  async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>> {
+    const request = await this.metadataRequestOf(item)
+    const current = await this.readSidecar(request.sidecar)
+    const written: Record<string, unknown> = { ...current }
+    for (const entry of request.derived) written[entry.name] = entry.value
+    for (const field of request.fields) {
+      const answer = values[field.name]?.trim() ?? ''
+      const list = (DOCUMENT_METADATA_LIST_FIELDS as readonly string[]).includes(field.name)
+      // A list left blank is written as an empty list: "this document references nothing" is an
+      // answer the standard's reader asks for, and a document with no references is not a
+      // document whose references are unrecorded. A scalar left blank is not an answer, and the
+      // migration refuses rather than inventing one.
+      if (answer.length === 0 && !list) {
+        throw new Error(`yxspec: 元数据仍需填写字段「${field.name}」（${field.detail}）。`)
+      }
+      written[field.name] = list
+        ? answer.split(',').map(part => part.trim()).filter(part => part.length > 0)
+        : answer
+    }
+    const findings = checkDocumentMetadata(written)
+    if (findings.length > 0) {
+      throw new Error(
+        `yxspec: 迁移后的元数据仍不符合标准：${findings.map(finding => finding.detail).join('；')}`,
+      )
+    }
+    await this.writeSidecar(request.sidecar, written)
+    return written
+  }
+
+  /** Read one sidecar, answering an empty record when the document carries none. */
+  private async readSidecar(sidecar: string): Promise<Record<string, unknown>> {
+    let text: string
+    try {
+      text = await readFile(resolve(this.workspaceRoot, sidecar), 'utf8')
+    } catch {
+      // A document with no sidecar yet is the ordinary case for a project that predates the
+      // metadata convention; the migration writes one.
+      return {}
+    }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      throw new Error(`yxspec: 侧车「${sidecar}」不是合法 JSON，无法在其上迁移元数据。`)
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new Error(`yxspec: 侧车「${sidecar}」不是 JSON 对象，无法在其上迁移元数据。`)
+    }
+    return parsed as Record<string, unknown>
+  }
+
+  /**
+   * Write one sidecar, staged and renamed into place.
+   *
+   * The same reason the collected document is staged: a sidecar the flow reads is a JSON
+   * document, and a half-written one reads as a document whose metadata is malformed rather
+   * than as one whose migration failed.
+   * @param sidecar - the sidecar's workspace-relative path.
+   * @param metadata - the record to write.
+   */
+  private async writeSidecar(sidecar: string, metadata: Record<string, unknown>): Promise<void> {
+    const absolute = resolve(this.workspaceRoot, sidecar)
+    const staged = `${absolute}.migrating-${randomUUID()}`
+    try {
+      await mkdir(dirname(absolute), { recursive: true })
+      await writeFile(staged, `${JSON.stringify(metadata, null, 2)}\n`, 'utf8')
+      await rename(staged, absolute)
+    } finally {
+      await rm(staged, { force: true })
+    }
   }
 
   /**

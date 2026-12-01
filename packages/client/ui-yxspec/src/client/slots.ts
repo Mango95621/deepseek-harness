@@ -13,6 +13,7 @@
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
   YxspecItemView,
+  YxspecMetadataRequestView,
   YxspecRemoteProbe,
   YxspecRemoteServerView,
   YxspecStatusValue,
@@ -82,6 +83,26 @@ export interface YxspecSectionInjected {
    * @returns the refreshed item report.
    */
   readonly unadoptItem: (item: string) => Promise<YxspecItemView[]>
+  /**
+   * Ask what an adopted document's metadata needs to meet the standard.
+   *
+   * The offer the standard makes for a document a project already held: it is reported rather
+   * than blocked, and this is what a report becomes when the operator takes it up.
+   * @param item - the information item whose document to bring to standard.
+   * @returns the derived fields and the ones the operator has to state.
+   */
+  readonly loadMetadataRequest: (item: string) => Promise<YxspecMetadataRequestView>
+  /**
+   * Write the metadata the operator answered for one adopted document.
+   *
+   * A migration that would leave the document short of the standard throws with the domain
+   * service's own words — which name the fields still missing — so the form reports it in place
+   * and the document keeps the metadata it had.
+   * @param item - the information item whose document to migrate.
+   * @param values - what the operator stated, keyed by the standard's field names.
+   * @returns the refreshed item report.
+   */
+  readonly conformMetadata: (item: string, values: Record<string, string>) => Promise<YxspecItemView[]>
 }
 
 /** Full props of the YXSpec process section. */
@@ -90,5 +111,13 @@ export type YxspecSectionProps =
   & PropsLocale<typeof NS>
   & Pick<
     YxspecSectionInjected,
-    'load' | 'loadServers' | 'probeServer' | 'loadItems' | 'adoptItem' | 'collectItem' | 'unadoptItem'
+    | 'load'
+    | 'loadServers'
+    | 'probeServer'
+    | 'loadItems'
+    | 'adoptItem'
+    | 'collectItem'
+    | 'unadoptItem'
+    | 'loadMetadataRequest'
+    | 'conformMetadata'
   >

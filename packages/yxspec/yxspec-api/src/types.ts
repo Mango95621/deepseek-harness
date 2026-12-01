@@ -81,6 +81,44 @@ export interface YxspecItemView {
   findings: YxspecFindingView[]
 }
 
+/**
+ * One field an adopted document's metadata has to state and does not, as the form asks for it.
+ *
+ * The name is the standard's own field name and the detail is the finding that named it, so the
+ * operator reads what the document holds against what the standard requires and answers in one
+ * place.
+ */
+export interface YxspecMetadataFieldView {
+  /** The standard's field name. */
+  name: string
+  /** What the document holds and what the standard requires instead. */
+  detail: string
+  /** What the document states now, when it states anything. */
+  value?: string
+  /** The closed set the standard allows, for a field that has one. */
+  choices?: readonly string[]
+}
+
+/**
+ * What bringing one adopted document's metadata to standard needs.
+ *
+ * Both halves travel together because the operator answers one form: the fields the information
+ * item itself determines, which the host writes, and the fields only the project can state, which
+ * are what the form asks for.
+ */
+export interface YxspecMetadataRequestView {
+  /** The information item whose document is being brought to standard. */
+  item: string
+  /** Workspace-relative path of the adopted document. */
+  path: string
+  /** Workspace-relative path of the sidecar the migration writes. */
+  sidecar: string
+  /** Fields the item determines; the host writes these whatever the operator answers. */
+  derived: readonly { readonly name: string; readonly value: string }[]
+  /** Fields the document does not satisfy and the operator has to state. */
+  fields: readonly YxspecMetadataFieldView[]
+}
+
 /** One stage, as the client renders it. */
 export interface YxspecStageView {
   /** Stage id. */

@@ -5331,6 +5331,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['Error when the item is unknown or unplaced, its path already holds a document, the deployment mounts no web service, the fetch failed or answered with no usable document, or the deployment mounts no domain storage.'],
       },
       {
+        signature: 'async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>',
+        description: 'What bringing one adopted document\'s metadata to the standard needs.\n\nA document the project adopted is reported against the standard rather than blocked on it, and the answer the standard gives for one that departs is to migrate it: fill what the information item itself determines, and ask the project for what only it can state. This reads the sidecar the document carries and answers with both halves, so the operator answers one form and the host writes one file.\n\nThe document\'s own bytes are never touched: its metadata is a sidecar beside it, which is what this migrates.',
+        parameters: [{ name: 'item', description: 'the information item whose document to migrate.' }],
+        returns: 'the derived fields and the fields the operator has to state.',
+        throws: ['Error when the item is not adopted, its document is not a document path, or the sidecar cannot be read as JSON.'],
+      },
+      {
+        signature: 'async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>',
+        description: 'Write the metadata an adopted document needs to meet the standard.\n\nEverything the request derived is written whatever the operator answered, and only the fields the request named are taken from the answers: a document\'s other statements — its references, its version — are the project\'s, and a migration that rewrote them would be editing text nobody asked it to edit.\n\nThe result is checked before it is written. A migration that would leave the document short of the standard is refused with the fields still missing rather than written as a half-conforming sidecar.',
+        parameters: [{ name: 'item', description: 'the information item whose document to migrate.' }, { name: 'values', description: 'what the operator stated for the fields the request named.' }],
+        returns: 'the metadata that was written.',
+        throws: ['Error when the request cannot be built, an answer is missing, or the result still departs from the standard.'],
+      },
+      {
         signature: 'async forgetAdoption(item: string): Promise<boolean>',
         description: 'Drop the adoption recorded for one item.\n\nOnly what the host recorded is removed. A declaration in the project\'s own file is not affected: that statement belongs to the project, and the operator who wants it gone edits the file.',
         parameters: [{ name: 'item', description: 'the information item\'s name.' }],
@@ -5517,6 +5531,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'url', description: 'the URL to collect the document from.' }],
         returns: 'the refreshed item report.',
         throws: ['RemoteError when the domain service is not mounted, or it refused the collection.'],
+      },
+      {
+        signature: '@Remote async metadataRequest(item: string): Promise<YxspecMetadataRequestView>',
+        description: 'What bringing one adopted document\'s metadata to the standard needs.\n\nThe standard\'s answer for an adopted document that departs from it is to report and offer, and this is the offer\'s first half: the fields the information item determines, which the host will write, and the fields only the project can state, which the form asks for.',
+        parameters: [{ name: 'item', description: 'the information item whose document to bring to standard.' }],
+        returns: 'the request the client renders as a form.',
+        throws: ['RemoteError when the domain service is not mounted, or it refused the request.'],
+      },
+      {
+        signature: '@Remote async conformMetadata(item: string, values: Record<string, string>): Promise<YxspecItemView[]>',
+        description: 'Write the metadata an adopted document needs to meet the standard.\n\nA migration that would leave the document short of the standard is refused with the fields still missing, so a half-conforming sidecar is never written; the refused answer carries the domain service\'s own words for the form to show.',
+        parameters: [{ name: 'item', description: 'the information item whose document to migrate.' }, { name: 'values', description: 'what the operator stated for the fields the request named.' }],
+        returns: 'the refreshed item report.',
+        throws: ['RemoteError when the domain service is not mounted, or it refused the migration.'],
       },
       {
         signature: '@Remote async unadopt(item: string): Promise<YxspecItemView[]>',
@@ -12033,6 +12061,22 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'YxspecItemView',
     declaration: 'export interface YxspecItemView {\n    item: string;\n    process: string;\n    path: string;\n    adoption?: YxspecAdoptionSource;\n    landed: boolean;\n    findings: YxspecFindingView[];\n}',
+  },
+  {
+    name: 'YxspecMetadataField',
+    declaration: 'export interface YxspecMetadataField {\n    readonly name: string;\n    readonly detail: string;\n    readonly value?: string;\n    readonly choices?: readonly string[];\n}',
+  },
+  {
+    name: 'YxspecMetadataFieldView',
+    declaration: 'export interface YxspecMetadataFieldView {\n    name: string;\n    detail: string;\n    value?: string;\n    choices?: readonly string[];\n}',
+  },
+  {
+    name: 'YxspecMetadataRequest',
+    declaration: 'export interface YxspecMetadataRequest {\n    readonly item: string;\n    readonly path: string;\n    readonly sidecar: string;\n    readonly derived: readonly {\n        readonly name: string;\n        readonly value: string;\n    }[];\n    readonly fields: readonly YxspecMetadataField[];\n}',
+  },
+  {
+    name: 'YxspecMetadataRequestView',
+    declaration: 'export interface YxspecMetadataRequestView {\n    item: string;\n    path: string;\n    sidecar: string;\n    derived: readonly {\n        readonly name: string;\n        readonly value: string;\n    }[];\n    fields: readonly YxspecMetadataFieldView[];\n}',
   },
   {
     name: 'YxspecMode',

@@ -69,12 +69,14 @@ function declaringStage(): YxspecStage {
         produces: [{ item: '软件需求规格书', path: 'project/specs/sw-srs/sw-srs-a.md' }],
       },
       {
+        // Declared the way the shipped model declares several of its items: a pattern, which is
+        // what the ledger matches a generated batch against and what a collection cannot write to.
         id: 'attributes',
         cell: 'attributes.md',
         title: '需求属性表',
         frozen: false,
         consumes: [],
-        produces: [{ item: '软件需求属性与非功能需求表', path: 'project/specs/sw-srs/attributes.md' }],
+        produces: [{ item: '软件需求属性与非功能需求表', path: 'project/specs/sw-srs/attributes-*.md' }],
       },
       {
         // The item this step only reads is placed by a `consumes` entry, which is the only
@@ -441,9 +443,177 @@ describe('collecting a document from a URL', () => {
       .rejects.toThrow('没有为信息项')
   })
 
+  it('refuses to collect into a declared path pattern', async () => {
+    // The shipped model declares several items at `…-*.md`, where the asterisk is what the ledger
+    // matches generated files against. Writing there would land a document whose name carries the
+    // `*` itself, so those items are bound locally instead.
+    const root = await workspace()
+    const { service } = await mountCollecting(root, fetchScript({ [URL]: {} }))
+    await expect(service.collectAdoption('软件需求属性与非功能需求表', URL))
+      .rejects.toThrow('声明的是路径模式')
+    expect(service.isAdopted('软件需求属性与非功能需求表')).toBe(false)
+  })
+
   it('refuses to collect on a deployment that mounts no web service', async () => {
     const root = await workspace()
     const { service } = await mount(root)
     await expect(service.collectAdoption('软件需求规格书', URL)).rejects.toThrow('未挂载 web')
+  })
+})
+
+describe('migrating an adopted document’s metadata', () => {
+  /** The document the project holds, and the sidecar that states what it is. */
+  const HELD = 'project/legacy/已维护的软件需求.md'
+  const SIDECAR = 'project/legacy/已维护的软件需求.meta.json'
+
+  /** Write one sidecar beside a document the test adopted. */
+  async function sidecar(root: string, metadata: unknown): Promise<void> {
+    const absolute = resolve(root, SIDECAR)
+    await mkdir(join(absolute, '..'), { recursive: true })
+    await writeFile(absolute, JSON.stringify(metadata), 'utf8')
+  }
+
+  /** Adopt the held document, so the migration has something to bring to standard. */
+  async function adopted(root: string) {
+    await document(root, HELD)
+    const { service } = await mount(root)
+    await service.recordAdoption('软件需求规格书', HELD)
+    return service
+  }
+
+  it('asks for the fields the document does not state, and derives the ones the item does', async () => {
+    const root = await workspace()
+    const service = await adopted(root)
+    const request = await service.metadataRequestOf('软件需求规格书')
+    expect(request).toMatchObject({
+      item: '软件需求规格书',
+      path: HELD,
+      sidecar: SIDECAR,
+      derived: [
+        { name: 'doc_name', value: '软件需求规格书' },
+        { name: 'process', value: 'SWE.1' },
+        { name: 'info_item', value: '17-00' },
+      ],
+    })
+    // Every field the standard lists and the document does not carry, and nothing else.
+    expect(request.fields.map(field => field.name)).toEqual([
+      'doc_id', 'version', 'status', 'owner', 'reviewers', 'approved_by',
+      'upstream', 'downstream', 'baseline_date',
+    ])
+    expect(request.fields.find(field => field.name === 'status')?.choices)
+      .toEqual(['draft', 'in_review', 'approved', 'baselined', 'obsolete'])
+  })
+
+  it('asks only for the fields the document does not satisfy, and keeps the rest', async () => {
+    const root = await workspace()
+    await document(root, HELD)
+    await sidecar(root, { doc_id: 'SWE1-SRS-001', status: 'signed', upstream: ['SYS2-SYRS-001'] })
+    const { service } = await mount(root)
+    await service.recordAdoption('软件需求规格书', HELD)
+    const request = await service.metadataRequestOf('软件需求规格书')
+    const byName = new Map(request.fields.map(field => [field.name, field]))
+    // A field the document already states to standard is not asked about at all...
+    expect(byName.has('doc_id')).toBe(false)
+    expect(byName.has('upstream')).toBe(false)
+    expect(byName.has('doc_name')).toBe(false)
+    // ...while one that departs from the standard is, with what the document holds as the
+    // starting point: the migration corrects it rather than keeping it.
+    expect(byName.get('status')).toMatchObject({ value: 'signed' })
+    // What the document keeps is still there once the migration has run.
+    const written = await service.migrateMetadata('软件需求规格书', {
+      version: '1.0',
+      status: 'approved',
+      owner: '系统工程师',
+      reviewers: '',
+      approved_by: '项目经理',
+      downstream: '',
+      baseline_date: '2027-02-01',
+    })
+    expect(written).toMatchObject({
+      doc_id: 'SWE1-SRS-001',
+      upstream: ['SYS2-SYRS-001'],
+      status: 'approved',
+    })
+  })
+
+  it('writes a sidecar that meets the standard, and leaves the document itself alone', async () => {
+    const root = await workspace()
+    const service = await adopted(root)
+    const written = await service.migrateMetadata('软件需求规格书', {
+      doc_id: 'SWE1-SRS-001',
+      version: '1.0',
+      status: 'baselined',
+      owner: '系统工程师',
+      reviewers: '张三, 李四',
+      approved_by: '项目经理',
+      upstream: '',
+      downstream: '',
+      baseline_date: '2027-02-01',
+    })
+    expect(written).toMatchObject({
+      doc_id: 'SWE1-SRS-001',
+      doc_name: '软件需求规格书',
+      process: 'SWE.1',
+      info_item: '17-00',
+      status: 'baselined',
+      // A list the operator left empty is written as an empty list, not dropped: the standard's
+      // reader asks whether a document has references, and "none" is an answer.
+      upstream: [],
+      downstream: [],
+      reviewers: ['张三', '李四'],
+    })
+    expect(JSON.parse(await readFile(resolve(root, SIDECAR), 'utf8'))).toEqual(written)
+    // The document the project maintains is the document the project maintains.
+    expect(await readFile(resolve(root, HELD), 'utf8')).toBe('held document\n')
+    // And the request is answered: nothing is left to ask for.
+    expect((await service.metadataRequestOf('软件需求规格书')).fields).toEqual([])
+  })
+
+  it('refuses a migration that would leave the document short of the standard', async () => {
+    const root = await workspace()
+    const service = await adopted(root)
+    await expect(service.migrateMetadata('软件需求规格书', { doc_id: 'SWE1-SRS-001' }))
+      .rejects.toThrow('元数据仍需填写字段「version」')
+    await expect(service.migrateMetadata('软件需求规格书', {
+      doc_id: 'SWE1-SRS-001',
+      version: '1.0',
+      status: 'signed',
+      owner: '系统工程师',
+      reviewers: '',
+      approved_by: '项目经理',
+      upstream: '',
+      downstream: '',
+      baseline_date: '2027-02-01',
+    })).rejects.toThrow('迁移后的元数据仍不符合标准')
+    // Neither refusal wrote anything: the document still carries no sidecar.
+    await expect(readFile(resolve(root, SIDECAR), 'utf8')).rejects.toThrow()
+  })
+
+  it('refuses to migrate an item that is not adopted, or one whose path is not a document', async () => {
+    const root = await workspace()
+    const service = await adopted(root)
+    await expect(service.metadataRequestOf('软件需求属性与非功能需求表'))
+      .rejects.toThrow('没有被采纳')
+    await service.recordAdoption('软件需求分析结果', HELD)
+    // The step declares this item at a directory-style path with no extension, which carries no
+    // sidecar a migration could write.
+    const directory = 'project/specs/sw-srs'
+    await mkdir(resolve(root, directory), { recursive: true })
+    await writeFile(resolve(root, `${directory}/entry`), 'x', 'utf8')
+    const other = await mount(root)
+    await other.service.recordAdoption('软件需求分析结果', `${directory}/entry`)
+    await expect(other.service.metadataRequestOf('软件需求分析结果'))
+      .rejects.toThrow('不是一个文档文件')
+  })
+
+  it('refuses to read a sidecar that is not a JSON object', async () => {
+    const root = await workspace()
+    await document(root, HELD)
+    await sidecar(root, ['not', 'an', 'object'])
+    const { service } = await mount(root)
+    await service.recordAdoption('软件需求规格书', HELD)
+    await expect(service.metadataRequestOf('软件需求规格书')).rejects.toThrow('不是 JSON 对象')
+    await writeFile(resolve(root, SIDECAR), '{ not json', 'utf8')
+    await expect(service.metadataRequestOf('软件需求规格书')).rejects.toThrow('不是合法 JSON')
   })
 })

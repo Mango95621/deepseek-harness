@@ -53,6 +53,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const [servers, setServers] = useState<readonly YxspecRemoteServerView[]>([])
   const [probing, setProbing] = useState<string | undefined>(undefined)
   const { load, loadServers, probeServer, loadItems, adoptItem, collectItem, unadoptItem } = props
+  const { loadMetadataRequest, conformMetadata } = props
   const { useWorkspaces, useSessions } = props
   // The project comes from the same two catalogues the wizard resolves it from, rather than from a
   // prop the panel owner would have to thread through every other section.
@@ -163,6 +164,8 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         adoptItem={adoptItem}
         collectItem={collectItem}
         unadoptItem={unadoptItem}
+        loadMetadataRequest={loadMetadataRequest}
+        conformMetadata={conformMetadata}
         t={props.t}
       />
       {serversBlock}

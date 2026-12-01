@@ -15,19 +15,21 @@
  */
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, Input, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { YxspecItemView } from '@deepseek-ai/dsh-yxspec-api/types'
+import type { YxspecItemView, YxspecMetadataRequestView } from '@deepseek-ai/dsh-yxspec-api/types'
 import type { YxspecSectionProps } from './slots.ts'
 
 /** Which entry control one row has open, if any. */
 type Entry = 'path' | 'url'
 
-/** What the three host operations have in common: each answers with the refreshed report. */
+/** The host operations the block drives; each write answers with the refreshed report. */
 export interface ItemBindingOperations {
   /** Read every placed item with the document behind it. */
   readonly loadItems: YxspecSectionProps['loadItems']
   readonly adoptItem: YxspecSectionProps['adoptItem']
   readonly collectItem: YxspecSectionProps['collectItem']
   readonly unadoptItem: YxspecSectionProps['unadoptItem']
+  readonly loadMetadataRequest: YxspecSectionProps['loadMetadataRequest']
+  readonly conformMetadata: YxspecSectionProps['conformMetadata']
 }
 
 /** Props of the adoption surface. */
@@ -75,13 +77,68 @@ function EntryForm({ entry, busy, onCancel, onSubmit, t }: {
 }
 
 /**
+ * The migration form: what an adopted document's metadata needs to meet the standard.
+ *
+ * The fields the information item determines are shown rather than asked for — a name, a process
+ * and a category code are the item's, not the operator's — and only the fields the document does
+ * not satisfy are inputs. A field the standard closes says so under its input, so the answer is
+ * chosen from the set the check will accept.
+ */
+function MetadataForm({ request, busy, onCancel, onSubmit, t }: {
+  readonly request: YxspecMetadataRequestView
+  readonly busy: boolean
+  readonly onCancel: () => void
+  readonly onSubmit: (values: Record<string, string>) => void
+  readonly t: YxspecSectionProps['t']
+}): ReactNode {
+  const [values, setValues] = useState<Record<string, string>>(
+    () => Object.fromEntries(request.fields.map(field => [field.name, field.value ?? ''])),
+  )
+  const submit = (event: FormEvent): void => {
+    event.preventDefault()
+    onSubmit(values)
+  }
+  return (
+    <form className="yxspec-item-conform" onSubmit={submit}>
+      <p className="yxspec-item-derived">
+        {t('item.conform.derived')}
+        {request.derived.map(entry => `${entry.name}=${entry.value}`).join(' · ')}
+      </p>
+      {request.fields.map(field => (
+        <label key={field.name} className="yxspec-item-field">
+          <span className="yxspec-item-field-name">{field.name}</span>
+          <Input
+            aria-label={field.name}
+            value={values[field.name] ?? ''}
+            disabled={busy}
+            onChange={(event) => {
+              setValues(current => ({ ...current, [field.name]: event.target.value }))
+            }}
+          />
+          <span className="yxspec-item-field-hint">
+            {field.choices === undefined ? field.detail : t('item.choices', { values: field.choices.join(' / ') })}
+          </span>
+        </label>
+      ))}
+      <div className="yxspec-item-actions">
+        <Button type="submit" disabled={busy}>{t('item.confirm')}</Button>
+        <Button variant="ghost" type="button" onClick={onCancel}>{t('item.cancel')}</Button>
+      </div>
+    </form>
+  )
+}
+
+/**
  * Render the information items and the controls that bind them.
- * @param props - the loaders, the three write operations, and the translator.
+ * @param props - the loaders, the write operations, and the translator.
  * @returns the items block, or nothing while there are no items to show.
  */
-export function ItemBindings({ loadItems, adoptItem, collectItem, unadoptItem, t }: ItemBindingsProps): ReactNode {
+export function ItemBindings({
+  loadItems, adoptItem, collectItem, unadoptItem, loadMetadataRequest, conformMetadata, t,
+}: ItemBindingsProps): ReactNode {
   const [items, setItems] = useState<readonly YxspecItemView[]>([])
   const [open, setOpen] = useState<{ item: string; entry: Entry } | undefined>()
+  const [migrating, setMigrating] = useState<YxspecMetadataRequestView | undefined>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
 
@@ -107,12 +164,30 @@ export function ItemBindings({ loadItems, adoptItem, collectItem, unadoptItem, t
     try {
       setItems(await operation())
       setOpen(undefined)
+      setMigrating(undefined)
     } catch (error) {
+      // The form that failed stays open with what was typed, so the refusal is answered where it
+      // was raised rather than after the operator has to find the row again.
       setFailure(messageOf(error))
     } finally {
       setBusy(false)
     }
   }, [])
+
+  /**
+   * Open the migration form for one adopted document.
+   *
+   * The request comes from the host, which is what knows the standard's fields, what the document
+   * states today, and what the item itself determines; this surface renders what it answered.
+   */
+  const openMigration = (item: string): void => {
+    setBusy(true)
+    setFailure(undefined)
+    void loadMetadataRequest(item).then(
+      (request) => { setMigrating(request) },
+      (error: unknown) => { setFailure(messageOf(error)) },
+    ).finally(() => { setBusy(false) })
+  }
 
   if (items.length === 0) return null
 
@@ -140,12 +215,15 @@ export function ItemBindings({ loadItems, adoptItem, collectItem, unadoptItem, t
             <PathLabel className="yxspec-item-path" path={entry.path} />
             {adoption === undefined ? null : <span className="yxspec-item-adoption">{adoption}</span>}
             {entry.findings.length === 0 ? null : (
-              <ul className="yxspec-item-findings">
-                <li className="yxspec-item-findings-title">{t('item.findings')}</li>
-                {entry.findings.map(finding => (
-                  <li key={finding.rule}>{finding.rule}：{finding.detail}</li>
-                ))}
-              </ul>
+              <div className="yxspec-item-findings">
+                {/* The heading states the rule's standing rather than being one of the findings. */}
+                <span className="yxspec-item-findings-title">{t('item.findings')}</span>
+                <ul>
+                  {entry.findings.map(finding => (
+                    <li key={finding.rule}>{finding.rule}：{finding.detail}</li>
+                  ))}
+                </ul>
+              </div>
             )}
             {/*
               * A declared adoption gets no control: that statement belongs to the project's own
@@ -163,13 +241,26 @@ export function ItemBindings({ loadItems, adoptItem, collectItem, unadoptItem, t
                     </Button>
                   </>
                 ) : (
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => { void run(async () => await unadoptItem(entry.item)) }}
-                  >
-                    {t('item.unbind')}
-                  </Button>
+                  <>
+                    {/*
+                      * The offer the standard makes for a document that departs from it: the
+                      * report says what is wrong, and this says what to do about it. Generated
+                      * documents get no such control — the gate blocks them until they conform,
+                      * because bringing them to standard is work the flow owes.
+                      */}
+                    {entry.findings.length === 0 ? null : (
+                      <Button variant="ghost" disabled={busy} onClick={() => { openMigration(entry.item) }}>
+                        {t('item.conform')}
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => { void run(async () => await unadoptItem(entry.item)) }}
+                    >
+                      {t('item.unbind')}
+                    </Button>
+                  </>
                 )}
               </div>
             )}
@@ -184,6 +275,17 @@ export function ItemBindings({ loadItems, adoptItem, collectItem, unadoptItem, t
                   void run(async () => await (entryKind === 'url'
                     ? collectItem(entry.item, value)
                     : adoptItem(entry.item, value)))
+                }}
+              />
+            )}
+            {migrating?.item !== entry.item ? null : (
+              <MetadataForm
+                request={migrating}
+                busy={busy}
+                t={t}
+                onCancel={() => { setMigrating(undefined) }}
+                onSubmit={(values) => {
+                  void run(async () => await conformMetadata(entry.item, values))
                 }}
               />
             )}
