@@ -16,6 +16,7 @@ import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {
+  YxspecItemView,
   YxspecRemoteProbe,
   YxspecRemoteServerView,
   YxspecStatusValue,
@@ -86,14 +87,26 @@ function view(load: YxspecSectionProps['load'], options: {
   loadServers?: YxspecSectionProps['loadServers']
   probeServer?: YxspecSectionProps['probeServer']
   probing?: (workspaceId: string, serverId: string) => void
+  items?: readonly YxspecItemView[]
+  loadItems?: YxspecSectionProps['loadItems']
+  adoptItem?: YxspecSectionProps['adoptItem']
+  collectItem?: YxspecSectionProps['collectItem']
+  unadoptItem?: YxspecSectionProps['unadoptItem']
 } = {}) {
   const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
   const probeServer = options.probeServer ?? (async (workspaceId: string, serverId: string) => {
     options.probing?.(workspaceId, serverId)
     return { serverId, reachable: true, platform: 'Linux' } satisfies YxspecRemoteProbe
   })
+  const loadItems = options.loadItems ?? (() => Promise.resolve([...(options.items ?? [])]))
+  const write = (next: readonly YxspecItemView[]) => async () => [...next]
   const props = {
-    load, loadServers, probeServer, t,
+    load, loadServers, probeServer, loadItems, t,
+    // The writes default to answering with the report they were handed, so a spec asserting on a
+    // refreshed render says which report it expects rather than waiting for a second read.
+    adoptItem: options.adoptItem ?? write(options.items ?? []),
+    collectItem: options.collectItem ?? write(options.items ?? []),
+    unadoptItem: options.unadoptItem ?? write(options.items ?? []),
     useWorkspaces: <S,>(select: (value: WorkspaceSnapshot) => S): S => select(WORKSPACES),
     useSessions: <S,>(select: (value: SessionListState) => S): S => select(SESSIONS),
   } as unknown as YxspecSectionProps
@@ -285,5 +298,209 @@ describe('YxspecSection', () => {
     const section = view(resolving(status([stage({ steps })])))
     await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-stage')).toBeTruthy() })
     expect(section.container.querySelector('.yxspec-stage-steps')?.textContent).toBe(text)
+  })
+})
+
+/** One information item with the document behind it, as the host reports it. */
+function item(overrides: Partial<YxspecItemView> = {}): YxspecItemView {
+  return {
+    item: '软件需求规格书',
+    process: 'SWE.1',
+    path: 'project/specs/sw-srs/sw-srs-a.md',
+    landed: false,
+    findings: [],
+    ...overrides,
+  }
+}
+
+/**
+ * Wait for the items block to draw and hand back its rows.
+ * @param container - the rendered section.
+ * @returns the item rows.
+ */
+async function itemRows(container: HTMLElement): Promise<HTMLElement[]> {
+  await vi.waitFor(() => { expect(container.querySelector('.yxspec-item')).toBeTruthy() })
+  return [...container.querySelectorAll<HTMLElement>('.yxspec-item')]
+}
+
+describe('YxspecSection information items', () => {
+  it('draws one row per item, with the document behind it and whether it landed', async () => {
+    const section = view(resolving(status([])), {
+      items: [
+        item({ landed: true }),
+        item({ item: '软件需求属性与非功能需求表', path: 'project/specs/sw-srs/attributes.md' }),
+      ],
+    })
+    const rows = await itemRows(section.container)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]?.querySelector('.yxspec-item-title')?.textContent).toBe('软件需求规格书')
+    expect(rows[0]?.querySelector('.yxspec-item-process')?.textContent).toBe('SWE.1')
+    expect(rows[0]?.querySelector('.yxspec-item-path')?.getAttribute('title')).toBe('project/specs/sw-srs/sw-srs-a.md')
+    expect(rows[0]?.querySelector('.yxspec-item-state')?.textContent).toBe(zh['item.landed'])
+    // The tone is the binding's: an item whose document is absent is the one to act on, and the
+    // path it names is the one a collection would land at.
+    expect(rows[1]?.getAttribute('data-tone')).toBe('pending')
+    expect(rows[1]?.querySelector('.yxspec-item-state')?.textContent).toBe(zh['item.absent'])
+  })
+
+  it('renders no block at all when the model places no item', () => {
+    const section = view(resolving(status([])), { items: [] })
+    expect(section.container.querySelector('.yxspec-items')).toBeNull()
+  })
+
+  it.each([
+    ['local', 'local', zh['item.adopted.local'], 1],
+    ['url', 'url', zh['item.adopted.url'], 1],
+    // A declaration lives in the project's own file, so this surface offers no control for it: a
+    // withdrawal button would promise an edit the panel cannot make.
+    ['declared', 'declared', zh['item.adopted.declared'], 0],
+  ] as const)('states an adoption from %s, with a withdrawal only for a recorded one', async (_name, adoption, label, controls) => {
+    const section = view(resolving(status([])), { items: [item({ adoption, landed: true })] })
+    const [row] = await itemRows(section.container)
+    expect(row?.querySelector('.yxspec-item-adoption')?.textContent).toBe(label)
+    expect(row?.querySelectorAll('.yxspec-item-actions button')).toHaveLength(controls)
+  })
+
+  it('binds a document the operator names, and renders the report the host answers with', async () => {
+    const adoptItem = vi.fn(async () => [item({ adoption: 'local', landed: true })])
+    const section = view(resolving(status([])), { items: [item()], adoptItem })
+    const [row] = await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.bind']))
+    fireEvent.change(screen.getByLabelText(zh['item.pathLabel']), {
+      target: { value: 'project/legacy/sw-srs.md' },
+    })
+    fireEvent.click(screen.getByText(zh['item.confirm']))
+
+    await vi.waitFor(() => {
+      expect(row?.querySelector('.yxspec-item-adoption')?.textContent).toBe(zh['item.adopted.local'])
+    })
+    expect(adoptItem).toHaveBeenCalledWith('软件需求规格书', 'project/legacy/sw-srs.md')
+    // The form closes with the write: the row behind it now states the binding.
+    expect(section.container.querySelector('.yxspec-item-entry')).toBeNull()
+  })
+
+  it('collects a document from a URL, and renders the report the host answers with', async () => {
+    const collectItem = vi.fn(async () => [item({ adoption: 'url', landed: true })])
+    const section = view(resolving(status([])), { items: [item()], collectItem })
+    const [row] = await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.collect']))
+    fireEvent.change(screen.getByLabelText(zh['item.urlLabel']), {
+      target: { value: 'https://example.test/srs.md' },
+    })
+    fireEvent.click(screen.getByText(zh['item.confirm']))
+
+    await vi.waitFor(() => {
+      expect(row?.querySelector('.yxspec-item-adoption')?.textContent).toBe(zh['item.adopted.url'])
+    })
+    expect(collectItem).toHaveBeenCalledWith('软件需求规格书', 'https://example.test/srs.md')
+  })
+
+  it('withdraws a recorded adoption', async () => {
+    const unadoptItem = vi.fn(async () => [item()])
+    const section = view(resolving(status([])), {
+      items: [item({ adoption: 'local', landed: true })],
+      unadoptItem,
+    })
+    const [row] = await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.unbind']))
+
+    await vi.waitFor(() => { expect(row?.querySelector('.yxspec-item-adoption')).toBeNull() })
+    expect(unadoptItem).toHaveBeenCalledWith('软件需求规格书')
+  })
+
+  it('keeps the form open and reports the host’s own words when a write is refused', async () => {
+    const adoptItem = vi.fn(async (): Promise<YxspecItemView[]> => {
+      throw new Error('yxspec: 工作区中没有可采纳的文件「project/absent.md」。')
+    })
+    const section = view(resolving(status([])), { items: [item()], adoptItem })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.bind']))
+    fireEvent.change(screen.getByLabelText(zh['item.pathLabel']), {
+      target: { value: 'project/absent.md' },
+    })
+    fireEvent.click(screen.getByText(zh['item.confirm']))
+
+    await vi.waitFor(() => {
+      expect(screen.getByRole('alert').textContent)
+        .toBe('操作未完成：yxspec: 工作区中没有可采纳的文件「project/absent.md」。')
+    })
+    // Nothing was recorded, so nothing about the binding changed, and what was typed is still there.
+    expect(section.container.querySelector('.yxspec-item-adoption')).toBeNull()
+    expect(screen.getByLabelText(zh['item.pathLabel'])).toBeTruthy()
+  })
+
+  it('closes an entry form without calling the host', async () => {
+    const adoptItem = vi.fn(async () => [item()])
+    const section = view(resolving(status([])), { items: [item()], adoptItem })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.bind']))
+    fireEvent.click(screen.getByText(zh['item.cancel']))
+    expect(section.container.querySelector('.yxspec-item-entry')).toBeNull()
+    expect(adoptItem).not.toHaveBeenCalled()
+  })
+
+  it('does not call the host for a blank entry', async () => {
+    // The confirm button is disabled while the field is empty, which a submitted form can still
+    // reach — an implicit submission from the field, or a caller driving the form directly.
+    const adoptItem = vi.fn(async () => [item()])
+    const section = view(resolving(status([])), { items: [item()], adoptItem })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.bind']))
+    fireEvent.submit(section.container.querySelector('.yxspec-item-entry') as HTMLFormElement)
+    expect(adoptItem).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['refuses the read', () => Promise.reject(new Error('the ledger is not mounted'))],
+  ])('renders no items when the read %s', async (_name, loadItems) => {
+    const section = view(resolving(status([])), { loadItems })
+    await vi.waitFor(() => {
+      expect(section.container.querySelector('.yxspec-identity')).toBeTruthy()
+    })
+    expect(section.container.querySelector('.yxspec-items')).toBeNull()
+  })
+
+  it.each([
+    ['lands', (settle: (value: YxspecItemView[]) => void) => { settle([item()]) }],
+    ['is refused', (_settle: (value: YxspecItemView[]) => void, refuse: (reason: unknown) => void) => { refuse(new Error('the ledger is not mounted')) }],
+  ])('ignores an item read that %s after unmount', async (_name, answer) => {
+    // The read is a round trip, so the section can be torn down while it is in flight; setting
+    // state on a released tree would be an error React reports.
+    const asked = vi.fn()
+    let settle: (value: YxspecItemView[]) => void = () => {}
+    let refuse: (reason: unknown) => void = () => {}
+    const section = view(resolving(status([])), {
+      loadItems: () => {
+        asked()
+        return new Promise<YxspecItemView[]>((resolve, reject) => { settle = resolve; refuse = reject })
+      },
+    })
+    // Settled only once the read is in flight: an effect that had not run yet would leave this
+    // spec asserting on a promise nobody holds.
+    await vi.waitFor(() => { expect(asked).toHaveBeenCalled() })
+    const error = vi.spyOn(console, 'error')
+    section.unmount()
+    answer(settle, refuse)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('reports what an adopted document departs from the standard on, without blocking', async () => {
+    const section = view(resolving(status([])), {
+      items: [item({
+        adoption: 'local',
+        landed: true,
+        findings: [{ rule: 'status', detail: '文档为 signed，标准要求 baselined' }],
+      })],
+    })
+    const [row] = await itemRows(section.container)
+    const findings = row?.querySelector('.yxspec-item-findings')
+    expect(findings?.querySelector('.yxspec-item-findings-title')?.textContent).toBe(zh['item.findings'])
+    expect(findings?.textContent).toContain('status：文档为 signed，标准要求 baselined')
+    // Reported, not refused: the withdrawal control is still there and the row keeps its tone.
+    expect(row?.querySelector('.yxspec-item-actions button')).toBeTruthy()
+    expect(row?.getAttribute('data-tone')).toBe('ok')
   })
 })

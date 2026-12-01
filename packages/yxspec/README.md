@@ -32,7 +32,7 @@ The YXSpec package family turns an ASPICE software-process flow from prose each 
 | [`yxspec-api/`](yxspec-api/README.md) | Publishes the stage model and build-server list to the desktop client | `ctx.yxspecController`, `ctx.yxspecRemoteController` |
 | [`yxspec-dispatch/`](yxspec-dispatch/README.md) | Renders and lands a worker prompt, returning a hash handle instead of the body | `ctx.yxspecDispatch` |
 | [`yxspec-remote/`](yxspec-remote/README.md) | Declares build servers and runs compile recipes over OpenSSH | `ctx.yxspecRemote` |
-| [`ui-yxspec`](../client/ui-yxspec/README.md) | Renders the stage panel and gates a blank Conversation behind onboarding | — (browser) |
+| [`ui-yxspec`](../client/ui-yxspec/README.md) | Renders the stage panel and the adoption surface, and gates a blank Conversation behind onboarding | — (browser) |
 
 -----
 

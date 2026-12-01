@@ -12,6 +12,7 @@
 
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {
+  YxspecItemView,
   YxspecRemoteProbe,
   YxspecRemoteServerView,
   YxspecStatusValue,
@@ -49,10 +50,45 @@ export interface YxspecSectionInjected {
    * @returns what the probe concluded; an unreachable host is reported, not thrown.
    */
   readonly probeServer: (workspaceId: string, serverId: string) => Promise<YxspecRemoteProbe>
+  /**
+   * Read the document behind every information item the model places.
+   *
+   * A separate call from {@link load} because the two answer different questions: the stage list
+   * says how far the flow has run, and this says which documents satisfy the standard's items and
+   * which are still unbound. The refusal half of the standard lives here — a document the project
+   * adopted is reported rather than blocked.
+   * @returns one entry per placed item; empty when the namespace or its ledger is absent.
+   */
+  readonly loadItems: () => Promise<YxspecItemView[]>
+  /**
+   * Bind one information item to a document the workspace already holds.
+   *
+   * A refused binding throws: the form has to tell the operator what the host rejected — an item
+   * the standard does not define, a path outside the workspace, one that names no file — and an
+   * empty answer would be indistinguishable from a write that never happened.
+   * @param item - the information item's name.
+   * @param path - the document's workspace-relative path.
+   * @returns the refreshed item report, which is what the section renders next.
+   */
+  readonly adoptItem: (item: string, path: string) => Promise<YxspecItemView[]>
+  /** Collect an item's document from a URL, with {@link adoptItem}'s refusal contract. */
+  readonly collectItem: (item: string, url: string) => Promise<YxspecItemView[]>
+  /**
+   * Withdraw the adoption recorded through the host for one item.
+   *
+   * A declaration in the project's own file is not affected: that statement belongs to the
+   * project, which is why the section offers this control only for a recorded adoption.
+   * @param item - the information item's name.
+   * @returns the refreshed item report.
+   */
+  readonly unadoptItem: (item: string) => Promise<YxspecItemView[]>
 }
 
 /** Full props of the YXSpec process section. */
 export type YxspecSectionProps =
   PropsRuntime<'conversation.session.panel.section'>
   & PropsLocale<typeof NS>
-  & Pick<YxspecSectionInjected, 'load' | 'loadServers' | 'probeServer'>
+  & Pick<
+    YxspecSectionInjected,
+    'load' | 'loadServers' | 'probeServer' | 'loadItems' | 'adoptItem' | 'collectItem' | 'unadoptItem'
+  >

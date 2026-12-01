@@ -64,7 +64,9 @@ The report an operator reads has landed too: `ctx.remote.yxspec.informationItems
 
 Recording a local adoption has landed too: `ctx.yxspec.recordAdoption(item, path)` validates the item against the catalog and the document against the workspace, writes the record durably, and only then rebinds the model — and `forgetAdoption(item)` withdraws it. So has the URL collection: `collectAdoption(item, url)` retrieves the document through `ctx.web` and lands it at the path the flow declares for the item, refusing a non-2xx response, a truncated body, an empty one, and a path that already holds a document. The `yxspec` Remote namespace carries all three as `adopt`/`collect`/`unadopt` and reports each item's adoption source.
 
-Not landed: the client surface.
+The client surface has landed as the panel's items block: one row per placed item, the document behind it, both entry paths, a withdrawal for a recorded adoption, and the conformance report an adopted document carries. What it does not do is the proposal's other half of that report — offering to bring the document to standard; the surface stops at the report, and the generated case keeps the gate that blocks it.
+
+Not landed: that update offer.
 
 **An adoption recorded through the host is held in host storage, not written back to `yxspec.json`.** The project file is hand-maintained — nineteen top-level keys carrying decision records — so a read-modify-write would reorder its keys and reformat it, and a failed write would leave it half-written. The file's own `adopted` key stays as the declaration an operator writes by hand, and the service merges that with what the host recorded; the format it is written in is the storage domain's, following the build-server declarations in `yxspec-remote`. A record outranks a declaration of the same item because recording is the later act, and the row is keyed by workspace root as well as item, so one host's records are not another workspace's.
 

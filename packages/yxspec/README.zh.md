@@ -32,7 +32,7 @@ YXSpec 包族把 ASPICE 软件流程从"每步请智能体自觉遵守"的文字
 | [`yxspec-api/`](yxspec-api/README.zh.md) | 向桌面客户端发布阶段模型与构建服务器列表 | `ctx.yxspecController`、`ctx.yxspecRemoteController` |
 | [`yxspec-dispatch/`](yxspec-dispatch/README.zh.md) | 渲染并落盘 worker 提示词，返回哈希句柄而非正文 | `ctx.yxspecDispatch` |
 | [`yxspec-remote/`](yxspec-remote/README.zh.md) | 声明构建服务器，并通过 OpenSSH 执行编译配方 | `ctx.yxspecRemote` |
-| [`ui-yxspec`](../client/ui-yxspec/README.zh.md) | 渲染阶段面板，并把空白会话挡在引导流程之后 | —（浏览器） |
+| [`ui-yxspec`](../client/ui-yxspec/README.zh.md) | 渲染阶段面板与采纳界面，并把空白会话挡在引导流程之后 | —（浏览器） |
 
 -----
 

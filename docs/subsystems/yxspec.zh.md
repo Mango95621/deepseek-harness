@@ -8,7 +8,7 @@ YXSpec 是项目为满足 ASPICE 软件过程要求而走的受控研发流程�
 
 共四条规则，每条由一个包执行。[产物台账](../../packages/yxspec/yxspec-artifact/README.zh.md) 依据文件系统回答"该路径是否已落盘"，因此完成状态读自磁盘而非来自声明。[步骤驱动](../../packages/yxspec/yxspec-step/README.zh.md) 一次只推进一个步骤，并在声明的产物尚未落盘时拒绝越过该步骤。[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 会拒绝任何改写已冻结产物的工具调用，以及在当前步骤输入缺失时执行的调用。[冻结点](../../packages/yxspec/yxspec-freeze/README.zh.md) 将 ❄ 步骤的调用路由到 `ctx.approval`，在无人授权时保持关闭。
 
-两条 seam 负责向外传递数据。[盲派发](../../packages/yxspec/yxspec-dispatch/README.zh.md) 渲染 worker 提示词、将其落盘并计算哈希，只返回句柄，因此控制器无法把提示词正文泄漏进自己的上下文。[远程编译](../../packages/yxspec/yxspec-remote/README.zh.md) 声明构建服务器，并通过平台自带的 OpenSSH 客户端执行编译配方。两者都由[流程面板](../../packages/client/ui-yxspec/README.zh.md) 消费：该面板在浏览器中渲染阶段状态，并把空白会话挡在引导向导之后。
+两条 seam 负责向外传递数据。[盲派发](../../packages/yxspec/yxspec-dispatch/README.zh.md) 渲染 worker 提示词、将其落盘并计算哈希，只返回句柄，因此控制器无法把提示词正文泄漏进自己的上下文。[远程编译](../../packages/yxspec/yxspec-remote/README.zh.md) 声明构建服务器，并通过平台自带的 OpenSSH 客户端执行编译配方。两者都由[流程面板](../../packages/client/ui-yxspec/README.zh.md) 消费：该面板在浏览器中渲染阶段状态与采纳界面，并把空白会话挡在引导向导之后。
 
 领域服务还持有"哪个文档满足标准的哪一个信息项"的绑定。项目可在自己的 `yxspec.json` 中声明一个，操作者也可通过宿主记录一个——绑定工作区里已有的文档，或按 URL 取回一份并落到流程为该信息项声明的路径上。记录保存在 `yxspec_adoption` 领域里，而不是写回手工维护的文件；被采纳信息项的产物随即在该文档处查找，而不是在流程本会生成的路径处。该声明只说明文档在，从不说明它合规：[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 把本系统生成的文档按标准规则约束，而对已采纳的文档放行。
 

@@ -41,6 +41,7 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-yxspec-api/remote'
 import type {
   YxspecDocumentListing,
+  YxspecItemView,
   YxspecRemoteBrowse,
   YxspecRemoteBrowseRequest,
   YxspecRemoteProbe,
@@ -148,7 +149,15 @@ export function apply(ctx: ClientContext): void {
     order: 20,
     label: () => ctx.locale.bind(NS)('section.title'),
     locale: NS,
-    inject: (): YxspecSectionInjected => ({ load, loadServers, probeServer }),
+    inject: (): YxspecSectionInjected => ({
+      load,
+      loadServers,
+      probeServer,
+      loadItems: loadItemsFor(ctx),
+      adoptItem: itemWriteFor(ctx, 'adopt'),
+      collectItem: itemWriteFor(ctx, 'collect'),
+      unadoptItem: itemWriteFor(ctx, 'unadopt'),
+    }),
   }, YxspecSection))
 
   registerOnboarding(ctx)
@@ -188,6 +197,52 @@ const probeServerFor = (ctx: ClientContext) =>
     const result = await namespace.probeServer(workspaceId, serverId) as RemoteOutcome<YxspecRemoteProbe>
     if (!result.ok || result.value === undefined) {
       throw new Error(result.error?.message ?? 'the probe was refused')
+    }
+    return result.value
+  }
+
+/**
+ * Read the information items one project's model places, with the document behind each.
+ *
+ * A deployment whose host mounts no domain service answers nothing here, and the block renders no
+ * rows: the panel's own unavailable notice already speaks for the process state, and a second one
+ * would say the same thing twice.
+ * @param ctx - the client root context.
+ * @returns the item reader the section injects.
+ */
+const loadItemsFor = (ctx: ClientContext) =>
+  async (): Promise<YxspecItemView[]> => {
+    const namespace = ctx.remote.yxspec
+    if (namespace === undefined) return []
+    const result = await namespace.informationItems() as RemoteOutcome<YxspecItemView[]>
+    return result.ok ? result.value ?? [] : []
+  }
+
+/**
+ * Carry one adoption write to the host.
+ *
+ * The three writes differ only in the call they make, so one carrier serves them: a refused write
+ * throws with the host's own message — which names the item, the path, or the URL it refused — and
+ * an accepted one answers with the refreshed report, so the surface renders what the host just read
+ * rather than merging a guess into the rows on screen.
+ * @param ctx - the client root context.
+ * @param operation - the namespace method to call.
+ * @returns the write binding the section injects.
+ */
+const itemWriteFor = (ctx: ClientContext, operation: 'adopt' | 'collect' | 'unadopt') =>
+  async (item: string, value?: string): Promise<YxspecItemView[]> => {
+    const namespace = ctx.remote.yxspec
+    if (namespace === undefined) throw new Error('the process namespace is not mounted')
+    // The overload the operation names decides the arguments: `unadopt` takes the item alone.
+    const result = await (
+      operation === 'adopt'
+        ? namespace.adopt(item, value ?? '')
+        : operation === 'collect'
+          ? namespace.collect(item, value ?? '')
+          : namespace.unadopt(item)
+    ) as RemoteOutcome<YxspecItemView[]>
+    if (!result.ok || result.value === undefined) {
+      throw new Error(result.error?.message ?? 'the recording was refused')
     }
     return result.value
   }

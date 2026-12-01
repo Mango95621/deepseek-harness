@@ -9,8 +9,8 @@
   en: b539f89fd512a9e8
   zh: e63c2656a0b31bd9
 /deepseek-ai-dsh-client-ui-yxspec/summary:
-  en: ed71bc09c3ff204a
-  zh: ec8d2374145c9807
+  en: 71b727ad7a210e2d
+  zh: bae96f490d8d2e46
 /deepseek-ai-dsh-client-ui-yxspec/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -24,14 +24,17 @@
   en: 86ed2b8b2c881bfd
   zh: 24e006be0313fff6
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/the-five-onboarding-prerequisites:
-  en: 8ff30726cb5a9c0f
-  zh: 1646f71ef22639af
+  en: 08b59da8201662ec
+  zh: c722eb497c75734c
+/deepseek-ai-dsh-client-ui-yxspec/use-this-package/binding-an-information-item-s-document:
+  en: 0b3cf3f931450a3f
+  zh: 9cf0c22592fefb2c
 /deepseek-ai-dsh-client-ui-yxspec/understand-the-implementation:
-  en: 5125092d28888a8a
-  zh: cd3450a72b63acc8
+  en: 4723447349d15f7a
+  zh: ebb1215dd7b5a5a3
 /deepseek-ai-dsh-client-ui-yxspec/understand-the-implementation/source-map:
-  en: 865a61cc53fdc646
-  zh: d7dd04b1d784dc21
+  en: b8e38791c51dcbfa
+  zh: 180f9072448929c9
 /deepseek-ai-dsh-client-ui-yxspec/further-exploration:
   en: 747b8af84343281c
   zh: f41999f4702ce339
@@ -42,8 +45,8 @@
   en: e7ba08477bf22c4e
   zh: f365439c69beb722
 /deepseek-ai-dsh-client-ui-yxspec/known-limitations-and-deferred-work:
-  en: debc8aa931f97096
-  zh: 5a2864b610767d78
+  en: 61be13ff818bb51b
+  zh: 2d2f25a96efebea5
 /deepseek-ai-dsh-client-ui-yxspec/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

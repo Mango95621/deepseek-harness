@@ -295,6 +295,53 @@ describe('the section data face', () => {
     b.setYxspec(namespace)
     await expect(b.section.load()).resolves.toBeUndefined()
   })
+
+  it('reads the information items and unwraps the report', async () => {
+    const b = await bench()
+    const items = [{ item: '软件需求规格书', process: 'SWE.1', path: 'a.md', landed: true, findings: [] }]
+    b.setYxspec({ informationItems: () => Promise.resolve({ ok: true, value: items }) })
+    await expect(b.section.loadItems()).resolves.toEqual(items)
+  })
+
+  it.each([
+    ['the namespace is absent', undefined],
+    ['the call is refused', { informationItems: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }],
+  ])('reads no items when %s', async (_name, namespace) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.section.loadItems()).resolves.toEqual([])
+  })
+
+  it.each([
+    ['adopt', 'adoptItem', 'adopt', '软件需求规格书', 'project/legacy/srs.md'],
+    ['collect', 'collectItem', 'collect', '软件需求规格书', 'https://example.test/srs.md'],
+    ['unadopt', 'unadoptItem', 'unadopt', '软件需求规格书', undefined],
+  ] as const)('carries a %s to the host and answers with the refreshed report', async (_name, face, method, item, value) => {
+    const b = await bench()
+    const calls: unknown[][] = []
+    const items = [{ item, process: 'SWE.1', path: 'project/legacy/srs.md', adoption: 'local', landed: true, findings: [] }]
+    b.setYxspec({
+      [method]: (...args: unknown[]) => {
+        calls.push(args)
+        return Promise.resolve({ ok: true, value: items })
+      },
+    })
+    await expect(b.section[face](item, value as string)).resolves.toEqual(items)
+    // The refusal contract depends on the arguments being the host's: the item always, and the
+    // path or URL the operator named when the operation has one.
+    expect(calls).toEqual([value === undefined ? [item] : [item, value]])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined],
+    // The carrier reads the message off whatever the host refused with; the code is the Gateway's,
+    // and this half never branches on it.
+    ['the call is refused', { adopt: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'the host refused it', {}) }) }],
+  ])('throws the host’s own reason when a recording fails because %s', async (_name, namespace) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.section.adoptItem('软件需求规格书', 'a.md')).rejects.toThrow()
+  })
 })
 
 describe('the wizard data face', () => {

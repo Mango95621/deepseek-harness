@@ -1,14 +1,18 @@
 /**
- * YXSpec process section: the ASPICE stage list with each stage's artifact landing status, plus the
- * build servers the project declared and what their last connection test concluded.
+ * YXSpec process section: the ASPICE stage list with each stage's artifact landing status, the
+ * information items with the document behind each, and the build servers the project declared with
+ * what their last connection test concluded.
  *
  * The server list is here because the question it answers is asked from here: an operator looking at
  * a stalled stage wants to know whether the machine that compiles it is reachable, and the wizard
- * that declared the server is no longer on screen once the project is running.
+ * that declared the server is no longer on screen once the project is running. The items block is
+ * here for the same reason from the other side: a stage whose documents are unbound is what the
+ * operator is looking at when they have to say which document the project already holds.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView, YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec-api/types'
+import { ItemBindings } from './ItemBindings.tsx'
 import { resolveProjectId } from './project.ts'
 import { ServerStateDot } from './ServerStateDot.tsx'
 import type { YxspecSectionProps } from './slots.ts'
@@ -48,7 +52,8 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const [unavailable, setUnavailable] = useState(false)
   const [servers, setServers] = useState<readonly YxspecRemoteServerView[]>([])
   const [probing, setProbing] = useState<string | undefined>(undefined)
-  const { load, loadServers, probeServer, useWorkspaces, useSessions } = props
+  const { load, loadServers, probeServer, loadItems, adoptItem, collectItem, unadoptItem } = props
+  const { useWorkspaces, useSessions } = props
   // The project comes from the same two catalogues the wizard resolves it from, rather than from a
   // prop the panel owner would have to thread through every other section.
   const workspaces = useWorkspaces(whole => whole)
@@ -153,6 +158,13 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         <span>{props.t('identity.customer')}: {state.identity.customer}</span>
       </div>
       {state.stages.map(stage => <StageRow key={stage.id} stage={stage} props={props} />)}
+      <ItemBindings
+        loadItems={loadItems}
+        adoptItem={adoptItem}
+        collectItem={collectItem}
+        unadoptItem={unadoptItem}
+        t={props.t}
+      />
       {serversBlock}
     </div>
   )
