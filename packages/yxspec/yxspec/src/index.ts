@@ -15,10 +15,13 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { readFile, stat } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { DomainFacility, KvTable } from '@deepseek-ai/dsh-storage-domain'
+// Type-only: pulls the `ctx.web` service merge the URL collection reads.
+import type {} from '@deepseek-ai/dsh-web'
 import { resolveProjectConfigPath } from './project.ts'
 import { adoptionDomainSpec, adoptionKey } from './spec.ts'
 import type { AdoptionRecord } from './spec.ts'
@@ -962,6 +965,11 @@ interface TrackMapFile {
   domain_targets_evidence?: unknown
 }
 
+/** An error's message, for a value that may be anything. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 /** The subset of a project's `yxspec.json` this service consumes. */
 interface ProjectConfigFile {
   spec_id?: unknown
@@ -1237,6 +1245,120 @@ export class YxspecService extends Service {
     })
     this.rebind(table)
     return adoption
+  }
+
+  /**
+   * Collect one information item's document from a URL, and record the adoption.
+   *
+   * The retrieval belongs to the host rather than to a model-driven tool call: the operator
+   * names a URL, the host fetches it, and the document lands at the path this flow declares
+   * for the item, so the ledger, the gate, and the step driver read it exactly as they read
+   * one the flow generated. What is stored is the text the URL served — collected and read,
+   * never executed, and never interpreted as anything but a document. The report says the item
+   * is adopted, not that it conforms; a page that is not the document the item names is the
+   * operator's to check.
+   *
+   * A path that already holds a document is refused rather than overwritten: collecting over
+   * a document the flow generated would destroy it, and an operator who already has a document
+   * at that path records a local adoption instead. The document is staged beside its target
+   * and renamed into place, so a failed write leaves no half document for the gate to read as
+   * landed and a retry starts from a free path.
+   *
+   * A non-2xx response, a body the provider truncated, and an empty one are all refused: each
+   * would otherwise land as a document the gate reads as present.
+   * @param item - the information item's name, as the standard gives it.
+   * @param url - the URL to collect the document from.
+   * @returns the recorded adoption.
+   * @throws Error when the item is unknown or unplaced, its path already holds a document, the
+   *   deployment mounts no web service, the fetch failed or answered with no usable document,
+   *   or the deployment mounts no domain storage.
+   */
+  async collectAdoption(item: string, url: string): Promise<YxspecAdoption> {
+    const table = this.requireAdoptionsTable()
+    if (informationItemByName(item) === undefined) {
+      throw new Error(`yxspec: 标准目录中没有信息项「${item}」，无法为其收集文档。`)
+    }
+    const document = this.declaredDocument(item)
+    if (await stat(resolve(this.workspaceRoot, document)).catch(() => undefined) !== undefined) {
+      throw new Error(`yxspec: 工作区已有「${document}」，不再用 URL 收集覆盖它。`)
+    }
+    const web = this.ctx.get('web')
+    if (web === undefined) {
+      throw new Error('yxspec: 本部署未挂载 web，无法按 URL 收集文档。')
+    }
+    const fetched = await web.fetch({ url }).catch((error: unknown) => {
+      throw new Error(`yxspec: 收集 ${url} 失败：${messageOf(error)}`)
+    })
+    if (fetched.statusCode < 200 || fetched.statusCode >= 300) {
+      throw new Error(`yxspec: ${url} 应答 HTTP ${fetched.statusCode}，没有可收集的文档。`)
+    }
+    if (fetched.truncated) {
+      throw new Error(`yxspec: ${url} 的正文超出抓取上限而被截断，不能作为文档收集。`)
+    }
+    if (fetched.body.content.length === 0) {
+      throw new Error(`yxspec: ${url} 没有返回正文。`)
+    }
+    await this.placeCollected(document, fetched.body.content)
+    const adoption: YxspecAdoption = { item, path: document, source: 'url' }
+    await table.put(adoptionKey(this.workspaceRoot, item), {
+      workspaceRoot: this.workspaceRoot,
+      item,
+      path: document,
+      source: 'url',
+      url,
+      recordedAt: new Date().toISOString(),
+    })
+    this.rebind(table)
+    return adoption
+  }
+
+  /**
+   * Write one collected document at the path this flow declares for its item.
+   * @param document - the document's workspace-relative path.
+   * @param content - the text to write.
+   */
+  private async placeCollected(document: string, content: string): Promise<void> {
+    const absolute = resolve(this.workspaceRoot, document)
+    // Staged beside its target and renamed into place, so the target only ever holds a complete
+    // document: a partial one would land as a document the gate reads as present.
+    const staged = `${absolute}.collecting-${randomUUID()}`
+    try {
+      await mkdir(dirname(absolute), { recursive: true })
+      await writeFile(staged, content, 'utf8')
+      await rename(staged, absolute)
+    } finally {
+      // The rename leaves nothing behind on success; a failed write leaves the staged copy to go,
+      // and the target untouched, so a retry starts from a free path.
+      await rm(staged, { force: true })
+    }
+  }
+
+  /**
+   * The path this flow declares for one information item's document.
+   *
+   * A `produces` placement outranks a `consumes` one, and the first placement of each kind
+   * wins: a step that writes the document names where it belongs, while a step that reads it
+   * only names where it expects to find it.
+   * @param item - the information item's name.
+   * @returns the workspace-relative path.
+   * @throws Error when the model places no artifact for the item.
+   */
+  private declaredDocument(item: string): string {
+    let consumed: string | undefined
+    for (const stage of this.declaredStages) {
+      for (const step of stage.steps) {
+        for (const artifact of step.produces) {
+          if (artifact.item === item) return artifact.path
+        }
+        for (const artifact of step.consumes) {
+          if (artifact.item === item && consumed === undefined) consumed = artifact.path
+        }
+      }
+    }
+    if (consumed === undefined) {
+      throw new Error(`yxspec: 阶段模型没有为信息项「${item}」声明文档路径，无法按 URL 收集。`)
+    }
+    return consumed
   }
 
   /**

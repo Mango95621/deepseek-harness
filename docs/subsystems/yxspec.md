@@ -10,7 +10,7 @@ Four rules are enforced, each by one package. The [artifact ledger](../../packag
 
 Two seams carry data outward. The [blind dispatcher](../../packages/yxspec/yxspec-dispatch/README.md) renders a worker prompt, lands it, hashes it, and returns only a handle, so a controller cannot leak the body into its own context. The [remote build service](../../packages/yxspec/yxspec-remote/README.md) declares build servers and runs compile recipes over the platform's own OpenSSH client. Both are consumed by the [process panel](../../packages/client/ui-yxspec/README.md), which renders stage state in the browser and gates a blank Conversation behind the onboarding wizard.
 
-The domain service also owns the bindings that say which document satisfies each of the standard's information items. A project declares one in its own `yxspec.json`, or an operator records one through the host — held in the `yxspec_adoption` domain rather than written back to a hand-maintained file — and an adopted item's artifact is looked up at the document instead of at the path the flow would have generated. The declaration means the document is there, never that it conforms: the [stage gate](../../packages/yxspec/yxspec-gate/README.md) holds a generated document to the standard's rules and passes over an adopted one.
+The domain service also owns the bindings that say which document satisfies each of the standard's information items. A project declares one in its own `yxspec.json`, or an operator records one through the host — binding a document the workspace holds, or collecting one from a URL at the path the flow declares for the item. A record is held in the `yxspec_adoption` domain rather than written back to a hand-maintained file, and an adopted item's artifact is looked up at the document instead of at the path the flow would have generated. The declaration means the document is there, never that it conforms: the [stage gate](../../packages/yxspec/yxspec-gate/README.md) holds a generated document to the standard's rules and passes over an adopted one.
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -66,6 +66,34 @@ adoptionOf(item: string): YxspecAdoption | undefined
  *   the deployment mounts no domain storage.
  */
 async recordAdoption(item: string, path: string): Promise<YxspecAdoption>
+
+/**
+ * Collect one information item's document from a URL, and record the adoption.
+ *
+ * The retrieval belongs to the host rather than to a model-driven tool call: the operator
+ * names a URL, the host fetches it, and the document lands at the path this flow declares
+ * for the item, so the ledger, the gate, and the step driver read it exactly as they read
+ * one the flow generated. What is stored is the text the URL served — collected and read,
+ * never executed, and never interpreted as anything but a document. The report says the item
+ * is adopted, not that it conforms; a page that is not the document the item names is the
+ * operator's to check.
+ *
+ * A path that already holds a document is refused rather than overwritten: collecting over
+ * a document the flow generated would destroy it, and an operator who already has a document
+ * at that path records a local adoption instead. The document is staged beside its target
+ * and renamed into place, so a failed write leaves no half document for the gate to read as
+ * landed and a retry starts from a free path.
+ *
+ * A non-2xx response, a body the provider truncated, and an empty one are all refused: each
+ * would otherwise land as a document the gate reads as present.
+ * @param item - the information item's name, as the standard gives it.
+ * @param url - the URL to collect the document from.
+ * @returns the recorded adoption.
+ * @throws Error when the item is unknown or unplaced, its path already holds a document, the
+ *   deployment mounts no web service, the fetch failed or answered with no usable document,
+ *   or the deployment mounts no domain storage.
+ */
+async collectAdoption(item: string, url: string): Promise<YxspecAdoption>
 
 /**
  * Drop the adoption recorded for one item.
@@ -370,6 +398,21 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * @throws RemoteError when the domain service is not mounted, or it refused the recording.
  */
 @Remote async adopt(item: string, path: string): Promise<YxspecItemView[]>
+
+/**
+ * Collect an item's document from a URL and record the adoption.
+ *
+ * The retrieval happens on the host, not in the browser and not as a model tool call: the
+ * operator names a URL, the host fetches it, and the document lands at the path this flow
+ * declares for the item. Nothing is stored until a complete document is in place, so a URL
+ * that answers with an error page, a truncated body, or nothing at all leaves the flow
+ * exactly as it was.
+ * @param item - the information item's name, as the standard gives it.
+ * @param url - the URL to collect the document from.
+ * @returns the refreshed item report.
+ * @throws RemoteError when the domain service is not mounted, or it refused the collection.
+ */
+@Remote async collect(item: string, url: string): Promise<YxspecItemView[]>
 
 /**
  * Withdraw the adoption recorded for one item.

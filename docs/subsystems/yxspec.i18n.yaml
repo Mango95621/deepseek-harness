@@ -3,5 +3,5 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/subsystems/yxspec.md
 /yxspec-process-gates:
-  en: 2c8f337a40eb40e3
-  zh: 67bd65eb18ab7586
+  en: 2abc3f5d30eff19d
+  zh: 273f95d7463d8816

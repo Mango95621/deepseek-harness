@@ -5324,6 +5324,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['Error when the item is unknown, the path is not a document in this workspace, or the deployment mounts no domain storage.'],
       },
       {
+        signature: 'async collectAdoption(item: string, url: string): Promise<YxspecAdoption>',
+        description: 'Collect one information item\'s document from a URL, and record the adoption.\n\nThe retrieval belongs to the host rather than to a model-driven tool call: the operator names a URL, the host fetches it, and the document lands at the path this flow declares for the item, so the ledger, the gate, and the step driver read it exactly as they read one the flow generated. What is stored is the text the URL served — collected and read, never executed, and never interpreted as anything but a document. The report says the item is adopted, not that it conforms; a page that is not the document the item names is the operator\'s to check.\n\nA path that already holds a document is refused rather than overwritten: collecting over a document the flow generated would destroy it, and an operator who already has a document at that path records a local adoption instead. The document is staged beside its target and renamed into place, so a failed write leaves no half document for the gate to read as landed and a retry starts from a free path.\n\nA non-2xx response, a body the provider truncated, and an empty one are all refused: each would otherwise land as a document the gate reads as present.',
+        parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'url', description: 'the URL to collect the document from.' }],
+        returns: 'the recorded adoption.',
+        throws: ['Error when the item is unknown or unplaced, its path already holds a document, the deployment mounts no web service, the fetch failed or answered with no usable document, or the deployment mounts no domain storage.'],
+      },
+      {
         signature: 'async forgetAdoption(item: string): Promise<boolean>',
         description: 'Drop the adoption recorded for one item.\n\nOnly what the host recorded is removed. A declaration in the project\'s own file is not affected: that statement belongs to the project, and the operator who wants it gone edits the file.',
         parameters: [{ name: 'item', description: 'the information item\'s name.' }],
@@ -5503,6 +5510,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'path', description: 'the document\'s workspace-relative path.' }],
         returns: 'the refreshed item report, so a client renders the new binding without a second round trip that could read a different filesystem state.',
         throws: ['RemoteError when the domain service is not mounted, or it refused the recording.'],
+      },
+      {
+        signature: '@Remote async collect(item: string, url: string): Promise<YxspecItemView[]>',
+        description: 'Collect an item\'s document from a URL and record the adoption.\n\nThe retrieval happens on the host, not in the browser and not as a model tool call: the operator names a URL, the host fetches it, and the document lands at the path this flow declares for the item. Nothing is stored until a complete document is in place, so a URL that answers with an error page, a truncated body, or nothing at all leaves the flow exactly as it was.',
+        parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'url', description: 'the URL to collect the document from.' }],
+        returns: 'the refreshed item report.',
+        throws: ['RemoteError when the domain service is not mounted, or it refused the collection.'],
       },
       {
         signature: '@Remote async unadopt(item: string): Promise<YxspecItemView[]>',

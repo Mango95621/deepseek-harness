@@ -29,7 +29,7 @@ Load the package where the browser should see the process, and let the Web clien
 
 ### When to choose it
 
-Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, `declaredArtifactsOf`, and `informationItems` on the `yxspec` namespace, records an adoption with `adopt` and withdraws one with `unadopt`, and the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace; without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
+Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, `declaredArtifactsOf`, and `informationItems` on the `yxspec` namespace, records an adoption with `adopt`, retrieves one with `collect`, and withdraws one with `unadopt`; the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace. Without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
 
 ### Minimal configuration
 
@@ -45,7 +45,7 @@ This package declares no `Config`: the two seams it projects are read per call t
 
 ### Projecting a missing seam
 
-Neither controller declares an `inject` for the seam it reads, deliberately. Declaring one would hold the whole plugin pending, so `ctx.yxspecController` would be absent, the client's `yxspec` namespace would never appear, and the panel would vanish with no diagnostic instead of reporting what is missing. Reading through `ctx.get` instead turns both cases into visible state: `status` and `declaredArtifacts` throw `yxspec/service-unavailable` or `yxspec/ledger-unavailable`, `servers` returns an empty list because `ctx.yxspecRemote` is optional by design, and `declareServer` throws `yxspecRemote/service-unavailable` — a read that finds nothing may say so, but a write that landed nowhere must not look like one that landed. The same rule covers a refused recording: `adopt` and `unadopt` re-raise the domain service's own reason as `yxspec/record-refused`, so an operator who picked a document the flow cannot read is told which.
+Neither controller declares an `inject` for the seam it reads, deliberately. Declaring one would hold the whole plugin pending, so `ctx.yxspecController` would be absent, the client's `yxspec` namespace would never appear, and the panel would vanish with no diagnostic instead of reporting what is missing. Reading through `ctx.get` instead turns both cases into visible state: `status` and `declaredArtifacts` throw `yxspec/service-unavailable` or `yxspec/ledger-unavailable`, `servers` returns an empty list because `ctx.yxspecRemote` is optional by design, and `declareServer` throws `yxspecRemote/service-unavailable` — a read that finds nothing may say so, but a write that landed nowhere must not look like one that landed. The same rule covers a refused recording: `adopt`, `collect`, and `unadopt` re-raise the domain service's own reason as `yxspec/record-refused`, so an operator who picked a document the flow cannot read, or named a URL that answered with no document, is told which.
 
 -----
 
@@ -63,7 +63,7 @@ Neither controller declares an `inject` for the seam it reads, deliberately. Dec
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | The `yxspec` namespace owner: its five read methods and the two recording writes |
+| [`src/index.ts`](src/index.ts) | The `yxspec` namespace owner: its five read methods and the three adoption writes |
 | [`src/remote.ts`](src/remote.ts) | The `yxspecRemote` namespace owner: its build-server projection and the wizard's declaration write |
 | [`src/documents.ts`](src/documents.ts) | The bounded candidate-document enumeration for the onboarding wizard |
 | [`src/types.ts`](src/types.ts) | The projected view and listing types the client consumes |

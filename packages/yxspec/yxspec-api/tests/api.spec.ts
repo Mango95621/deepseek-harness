@@ -10,11 +10,13 @@
 
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Storage from '@deepseek-ai/dsh-storage'
 import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
+import WebRuntime from '@deepseek-ai/dsh-web'
+import type { WebFetchProvider } from '@deepseek-ai/dsh-web'
 import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import { remoteErrorOf, remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import YxspecService from '@deepseek-ai/dsh-yxspec'
@@ -80,21 +82,40 @@ async function bootDomainStorage(ctx: Context): Promise<void> {
   ctx.provide('storageDomain', facility)
 }
 
+/** A fetch provider that serves one body for every URL the web service asks it for. */
+function fetchServing(content: string): WebFetchProvider {
+  return {
+    id: 'test-fetch',
+    available: () => true,
+    fetch: request => Promise.resolve({
+      url: request.url,
+      statusCode: 200,
+      body: { kind: 'text', content },
+      truncated: false,
+    }),
+  }
+}
+
 /**
  * Mount the domain service, the ledger, and the controller the deployment names.
  * @param root - workspace root.
  * @param present - workspace-relative files to seed before mounting.
- * @param options - `domainStorage` boots the domain facility the recording surface needs.
+ * @param options - `domainStorage` boots the domain facility the recording surface needs, and
+ *   `web` the fetch provider a URL collection reaches.
  */
 async function boot(
   root: string,
   present: readonly string[] = [],
-  options: { domainStorage?: boolean } = {},
+  options: { domainStorage?: boolean; web?: WebFetchProvider } = {},
 ) {
   for (const rel of present) await seed(root, rel)
   const ctx = new Context()
   cleanups.push(() => ctx.fiber.dispose())
   if (options.domainStorage === true) await bootDomainStorage(ctx)
+  if (options.web !== undefined) {
+    await ctx.plugin(WebRuntime, {})
+    ctx.web.registerFetchProvider(options.web)
+  }
   await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
   const ledger = await ctx.plugin(YxspecArtifactLedger)
   cleanups.push(() => ledger.dispose())
@@ -209,12 +230,33 @@ describe('recording an adoption', () => {
     }
   })
 
+  it('collects the document a URL serves at the item’s declared path', async () => {
+    const root = await scratch()
+    const { controller } = await boot(root, [], {
+      domainStorage: true,
+      web: fetchServing('# 软件架构设计说明书\n'),
+    })
+    expect(await controller.collect('软件架构设计说明书', 'https://example.test/sad.md')).toEqual([
+      {
+        item: '软件架构设计说明书',
+        process: 'SWE.2',
+        path: MAPPING,
+        adoption: 'url',
+        landed: true,
+        findings: [],
+      },
+    ])
+    expect(await readFile(join(root, ...MAPPING.split('/')), 'utf8'))
+      .toBe('# 软件架构设计说明书\n')
+  })
+
   it('refuses to record or withdraw on a deployment that mounts no domain storage', async () => {
     const root = await scratch()
     await seed(root, HELD)
     const { controller } = await boot(root)
     for (const call of [
       async () => await controller.adopt('软件架构设计说明书', HELD),
+      async () => await controller.collect('软件架构设计说明书', 'https://example.test/sad.md'),
       async () => await controller.unadopt('软件架构设计说明书'),
     ]) {
       try {
@@ -240,6 +282,7 @@ describe('the yxspec Remote namespace', () => {
       'declaredArtifactsOf',
       'informationItems',
       'adopt',
+      'collect',
       'unadopt',
     ])
     // The remote surface mounts alongside it, unconditionally; its own data

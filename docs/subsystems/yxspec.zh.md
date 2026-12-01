@@ -10,7 +10,7 @@ YXSpec 是项目为满足 ASPICE 软件过程要求而走的受控研发流程�
 
 两条 seam 负责向外传递数据。[盲派发](../../packages/yxspec/yxspec-dispatch/README.zh.md) 渲染 worker 提示词、将其落盘并计算哈希，只返回句柄，因此控制器无法把提示词正文泄漏进自己的上下文。[远程编译](../../packages/yxspec/yxspec-remote/README.zh.md) 声明构建服务器，并通过平台自带的 OpenSSH 客户端执行编译配方。两者都由[流程面板](../../packages/client/ui-yxspec/README.zh.md) 消费：该面板在浏览器中渲染阶段状态，并把空白会话挡在引导向导之后。
 
-领域服务还持有"哪个文档满足标准的哪一个信息项"的绑定。项目可在自己的 `yxspec.json` 中声明一个，操作者也可通过宿主记录一个——记录保存在 `yxspec_adoption` 领域里，而不是写回手工维护的文件——被采纳信息项的产物随即在该文档处查找，而不是在流程本会生成的路径处。该声明只说明文档在，从不说明它合规：[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 把本系统生成的文档按标准规则约束，而对已采纳的文档放行。
+领域服务还持有"哪个文档满足标准的哪一个信息项"的绑定。项目可在自己的 `yxspec.json` 中声明一个，操作者也可通过宿主记录一个——绑定工作区里已有的文档，或按 URL 取回一份并落到流程为该信息项声明的路径上。记录保存在 `yxspec_adoption` 领域里，而不是写回手工维护的文件；被采纳信息项的产物随即在该文档处查找，而不是在流程本会生成的路径处。该声明只说明文档在，从不说明它合规：[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 把本系统生成的文档按标准规则约束，而对已采纳的文档放行。
 
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
@@ -66,6 +66,34 @@ adoptionOf(item: string): YxspecAdoption | undefined
  *   the deployment mounts no domain storage.
  */
 async recordAdoption(item: string, path: string): Promise<YxspecAdoption>
+
+/**
+ * Collect one information item's document from a URL, and record the adoption.
+ *
+ * The retrieval belongs to the host rather than to a model-driven tool call: the operator
+ * names a URL, the host fetches it, and the document lands at the path this flow declares
+ * for the item, so the ledger, the gate, and the step driver read it exactly as they read
+ * one the flow generated. What is stored is the text the URL served — collected and read,
+ * never executed, and never interpreted as anything but a document. The report says the item
+ * is adopted, not that it conforms; a page that is not the document the item names is the
+ * operator's to check.
+ *
+ * A path that already holds a document is refused rather than overwritten: collecting over
+ * a document the flow generated would destroy it, and an operator who already has a document
+ * at that path records a local adoption instead. The document is staged beside its target
+ * and renamed into place, so a failed write leaves no half document for the gate to read as
+ * landed and a retry starts from a free path.
+ *
+ * A non-2xx response, a body the provider truncated, and an empty one are all refused: each
+ * would otherwise land as a document the gate reads as present.
+ * @param item - the information item's name, as the standard gives it.
+ * @param url - the URL to collect the document from.
+ * @returns the recorded adoption.
+ * @throws Error when the item is unknown or unplaced, its path already holds a document, the
+ *   deployment mounts no web service, the fetch failed or answered with no usable document,
+ *   or the deployment mounts no domain storage.
+ */
+async collectAdoption(item: string, url: string): Promise<YxspecAdoption>
 
 /**
  * Drop the adoption recorded for one item.
@@ -370,6 +398,21 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * @throws RemoteError when the domain service is not mounted, or it refused the recording.
  */
 @Remote async adopt(item: string, path: string): Promise<YxspecItemView[]>
+
+/**
+ * Collect an item's document from a URL and record the adoption.
+ *
+ * The retrieval happens on the host, not in the browser and not as a model tool call: the
+ * operator names a URL, the host fetches it, and the document lands at the path this flow
+ * declares for the item. Nothing is stored until a complete document is in place, so a URL
+ * that answers with an error page, a truncated body, or nothing at all leaves the flow
+ * exactly as it was.
+ * @param item - the information item's name, as the standard gives it.
+ * @param url - the URL to collect the document from.
+ * @returns the refreshed item report.
+ * @throws RemoteError when the domain service is not mounted, or it refused the collection.
+ */
+@Remote async collect(item: string, url: string): Promise<YxspecItemView[]>
 
 /**
  * Withdraw the adoption recorded for one item.

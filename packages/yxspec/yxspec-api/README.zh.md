@@ -29,7 +29,7 @@ kind: "package-reference"
 
 ### 何时选用
 
-凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts`、`declaredArtifactsOf` 与 `informationItems`，用 `adopt` 记录一次采纳、用 `unadopt` 撤销一次采纳；引导向导在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`；没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
+凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts`、`declaredArtifactsOf` 与 `informationItems`，用 `adopt` 记录一次采纳、用 `collect` 按 URL 取回一次、用 `unadopt` 撤销一次采纳；引导向导在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`。没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
 
 ### 最小配置
 
@@ -45,7 +45,7 @@ kind: "package-reference"
 
 ### 投影一条缺失的 seam
 
-两个控制器都不为各自读取的 seam 声明 `inject`，这是刻意的。声明一个会让整个插件保持 pending，于是 `ctx.yxspecController` 不存在，客户端的 `yxspec` 命名空间永不出现，面板会在没有任何诊断的情况下消失，而不是报告缺了什么。改为经 `ctx.get` 读取，就把两种情况都变成了可见状态：`status` 与 `declaredArtifacts` 抛 `yxspec/service-unavailable` 或 `yxspec/ledger-unavailable`，而 `servers` 返回空清单，因为 `ctx.yxspecRemote` 按设计是可选的，`declareServer` 则抛 `yxspecRemote/service-unavailable`——读取一无所获可以说出来，写入无处落地却不能看起来像已经落地。被拒绝的采纳同理：`adopt` 与 `unadopt` 把领域服务自己的原因重新抛为 `yxspec/record-refused`，因此选了流程读不到的文档的操作者会被告知是哪一份。
+两个控制器都不为各自读取的 seam 声明 `inject`，这是刻意的。声明一个会让整个插件保持 pending，于是 `ctx.yxspecController` 不存在，客户端的 `yxspec` 命名空间永不出现，面板会在没有任何诊断的情况下消失，而不是报告缺了什么。改为经 `ctx.get` 读取，就把两种情况都变成了可见状态：`status` 与 `declaredArtifacts` 抛 `yxspec/service-unavailable` 或 `yxspec/ledger-unavailable`，而 `servers` 返回空清单，因为 `ctx.yxspecRemote` 按设计是可选的，`declareServer` 则抛 `yxspecRemote/service-unavailable`——读取一无所获可以说出来，写入无处落地却不能看起来像已经落地。被拒绝的采纳同理：`adopt`、`collect` 与 `unadopt` 把领域服务自己的原因重新抛为 `yxspec/record-refused`，因此选了流程读不到的文档、或给出了取不回文档的 URL 的操作者，都会被告知是哪一份、哪一个。
 
 -----
 
@@ -63,7 +63,7 @@ kind: "package-reference"
 
 | 文件 | 职责 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | `yxspec` 命名空间 owner：五个读取方法与两个记录写入 |
+| [`src/index.ts`](src/index.ts) | `yxspec` 命名空间 owner：五个读取方法与三个采纳写入 |
 | [`src/remote.ts`](src/remote.ts) | `yxspecRemote` 命名空间 owner：构建服务器投影，以及向导的声明写入 |
 | [`src/documents.ts`](src/documents.ts) | 面向引导向导的有界候选文档枚举 |
 | [`src/types.ts`](src/types.ts) | 客户端所消费的投影视图与列表类型 |

@@ -306,6 +306,29 @@ export class YxspecController extends TypertRemoteService {
   }
 
   /**
+   * Collect an item's document from a URL and record the adoption.
+   *
+   * The retrieval happens on the host, not in the browser and not as a model tool call: the
+   * operator names a URL, the host fetches it, and the document lands at the path this flow
+   * declares for the item. Nothing is stored until a complete document is in place, so a URL
+   * that answers with an error page, a truncated body, or nothing at all leaves the flow
+   * exactly as it was.
+   * @param item - the information item's name, as the standard gives it.
+   * @param url - the URL to collect the document from.
+   * @returns the refreshed item report.
+   * @throws RemoteError when the domain service is not mounted, or it refused the collection.
+   */
+  @Remote
+  async collect(item: string, url: string): Promise<YxspecItemView[]> {
+    try {
+      await this.domain().collectAdoption(item, url)
+    } catch (error) {
+      throw new RemoteError('yxspec/record-refused', messageOf(error), {})
+    }
+    return await this.informationItems()
+  }
+
+  /**
    * Withdraw the adoption recorded for one item.
    *
    * Only what the host recorded is withdrawn. A declaration in the project's own file stays:
