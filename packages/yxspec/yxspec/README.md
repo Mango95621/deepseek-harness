@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec` as the one place a YXSpec flow's shape is declared: the ASPICE 4.0 stages, the steps inside each, the artifacts a step must have before it runs, and the frozen ❄ points that need a human. It also owns spec identity and the dual-track (MCU/MPU) domain map. Mount it in any deployment that runs the gated flow; the gate, freeze, step-driver, and ledger packages all inject `ctx.yxspec`, and the browser panel reads the same model. The service enforces nothing by itself — it answers queries. Per-agent step ownership keeps fan-out workers from gating on each other's progress.
+Use `dsh-yxspec` as the one place a YXSpec flow is declared: the ASPICE 4.0 stages, the steps inside each, the artifacts a step must have before it runs, the frozen ❄ points that need a human, and which document satisfies each information item — declared in the project file or recorded through the host. It also owns spec identity and the MCU/MPU dual-track map. The gate, freeze, step-driver, and ledger packages all inject `ctx.yxspec`, and the browser panel reads the same model. The service enforces nothing by itself: it answers queries.
 
 ## Table of Contents
 
@@ -54,7 +54,9 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 ### Where a project keeps its documents
 
-A project declares how its artifacts come to exist in the `mode` key of its own `yxspec.json`: `greenfield` (the default) means they are this system's output, `brownfield` means the project arrives holding documents. Under either, the `adopted` array binds an information item to a document the project already has — `[{ "item": "软件需求规格书", "path": "project/legacy/…" }]` — and the service points that item's artifact at the bound path, so the ledger, the gate, and the step driver read the document the project holds without any of them knowing what an adoption is. Adoption says the document is present, never that it conforms.
+A project declares how its artifacts come to exist in the `mode` key of its own `yxspec.json`: `greenfield` (the default) means they are this system's output, `brownfield` means the project arrives holding documents. Under either, an adoption binds an information item to a document the project already has, and the service points that item's artifact at the bound path, so the ledger, the gate, and the step driver read the document the project holds without any of them knowing what an adoption is. Adoption says the document is present, never that it conforms.
+
+An adoption comes from one of two places, and the service merges them. The project's own file declares one under `adopted` — `[{ "item": "软件需求规格书", "path": "project/legacy/…" }]` — so the statement travels with the tree it describes. An operator records the other through the host, with `recordAdoption(item, path)` or the panel's `adopt` call, and it is held in the `yxspec_adoption` domain rather than written back to the file: that file is hand-maintained, so a read-modify-write would reorder its keys and a failed write would leave it half-written. A record outranks a declaration of the same item, because recording is the later act; `forgetAdoption(item)` withdraws the record and leaves the declaration, which is the project's to edit.
 
 ### The two halves of the 4.0 vocabulary
 
@@ -81,6 +83,7 @@ The service extends Cordis `Service` under the `yxspec` key and holds three piec
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | The service, its configuration, and the default ASPICE 4.0 stage model |
+| [`src/spec.ts`](src/spec.ts) | The `yxspec_adoption` domain declaration the recorded adoptions are held in |
 | [`src/conformance.ts`](src/conformance.ts) | The standard rules a host can check: document metadata, requirement entries, test cases |
 | [`src/types.ts`](src/types.ts) | The ASPICE 4.0 process catalog, and the stage, step, identity, domain, and status vocabulary consumers read |
 
@@ -121,6 +124,7 @@ Nothing here enters a model request, so provider cache reuse is unaffected.
 - **The dual-track map is read per snapshot** — `snapshot()` re-reads `trackMapPath` on every call, and an unreadable or malformed file yields an empty domain list rather than a diagnostic, so a typo in the map is indistinguishable from a workspace that has not produced one yet.
 - **Active steps live only in memory** — per-agent step ownership is not persisted, so a Host restart forgets where each agent was. The ledger remains the source of truth for what has landed, and a driver re-derives the position from disk on the next call.
 - **Identity precedence is not reported** — the resolved identity does not record which source supplied each field, so a composition debugging a surprising spec id must inspect the project file and the config separately.
+- **Recording an adoption needs domain storage** — the service opens the `yxspec_adoption` domain when the deployment mounts `storageDomain`, and a deployment that mounts none keeps the project file's declarations alone. Recording there fails loud, but the absence itself is not reported at load: no consumer asks, and the file's `adopted` key still answers.
 - **`step()` is ambiguous for a repeated step id** — the shipped model declares `report`, `verify`, and `brief-gen` in more than one stage, and the model-wide scan answers with the first match rather than raising. Callers holding a stage use `stageStep()`, and per-agent ownership records the stage, so the ambiguity reaches only a caller that passes a bare step id.
 
 <a id="dev-note"></a>

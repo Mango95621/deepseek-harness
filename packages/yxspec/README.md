@@ -24,7 +24,7 @@ The YXSpec package family turns an ASPICE software-process flow from prose each 
 
 | Package | Role | ctx key |
 |---|---|---|
-| [`yxspec/`](yxspec/README.md) | Owns the ASPICE stage model, the dual-track map, and spec identity; enforces nothing by itself | `ctx.yxspec` |
+| [`yxspec/`](yxspec/README.md) | Owns the ASPICE stage model, the dual-track map, spec identity, and the document bindings; enforces nothing by itself | `ctx.yxspec` |
 | [`yxspec-artifact/`](yxspec-artifact/README.md) | Answers whether a declared artifact has landed, re-statting on every query | `ctx.yxspecArtifacts` |
 | [`yxspec-step/`](yxspec-step/README.md) | Exposes `yxspec_status` and `yxspec_next`: one step at a time, refused while outputs are missing | registers on `ctx.tools` |
 | [`yxspec-gate/`](yxspec-gate/README.md) | Denies tool calls that would rewrite a frozen artifact or run with missing step inputs | registers on `ctx.tools` |

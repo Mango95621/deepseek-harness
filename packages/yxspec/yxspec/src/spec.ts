@@ -1,0 +1,72 @@
+/**
+ * The adoption domain declaration: the information items a project satisfies with a
+ * document it already holds, as recorded through the host.
+ *
+ * These records are held here rather than written back to the project's own `yxspec.json`
+ * for the same reason the workspace registry is: that file is hand-maintained — a set of
+ * top-level keys carrying decision records — so a read-modify-write would reorder its keys
+ * and reformat it, and a failed write would leave it half-written. The file's `adopted` key
+ * stays the declaration an operator writes by hand; these rows are what an operator records
+ * from a client, and the domain service merges the two.
+ *
+ * A row is keyed by the workspace root and the item, because one host serves every
+ * workspace it is pointed at and two of them may adopt the same item.
+ * @module @deepseek-ai/dsh-yxspec/spec
+ */
+
+import { z } from 'zod'
+import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
+
+/**
+ * How a recorded adoption came to name its document.
+ *
+ * `local` — the operator pointed at a document the workspace already holds.
+ * `url` — the host collected the document from a URL into the item's path.
+ */
+export const adoptionSourceRecord = z.enum(['local', 'url'])
+
+/**
+ * Durable shape of one adoption recorded through the host.
+ *
+ * The path is workspace-relative, as every other path the flow carries is, so a record
+ * survives the workspace being read from another mount point.
+ */
+export const adoptionRecord = z.object({
+  /** Absolute workspace root the adoption belongs to. */
+  workspaceRoot: z.string(),
+  /** The information item's name, as the standard gives it. */
+  item: z.string(),
+  /** Workspace-relative path of the document that satisfies the item. */
+  path: z.string(),
+  /** Where the document came from. */
+  source: adoptionSourceRecord,
+  /** The URL the document was collected from; present only for a collected one. */
+  url: z.string().optional(),
+  /** ISO-8601 instant the adoption was recorded. */
+  recordedAt: z.string(),
+})
+
+/** One stored adoption, inferred from {@link adoptionRecord}. */
+export type AdoptionRecord = z.infer<typeof adoptionRecord>
+
+/** Durable domain state for recorded adoptions. */
+export const adoptionDomainSpec = defineDomain({
+  name: 'yxspec_adoption',
+  version: 1,
+  tables: { adoptions: domainTable<string, AdoptionRecord>(adoptionRecord) },
+})
+
+/**
+ * Key of one adoption row.
+ *
+ * An adoption belongs to exactly one workspace, and two projects may adopt an item the
+ * standard gives the same name, so the key carries both rather than the item alone. The
+ * record repeats the root because a reader filters by it instead of parsing keys back
+ * apart.
+ * @param workspaceRoot - the absolute workspace root the adoption belongs to.
+ * @param item - the information item's name.
+ * @returns the row key.
+ */
+export function adoptionKey(workspaceRoot: string, item: string): string {
+  return `${workspaceRoot}:${item}`
+}

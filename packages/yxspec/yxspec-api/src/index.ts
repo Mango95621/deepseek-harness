@@ -1,12 +1,14 @@
 /**
- * Host Remote owner for the YXSpec process surface. Exposes the ASPICE stage model and each
- * stage's landing status to the desktop client as the `yxspec` namespace, so the UI reads
- * the same domain service the gate plugins enforce against — one source of truth, not a
- * second copy of the stage table in the front end.
+ * Host Remote owner for the YXSpec process surface. Exposes the ASPICE stage model, each
+ * stage's landing status, and the document behind every information item to the desktop
+ * client as the `yxspec` namespace, so the UI reads the same domain service the gate plugins
+ * enforce against — one source of truth, not a second copy of the stage table in the front
+ * end.
  *
- * The controller is a thin projection: it owns no rules. Every value it returns comes from
- * `ctx.yxspec` and `ctx.yxspecArtifacts`, which are the seams the gate and freeze plugins
- * already consume.
+ * The controller is a thin projection: it owns no rules, and the one write it carries is a
+ * front door onto an operation the domain service already performs. Every value it returns
+ * comes from `ctx.yxspec` and `ctx.yxspecArtifacts`, which are the seams the gate and freeze
+ * plugins already consume.
  * @module @deepseek-ai/dsh-yxspec-api
  */
 
@@ -45,6 +47,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'yxspec/service-unavailable': {}
     /** The YXSpec artifact ledger (`ctx.yxspecArtifacts`) is not mounted in this context. */
     'yxspec/ledger-unavailable': {}
+    /** The domain service refused the recording; the message carries its reason. */
+    'yxspec/record-refused': {}
   }
 }
 
@@ -56,9 +60,11 @@ declare module '@deepseek-ai/cordis' {
 }
 
 /**
- * Host service backing the generated `ctx.remote.yxspec` namespace. Read-only: the client
- * renders process state, it does not advance it. Advancing a step is a tool call, which
- * travels through the gate — the same path an agent takes.
+ * Host service backing the generated `ctx.remote.yxspec` namespace. The client renders
+ * process state; it does not advance it. Advancing a step is a tool call, which travels
+ * through the gate — the same path an agent takes. Recording an adoption is the one write
+ * here, and it is not a step: it says which document satisfies an item, and the gate then
+ * holds the flow to that document.
  */
 export class YxspecController extends TypertRemoteService {
   /**
@@ -257,11 +263,12 @@ export class YxspecController extends TypertRemoteService {
           // One item can be declared by several steps; the first placement is the binding.
           if (item === undefined || seen.has(item)) continue
           seen.add(item)
+          const adoption = yxspec.adoptionOf(item)
           out.push({
             item,
             process: stage.aspice,
             path: artifact.path,
-            adopted: yxspec.isAdopted(item),
+            ...adoption === undefined ? {} : { adoption: adoption.source },
             landed: await ledger.landed(artifact.path),
             findings: await this.findingsFor(artifact.path),
           })
@@ -269,6 +276,52 @@ export class YxspecController extends TypertRemoteService {
       }
     }
     return out
+  }
+
+  /**
+   * Record an adoption: bind one information item to a document the project already holds,
+   * so the gate and the step driver read the document the project keeps instead of the path
+   * this flow would have generated.
+   *
+   * This is the namespace's one write, and it is not a step: adoption is what a project that
+   * arrives holding its documents does instead of regenerating one it maintains, and the
+   * operator — not the model — is who knows which document satisfies the item. The recording
+   * itself belongs to the domain service, which validates the item and the document and holds
+   * the record durably; this method is a front door onto that one operation, exactly as
+   * `declareServer` is for a build-server declaration.
+   * @param item - the information item's name, as the standard gives it.
+   * @param path - the document's workspace-relative path.
+   * @returns the refreshed item report, so a client renders the new binding without a second
+   *   round trip that could read a different filesystem state.
+   * @throws RemoteError when the domain service is not mounted, or it refused the recording.
+   */
+  @Remote
+  async adopt(item: string, path: string): Promise<YxspecItemView[]> {
+    try {
+      await this.domain().recordAdoption(item, path)
+    } catch (error) {
+      throw new RemoteError('yxspec/record-refused', messageOf(error), {})
+    }
+    return await this.informationItems()
+  }
+
+  /**
+   * Withdraw the adoption recorded for one item.
+   *
+   * Only what the host recorded is withdrawn. A declaration in the project's own file stays:
+   * that statement belongs to the project, and the operator who wants it gone edits the file.
+   * @param item - the information item's name.
+   * @returns the refreshed item report.
+   * @throws RemoteError when the domain service is not mounted, or it refused the withdrawal.
+   */
+  @Remote
+  async unadopt(item: string): Promise<YxspecItemView[]> {
+    try {
+      await this.domain().forgetAdoption(item)
+    } catch (error) {
+      throw new RemoteError('yxspec/record-refused', messageOf(error), {})
+    }
+    return await this.informationItems()
   }
 
   /**
@@ -304,6 +357,11 @@ export class YxspecController extends TypertRemoteService {
     }
     return artifacts
   }
+}
+
+/** An error's message, for a value that may be anything. */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 export default YxspecController

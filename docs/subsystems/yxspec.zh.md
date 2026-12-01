@@ -10,6 +10,8 @@ YXSpec 是项目为满足 ASPICE 软件过程要求而走的受控研发流程�
 
 两条 seam 负责向外传递数据。[盲派发](../../packages/yxspec/yxspec-dispatch/README.zh.md) 渲染 worker 提示词、将其落盘并计算哈希，只返回句柄，因此控制器无法把提示词正文泄漏进自己的上下文。[远程编译](../../packages/yxspec/yxspec-remote/README.zh.md) 声明构建服务器，并通过平台自带的 OpenSSH 客户端执行编译配方。两者都由[流程面板](../../packages/client/ui-yxspec/README.zh.md) 消费：该面板在浏览器中渲染阶段状态，并把空白会话挡在引导向导之后。
 
+领域服务还持有"哪个文档满足标准的哪一个信息项"的绑定。项目可在自己的 `yxspec.json` 中声明一个，操作者也可通过宿主记录一个——记录保存在 `yxspec_adoption` 领域里，而不是写回手工维护的文件——被采纳信息项的产物随即在该文档处查找，而不是在流程本会生成的路径处。该声明只说明文档在，从不说明它合规：[阶段门禁](../../packages/yxspec/yxspec-gate/README.zh.md) 把本系统生成的文档按标准规则约束，而对已采纳的文档放行。
+
 <!-- BEGIN GENERATED cordis-surface (gen-cordis-catalog.ts) — do not edit between markers -->
 
 <a id="cordis-surface"></a>
@@ -32,6 +34,50 @@ The YXSpec domain service. Read-mostly: consumers gate on it, it does not gate o
  * @returns true when an adoption binds the item.
  */
 isAdopted(item: string): boolean
+
+/**
+ * The adoption binding one information item, if any.
+ *
+ * The binding is in effect: a record the host holds wins over the project file's
+ * declaration of the same item, because recording is the later act.
+ * @param item - the information item's name.
+ * @returns the binding, or `undefined` when the item is one this system generates.
+ */
+adoptionOf(item: string): YxspecAdoption | undefined
+
+/**
+ * Record an adoption: bind one information item to a document the workspace already holds,
+ * so the ledger, the gate, and the step driver read the document the project keeps instead
+ * of the path this flow would have generated.
+ *
+ * The record is durable before this resolves, and the stage model is rebound only once the
+ * write landed, so a rejected write leaves every consumer reading exactly what it read
+ * before.
+ *
+ * An item the standard does not define is refused rather than stored — the project would be
+ * claiming a conformance obligation against nothing — and so is a path that is not a
+ * document in this workspace, because an adoption naming one the flow cannot read buys the
+ * step nothing.
+ * @param item - the information item's name, as the standard gives it.
+ * @param path - the document's path: workspace-relative, or absolute inside the workspace;
+ *   stored relative.
+ * @returns the recorded adoption.
+ * @throws Error when the item is unknown, the path is not a document in this workspace, or
+ *   the deployment mounts no domain storage.
+ */
+async recordAdoption(item: string, path: string): Promise<YxspecAdoption>
+
+/**
+ * Drop the adoption recorded for one item.
+ *
+ * Only what the host recorded is removed. A declaration in the project's own file is not
+ * affected: that statement belongs to the project, and the operator who wants it gone edits
+ * the file.
+ * @param item - the information item's name.
+ * @returns true when a record was there to remove.
+ * @throws Error when the deployment mounts no domain storage.
+ */
+async forgetAdoption(item: string): Promise<boolean>
 
 /**
  * Every declared stage, in business order — requirement intake through system
@@ -236,7 +282,7 @@ Source: [`packages/yxspec/yxspec-artifact/src/index.ts`](../../packages/yxspec/y
 
 ### `ctx.yxspecController` — `YxspecController`
 
-Host service backing the generated `ctx.remote.yxspec` namespace. Read-only: the client renders process state, it does not advance it. Advancing a step is a tool call, which travels through the gate — the same path an agent takes.
+Host service backing the generated `ctx.remote.yxspec` namespace. The client renders process state; it does not advance it. Advancing a step is a tool call, which travels through the gate — the same path an agent takes. Recording an adoption is the one write here, and it is not a step: it says which document satisfies an item, and the gate then holds the flow to that document.
 
 ```ts cordis-catalog
 /**
@@ -305,6 +351,36 @@ Host service backing the generated `ctx.remote.yxspec` namespace. Read-only: the
  * @throws RemoteError when the domain service or its ledger is not mounted.
  */
 @Remote async informationItems(): Promise<YxspecItemView[]>
+
+/**
+ * Record an adoption: bind one information item to a document the project already holds,
+ * so the gate and the step driver read the document the project keeps instead of the path
+ * this flow would have generated.
+ *
+ * This is the namespace's one write, and it is not a step: adoption is what a project that
+ * arrives holding its documents does instead of regenerating one it maintains, and the
+ * operator — not the model — is who knows which document satisfies the item. The recording
+ * itself belongs to the domain service, which validates the item and the document and holds
+ * the record durably; this method is a front door onto that one operation, exactly as
+ * `declareServer` is for a build-server declaration.
+ * @param item - the information item's name, as the standard gives it.
+ * @param path - the document's workspace-relative path.
+ * @returns the refreshed item report, so a client renders the new binding without a second
+ *   round trip that could read a different filesystem state.
+ * @throws RemoteError when the domain service is not mounted, or it refused the recording.
+ */
+@Remote async adopt(item: string, path: string): Promise<YxspecItemView[]>
+
+/**
+ * Withdraw the adoption recorded for one item.
+ *
+ * Only what the host recorded is withdrawn. A declaration in the project's own file stays:
+ * that statement belongs to the project, and the operator who wants it gone edits the file.
+ * @param item - the information item's name.
+ * @returns the refreshed item report.
+ * @throws RemoteError when the domain service is not mounted, or it refused the withdrawal.
+ */
+@Remote async unadopt(item: string): Promise<YxspecItemView[]>
 ```
 
 Source: [`packages/yxspec/yxspec-api/src/index.ts`](../../packages/yxspec/yxspec-api/src/index.ts)

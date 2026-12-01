@@ -19,6 +19,14 @@ export type {
   YxspecRemoteProbe,
 } from '@deepseek-ai/dsh-yxspec-remote'
 
+/**
+ * How an adopted item's document got there, as a client reads it.
+ *
+ * A declaration lives in the project's own file and is the operator's to edit there; a
+ * recorded adoption is withdrawn from the surface that made it.
+ */
+export type YxspecAdoptionSource = 'declared' | 'local' | 'url'
+
 /** One step, as the client renders it. */
 export interface YxspecStepView {
   /** Step id, unique across the model by convention. */
@@ -59,8 +67,8 @@ export interface YxspecItemView {
   process: string
   /** The workspace-relative path the item is bound to. */
   path: string
-  /** Whether the project adopted the document rather than generating it. */
-  adopted: boolean
+  /** How the binding came to exist; absent when this flow generates the document. */
+  adoption?: YxspecAdoptionSource
   /** Whether the document is on disk now. */
   landed: boolean
   /**

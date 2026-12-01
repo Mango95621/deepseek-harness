@@ -13,6 +13,9 @@ import { Context } from '@deepseek-ai/cordis'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import Storage from '@deepseek-ai/dsh-storage'
+import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
+import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-domain/tests/helpers/memory-backend.ts'
 import { remoteErrorOf, remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import YxspecService from '@deepseek-ai/dsh-yxspec'
 import type { YxspecStage } from '@deepseek-ai/dsh-yxspec'
@@ -68,15 +71,30 @@ async function seed(root: string, rel: string, body = '{}'): Promise<void> {
   await writeFile(absolute, body, 'utf8')
 }
 
+/** Boot the domain storage a deployment that records adoptions has: hub, backend, facility. */
+async function bootDomainStorage(ctx: Context): Promise<void> {
+  await ctx.plugin(Storage)
+  ctx.storage.backend.register('memory', new MemoryStorageBackend(new MemoryMediaPool()))
+  const facility = new DomainFacility(ctx, { backend: 'memory', routes: {} })
+  ctx.storage.mount('domain', facility)
+  ctx.provide('storageDomain', facility)
+}
+
 /**
  * Mount the domain service, the ledger, and the controller the deployment names.
  * @param root - workspace root.
  * @param present - workspace-relative files to seed before mounting.
+ * @param options - `domainStorage` boots the domain facility the recording surface needs.
  */
-async function boot(root: string, present: readonly string[] = []) {
+async function boot(
+  root: string,
+  present: readonly string[] = [],
+  options: { domainStorage?: boolean } = {},
+) {
   for (const rel of present) await seed(root, rel)
   const ctx = new Context()
   cleanups.push(() => ctx.fiber.dispose())
+  if (options.domainStorage === true) await bootDomainStorage(ctx)
   await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
   const ledger = await ctx.plugin(YxspecArtifactLedger)
   cleanups.push(() => ledger.dispose())
@@ -108,7 +126,6 @@ describe('informationItems', () => {
         item: '软件架构设计说明书',
         process: 'SWE.2',
         path: MAPPING,
-        adopted: false,
         landed: true,
         findings: [],
       },
@@ -141,7 +158,73 @@ describe('informationItems', () => {
       adopted: [{ item: '软件架构设计说明书', path: MAPPING }],
     }))
     const { controller } = await boot(root)
-    expect((await controller.informationItems())[0]).toMatchObject({ adopted: true, landed: true })
+    expect((await controller.informationItems())[0])
+      .toMatchObject({ adoption: 'declared', landed: true })
+  })
+})
+
+describe('recording an adoption', () => {
+  /** The document a brownfield project already holds, where it keeps it. */
+  const HELD = 'project/legacy/已维护的软件架构设计.md'
+
+  it('binds an item to the document the operator pointed at', async () => {
+    const root = await scratch()
+    await seed(root, HELD)
+    const { controller } = await boot(root, [], { domainStorage: true })
+    expect(await controller.adopt('软件架构设计说明书', HELD)).toEqual([
+      {
+        item: '软件架构设计说明书',
+        process: 'SWE.2',
+        path: HELD,
+        adoption: 'local',
+        landed: true,
+        findings: [],
+      },
+    ])
+  })
+
+  it('withdraws a recorded adoption and leaves the file’s declaration alone', async () => {
+    const root = await scratch()
+    await seed(root, MAPPING)
+    await seed(root, HELD)
+    await seed(root, 'yxspec.json', JSON.stringify({
+      mode: 'brownfield',
+      adopted: [{ item: '软件架构设计说明书', path: MAPPING }],
+    }))
+    const { controller } = await boot(root, [], { domainStorage: true })
+    await controller.adopt('软件架构设计说明书', HELD)
+    expect((await controller.unadopt('软件架构设计说明书'))[0])
+      .toMatchObject({ path: MAPPING, adoption: 'declared' })
+  })
+
+  it('reports a refused recording with the domain service’s own reason', async () => {
+    const root = await scratch()
+    const { controller } = await boot(root, [], { domainStorage: true })
+    try {
+      await controller.adopt('软件架构设计说明书', 'project/legacy/absent.md')
+      throw new Error('expected the recording to fail')
+    } catch (error) {
+      expect(remoteErrorOf(error)?.code).toBe('yxspec/record-refused')
+      expect(remoteErrorOf(error)?.message).toContain('没有可采纳的文件')
+    }
+  })
+
+  it('refuses to record or withdraw on a deployment that mounts no domain storage', async () => {
+    const root = await scratch()
+    await seed(root, HELD)
+    const { controller } = await boot(root)
+    for (const call of [
+      async () => await controller.adopt('软件架构设计说明书', HELD),
+      async () => await controller.unadopt('软件架构设计说明书'),
+    ]) {
+      try {
+        await call()
+        throw new Error('expected the call to fail')
+      } catch (error) {
+        expect(remoteErrorOf(error)?.code).toBe('yxspec/record-refused')
+        expect(remoteErrorOf(error)?.message).toContain('未挂载领域存储')
+      }
+    }
   })
 })
 
@@ -156,6 +239,8 @@ describe('the yxspec Remote namespace', () => {
       'declaredArtifacts',
       'declaredArtifactsOf',
       'informationItems',
+      'adopt',
+      'unadopt',
     ])
     // The remote surface mounts alongside it, unconditionally; its own data
     // source is the optional half.

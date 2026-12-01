@@ -15,11 +15,18 @@
 
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
+import type { DomainFacility, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { resolveProjectConfigPath } from './project.ts'
-import { ASPICE_INFORMATION_ITEMS, ASPICE_PROCESSES, informationItemByTitle } from './types.ts'
+import { adoptionDomainSpec, adoptionKey } from './spec.ts'
+import type { AdoptionRecord } from './spec.ts'
+import {
+  ASPICE_PROCESSES,
+  informationItemByName,
+  informationItemByTitle,
+} from './types.ts'
 import type {
   YxspecAdoption,
   YxspecArtifact,
@@ -49,6 +56,7 @@ export type {
   AspiceProcess,
   YxspecArtifact,
   YxspecAdoption,
+  YxspecAdoptionSource,
   YxspecMode,
   AspiceProcessDefinition,
   AspiceProcessGroup,
@@ -1008,13 +1016,14 @@ function asMode(declared: unknown): YxspecMode {
 }
 
 /**
- * The information items a project satisfies with documents it already holds.
+ * The information items a project satisfies with documents it already holds, as the project's
+ * own file declares them.
  *
  * An adoption naming an item the standard does not define is rejected rather than
  * ignored: the project is claiming a conformance obligation against nothing, and a silent
  * skip would leave the gate reading the declared path the operator meant to replace.
  * @param declared - the `adopted` value the file carried.
- * @returns the adoptions.
+ * @returns the adoptions, each declared by the project.
  * @throws Error when an entry is malformed or names an unknown item.
  */
 function asAdoptions(declared: unknown): readonly YxspecAdoption[] {
@@ -1031,10 +1040,10 @@ function asAdoptions(declared: unknown): readonly YxspecAdoption[] {
     }
     // The name is the identity: a VDA category code is shared by several items of one
     // process, so only the name says which work product the project is binding.
-    if (!ASPICE_INFORMATION_ITEMS.some(candidate => candidate.title === item)) {
+    if (informationItemByName(item) === undefined) {
       throw new Error(`yxspec: adopted 声明了信息项「${item}」，但标准目录中没有这一项。`)
     }
-    return { item, path }
+    return { item, path, source: 'declared' }
   })
 }
 
@@ -1098,8 +1107,14 @@ export class YxspecService extends Service {
 
   private readonly workspaceRoot: string
   private readonly mode: YxspecMode
-  private readonly adoptions: readonly YxspecAdoption[]
-  private readonly stageModel: readonly YxspecStage[]
+  /** The adoptions the project's own file declares; recorded ones are merged over them. */
+  private readonly declaredAdoptions: readonly YxspecAdoption[]
+  /** The stage model as declared, before any adoption rebinds an artifact path. */
+  private readonly declaredStages: readonly YxspecStage[]
+  private adoptions: readonly YxspecAdoption[]
+  private stageModel: readonly YxspecStage[]
+  /** The adoption records this host holds; absent on a deployment that mounts no domain storage. */
+  private adoptionsTable?: KvTable<string, AdoptionRecord>
   private readonly trackMapPath: string
   private readonly identity: YxspecSpecIdentity
   private domainCache: readonly YxspecDomainTarget[] | undefined
@@ -1132,11 +1147,21 @@ export class YxspecService extends Service {
     // The project's own mode and adoptions are read before the stage model is bound, because
     // an adoption decides where the model's artifacts are looked for.
     this.mode = asMode(declaration?.mode)
-    this.adoptions = asAdoptions(declaration?.adopted)
+    this.declaredAdoptions = asAdoptions(declaration?.adopted)
 
     const stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
     assertDeclaredItems(stageModel)
+    this.declaredStages = stageModel
+    this.adoptions = this.declaredAdoptions
     this.stageModel = applyAdoptions(stageModel, this.adoptions)
+
+    // The adoptions an operator records through the host live in domain storage. A child fiber
+    // registered on the facility rather than a property read, so a deployment that mounts no
+    // domain storage keeps working on the file's own declarations, and one that supplies the
+    // facility after this service still gets its records.
+    ctx.inject(['storageDomain'], async (storage) => {
+      await this.openAdoptionStore(storage.storageDomain)
+    })
 
     const fromFile = projectPath === undefined ? undefined : readProjectIdentity(projectPath)
     const pick = (key: keyof YxspecSpecIdentity): string =>
@@ -1161,7 +1186,139 @@ export class YxspecService extends Service {
    * @returns true when an adoption binds the item.
    */
   isAdopted(item: string): boolean {
-    return this.adoptions.some(adoption => adoption.item === item)
+    return this.adoptionOf(item) !== undefined
+  }
+
+  /**
+   * The adoption binding one information item, if any.
+   *
+   * The binding is in effect: a record the host holds wins over the project file's
+   * declaration of the same item, because recording is the later act.
+   * @param item - the information item's name.
+   * @returns the binding, or `undefined` when the item is one this system generates.
+   */
+  adoptionOf(item: string): YxspecAdoption | undefined {
+    return this.adoptions.find(adoption => adoption.item === item)
+  }
+
+  /**
+   * Record an adoption: bind one information item to a document the workspace already holds,
+   * so the ledger, the gate, and the step driver read the document the project keeps instead
+   * of the path this flow would have generated.
+   *
+   * The record is durable before this resolves, and the stage model is rebound only once the
+   * write landed, so a rejected write leaves every consumer reading exactly what it read
+   * before.
+   *
+   * An item the standard does not define is refused rather than stored — the project would be
+   * claiming a conformance obligation against nothing — and so is a path that is not a
+   * document in this workspace, because an adoption naming one the flow cannot read buys the
+   * step nothing.
+   * @param item - the information item's name, as the standard gives it.
+   * @param path - the document's path: workspace-relative, or absolute inside the workspace;
+   *   stored relative.
+   * @returns the recorded adoption.
+   * @throws Error when the item is unknown, the path is not a document in this workspace, or
+   *   the deployment mounts no domain storage.
+   */
+  async recordAdoption(item: string, path: string): Promise<YxspecAdoption> {
+    const table = this.requireAdoptionsTable()
+    if (informationItemByName(item) === undefined) {
+      throw new Error(`yxspec: 标准目录中没有信息项「${item}」，无法为其记录采纳。`)
+    }
+    const document = await this.workspaceDocument(path)
+    const adoption: YxspecAdoption = { item, path: document, source: 'local' }
+    await table.put(adoptionKey(this.workspaceRoot, item), {
+      workspaceRoot: this.workspaceRoot,
+      item,
+      path: document,
+      source: 'local',
+      recordedAt: new Date().toISOString(),
+    })
+    this.rebind(table)
+    return adoption
+  }
+
+  /**
+   * Drop the adoption recorded for one item.
+   *
+   * Only what the host recorded is removed. A declaration in the project's own file is not
+   * affected: that statement belongs to the project, and the operator who wants it gone edits
+   * the file.
+   * @param item - the information item's name.
+   * @returns true when a record was there to remove.
+   * @throws Error when the deployment mounts no domain storage.
+   */
+  async forgetAdoption(item: string): Promise<boolean> {
+    const table = this.requireAdoptionsTable()
+    const removed = await table.delete(adoptionKey(this.workspaceRoot, item))
+    if (removed) this.rebind(table)
+    return removed
+  }
+
+  /**
+   * Open the adoption domain and bind the records this workspace holds.
+   * @param storage - the mounted domain facility.
+   */
+  private async openAdoptionStore(storage: DomainFacility): Promise<void> {
+    const domain = await storage.open(adoptionDomainSpec)
+    this.ctx.effect(() => () => domain.close(), 'yxspec.adoptionDomainClose')
+    const table: KvTable<string, AdoptionRecord> = domain.table('adoptions')
+    this.adoptionsTable = table
+    this.rebind(table)
+  }
+
+  /**
+   * Rebuild the effective bindings and the stage model they produce, from the project file's
+   * declarations and the records this host holds.
+   *
+   * Records are ordered by name rather than left in the store's own order, so what the
+   * snapshot reports does not depend on the sequence a backend happens to hand rows back in.
+   * @param table - the adoption records this host holds.
+   */
+  private rebind(table: KvTable<string, AdoptionRecord>): void {
+    const recorded: YxspecAdoption[] = []
+    for (const [, record] of table.entries()) {
+      if (record.workspaceRoot !== this.workspaceRoot) continue
+      recorded.push({ item: record.item, path: record.path, source: record.source })
+    }
+    recorded.sort((left, right) => left.item < right.item ? -1 : left.item > right.item ? 1 : 0)
+    // Recorded adoptions come last so that, for one item the file also declares, the record
+    // decides where the artifact is looked for.
+    this.adoptions = [...this.declaredAdoptions, ...recorded]
+    this.stageModel = applyAdoptions(this.declaredStages, this.adoptions)
+  }
+
+  /**
+   * Resolve one operator-supplied path to the workspace-relative document it names.
+   * @param path - a workspace-relative path, or an absolute path inside the workspace.
+   * @returns the workspace-relative POSIX path.
+   * @throws Error when the path is not a regular file inside the workspace.
+   */
+  private async workspaceDocument(path: string): Promise<string> {
+    const absolute = resolve(this.workspaceRoot, path)
+    const inside = relative(this.workspaceRoot, absolute)
+    // `relative` answers with the root itself for the root, with `..` for an ancestor, and with
+    // an absolute path for another volume on Windows; all three are the same refusal.
+    if (inside.length === 0 || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
+      throw new Error(`yxspec: 采纳的文档必须是本工作区内的文件，收到「${path}」。`)
+    }
+    const document = inside.split(sep).join('/')
+    // A path that is absent or unreadable is the answer this method reports, not a failure of
+    // its own: the caller turns it into the refusal below.
+    const found = await stat(absolute).catch(() => undefined)
+    if (found?.isFile() !== true) {
+      throw new Error(`yxspec: 工作区中没有可采纳的文件「${document}」。`)
+    }
+    return document
+  }
+
+  /** Resolve the adoption records, or report that this deployment has nowhere to keep them. */
+  private requireAdoptionsTable(): KvTable<string, AdoptionRecord> {
+    if (this.adoptionsTable === undefined) {
+      throw new Error('yxspec: 本部署未挂载领域存储（storageDomain），采纳记录无处存放。')
+    }
+    return this.adoptionsTable
   }
 
   /** The declared spec identity. */

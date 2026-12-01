@@ -362,6 +362,7 @@ export const LINK_MAP: Readonly<Record<string, string>> = {
   YxspecDocumentListing: 'yxspec.md',
   YxspecItemView: 'yxspec.md',
   YxspecFindingView: 'yxspec.md',
+  YxspecAdoption: 'yxspec.md',
   ArtifactWrite: 'yxspec.md',
   DispatchHandle: 'yxspec.md',
   DispatchRequest: 'yxspec.md',

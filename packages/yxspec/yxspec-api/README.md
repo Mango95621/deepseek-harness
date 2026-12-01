@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-api` to show the YXSpec process in the desktop client: it publishes the stage model, each stage's artifact landing status, and one project's build servers over the `yxspec` and `yxspecRemote` Remote namespaces, and accepts a build-server declaration from the onboarding wizard. Mount it wherever the panel renders. The controllers own no rules: every value comes from `ctx.yxspec` and `ctx.yxspecArtifacts`, the seams the gates enforce against, and a declaration goes through `ctx.yxspecRemote.declare`, the call the `remote_server_declare` tool makes. Advancing a step stays a tool call through the gate. A missing seam surfaces as a typed error or an empty list.
+Use `dsh-yxspec-api` to show the YXSpec process in the desktop client: it publishes the stage model, each stage's artifact landing status, the document behind every information item, and one project's build servers over the `yxspec` and `yxspecRemote` Remote namespaces, and accepts a build-server declaration and an adoption. The controllers own no rules: every value comes from `ctx.yxspec` and `ctx.yxspecArtifacts`, the seams the gates enforce against, and a write goes through the service operation that owns it. Advancing a step stays a tool call through the gate. A missing seam surfaces as a typed error or an empty list.
 
 ## Table of Contents
 
@@ -29,7 +29,7 @@ Load the package where the browser should see the process, and let the Web clien
 
 ### When to choose it
 
-Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, and `declaredArtifactsOf` on the `yxspec` namespace and the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace; without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
+Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, `declaredArtifactsOf`, and `informationItems` on the `yxspec` namespace, records an adoption with `adopt` and withdraws one with `unadopt`, and the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace; without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
 
 ### Minimal configuration
 
@@ -45,7 +45,7 @@ This package declares no `Config`: the two seams it projects are read per call t
 
 ### Projecting a missing seam
 
-Neither controller declares an `inject` for the seam it reads, deliberately. Declaring one would hold the whole plugin pending, so `ctx.yxspecController` would be absent, the client's `yxspec` namespace would never appear, and the panel would vanish with no diagnostic instead of reporting what is missing. Reading through `ctx.get` instead turns both cases into visible state: `status` and `declaredArtifacts` throw `yxspec/service-unavailable` or `yxspec/ledger-unavailable`, `servers` returns an empty list because `ctx.yxspecRemote` is optional by design, and `declareServer` throws `yxspecRemote/service-unavailable` — a read that finds nothing may say so, but a write that landed nowhere must not look like one that landed.
+Neither controller declares an `inject` for the seam it reads, deliberately. Declaring one would hold the whole plugin pending, so `ctx.yxspecController` would be absent, the client's `yxspec` namespace would never appear, and the panel would vanish with no diagnostic instead of reporting what is missing. Reading through `ctx.get` instead turns both cases into visible state: `status` and `declaredArtifacts` throw `yxspec/service-unavailable` or `yxspec/ledger-unavailable`, `servers` returns an empty list because `ctx.yxspecRemote` is optional by design, and `declareServer` throws `yxspecRemote/service-unavailable` — a read that finds nothing may say so, but a write that landed nowhere must not look like one that landed. The same rule covers a refused recording: `adopt` and `unadopt` re-raise the domain service's own reason as `yxspec/record-refused`, so an operator who picked a document the flow cannot read is told which.
 
 -----
 
@@ -63,7 +63,7 @@ Neither controller declares an `inject` for the seam it reads, deliberately. Dec
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | The `yxspec` namespace owner and its four read methods |
+| [`src/index.ts`](src/index.ts) | The `yxspec` namespace owner: its five read methods and the two recording writes |
 | [`src/remote.ts`](src/remote.ts) | The `yxspecRemote` namespace owner: its build-server projection and the wizard's declaration write |
 | [`src/documents.ts`](src/documents.ts) | The bounded candidate-document enumeration for the onboarding wizard |
 | [`src/types.ts`](src/types.ts) | The projected view and listing types the client consumes |
@@ -97,7 +97,7 @@ Nothing here enters a model request, so provider cache reuse is unaffected.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **The panel cannot advance a step** — moving the flow forward stays a tool call through the gate, so the `yxspec` namespace publishes no write. A deployment wanting a UI button has no supported path, and adding one would create the second unguarded route this design exists to prevent. The writes this surface carries are a declaration and a probe's recorded outcome, and neither is a process step: the domain service that stores both validates them for the tool path and the wizard alike, and a probe moves only the `lastProbe*` fields of a row it was given.
+- **The panel cannot advance a step** — moving the flow forward stays a tool call through the gate. A deployment wanting a UI button has no supported path, and adding one would create the second unguarded route this design exists to prevent. The writes these surfaces carry are a declaration, a probe's recorded outcome, and an adoption, and none is a process step: each goes through the service operation that already owns it, which validates the tool path and the client alike, and a probe moves only the `lastProbe*` fields of a row it was given.
 - **A missing seam is visible, not fatal** — `status` and `declaredArtifacts` raise their typed errors, `servers` returns an empty list, and `declareServer` raises `yxspecRemote/service-unavailable`, so a partially deployed host shows an unavailable notice or an empty picker rather than failing to load.
 - **Stage status is computed per call** — `status` re-stats every declared input of each requested stage, so a stage with many steps costs one filesystem stat per declared path per call. Omit `landedStages` only when the caller renders every stage.
 - **The document listing is bounded** — candidate enumeration has a depth and entry ceiling, and the response reports whether truncation occurred instead of silently shortening the list. The two directories it walks are fixed, so a specification kept anywhere else in the tree is offered only after the operator adds that directory from the step.

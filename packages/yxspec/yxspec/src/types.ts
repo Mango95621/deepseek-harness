@@ -412,6 +412,19 @@ export function informationItemByTitle(
 }
 
 /**
+ * Resolve one information item by the name the standard gives it.
+ *
+ * The name is unique across the catalog, which is what lets an adoption name its item by
+ * title alone: the artifact that carries the item already names the process, and an
+ * operator binding a document has the title in front of them rather than the code.
+ * @param title - the item's name.
+ * @returns the item, or `undefined` when the catalog names none.
+ */
+export function informationItemByName(title: string): AspiceInformationItem | undefined {
+  return ASPICE_INFORMATION_ITEMS.find(item => item.title === title)
+}
+
+/**
  * Resolve one information item by the process that owns it and the VDA category code the
  * standard assigns.
  *
@@ -537,6 +550,21 @@ export interface YxspecDomainTarget {
 export type YxspecMode = 'greenfield' | 'brownfield'
 
 /**
+ * Where an adoption came from.
+ *
+ * `declared` — the project's own `yxspec.json` names it, so the project carries the
+ * statement with the tree it describes.
+ * `local` — an operator recorded it through the host, pointing at a document the workspace
+ * already holds.
+ * `url` — an operator recorded it through the host, and the host collected the document
+ * from the URL into the item's path.
+ *
+ * The distinction is what a client acts on: a declaration is edited in the project file,
+ * while a recorded adoption can be withdrawn from the surface that made it.
+ */
+export type YxspecAdoptionSource = 'declared' | 'local' | 'url'
+
+/**
  * One information item a project satisfies with a document it already holds.
  *
  * An adoption is what a project declares for an item it is not going to regenerate: the
@@ -549,6 +577,8 @@ export interface YxspecAdoption {
   readonly item: string
   /** Workspace-relative path of the document that satisfies the item. */
   readonly path: string
+  /** How the adoption came to exist. */
+  readonly source: YxspecAdoptionSource
 }
 
 /** A snapshot of everything a consumer needs to render or gate on. */

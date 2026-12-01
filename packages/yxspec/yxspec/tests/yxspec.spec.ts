@@ -559,7 +559,7 @@ describe('mode and adoption', () => {
     const snapshot = await (await mount(root)).service.snapshot()
     expect(snapshot.mode).toBe('brownfield')
     expect(snapshot.adoptions).toEqual([
-      { item: '软件需求规格书', path: 'project/legacy/已维护的软件需求.md' },
+      { item: '软件需求规格书', path: 'project/legacy/已维护的软件需求.md', source: 'declared' },
     ])
   })
 

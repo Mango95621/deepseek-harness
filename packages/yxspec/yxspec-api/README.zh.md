@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-用 `dsh-yxspec-api` 在桌面客户端中展示 YXSpec 流程：它通过 `yxspec` 与 `yxspecRemote` 两个 Remote 命名空间发布阶段模型、各阶段产物落盘状态与某个项目已声明的构建服务器，并接受引导向导提交的构建服务器声明。凡需要渲染流程面板之处都挂载它。两个控制器自身不持有任何规则：每个取值都来自 `ctx.yxspec` 与 `ctx.yxspecArtifacts`，也就是各门禁所依据的同一对 seam；而声明的写入走 `ctx.yxspecRemote.declare`，即 `remote_server_declare` 工具所用的同一个调用。推进步骤仍是经门禁的一次工具调用。seam 缺失会表现为带类型的错误或空清单。
+用 `dsh-yxspec-api` 在桌面客户端中展示 YXSpec 流程：它通过 `yxspec` 与 `yxspecRemote` 两个 Remote 命名空间发布阶段模型、各阶段产物落盘状态、每个信息项背后的文档，以及某个项目已声明的构建服务器，并接受构建服务器声明与采纳。两个控制器自身不持有任何规则：每个取值都来自 `ctx.yxspec` 与 `ctx.yxspecArtifacts`，也就是各门禁所依据的同一对 seam；而写入走本已持有该操作的服务。推进步骤仍是经门禁的一次工具调用。seam 缺失会表现为带类型的错误或空清单。
 
 ## 目录
 
@@ -29,7 +29,7 @@ kind: "package-reference"
 
 ### 何时选用
 
-凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts` 与 `declaredArtifactsOf`，引导向导在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`；没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
+凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts`、`declaredArtifactsOf` 与 `informationItems`，用 `adopt` 记录一次采纳、用 `unadopt` 撤销一次采纳；引导向导在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`；没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
 
 ### 最小配置
 
@@ -45,7 +45,7 @@ kind: "package-reference"
 
 ### 投影一条缺失的 seam
 
-两个控制器都不为各自读取的 seam 声明 `inject`，这是刻意的。声明一个会让整个插件保持 pending，于是 `ctx.yxspecController` 不存在，客户端的 `yxspec` 命名空间永不出现，面板会在没有任何诊断的情况下消失，而不是报告缺了什么。改为经 `ctx.get` 读取，就把两种情况都变成了可见状态：`status` 与 `declaredArtifacts` 抛 `yxspec/service-unavailable` 或 `yxspec/ledger-unavailable`，而 `servers` 返回空清单，因为 `ctx.yxspecRemote` 按设计是可选的，`declareServer` 则抛 `yxspecRemote/service-unavailable`——读取一无所获可以说出来，写入无处落地却不能看起来像已经落地。
+两个控制器都不为各自读取的 seam 声明 `inject`，这是刻意的。声明一个会让整个插件保持 pending，于是 `ctx.yxspecController` 不存在，客户端的 `yxspec` 命名空间永不出现，面板会在没有任何诊断的情况下消失，而不是报告缺了什么。改为经 `ctx.get` 读取，就把两种情况都变成了可见状态：`status` 与 `declaredArtifacts` 抛 `yxspec/service-unavailable` 或 `yxspec/ledger-unavailable`，而 `servers` 返回空清单，因为 `ctx.yxspecRemote` 按设计是可选的，`declareServer` 则抛 `yxspecRemote/service-unavailable`——读取一无所获可以说出来，写入无处落地却不能看起来像已经落地。被拒绝的采纳同理：`adopt` 与 `unadopt` 把领域服务自己的原因重新抛为 `yxspec/record-refused`，因此选了流程读不到的文档的操作者会被告知是哪一份。
 
 -----
 
@@ -63,7 +63,7 @@ kind: "package-reference"
 
 | 文件 | 职责 |
 |---|---|
-| [`src/index.ts`](src/index.ts) | `yxspec` 命名空间 owner 及其四个读取方法 |
+| [`src/index.ts`](src/index.ts) | `yxspec` 命名空间 owner：五个读取方法与两个记录写入 |
 | [`src/remote.ts`](src/remote.ts) | `yxspecRemote` 命名空间 owner：构建服务器投影，以及向导的声明写入 |
 | [`src/documents.ts`](src/documents.ts) | 面向引导向导的有界候选文档枚举 |
 | [`src/types.ts`](src/types.ts) | 客户端所消费的投影视图与列表类型 |
@@ -97,7 +97,7 @@ kind: "package-reference"
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **面板不能推进步骤** — 推进流程始终是经门禁的一次工具调用，因此 `yxspec` 命名空间不提供任何写入。想要 UI 按钮的部署没有受支持的路径，而加一个按钮会造出这套设计本就要防止的第二条不受控路径。这套界面承载的写入是「一次声明」与「一次探测的结论」，两者都不是流程步骤：存储它们的领域服务对工具路径与向导做同一份校验，而探测只改动它被给予的那一行里的 `lastProbe*` 字段。
+- **面板不能推进步骤** — 推进流程始终是经门禁的一次工具调用。想要 UI 按钮的部署没有受支持的路径，而加一个按钮会造出这套设计本就要防止的第二条不受控路径。这些界面承载的写入是「一次声明」「一次探测的结论」与「一次采纳」，都不是流程步骤：每一个都走本已持有该操作的服务，由它对工具路径与客户端做同一份校验，而探测只改动它被给予的那一行里的 `lastProbe*` 字段。
 - **seam 缺失是可见的，而不是致命的** — `status` 与 `declaredArtifacts` 抛出各自的带类型错误，`servers` 返回空清单，`declareServer` 抛 `yxspecRemote/service-unavailable`，因此部分部署的宿主会显示不可用提示或空选择器，而不是装载失败。
 - **阶段状态按调用计算** — `status` 对每个被请求阶段的每条已声明输入重新 stat，因此步骤众多的阶段每次调用要为每条已声明路径付出一次文件系统 stat。仅当调用方渲染全部阶段时才省略 `landedStages`。
 - **文档列表是有界的** — 候选枚举设有深度与条目上限，响应会报告是否发生了截断，而不是静默缩短列表。它遍历的两个目录是固定的，因此放在树中其他位置的规范文档，只有在操作者于该步骤手动添加该目录后才会被列出。

@@ -20098,9 +20098,15 @@ importers:
 
   packages/yxspec/yxspec:
     dependencies:
+      '@deepseek-ai/dsh-storage-domain':
+        specifier: workspace:*
+        version: link:../../storage/storage-domain
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
@@ -20111,6 +20117,12 @@ importers:
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../../vendor/cordis
+      '@deepseek-ai/dsh-storage':
+        specifier: workspace:*
+        version: link:../../storage/storage
+      '@deepseek-ai/dsh-storage-domain':
+        specifier: workspace:*
+        version: link:../../storage/storage-domain
       '@deepseek-ai/dsh-typert-protocol':
         specifier: workspace:*
         version: link:../../typert/protocol
@@ -20738,6 +20750,18 @@ importers:
       '@deepseek-ai/dsh-workspace':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace
+      '@deepseek-ai/dsh-yxspec':
+        specifier: workspace:*
+        version: link:../../packages/yxspec/yxspec
+      '@deepseek-ai/dsh-yxspec-artifact':
+        specifier: workspace:*
+        version: link:../../packages/yxspec/yxspec-artifact
+      '@deepseek-ai/dsh-yxspec-remote':
+        specifier: workspace:*
+        version: link:../../packages/yxspec/yxspec-remote
+      '@deepseek-ai/dsh-yxspec-step':
+        specifier: workspace:*
+        version: link:../../packages/yxspec/yxspec-step
       '@deepseek-ai/schemastery':
         specifier: link:../../vendor/schemastery
         version: link:../../vendor/schemastery

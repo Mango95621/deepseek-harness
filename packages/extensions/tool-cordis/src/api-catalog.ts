@@ -5311,6 +5311,26 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'true when an adoption binds the item.',
       },
       {
+        signature: 'adoptionOf(item: string): YxspecAdoption | undefined',
+        description: 'The adoption binding one information item, if any.\n\nThe binding is in effect: a record the host holds wins over the project file\'s declaration of the same item, because recording is the later act.',
+        parameters: [{ name: 'item', description: 'the information item\'s name.' }],
+        returns: 'the binding, or `undefined` when the item is one this system generates.',
+      },
+      {
+        signature: 'async recordAdoption(item: string, path: string): Promise<YxspecAdoption>',
+        description: 'Record an adoption: bind one information item to a document the workspace already holds, so the ledger, the gate, and the step driver read the document the project keeps instead of the path this flow would have generated.\n\nThe record is durable before this resolves, and the stage model is rebound only once the write landed, so a rejected write leaves every consumer reading exactly what it read before.\n\nAn item the standard does not define is refused rather than stored — the project would be claiming a conformance obligation against nothing — and so is a path that is not a document in this workspace, because an adoption naming one the flow cannot read buys the step nothing.',
+        parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'path', description: 'the document\'s path: workspace-relative, or absolute inside the workspace; stored relative.' }],
+        returns: 'the recorded adoption.',
+        throws: ['Error when the item is unknown, the path is not a document in this workspace, or the deployment mounts no domain storage.'],
+      },
+      {
+        signature: 'async forgetAdoption(item: string): Promise<boolean>',
+        description: 'Drop the adoption recorded for one item.\n\nOnly what the host recorded is removed. A declaration in the project\'s own file is not affected: that statement belongs to the project, and the operator who wants it gone edits the file.',
+        parameters: [{ name: 'item', description: 'the information item\'s name.' }],
+        returns: 'true when a record was there to remove.',
+        throws: ['Error when the deployment mounts no domain storage.'],
+      },
+      {
         signature: 'stages(): readonly YxspecStage[]',
         description: 'Every declared stage, in business order — requirement intake through system verification.',
         parameters: [],
@@ -5441,7 +5461,7 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
   {
     key: 'yxspecController',
     summary: 'Host service backing the generated `ctx.remote.yxspec` namespace.',
-    description: 'Host service backing the generated `ctx.remote.yxspec` namespace. Read-only: the client renders process state, it does not advance it. Advancing a step is a tool call, which travels through the gate — the same path an agent takes.',
+    description: 'Host service backing the generated `ctx.remote.yxspec` namespace. The client renders process state; it does not advance it. Advancing a step is a tool call, which travels through the gate — the same path an agent takes. Recording an adoption is the one write here, and it is not a step: it says which document satisfies an item, and the gate then holds the flow to that document.',
     methods: [
       {
         signature: '@Remote async status(landedStages?: string[]): Promise<YxspecStatusValue>',
@@ -5476,6 +5496,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [],
         returns: 'one entry per item the model places, in stage order.',
         throws: ['RemoteError when the domain service or its ledger is not mounted.'],
+      },
+      {
+        signature: '@Remote async adopt(item: string, path: string): Promise<YxspecItemView[]>',
+        description: 'Record an adoption: bind one information item to a document the project already holds, so the gate and the step driver read the document the project keeps instead of the path this flow would have generated.\n\nThis is the namespace\'s one write, and it is not a step: adoption is what a project that arrives holding its documents does instead of regenerating one it maintains, and the operator — not the model — is who knows which document satisfies the item. The recording itself belongs to the domain service, which validates the item and the document and holds the record durably; this method is a front door onto that one operation, exactly as `declareServer` is for a build-server declaration.',
+        parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'path', description: 'the document\'s workspace-relative path.' }],
+        returns: 'the refreshed item report, so a client renders the new binding without a second round trip that could read a different filesystem state.',
+        throws: ['RemoteError when the domain service is not mounted, or it refused the recording.'],
+      },
+      {
+        signature: '@Remote async unadopt(item: string): Promise<YxspecItemView[]>',
+        description: 'Withdraw the adoption recorded for one item.\n\nOnly what the host recorded is withdrawn. A declaration in the project\'s own file stays: that statement belongs to the project, and the operator who wants it gone edits the file.',
+        parameters: [{ name: 'item', description: 'the information item\'s name.' }],
+        returns: 'the refreshed item report.',
+        throws: ['RemoteError when the domain service is not mounted, or it refused the withdrawal.'],
       },
     ],
   },
@@ -11952,7 +11986,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecAdoption',
-    declaration: 'export interface YxspecAdoption {\n    readonly item: string;\n    readonly path: string;\n}',
+    declaration: 'export interface YxspecAdoption {\n    readonly item: string;\n    readonly path: string;\n    readonly source: YxspecAdoptionSource;\n}',
   },
   {
     name: 'YxspecArtifact',
@@ -11984,7 +12018,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecItemView',
-    declaration: 'export interface YxspecItemView {\n    item: string;\n    process: string;\n    path: string;\n    adopted: boolean;\n    landed: boolean;\n    findings: YxspecFindingView[];\n}',
+    declaration: 'export interface YxspecItemView {\n    item: string;\n    process: string;\n    path: string;\n    adoption?: YxspecAdoptionSource;\n    landed: boolean;\n    findings: YxspecFindingView[];\n}',
   },
   {
     name: 'YxspecMode',
