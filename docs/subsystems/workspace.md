@@ -659,12 +659,23 @@ get(id: WorkspaceId): Workspace | undefined
 list(): Workspace[]
 
 /**
- * Delete one workspace registration while retaining its directory and every
- * session log. The durable order is updated before the table deletion; a
- * failed table write restores the prior order and keeps the entity
- * published. Unknown ids are an idempotent no-op for domain callers.
+ * Delete one workspace registration, its sessions, and their records.
+ *
+ * The directory itself is left alone: a project is a registration over directories the
+ * operator owns, and deleting it says nothing about the code. Its sessions are a different
+ * matter — they are this host's record of work performed against that project, and an
+ * operator who deletes the project is saying that record is disposable. Removing it is
+ * irreversible, which is why the client's confirmation states it and this method takes them
+ * all: a session left behind would reappear under the ungrouped bucket with no project to
+ * belong to.
+ *
+ * A session any `workspace/session-activity` listener reports active refuses the whole
+ * deletion before anything is written, naming what must stop. Sessions are removed first and
+ * the registration second, so a failure between the two is retried by repeating the call —
+ * removing a record that is already gone is not a failure.
  * @param id - Workspace registration to remove.
  * @returns `true` when a record was deleted, `false` when it was unknown.
+ * @throws {WorkspaceActiveSessionError} when one of its sessions is active.
  */
 delete(id: WorkspaceId): Promise<boolean>
 
@@ -785,6 +796,30 @@ Admit optional follow-up work after durable archival and any stop requests. Disp
  * @mode parallel
  */
 'workspace/session-archived'(request: SessionActivityRequest): Promise<void> | void
+```
+
+Source: [`packages/workspace/workspace/src/index.ts`](../../packages/workspace/workspace/src/index.ts)
+
+<a id="workspacesession-removed--parallel"></a>
+
+#### `workspace/session-removed` — parallel
+
+Report Sessions whose durable records were removed with their project.
+
+Dispatched after the records are gone, inside the registry's write queue, so a listener sees the removal that happened rather than one about to. Surfaces that list Sessions drop the named ids; the Session store's own disposal events cannot answer this, because a Session removed while no client held it never enters or leaves that store.
+
+```ts cordis-catalog
+/**
+ * Report Sessions whose durable records were removed with their project.
+ *
+ * Dispatched after the records are gone, inside the registry's write queue, so a listener
+ * sees the removal that happened rather than one about to. Surfaces that list Sessions drop
+ * the named ids; the Session store's own disposal events cannot answer this, because a
+ * Session removed while no client held it never enters or leaves that store.
+ * @param request - one removed Session.
+ * @mode parallel
+ */
+'workspace/session-removed'(request: SessionActivityRequest): Promise<void> | void
 ```
 
 Source: [`packages/workspace/workspace/src/index.ts`](../../packages/workspace/workspace/src/index.ts)

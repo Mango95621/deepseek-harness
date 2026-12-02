@@ -451,6 +451,25 @@ abstract stat(id: SessionId, options?: SessionPersistenceStatOptions): Promise<S
  * @returns one snapshot per stored session.
  */
 abstract list(options?: SessionPersistenceListOptions): Promise<readonly SessionPersistenceSnapshot[]>
+
+/**
+ * Remove one Session's durable record.
+ *
+ * The log is the Session: replay, export, the session list, and every derived view read it,
+ * and removing it is irreversible. A caller therefore removes a record only on an operator's
+ * explicit instruction that the work it holds is disposable — the workspace registry asks
+ * this when a project is deleted, and nothing else does.
+ *
+ * A session this process still owns is refused rather than removed: its handle would keep
+ * writing to a record that is no longer there. A record that is not there answers `false`,
+ * which is what lets a caller's cascade be retried after a partial failure.
+ * A provider that keeps append-only evidence overrides this with its own refusal; the
+ * default answers for any provider that never considered the question.
+ * @param id - the Session whose record to remove.
+ * @returns true when a stored record was removed.
+ * @throws When the provider cannot remove records, or this process holds the Session open.
+ */
+async remove(id: SessionId): Promise<boolean>
 ```
 
 Types: [SessionId](core.zh.md)

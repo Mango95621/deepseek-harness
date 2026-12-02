@@ -168,6 +168,17 @@ declare module '@deepseek-ai/cordis' {
      * @mode parallel
      */
     'workspace/session-unarchiving'(request: SessionActivityRequest): Promise<void> | void
+    /**
+     * Report Sessions whose durable records were removed with their project.
+     *
+     * Dispatched after the records are gone, inside the registry's write queue, so a listener
+     * sees the removal that happened rather than one about to. Surfaces that list Sessions drop
+     * the named ids; the Session store's own disposal events cannot answer this, because a
+     * Session removed while no client held it never enters or leaves that store.
+     * @param request - one removed Session.
+     * @mode parallel
+     */
+    'workspace/session-removed'(request: SessionActivityRequest): Promise<void> | void
   }
 }
 
@@ -453,7 +464,14 @@ export class WorkspaceRegistry extends Service {
         )
         if (activity.length > 0) throw new WorkspaceActiveSessionError(sessionId, activity, 'delete')
       }
-      for (const sessionId of sessionIds) await this.ctx.sessionPersistence.remove(sessionId)
+      for (const sessionId of sessionIds) {
+        await this.ctx.sessionPersistence.remove(sessionId)
+        try {
+          await this.ctx.parallel('workspace/session-removed', { sessionId })
+        } catch (error) {
+          this.ctx.logger.warn('Session removed, but a removal follow-up failed: %s', error)
+        }
+      }
       const state = this.requireState()
       if (sessionIds.length > 0) {
         await this.setState({

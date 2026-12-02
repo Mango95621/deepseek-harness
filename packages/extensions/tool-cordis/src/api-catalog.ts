@@ -3382,6 +3382,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'options', description: 'optional cancellation.' }],
         returns: 'one snapshot per stored session.',
       },
+      {
+        signature: 'async remove(id: SessionId): Promise<boolean>',
+        description: 'Remove one Session\'s durable record.\n\nThe log is the Session: replay, export, the session list, and every derived view read it, and removing it is irreversible. A caller therefore removes a record only on an operator\'s explicit instruction that the work it holds is disposable — the workspace registry asks this when a project is deleted, and nothing else does.\n\nA session this process still owns is refused rather than removed: its handle would keep writing to a record that is no longer there. A record that is not there answers `false`, which is what lets a caller\'s cascade be retried after a partial failure. A provider that keeps append-only evidence overrides this with its own refusal; the default answers for any provider that never considered the question.',
+        parameters: [{ name: 'id', description: 'the Session whose record to remove.' }],
+        returns: 'true when a stored record was removed.',
+        throws: ['When the provider cannot remove records, or this process holds the Session open.'],
+      },
     ],
   },
   {
@@ -5216,9 +5223,10 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'delete(id: WorkspaceId): Promise<boolean>',
-        description: 'Delete one workspace registration while retaining its directory and every session log. The durable order is updated before the table deletion; a failed table write restores the prior order and keeps the entity published. Unknown ids are an idempotent no-op for domain callers.',
+        description: 'Delete one workspace registration, its sessions, and their records.\n\nThe directory itself is left alone: a project is a registration over directories the operator owns, and deleting it says nothing about the code. Its sessions are a different matter — they are this host\'s record of work performed against that project, and an operator who deletes the project is saying that record is disposable. Removing it is irreversible, which is why the client\'s confirmation states it and this method takes them all: a session left behind would reappear under the ungrouped bucket with no project to belong to.\n\nA session any `workspace/session-activity` listener reports active refuses the whole deletion before anything is written, naming what must stop. Sessions are removed first and the registration second, so a failure between the two is retried by repeating the call — removing a record that is already gone is not a failure.',
         parameters: [{ name: 'id', description: 'Workspace registration to remove.' }],
         returns: '`true` when a record was deleted, `false` when it was unknown.',
+        throws: ['{WorkspaceActiveSessionError} when one of its sessions is active.'],
       },
       {
         signature: 'insertBefore(id: WorkspaceId, beforeId?: WorkspaceId): Promise<readonly WorkspaceId[]>',
@@ -6457,6 +6465,14 @@ export const EVENT_API: readonly EventApiEntry[] = [
     summary: 'Admit optional follow-up work after durable archival and any stop requests.',
     description: 'Admit optional follow-up work after durable archival and any stop requests. Dispatched inside the registry\'s write queue: a listener registers its work and returns, and runs the work and any unbounded I/O afterwards. Listener failures are logged without undoing archival. Listeners own and drain their background work.',
     parameters: [{ name: 'request', description: 'newly archived Session; repeated archive requests do not dispatch.' }],
+  },
+  {
+    name: 'workspace/session-removed',
+    mode: 'parallel',
+    signature: '\'workspace/session-removed\'(request: SessionActivityRequest): Promise<void> | void',
+    summary: 'Report Sessions whose durable records were removed with their project.',
+    description: 'Report Sessions whose durable records were removed with their project.\n\nDispatched after the records are gone, inside the registry\'s write queue, so a listener sees the removal that happened rather than one about to. Surfaces that list Sessions drop the named ids; the Session store\'s own disposal events cannot answer this, because a Session removed while no client held it never enters or leaves that store.',
+    parameters: [{ name: 'request', description: 'one removed Session.' }],
   },
   {
     name: 'workspace/session-stop',
@@ -12148,7 +12164,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecStageView',
-    declaration: 'export interface YxspecStageView {\n    id: string;\n    title: string;\n    aspice: string;\n    group: string;\n    steps: YxspecStepView[];\n    landed?: boolean;\n    missing?: readonly string[];\n}',
+    declaration: 'export interface YxspecStageView {\n    id: string;\n    title: string;\n    aspice: string;\n    group: string;\n    steps: YxspecStepView[];\n    landed?: boolean;\n    missing?: readonly string[];\n    completedSteps?: number;\n}',
   },
   {
     name: 'YxspecStatusValue',

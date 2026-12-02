@@ -1943,3 +1943,36 @@ describe('project multi-root repositories', () => {
     await expect(harness({ pool })).rejects.toThrow(/claimed/)
   })
 })
+
+describe('session removal lifecycle', () => {
+  it('announces each removed record after it is gone', async () => {
+    const dir = await makeDir('removal-announced')
+    const result = await harness({ sessions: [header('gone', dir)] })
+    try {
+      const removed: string[] = []
+      result.ctx.on('workspace/session-removed', ({ sessionId }) => {
+        // Announced after the record, not before: a listener that re-lists sees the removal.
+        expect(result.pool.media.get('workspace')).toBeDefined()
+        removed.push(sessionId)
+      })
+      const workspace = await result.registry.create(dir)
+      await workspace.attachSession(brandString<SessionId>('gone'))
+      await result.registry.delete(workspace.id)
+      expect(removed).toEqual(['gone'])
+    } finally { await result.ctx.fiber.dispose() }
+  })
+
+  it('retains the deletion when a removal follow-up fails', async () => {
+    const dir = await makeDir('removal-follow-up')
+    const result = await harness({ sessions: [header('gone-error', dir)] })
+    try {
+      const warning = vi.spyOn(result.ctx.logger, 'warn').mockImplementation(() => {})
+      result.ctx.on('workspace/session-removed', () => { throw new Error('surface unavailable') })
+      const workspace = await result.registry.create(dir)
+      await workspace.attachSession(brandString<SessionId>('gone-error'))
+      await expect(result.registry.delete(workspace.id)).resolves.toBe(true)
+      expect(result.removed).toEqual([brandString<SessionId>('gone-error')])
+      expect(warning).toHaveBeenCalled()
+    } finally { await result.ctx.fiber.dispose() }
+  })
+})

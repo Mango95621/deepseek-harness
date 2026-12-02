@@ -200,6 +200,11 @@ export class SessionController extends TypertRemoteService {
     ctx.on('session/disposed', (session) => {
       ctx.emit('api-session/removed', session.id)
     })
+    // A Session removed with its project may never have entered this process, so the store
+    // reports nothing about it; the registry's own announcement is what a list follows.
+    ctx.on('workspace/session-removed', ({ sessionId }) => {
+      ctx.emit('api-session/removed', sessionId)
+    })
     const publishAgentAvailability = ({ agent }: { agent: Agent }): undefined => {
       if (ctx.sessions.get(agent.id) === agent.session) {
         ctx.emit('api-session/added', this.listState.summaryFor(agent.session))
