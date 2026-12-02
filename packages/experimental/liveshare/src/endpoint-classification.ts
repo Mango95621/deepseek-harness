@@ -231,6 +231,12 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'yxspec/declaredArtifactsOf': 'owner-only', // owner YXSpec process panel; a viewer gets no ASPICE stage view
   'yxspec/documents': 'owner-only', // owner YXSpec document picker; it enumerates the project's own tree
   'yxspec/status': 'owner-only', // owner YXSpec process panel; a viewer gets no ASPICE stage view
+  'yxspec/informationItems': 'owner-only', // owner YXSpec process panel; it reads the project's own documents
+  'yxspec/adopt': 'owner-only', // owner YXSpec adoption; it binds a document the project holds
+  'yxspec/collect': 'owner-only', // owner YXSpec adoption; it fetches a document into the project
+  'yxspec/unadopt': 'owner-only', // owner YXSpec adoption; it withdraws a recorded binding
+  'yxspec/metadataRequest': 'owner-only', // owner YXSpec conformance offer; it reads a document's sidecar
+  'yxspec/conformMetadata': 'owner-only', // owner YXSpec conformance offer; it writes a document's sidecar
   'yxspecRemote/servers': 'owner-only', // owner build-server list; it names deployment hosts and recipes
   'yxspecRemote/browseServer': 'owner-only', // owner directory picker; it lists another machine's filesystem
   'yxspecRemote/probeServer': 'owner-only', // owner connection test; it runs a command on a deployment host
