@@ -2235,3 +2235,24 @@ describe('the gate follows the project catalogues', () => {
     expect(view.queryByTestId('body')).toBeNull()
   })
 })
+
+describe('a walk whose recorded project is gone', () => {
+  it('says that continuing creates a new project, on the step that creates it', () => {
+    // The record is per browser and the projects are per host, so a walk can come back to a
+    // machine that never held the project it made. Starting another is the right answer; the
+    // operator has to be told, or a create form reads as the project they came back for.
+    // The catalogue holds a project whose repositories are not declared yet, which is the state
+    // a walk leaves behind — its step one is outstanding, and that is where the notice belongs.
+    const view = render(<OnboardingWizard {...bench({
+      target: wid('vanished'),
+      workspaces: workspaceSnapshot([project('other', [], [])]),
+    }).props} />)
+    expect(shownStep(view.container)).toBe('project')
+    expect(screen.getByText(zh['wizard.targetLost'])).toBeTruthy()
+  })
+
+  it('stays quiet while the recorded project is still registered', () => {
+    render(<OnboardingWizard {...bench({ progress: { solo: EMPTY_PROGRESS } }).props} />)
+    expect(screen.queryByText(zh['wizard.targetLost'])).toBeNull()
+  })
+})

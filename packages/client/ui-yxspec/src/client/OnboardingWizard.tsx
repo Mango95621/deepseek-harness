@@ -64,7 +64,7 @@ import type {
   YxspecRemoteServerView,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import type { NS } from './locales.ts'
-import { resolveOnboardingProject } from './project.ts'
+import { onboardingTargetLost, resolveOnboardingProject } from './project.ts'
 // The status wording is shared with the Session panel's section, so the two surfaces cannot
 // describe one declaration differently.
 import { ServerStateDot } from './ServerStateDot.tsx'
@@ -398,6 +398,11 @@ export function OnboardingWizard(props: OnboardingWizardProps): ReactNode {
                 : null}
           </span>
         </footer>
+        {/* The walk found no project of its own and is about to make one: say so, rather than
+          * presenting a create form as if it were the project the operator came back to. */}
+        {shown === 'project' && onboardingTargetLost(workspaces, target)
+          ? <p className={css.unavailable}>{t('wizard.targetLost')}</p>
+          : null}
         {notice !== undefined ? <p className={css.unavailable}>{notice}</p> : null}
       </section>
     </div>

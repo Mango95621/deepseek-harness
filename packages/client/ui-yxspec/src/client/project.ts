@@ -82,6 +82,26 @@ export function resolveProjectId(
  * @param target - the project a recorded walk of the wizard created, when there is one.
  * @returns the project id, or undefined while it cannot be determined.
  */
+/**
+ * Whether the walk recorded a project this host no longer holds.
+ *
+ * The record is per browser and the projects are per host, so a target that names nothing is
+ * an ordinary state: the app was opened against another host, or the project was deleted since.
+ * The walk then starts a new project, which is the right answer — but not a silent one, because
+ * the operator is looking at a form that creates rather than at the project they thought they
+ * were returning to.
+ * @param workspaces - the Workspace Controller snapshot.
+ * @param target - the project the walk recorded, if it recorded one.
+ * @returns true when the recorded project is not registered here.
+ */
+export function onboardingTargetLost(
+  workspaces: WorkspaceSnapshot,
+  target: WorkspaceId | undefined,
+): boolean {
+  if (workspaces.phase !== 'ready' || target === undefined) return false
+  return !workspaces.items.some(item => item.workspaceId === target)
+}
+
 export function resolveOnboardingProject(
   workspaces: WorkspaceSnapshot,
   sessions: SessionListState,
