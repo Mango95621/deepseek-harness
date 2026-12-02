@@ -8,11 +8,12 @@
  *    repositories rather than inside one — a delivered package, a shared document folder, a
  *    process-input archive — and nothing in the project's layout names it. An explicit instruction
  *    outranks a lookup in a conventional place.
- * 2. **The deployment's document directories.** `project` and `YX_Docs/projects`, relative to each
- *    registered root. These are where this process keeps the specification a run is performed
- *    against, and the pair is fixed rather than discovered: a document is enumerated because it
- *    sits where the process says specifications sit, which is the one rule an operator can predict
- *    without reading this module.
+ * 2. **The deployment's document directories.** `project`, `YX_Docs/project`, and
+ *    `YX_Docs/projects`, relative to each registered root. These are where this process keeps the
+ *    specification a run is performed against, and the set is fixed rather than discovered: a
+ *    document is enumerated because it sits where the process says specifications sit, which is the
+ *    one rule an operator can predict without reading this module. Both spellings under `YX_Docs`
+ *    are walked because both are deployed; see {@link DOCUMENT_ROOTS}.
  *
  * A candidate is an *office document* — `.doc`, `.docx`, `.xls`, `.xlsx`, `.ppt`, `.pptx`, `.pdf` —
  * and never markdown. The specification of a gated automotive run is a delivered document, and the
@@ -48,10 +49,14 @@ const DOCUMENT_EXTENSIONS = new Set(['.doc', '.docx', '.xls', '.xlsx', '.ppt', '
 /**
  * Where this process keeps a project's specification, relative to each registered root.
  *
- * Fixed paths rather than a search: `project` is the process's own directory, and `YX_Docs/projects`
- * is the documentation tree's, for a project whose documents live beside the code rather than in it.
+ * Fixed paths rather than a search: `project` is the process's own directory, and the two under
+ * `YX_Docs` are the documentation tree's, for a project whose documents live beside the code rather
+ * than in it. Both spellings are walked because both are in use — one deployment keeps the flow's
+ * own `project` scaffold under the documentation tree (`YX_Docs/project/specification/…`), another
+ * groups delivered packages one level further down (`YX_Docs/projects/<package>/…`), and a project
+ * that has neither simply reports nothing for the directory it does not have.
  */
-const DOCUMENT_ROOTS = ['project', 'YX_Docs/projects'] as const
+const DOCUMENT_ROOTS = ['project', 'YX_Docs/project', 'YX_Docs/projects'] as const
 
 /**
  * Which of the two sources a row came from, ordered the way the step must read them.
@@ -192,14 +197,15 @@ export async function readDocumentListing(
   for (const [ordinal, absolute] of added.entries()) {
     if (out.length >= MAX_CANDIDATES) break
     noteSearched(absolute)
+    const label = basename(absolute)
     await collect({
       tier: TIER_ADDED,
       root: absolute,
       rootIndex: project.roots.length + ordinal,
       group: ordinal,
       absolute,
-      label: basename(absolute),
-      partitionFor: partitionOf,
+      label,
+      partitionFor: walked => partitionOf(walked, label),
       out,
       seen,
     })
@@ -221,7 +227,7 @@ export async function readDocumentListing(
         group: index,
         absolute,
         label: start,
-        partitionFor: partitionOf,
+        partitionFor: walked => partitionOf(walked, start),
         out,
         seen,
       })
@@ -328,13 +334,15 @@ async function collect(input: {
 
 /**
  * The project-relative partition label for one walked source directory.
- * @param label - the walked directory's label; for a document root this is its project-relative
- *   start, for an added one the directory's own basename.
+ * @param label - the walked directory's label: the directory the walk started at, followed by the
+ *   segments it has descended.
+ * @param start - that start's own label, whose segments are the root's rather than the walk's.
  * @returns the first segment below the walked root, or undefined at the root itself.
  */
-function partitionOf(label: string): string | undefined {
+function partitionOf(label: string, start: string): string | undefined {
   const segments = label.split('/')
-  return segments.length > 1 ? segments[1] : undefined
+  const below = start.split('/').length
+  return segments.length > below ? segments[below] : undefined
 }
 
 /**

@@ -67,6 +67,35 @@ describe('readDocumentCandidates', () => {
     await expect(pathsOf(root)).resolves.toEqual(['YX_Docs/projects/delivered.xlsx'])
   })
 
+  it('lists a documentation tree that keeps the process directory itself', async () => {
+    const root = await scratch()
+    // One deployment keeps the flow's own `project` scaffold under the documentation tree, so its
+    // specifications sit at `YX_Docs/project/specification/…` — the singular directory, which the
+    // plural-only walk reported as "no specification" for a project that has one.
+    await seed(root, 'YX_Docs/project/specification/功能规范.pdf')
+    await seed(root, 'YX_Docs/project/specification/接口规范.doc')
+
+    await expect(pathsOf(root)).resolves.toEqual([
+      'YX_Docs/project/specification/功能规范.pdf',
+      'YX_Docs/project/specification/接口规范.doc',
+    ])
+  })
+
+  it('names the subtree below a documentation root that is itself several segments deep', async () => {
+    const root = await scratch()
+    await seed(root, 'YX_Docs/project/specification/功能规范.pdf')
+    await seed(root, 'YX_Docs/project/overview.pdf')
+    await seed(root, 'YX_Docs/projects/delivered/package.pdf')
+
+    const found = await readDocumentCandidates(registry([{ id: 'p1', roots: [root] }]), 'p1')
+    expect(found.map(view => [view.path, view.partition])).toEqual([
+      // The partition is what sits below the walked root, not a segment of the root's own path.
+      ['YX_Docs/project/overview.pdf', undefined],
+      ['YX_Docs/project/specification/功能规范.pdf', 'specification'],
+      ['YX_Docs/projects/delivered/package.pdf', 'delivered'],
+    ])
+  })
+
   it('offers the project directory before the documentation tree', async () => {
     const root = await scratch()
     // `YX_Docs/...` collates before `project/...`, so the order has to come from the walk rather
@@ -232,6 +261,7 @@ describe('readDocumentListing with added directories', () => {
     // fact that explains an empty answer.
     expect(listing.searched).toEqual([
       join(root, 'project'),
+      join(root, 'YX_Docs', 'project'),
       join(root, 'YX_Docs', 'projects'),
     ])
   })
