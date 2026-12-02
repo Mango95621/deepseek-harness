@@ -78,6 +78,14 @@ export type WorkspaceActionRequest = {
   readonly workspaceId: WorkspaceId
   readonly displayTitle: string
   readonly storedTitle: string
+  /**
+   * How many sessions the project holds, for a deletion to state what it destroys.
+   *
+   * Read when the operator opens the dialog rather than when they confirm it: the count is what
+   * they decide on, and a number that changed between reading and deciding would be a different
+   * decision.
+   */
+  readonly sessionCount: number
 }
 
 /**

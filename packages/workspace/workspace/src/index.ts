@@ -57,17 +57,23 @@ export class WorkspaceUnknownSessionError extends Error {
 }
 
 /**
- * An archiveSession request named a session that at least one
- * `workspace/session-activity` listener reported active. Nothing was written;
- * `activity` names what must stop before the session can be archived.
+ * An archiveSession or deleteWorkspace request named a session that at least
+ * one `workspace/session-activity` listener reported active. Nothing was
+ * written; `activity` names what must stop before the session can be archived
+ * or removed.
  */
 export class WorkspaceActiveSessionError extends Error {
   /**
    * @param sessionId - The active session id.
    * @param activity - The reported activity, in listener order.
+   * @param verb - The request that was refused: archiving or deleting.
    */
-  constructor(readonly sessionId: SessionId, readonly activity: readonly SessionActivity[]) {
-    super(`cannot archive session '${sessionId}': the session is active (${activity.map(entry => entry.kind).join(', ')})`)
+  constructor(
+    readonly sessionId: SessionId,
+    readonly activity: readonly SessionActivity[],
+    readonly verb: 'archive' | 'delete' = 'archive',
+  ) {
+    super(`cannot ${verb} session '${sessionId}': the session is active (${activity.map(entry => entry.kind).join(', ')})`)
     this.name = 'WorkspaceActiveSessionError'
   }
 }
@@ -418,15 +424,46 @@ export class WorkspaceRegistry extends Service {
   }
 
   /**
-   * Delete one workspace registration while retaining its directory and every
-   * session log. The durable order is updated before the table deletion; a
-   * failed table write restores the prior order and keeps the entity
-   * published. Unknown ids are an idempotent no-op for domain callers.
+   * Delete one workspace registration, its sessions, and their records.
+   *
+   * The directory itself is left alone: a project is a registration over directories the
+   * operator owns, and deleting it says nothing about the code. Its sessions are a different
+   * matter — they are this host's record of work performed against that project, and an
+   * operator who deletes the project is saying that record is disposable. Removing it is
+   * irreversible, which is why the client's confirmation states it and this method takes them
+   * all: a session left behind would reappear under the ungrouped bucket with no project to
+   * belong to.
+   *
+   * A session any `workspace/session-activity` listener reports active refuses the whole
+   * deletion before anything is written, naming what must stop. Sessions are removed first and
+   * the registration second, so a failure between the two is retried by repeating the call —
+   * removing a record that is already gone is not a failure.
    * @param id - Workspace registration to remove.
    * @returns `true` when a record was deleted, `false` when it was unknown.
+   * @throws {WorkspaceActiveSessionError} when one of its sessions is active.
    */
   delete(id: WorkspaceId): Promise<boolean> {
-    return this.enqueueOperation(() => this.deleteKnown(id))
+    return this.enqueueOperation(async () => {
+      const entity = this.entities.get(id)
+      if (entity === undefined) return false
+      const sessionIds = [...entity.sessionIds]
+      for (const sessionId of sessionIds) {
+        const activity = await this.ctx.waterfall(
+          'workspace/session-activity', { sessionId }, () => Promise.resolve([]),
+        )
+        if (activity.length > 0) throw new WorkspaceActiveSessionError(sessionId, activity, 'delete')
+      }
+      for (const sessionId of sessionIds) await this.ctx.sessionPersistence.remove(sessionId)
+      const state = this.requireState()
+      if (sessionIds.length > 0) {
+        await this.setState({
+          ...state,
+          archivedSessionIds: state.archivedSessionIds.filter(known => !sessionIds.includes(known)),
+          pinnedSessionIds: state.pinnedSessionIds.filter(known => !sessionIds.includes(known)),
+        })
+      }
+      return await this.deleteKnown(id)
+    })
   }
 
   /**

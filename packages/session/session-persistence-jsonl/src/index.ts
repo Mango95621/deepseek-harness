@@ -420,6 +420,28 @@ export class JsonlSessionPersistence extends SessionPersistence {
    * @param id - stored Session identity.
    * @returns whether the artifact exists.
    */
+  /**
+   * Remove the record this session id owns.
+   *
+   * The id owns its own directory under the project, so removing it removes every artifact the
+   * session has — the log, its generations, and its lock — and leaves the project's other
+   * sessions alone. A session this process still owns is refused: its handle would go on
+   * appending to a record nobody holds.
+   * @param id - the Session whose record to remove.
+   * @returns true when a stored record was removed.
+   * @throws When this process holds the Session open.
+   */
+  override async remove(id: SessionId): Promise<boolean> {
+    if (this.tracker.hasPending(id)) {
+      throw new Error(`session '${id}' is open in this process; close it before removing its record`)
+    }
+    const selected = await this.findLog(id)
+    if (selected === undefined) return false
+    await rm(dirname(selected.sourcePath), { recursive: true, force: true })
+    this.coldLogMemo.delete(id)
+    return true
+  }
+
   async hasStoredJsonl(id: SessionId): Promise<boolean> {
     await this.ensureRootEncoding()
     return await this.findLog(id) !== undefined

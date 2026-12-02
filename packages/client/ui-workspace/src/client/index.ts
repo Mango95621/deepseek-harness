@@ -367,7 +367,13 @@ export function apply(ctx: Context, config: SyncedConfig<WorkspaceNavigationConf
   const requestWorkspaceAction = (workspaceId: WorkspaceId, displayTitle: string, action: 'rename' | 'delete'): void => {
     const workspace = workspaces.list.getSnapshot().items.find(row => row.workspaceId === workspaceId)
     if (workspace === undefined || !ctx.remoteAccess.source('workspace', workspaceId, `workspace/${action}`).getSnapshot()) return
-    workspaceActionRequest.set({ action, workspaceId, displayTitle, storedTitle: workspace.title })
+    workspaceActionRequest.set({
+      action,
+      workspaceId,
+      displayTitle,
+      storedTitle: workspace.title,
+      sessionCount: workspace.sessionIds.length,
+    })
   }
   ctx.slots.inject('contextMenu.icon', function* () {
     for (const [key, Icon] of Object.entries({

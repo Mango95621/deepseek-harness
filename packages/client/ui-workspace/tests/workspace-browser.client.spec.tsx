@@ -162,8 +162,10 @@ function mount(overrides: Partial<WorkspaceBrowserProps> = {}) {
   }
   const view = render(<WorkspaceBrowser {...props} />)
   return { view, props, store, controls, openDialog: (workspaceId: WorkspaceId, displayTitle: string, action: 'rename' | 'delete') => {
-    const storedTitle = props.useWorkspaces(state => state.items.find(row => row.workspaceId === workspaceId)?.title ?? displayTitle)
-    act(() => { request.set({ action, workspaceId, displayTitle, storedTitle }) })
+    const row = props.useWorkspaces(state => state.items.find(candidate => candidate.workspaceId === workspaceId))
+    act(() => {
+      request.set({ action, workspaceId, displayTitle, storedTitle: row?.title ?? displayTitle, sessionCount: row?.sessionIds.length ?? 0 })
+    })
   } }
 }
 
@@ -2564,7 +2566,7 @@ describe('WorkspaceBrowser', () => {
     await waitFor(() => { expect(screen.getByRole('alert').textContent).toBe('denied') })
   })
 
-  it('confirms Workspace deletion, explains retention, and blocks duplicate submission', async () => {
+  it('confirms Workspace deletion, states what it destroys, and blocks duplicate submission', async () => {
     let resolveDelete!: () => void
     const deleteWorkspace = vi.fn(() => new Promise<void>((resolve) => { resolveDelete = resolve }))
     const browser = mount({
@@ -2573,9 +2575,9 @@ describe('WorkspaceBrowser', () => {
     })
     browser.openDialog(wid('alpha'), 'Alpha', 'delete')
     const dialog = screen.getByRole('dialog', { name: '删除项目' })
-    expect(dialog.textContent).toContain('将把“Alpha”从项目列表中移除')
-    expect(dialog.textContent).toContain('文件夹与会话记录会保留')
-    expect(dialog.textContent).toContain('其会话将显示在“未分组”下')
+    expect(dialog.textContent).toContain('将把“Alpha”从项目列表中移除，并删除它的 1 个会话')
+    // What the deletion keeps has to be as visible as what it destroys.
+    expect(dialog.textContent).toContain('文件夹不会被删除')
 
     const confirm = screen.getByRole<HTMLButtonElement>('button', { name: '删除项目' })
     fireEvent.click(confirm)

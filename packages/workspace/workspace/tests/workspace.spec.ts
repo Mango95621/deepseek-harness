@@ -65,7 +65,9 @@ async function harness(options: HarnessOptions = {}) {
     listed.map(header => ({ header, revision: brandString<SessionPersistenceRevision>(`rev-${header.id}`) })))
   const open = vi.fn(() => { throw new Error('event bodies must not be opened') })
   const stat = vi.fn(() => { throw new Error('per-session stat must not be needed') })
-  ctx.provide('sessionPersistence', { list, open, stat } as never)
+  const removed: SessionId[] = []
+  const remove = vi.fn(async (id: SessionId): Promise<boolean> => { removed.push(id); return true })
+  ctx.provide('sessionPersistence', { list, open, stat, remove } as never)
 
   if (options.sessionStore === true) {
     await ctx.plugin(SessionStore)
@@ -92,6 +94,7 @@ async function harness(options: HarnessOptions = {}) {
     list,
     open,
     stat,
+    removed,
     setSessions: (headers: SessionHeader[]) => { listed = headers },
   }
 }
@@ -266,6 +269,9 @@ describe('WorkspaceRegistry lifecycle and bootstrap', () => {
     expect(result.list).toHaveBeenCalledTimes(1)
     expect(result.open).not.toHaveBeenCalled()
     expect(result.stat).not.toHaveBeenCalled()
+    // A session left behind would outlive its project under the ungrouped bucket, which is the
+    // state deleting a project is meant to end.
+    expect(result.removed).toEqual([brandString<SessionId>('kept-session')])
     expect(result.registry.list().map(workspace => workspace.path)).toEqual([newer, older])
     expect(result.registry.list().map(workspace => workspace.sessionIds)).toEqual([
       ['newer-only'],
@@ -548,7 +554,7 @@ describe('WorkspaceRegistry create and lookup', () => {
     })
   })
 
-  it('deletes only the registration and leaves its directory and session headers untouched', async () => {
+  it('deletes the registration with its sessions, and leaves its directory alone', async () => {
     const dir = await makeDir('delete-registration')
     const result = await harness({ sessions: [header('kept-session', dir)] })
     const workspace = await result.registry.create(dir)

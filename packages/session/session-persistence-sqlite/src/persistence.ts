@@ -169,6 +169,23 @@ export class SqliteSessionPersistence extends SessionPersistence {
     return await this.selected(id) ? this.sqlite.open(id, access, options?.signal) : this.migration.open(id, access, options)
   }
 
+  /**
+   * Refused: this provider's segments are append-only.
+   *
+   * The store enforces that with database triggers — a frame is written once and never
+   * rewritten or dropped — which is what makes a stored Session auditable evidence rather than
+   * a file that can be tidied away. Removing a Session would mean deleting from tables whose
+   * whole contract is that nothing is deleted, so this answers a caller with the reason instead
+   * of pretending the record is gone.
+   * @param id - the Session that was asked to be removed.
+   * @throws Always, naming the provider and the Session.
+   */
+  override async remove(id: SessionId): Promise<boolean> {
+    throw new Error(
+      `segment session persistence cannot remove session '${id}': its frames are append-only`,
+    )
+  }
+
   async stat(id: SessionId, options?: SessionPersistenceStatOptions) {
     options?.signal?.throwIfAborted()
     const snapshot = await this.selected(id, options?.signal)

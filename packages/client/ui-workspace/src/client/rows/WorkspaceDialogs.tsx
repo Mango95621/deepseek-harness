@@ -119,7 +119,7 @@ export function WorkspaceDialogs({ request, workspaces, renameWorkspace, deleteW
       title={t('delete.workspace')}
       {...deleteTarget === null
         ? {}
-        : { description: t('delete.desc', { name: deleteTarget.displayTitle }) }}
+        : { description: t('delete.desc', { name: deleteTarget.displayTitle, count: deleteTarget.sessionCount }) }}
       footer={(
         <>
           <Button variant="outline" disabled={deleting} onClick={closeDelete}>{t('cancel')}</Button>

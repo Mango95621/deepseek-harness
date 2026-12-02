@@ -1055,7 +1055,9 @@ it('captures Workspace menu requests, rechecks mutable access, and withdraws reg
   await menu.ready
   expect(menu.source.getSnapshot().map(item => item.id)).toEqual(['workspace.rename/rename', 'workspace.delete/delete'])
   menu.select('workspace.rename/rename')
-  expect(browser.hooks.workspaceActionRequest.getSnapshot()).toEqual({ action: 'rename', workspaceId: 'alpha', displayTitle: 'Alpha', storedTitle: 'alpha' })
+  // The request carries the session count so a deletion can state what it destroys.
+  expect(browser.hooks.workspaceActionRequest.getSnapshot())
+    .toEqual({ action: 'rename', workspaceId: 'alpha', displayTitle: 'Alpha', storedTitle: 'alpha', sessionCount: 0 })
   browser.settleWorkspaceAction()
   const removed = b.ctx.contextMenus.resolve(target)
   await removed.ready
