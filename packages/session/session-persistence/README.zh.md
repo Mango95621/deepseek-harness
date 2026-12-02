@@ -41,6 +41,7 @@ const handle = await ctx.sessionPersistence.open(id, 'write')  // claim single-w
 const reader = await ctx.sessionPersistence.open(id, 'read')   // observe without ownership
 const snap = await ctx.sessionPersistence.stat(id)             // header + revision (+ eventCount / sizeBytes) without a log read
 const all = await ctx.sessionPersistence.list()                // one snapshot per visible stored session
+const gone = await ctx.sessionPersistence.remove(id)           // drop a stored record for good; false when there was none
 await ctx.sessionPersistence.flush()                           // backend-wide durability barrier over every active write handle
 ```
 
@@ -153,6 +154,7 @@ seam 不添加提示词或 schema。恢复会将已存储的表层事件还原�
 - **在有活跃会话时重载后端插件会使其写入器明确报错**——重载后的后端无法服务旧实例签发的句柄；写入会持续失败直到会话重启，没有任何机制静默重新接管日志。
 - **只有通过句柄获取的会话才会持久化**——仅靠 `ctx.sessions.create` + `session/flush` 不存储任何内容；agent-loop 是生产环境的获取点，测试通过 `create`/`append`/`close` 写入初始存储数据。
 - **无删除或保留接口**——剪枝已存储会话属于带外后端维护。
+- **`remove()` 取决于 provider**——seam 负责删除一条会话的持久记录，JSONL provider 已实现，segment provider 则拒绝，因为它的 frames 是 append-only。使用拒绝型 provider 的部署会保留每一条记录，而发起调用的那一方（删除项目）会报出该拒绝，而不是删掉它点名的一部分。
 - **`list()` 无分页且无过滤**——它返回每个已存储会话的快照；适合本地存储，大规模时无索引。
 - **合成 closer 是唯一崩溃方案**——恢复通过写句柄追加 `interruptedTurnClosers`；没有继续中断轮次而不先关闭它的部分轮次恢复。
 

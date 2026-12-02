@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-02-deleting-a-project-deletes-its-sessions.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-02-deleting-a-project-deletes-its-sessions.md
+/agent-note-deleting-a-project-deletes-the-sessions-it-accounts-for:
+  en: 0ff2587f3d4d94da
+  zh: 3e72ae5997707609
+/agent-note-deleting-a-project-deletes-the-sessions-it-accounts-for/problem:
+  en: 03f730a7fa54f1b7
+  zh: d86f4c594352427f
+/agent-note-deleting-a-project-deletes-the-sessions-it-accounts-for/decision:
+  en: d96587e5d2e0512d
+  zh: a91e0948e02c4e9c
+/agent-note-deleting-a-project-deletes-the-sessions-it-accounts-for/alternatives-considered:
+  en: ee8eb30b2b1b9174
+  zh: 842e715fcab643b2
+/agent-note-deleting-a-project-deletes-the-sessions-it-accounts-for/consequences:
+  en: f9f95c51d9c7f2b3
+  zh: 636b9189a5899fc0

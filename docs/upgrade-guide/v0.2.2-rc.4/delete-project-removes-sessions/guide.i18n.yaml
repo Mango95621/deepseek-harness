@@ -1,0 +1,16 @@
+# Bilingual-pair consistency record for guide.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.2-rc.4/delete-project-removes-sessions/guide.md
+/:
+  en: 3ea5b2650d24ff1f
+  zh: 9d185b61cbeff82b
+/deleting-a-project-takes-its-sessions-with-it:
+  en: 0e293e9434914165
+  zh: 75b7bc7c1bb5654c
+/deleting-a-project-takes-its-sessions-with-it/change:
+  en: 690b552901049f69
+  zh: 315015a01fc3bbe5
+/deleting-a-project-takes-its-sessions-with-it/migration:
+  en: 922938c26f2cd54e
+  zh: f803b1178c20b253
