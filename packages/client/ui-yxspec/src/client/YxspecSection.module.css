@@ -1,0 +1,210 @@
+/*
+ * YXSpec process section: the stage list, the information items, and the build servers.
+ *
+ * Every figure is a card on the section's own background, and the section is drawn in a narrow
+ * column — the Session panel docks at about 300px — so a card's head carries one line that wraps
+ * rather than a table: the process code and title on the left, the verdict on the right, and the
+ * counts under them. Colors come from the alias variables the rest of the client uses, so both
+ * themes are covered without a second declaration.
+ */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The identity is a fact about the project rather than a control: a flat strip, not a card. */
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.identityValue {
+  color: var(--dsw-alias-label-primary);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.aspice {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The verdict reads at the card's end edge: one line per card, whatever the counts say. */
+.state {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.card[data-tone='ok'] .state {
+  color: var(--dsw-alias-state-success-primary);
+}
+
+.card[data-tone='pending'] .state {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.card[data-tone='missing'] .state {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.metaEnd {
+  margin-inline-start: auto;
+}
+
+/* A stage's position: how many of its steps are done, as a bar and as the count. */
+.progress {
+  flex: 1;
+  min-width: 40px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-border-l4));
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.card[data-tone='ok'] .progressFill {
+  background: var(--dsw-alias-state-success-primary);
+}
+
+.card[data-tone='missing'] .progressFill {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.path {
+  min-width: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+/* Findings sit inside the card they belong to: a report about a document, not another row. */
+.findings {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.findingsTitle {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.findingsList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 16px;
+}
+
+.entry,
+.conform {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.entry > :first-child,
+.conform [data-field-input] {
+  flex: 1;
+  min-width: 120px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fieldName {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+}
+
+.fieldHint {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.derived {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.failure {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.groupTitle {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}

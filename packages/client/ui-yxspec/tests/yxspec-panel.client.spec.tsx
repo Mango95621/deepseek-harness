@@ -137,7 +137,7 @@ describe('YxspecSection', () => {
     // words, and never tried. Each is a dot — green, red, grey — and the failure is the one that
     // also shows the line behind it.
     await vi.waitFor(() => { expect(screen.getByText(zh['section.servers'])).toBeTruthy() })
-    const rows = [...section.container.querySelectorAll('.yxspec-server')]
+    const rows = [...section.container.querySelectorAll('[data-yxspec-server]')]
     expect(rows.map(row => row.querySelector('[data-state]')?.getAttribute('data-state')))
       .toEqual(['done', 'error', 'idle'])
     expect(screen.getByText(zh['server.reachableOn'].replace('{platform}', 'Linux'))).toBeTruthy()
@@ -154,7 +154,7 @@ describe('YxspecSection', () => {
     })
 
     await vi.waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
-    expect(section.container.querySelector('.yxspec-server [data-state]')?.getAttribute('data-state')).toBe('done')
+    expect(section.container.querySelector('[data-yxspec-server] [data-state]')?.getAttribute('data-state')).toBe('done')
     expect(screen.getByText(zh['server.reachable'])).toBeTruthy()
   })
 
@@ -169,7 +169,7 @@ describe('YxspecSection', () => {
     const section = view(resolving(undefined), { servers: [server({ lastProbeError: 'Connection refused' })] })
 
     await vi.waitFor(() => { expect(screen.getByText(zh.empty)).toBeTruthy() })
-    expect(section.container.querySelectorAll('.yxspec-server')).toHaveLength(1)
+    expect(section.container.querySelectorAll('[data-yxspec-server]')).toHaveLength(1)
     expect(screen.getByText(zh['server.unreachable'].replace('{error}', 'Connection refused'))).toBeTruthy()
   })
 
@@ -178,7 +178,7 @@ describe('YxspecSection', () => {
     const section = view(resolving(status([stage()])), { loadServers: () => Promise.reject(new Error('no namespace')) })
     await vi.waitFor(() => { expect(screen.getByText('SYS.2')).toBeTruthy() })
     expect(screen.queryByText(zh['section.servers'])).toBeNull()
-    expect(section.container.querySelector('[data-empty="true"]')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-empty]')).toBeNull()
   })
 
   it('tests one server on demand and re-reads the list afterwards', async () => {
@@ -210,27 +210,27 @@ describe('YxspecSection', () => {
 
     // A refused call is not a verdict about the host, and this section owns no notice surface.
     await vi.waitFor(() => {
-      expect(section.container.querySelectorAll('.yxspec-server')).toHaveLength(1)
+      expect(section.container.querySelectorAll('[data-yxspec-server]')).toHaveLength(1)
     })
     expect(screen.getByText(zh['server.reachableOn'].replace('{platform}', 'Linux'))).toBeTruthy()
   })
   it('shows the loading placeholder until the first read answers', () => {
     const pending = view(resolving(undefined))
-    expect(pending.container.querySelector('[data-loading="true"]')).toBeTruthy()
-    expect(pending.container.querySelector('[data-empty="true"]')).toBeNull()
+    expect(pending.container.querySelector('[data-yxspec-loading]')).toBeTruthy()
+    expect(pending.container.querySelector('[data-yxspec-empty]')).toBeNull()
   })
 
   it('reports an unmounted service as unavailable rather than as an error', async () => {
     // A deployment without the host plugin resolves to `undefined`; the section must read as
     // a quiet notice, because a partially deployed host is not a broken one.
     const section = view(resolving(undefined))
-    await vi.waitFor(() => { expect(section.container.querySelector('[data-empty="true"]')).toBeTruthy() })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-empty]')).toBeTruthy() })
     expect(screen.getByText(zh.empty)).toBeTruthy()
   })
 
   it('reports a refused read the same way as an absent service', async () => {
     const section = view(() => Promise.reject(new Error('gateway unreachable')))
-    await vi.waitFor(() => { expect(section.container.querySelector('[data-empty="true"]')).toBeTruthy() })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-empty]')).toBeTruthy() })
     expect(screen.getByText(zh.empty)).toBeTruthy()
   })
 
@@ -265,34 +265,37 @@ describe('YxspecSection', () => {
     ])))
     // The loading placeholder is also a `.yxspec-panel`, so the wait keys on the identity
     // block that only the loaded shape draws.
-    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-identity')).toBeTruthy() })
-    expect(screen.getByText(`${zh['identity.specId']}: ivi-hmi`)).toBeTruthy()
-    expect(screen.getByText(`${zh['identity.customer']}: acme`)).toBeTruthy()
-    expect(section.container.querySelectorAll('.yxspec-stage')).toHaveLength(2)
-    expect(section.container.querySelector('.yxspec-stage-aspice')?.textContent).toBe('SYS.2')
-    expect(section.container.querySelector('.yxspec-stage-title')?.textContent).toBe('System')
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-identity]')).toBeTruthy() })
+    const identity = section.container.querySelector('[data-yxspec-identity]')
+    expect(identity?.textContent).toContain(zh['identity.specId'])
+    expect(identity?.textContent).toContain('ivi-hmi')
+    expect(identity?.textContent).toContain('acme')
+    expect(section.container.querySelectorAll('[data-yxspec-stage]')).toHaveLength(2)
+    const drawn = section.container.querySelector('[data-yxspec-stage]')
+    expect(drawn?.textContent).toContain('SYS.2')
+    expect(drawn?.textContent).toContain('System')
   })
 
   it.each([
     ['landed', stage({ landed: true }), 'ok', zh['section.landed']],
-    ['missing inputs', stage({ landed: false, missing: ['a', 'b'] }), 'pending', '缺 2 项'],
+    ['missing inputs', stage({ landed: false, missing: ['a', 'b'] }), 'missing', '缺 2 项'],
     // No override at all, not `landed: undefined`: an absent property is the shape a host sends
     // when it was not asked for this stage's status.
     ['not asked about', stage({}), 'unknown', zh['section.unknown']],
   ])('renders a stage %s as tone %s', async (_name, row, tone, label) => {
     const section = view(resolving(status([row])))
-    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-stage')).toBeTruthy() })
-    const drawn = section.container.querySelector('.yxspec-stage')
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    const drawn = section.container.querySelector('[data-yxspec-stage]')
     expect(drawn?.getAttribute('data-tone')).toBe(tone)
-    expect(drawn?.querySelector('.yxspec-stage-state')?.textContent).toBe(label)
+    expect(drawn?.textContent).toContain(label)
   })
 
   it('counts a stage with no recorded missing inputs as zero', async () => {
     // `missing` is present only alongside `landed: false`; a host that omitted it still has
     // to render a count rather than "undefined missing".
     const section = view(resolving(status([stage({ landed: false })])))
-    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-stage')).toBeTruthy() })
-    expect(section.container.querySelector('.yxspec-stage-state')?.textContent).toBe('缺 0 项')
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    expect(section.container.querySelector('[data-yxspec-stage]')?.textContent).toContain('缺 0 项')
   })
 
   it.each([
@@ -301,8 +304,8 @@ describe('YxspecSection', () => {
     ['several frozen steps', [step('a', true), step('b', true), step('c')], `3 · ${zh['step.frozen']}×2`],
   ])('appends the freeze count for %s', async (_name, steps, text) => {
     const section = view(resolving(status([stage({ steps })])))
-    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-stage')).toBeTruthy() })
-    expect(section.container.querySelector('.yxspec-stage-steps')?.textContent).toBe(text)
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    expect(section.container.querySelector('[data-yxspec-stage-count]')?.textContent).toBe(text)
   })
 })
 
@@ -339,8 +342,8 @@ const METADATA_REQUEST = {
  * @returns the item rows.
  */
 async function itemRows(container: HTMLElement): Promise<HTMLElement[]> {
-  await vi.waitFor(() => { expect(container.querySelector('.yxspec-item')).toBeTruthy() })
-  return [...container.querySelectorAll<HTMLElement>('.yxspec-item')]
+  await vi.waitFor(() => { expect(container.querySelector('[data-yxspec-item]')).toBeTruthy() })
+  return [...container.querySelectorAll<HTMLElement>('[data-yxspec-item]')]
 }
 
 describe('YxspecSection information items', () => {
@@ -353,19 +356,19 @@ describe('YxspecSection information items', () => {
     })
     const rows = await itemRows(section.container)
     expect(rows).toHaveLength(2)
-    expect(rows[0]?.querySelector('.yxspec-item-title')?.textContent).toBe('软件需求规格书')
-    expect(rows[0]?.querySelector('.yxspec-item-process')?.textContent).toBe('SWE.1')
-    expect(rows[0]?.querySelector('.yxspec-item-path')?.getAttribute('title')).toBe('project/specs/sw-srs/sw-srs-a.md')
-    expect(rows[0]?.querySelector('.yxspec-item-state')?.textContent).toBe(zh['item.landed'])
+    expect(rows[0]?.textContent).toContain('软件需求规格书')
+    expect(rows[0]?.textContent).toContain('SWE.1')
+    expect(rows[0]?.innerHTML).toContain('project/specs/sw-srs/sw-srs-a.md')
+    expect(rows[0]?.textContent).toContain(zh['item.landed'])
     // The tone is the binding's: an item whose document is absent is the one to act on, and the
     // path it names is the one a collection would land at.
-    expect(rows[1]?.getAttribute('data-tone')).toBe('pending')
-    expect(rows[1]?.querySelector('.yxspec-item-state')?.textContent).toBe(zh['item.absent'])
+    expect(rows[1]?.getAttribute('data-tone')).toBe('missing')
+    expect(rows[1]?.textContent).toContain(zh['item.absent'])
   })
 
   it('renders no block at all when the model places no item', () => {
     const section = view(resolving(status([])), { items: [] })
-    expect(section.container.querySelector('.yxspec-items')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-items]')).toBeNull()
   })
 
   it.each([
@@ -377,8 +380,8 @@ describe('YxspecSection information items', () => {
   ] as const)('states an adoption from %s, with a withdrawal only for a recorded one', async (_name, adoption, label, controls) => {
     const section = view(resolving(status([])), { items: [item({ adoption, landed: true })] })
     const [row] = await itemRows(section.container)
-    expect(row?.querySelector('.yxspec-item-adoption')?.textContent).toBe(label)
-    expect(row?.querySelectorAll('.yxspec-item-actions button')).toHaveLength(controls)
+    expect(row?.textContent).toContain(label)
+    expect(row?.querySelectorAll('button')).toHaveLength(controls)
   })
 
   it('binds a document the operator names, and renders the report the host answers with', async () => {
@@ -392,11 +395,11 @@ describe('YxspecSection information items', () => {
     fireEvent.click(screen.getByText(zh['item.confirm']))
 
     await vi.waitFor(() => {
-      expect(row?.querySelector('.yxspec-item-adoption')?.textContent).toBe(zh['item.adopted.local'])
+      expect(row?.textContent).toContain(zh['item.adopted.local'])
     })
     expect(adoptItem).toHaveBeenCalledWith('软件需求规格书', 'project/legacy/sw-srs.md')
     // The form closes with the write: the row behind it now states the binding.
-    expect(section.container.querySelector('.yxspec-item-entry')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-entry]')).toBeNull()
   })
 
   it('collects a document from a URL, and renders the report the host answers with', async () => {
@@ -410,7 +413,7 @@ describe('YxspecSection information items', () => {
     fireEvent.click(screen.getByText(zh['item.confirm']))
 
     await vi.waitFor(() => {
-      expect(row?.querySelector('.yxspec-item-adoption')?.textContent).toBe(zh['item.adopted.url'])
+      expect(row?.textContent).toContain(zh['item.adopted.url'])
     })
     expect(collectItem).toHaveBeenCalledWith('软件需求规格书', 'https://example.test/srs.md')
   })
@@ -424,7 +427,7 @@ describe('YxspecSection information items', () => {
     const [row] = await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.unbind']))
 
-    await vi.waitFor(() => { expect(row?.querySelector('.yxspec-item-adoption')).toBeNull() })
+    await vi.waitFor(() => { expect(row?.textContent).not.toContain(zh['item.adopted.local']) })
     expect(unadoptItem).toHaveBeenCalledWith('软件需求规格书')
   })
 
@@ -445,7 +448,7 @@ describe('YxspecSection information items', () => {
         .toBe('操作未完成：yxspec: 工作区中没有可采纳的文件「project/absent.md」。')
     })
     // Nothing was recorded, so nothing about the binding changed, and what was typed is still there.
-    expect(section.container.querySelector('.yxspec-item-adoption')).toBeNull()
+    expect(section.container.textContent).not.toContain(zh['item.adopted.local'])
     expect(screen.getByLabelText(zh['item.pathLabel'])).toBeTruthy()
   })
 
@@ -455,7 +458,7 @@ describe('YxspecSection information items', () => {
     await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.bind']))
     fireEvent.click(screen.getByText(zh['item.cancel']))
-    expect(section.container.querySelector('.yxspec-item-entry')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-entry]')).toBeNull()
     expect(adoptItem).not.toHaveBeenCalled()
   })
 
@@ -466,7 +469,7 @@ describe('YxspecSection information items', () => {
     const section = view(resolving(status([])), { items: [item()], adoptItem })
     await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.bind']))
-    fireEvent.submit(section.container.querySelector('.yxspec-item-entry') as HTMLFormElement)
+    fireEvent.submit(section.container.querySelector('[data-yxspec-entry]') as HTMLFormElement)
     expect(adoptItem).not.toHaveBeenCalled()
   })
 
@@ -475,9 +478,9 @@ describe('YxspecSection information items', () => {
   ])('renders no items when the read %s', async (_name, loadItems) => {
     const section = view(resolving(status([])), { loadItems })
     await vi.waitFor(() => {
-      expect(section.container.querySelector('.yxspec-identity')).toBeTruthy()
+      expect(section.container.querySelector('[data-yxspec-identity]')).toBeTruthy()
     })
-    expect(section.container.querySelector('.yxspec-items')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-items]')).toBeNull()
   })
 
   it.each([
@@ -516,11 +519,11 @@ describe('YxspecSection information items', () => {
       })],
     })
     const [row] = await itemRows(section.container)
-    const findings = row?.querySelector('.yxspec-item-findings')
-    expect(findings?.querySelector('.yxspec-item-findings-title')?.textContent).toBe(zh['item.findings'])
+    const findings = row?.querySelector('[data-yxspec-findings]')
+    expect(findings?.textContent).toContain(zh['item.findings'])
     expect(findings?.textContent).toContain('status：文档为 signed，标准要求 baselined')
     // Reported, not refused: the withdrawal control is still there and the row keeps its tone.
-    expect(row?.querySelector('.yxspec-item-actions button')).toBeTruthy()
+    expect(row?.querySelector('button')).toBeTruthy()
     expect(row?.getAttribute('data-tone')).toBe('ok')
   })
 
@@ -529,7 +532,7 @@ describe('YxspecSection information items', () => {
       items: [item({ adoption: 'local', landed: true })],
     })
     const [clean] = await itemRows(conforming.container)
-    expect(clean?.querySelector('.yxspec-item-conform')).toBeNull()
+    expect(clean?.querySelector('[data-yxspec-conform]')).toBeNull()
     expect(clean?.textContent).not.toContain(zh['item.conform'])
 
     const departing = view(resolving(status([])), {
@@ -550,9 +553,9 @@ describe('YxspecSection information items', () => {
 
     // The form is the host's request: the fields the item determines are stated, and the ones the
     // document does not satisfy are inputs, each with what the standard allows under it.
-    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-item-conform')).toBeTruthy() })
-    const form = section.container.querySelector('.yxspec-item-conform')
-    expect(form?.querySelector('.yxspec-item-derived')?.textContent)
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-conform]')).toBeTruthy() })
+    const form = section.container.querySelector('[data-yxspec-conform]')
+    expect(form?.querySelector('[data-yxspec-derived]')?.textContent)
       .toBe(`${zh['item.conform.derived']}doc_name=软件需求规格书 · process=SWE.1`)
     expect(screen.getByLabelText('doc_id')).toBeTruthy()
     expect(form?.textContent).toContain('draft / baselined')
@@ -561,7 +564,7 @@ describe('YxspecSection information items', () => {
     fireEvent.change(screen.getByLabelText('status'), { target: { value: 'baselined' } })
     fireEvent.click(screen.getByText(zh['item.confirm']))
 
-    await vi.waitFor(() => { expect(row?.querySelector('.yxspec-item-findings')).toBeNull() })
+    await vi.waitFor(() => { expect(row?.querySelector('[data-yxspec-findings]')).toBeNull() })
     // The status field starts from what the document holds, and the answers are what the host is
     // asked to write.
     expect(conformMetadata).toHaveBeenCalledWith('软件需求规格书', { doc_id: 'SWE1-SRS-001', status: 'baselined' })
@@ -578,7 +581,7 @@ describe('YxspecSection information items', () => {
       expect(screen.getByRole('alert').textContent)
         .toBe('操作未完成：yxspec: 信息项「软件需求规格书」没有被采纳，没有可迁移的元数据。')
     })
-    expect(section.container.querySelector('.yxspec-item-conform')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-conform]')).toBeNull()
   })
 
   it('closes the migration form without calling the host', async () => {
@@ -589,9 +592,33 @@ describe('YxspecSection information items', () => {
     })
     await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.conform']))
-    await vi.waitFor(() => { expect(section.container.querySelector('.yxspec-item-conform')).toBeTruthy() })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-conform]')).toBeTruthy() })
     fireEvent.click(screen.getByText(zh['item.cancel']))
-    expect(section.container.querySelector('.yxspec-item-conform')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-conform]')).toBeNull()
     expect(conformMetadata).not.toHaveBeenCalled()
+  })
+})
+
+describe('YxspecSection stage progress', () => {
+  it('draws how far a stage has run, as a bar and as the count', async () => {
+    const section = view(resolving(status([
+      stage({ id: 'a', aspice: 'SYS.2', title: 'System', steps: [step('one'), step('two')], completedSteps: 1, landed: false, missing: ['x'] }),
+    ])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    const bar = section.container.querySelector('[role="progressbar"]')
+    expect(bar?.getAttribute('aria-valuenow')).toBe('1')
+    expect(bar?.getAttribute('aria-valuemax')).toBe('2')
+    expect(bar?.getAttribute('aria-label')).toBe(zh['stage.progress'].replace('{done}', '1').replace('{total}', '2'))
+    expect(section.container.querySelector('[data-yxspec-stage-count]')?.parentElement?.textContent).toContain('1/2')
+  })
+
+  it('draws no progress for a stage the caller did not ask about', async () => {
+    // The status of a stage nobody asked about is unknown, and a bar at zero would claim it is
+    // untouched rather than that it was never read.
+    const section = view(resolving(status([stage({ steps: [step('one')] })])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    expect(section.container.querySelector('[role="progressbar"]')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-stage-count]')?.parentElement?.textContent)
+      .not.toContain('/1')
   })
 })

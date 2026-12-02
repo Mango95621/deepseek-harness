@@ -13,28 +13,59 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView, YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec-api/types'
 import { ItemBindings } from './ItemBindings.tsx'
+import css from './YxspecSection.module.css'
 import { resolveProjectId } from './project.ts'
 import { ServerStateDot } from './ServerStateDot.tsx'
 import type { YxspecSectionProps } from './slots.ts'
 
-/** One stage row: ASPICE process, title, step count, and landing state. */
-function StageRow({ stage, props }: { stage: YxspecStageView; props: YxspecSectionProps }): ReactNode {
+/**
+ * One stage card: the process it realizes, how far its work has run, and what is still missing.
+ *
+ * The position is drawn twice — as a bar and as the count — because the card is read at a glance
+ * from the panel and a bar alone cannot say whether the stage stands at three steps or thirteen.
+ * A stage the caller did not ask about carries neither: its card states what the model declares and
+ * nothing about the filesystem.
+ */
+function StageCard({ stage, props }: { stage: YxspecStageView; props: YxspecSectionProps }): ReactNode {
   const frozen = stage.steps.filter(step => step.frozen).length
   const state = stage.landed === undefined
     ? props.t('section.unknown')
     : stage.landed
       ? props.t('section.landed')
       : props.t('section.missing', { count: stage.missing?.length ?? 0 })
-  const tone = stage.landed === undefined ? 'unknown' : stage.landed ? 'ok' : 'pending'
+  const tone = stage.landed === undefined ? 'unknown' : stage.landed ? 'ok' : 'missing'
+  const done = stage.completedSteps
   return (
-    <div className="yxspec-stage" data-tone={tone}>
-      <span className="yxspec-stage-aspice">{stage.aspice}</span>
-      <span className="yxspec-stage-title">{stage.title}</span>
-      <span className="yxspec-stage-steps">
-        {stage.steps.length}
-        {frozen > 0 ? ` · ${props.t('step.frozen')}×${frozen}` : ''}
-      </span>
-      <span className="yxspec-stage-state">{state}</span>
+    <div className={css.card} data-tone={tone} data-yxspec-stage={stage.id}>
+      <div className={css.head}>
+        <span className={css.aspice}>{stage.aspice}</span>
+        <span className={css.title} title={stage.title}>{stage.title}</span>
+        <span className={css.state}>{state}</span>
+      </div>
+      <div className={css.meta}>
+        <span data-yxspec-stage-count="">
+          {stage.steps.length}
+          {frozen > 0 ? ` · ${props.t('step.frozen')}×${frozen}` : ''}
+        </span>
+        {done === undefined ? null : (
+          <>
+            <span
+              className={css.progress}
+              role="progressbar"
+              aria-label={props.t('stage.progress', { done, total: stage.steps.length })}
+              aria-valuenow={done}
+              aria-valuemin={0}
+              aria-valuemax={stage.steps.length}
+            >
+              <span
+                className={css.progressFill}
+                style={{ width: `${stage.steps.length === 0 ? 0 : (done / stage.steps.length) * 100}%` }}
+              />
+            </span>
+            <span className={css.metaEnd}>{done}/{stage.steps.length}</span>
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -123,12 +154,14 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const serversBlock = servers.length === 0
     ? null
     : (
-      <div className="yxspec-servers">
-        <span className="yxspec-servers-title">{props.t('section.servers')}</span>
+      <div className={css.card} data-yxspec-servers="">
+        <div className={css.head}>
+          <span className={css.title}>{props.t('section.servers')}</span>
+        </div>
         {servers.map(server => (
-          <div key={server.serverId} className="yxspec-server">
-            <span className="yxspec-server-title" title={server.destination}>{server.title || server.serverId}</span>
-            <ServerStateDot server={server} t={props.t} className="yxspec-server-state" />
+          <div key={server.serverId} className={css.meta} data-yxspec-server={server.serverId}>
+            <span className={css.title} title={server.destination}>{server.title || server.serverId}</span>
+            <ServerStateDot server={server} t={props.t} className={css.state} />
             <Button
               variant="ghost"
               disabled={probing !== undefined}
@@ -142,23 +175,23 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
     )
   if (unavailable) {
     return (
-      <div className="yxspec-panel" data-empty="true">
-        <p>{props.t('empty')}</p>
+      <div className={css.section} data-yxspec-empty="">
+        <p className={css.groupTitle}>{props.t('empty')}</p>
         {serversBlock}
       </div>
     )
   }
   if (state === undefined) {
-    return <div className="yxspec-panel" data-loading="true">{serversBlock}</div>
+    return <div className={css.section} data-yxspec-loading="">{serversBlock}</div>
   }
 
   return (
-    <div className="yxspec-panel">
-      <div className="yxspec-identity">
-        <span>{props.t('identity.specId')}: {state.identity.specId}</span>
-        <span>{props.t('identity.customer')}: {state.identity.customer}</span>
+    <div className={css.section} data-yxspec-root="">
+      <div className={css.identity} data-yxspec-identity="">
+        <span>{props.t('identity.specId')} <span className={css.identityValue}>{state.identity.specId}</span></span>
+        <span>{props.t('identity.customer')} <span className={css.identityValue}>{state.identity.customer}</span></span>
       </div>
-      {state.stages.map(stage => <StageRow key={stage.id} stage={stage} props={props} />)}
+      {state.stages.map(stage => <StageCard key={stage.id} stage={stage} props={props} />)}
       <ItemBindings
         loadItems={loadItems}
         adoptItem={adoptItem}

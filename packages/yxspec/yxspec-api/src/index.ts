@@ -126,7 +126,16 @@ export class YxspecController extends TypertRemoteService {
       // query, so this reflects the filesystem now, not a cache.
       const declared = stage.steps.flatMap(step => step.produces.map(artifact => artifact.path))
       const missing = await ledger.missingOf(declared)
-      stages.push({ ...base, landed: missing.length === 0, missing })
+      // The position within the stage comes from the domain service's own completion rule rather
+      // than a second reading of the artifact list: a step that produces nothing is complete when
+      // the step after it is, and a caller counting products itself would report a stage standing
+      // still at a review.
+      let completedSteps = 0
+      for (let at = 0; at < stage.steps.length; at++) {
+        if (!await yxspec.stepComplete(stage, at, path => ledger.landed(path))) break
+        completedSteps++
+      }
+      stages.push({ ...base, landed: missing.length === 0, missing, completedSteps })
     }
 
     const domains: YxspecDomainView[] = snapshot.domains.map(domain => ({

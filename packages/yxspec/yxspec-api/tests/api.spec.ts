@@ -396,6 +396,21 @@ describe('the yxspec Remote namespace', () => {
     ])
   })
 
+  it('counts the steps a stage has completed, in the order the flow runs them', async () => {
+    const root = await scratch()
+    const { controller } = await boot(root)
+    // Nothing landed: the stage stands before its first step.
+    expect((await controller.status()).stages[0]).toMatchObject({ completedSteps: 0 })
+
+    // The first step produces the mapping the second one freezes, so the stage has moved one step
+    // and not two — the count is a position, not a tally of what happens to be on disk.
+    await seed(root, MAPPING)
+    expect((await controller.status()).stages[0]).toMatchObject({ completedSteps: 1, landed: false })
+
+    await seed(root, SYMBOLS)
+    expect((await controller.status()).stages[0]).toMatchObject({ completedSteps: 2, landed: true })
+  })
+
   it('re-stats on every query, so a file landing between calls is seen', async () => {
     const root = await scratch()
     const { controller } = await boot(root)

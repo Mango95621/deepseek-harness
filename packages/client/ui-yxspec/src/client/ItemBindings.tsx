@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { Button, Input, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecItemView, YxspecMetadataRequestView } from '@deepseek-ai/dsh-yxspec-api/types'
 import type { YxspecSectionProps } from './slots.ts'
+import css from './YxspecSection.module.css'
 
 /** Which entry control one row has open, if any. */
 type Entry = 'path' | 'url'
@@ -63,8 +64,9 @@ function EntryForm({ entry, busy, onCancel, onSubmit, t }: {
     if (value.trim().length > 0) onSubmit(value.trim())
   }
   return (
-    <form className="yxspec-item-entry" onSubmit={submit}>
+    <form className={css.entry} data-yxspec-entry="" onSubmit={submit}>
       <Input
+        data-field-input=""
         aria-label={t(entry === 'url' ? 'item.urlLabel' : 'item.pathLabel')}
         value={value}
         disabled={busy}
@@ -99,15 +101,16 @@ function MetadataForm({ request, busy, onCancel, onSubmit, t }: {
     onSubmit(values)
   }
   return (
-    <form className="yxspec-item-conform" onSubmit={submit}>
-      <p className="yxspec-item-derived">
+    <form className={css.conform} data-yxspec-conform="" onSubmit={submit}>
+      <p className={css.derived} data-yxspec-derived="">
         {t('item.conform.derived')}
         {request.derived.map(entry => `${entry.name}=${entry.value}`).join(' · ')}
       </p>
       {request.fields.map(field => (
-        <label key={field.name} className="yxspec-item-field">
-          <span className="yxspec-item-field-name">{field.name}</span>
+        <label key={field.name} className={css.field}>
+          <span className={css.fieldName}>{field.name}</span>
           <Input
+            data-field-input=""
             aria-label={field.name}
             value={values[field.name] ?? ''}
             disabled={busy}
@@ -115,12 +118,12 @@ function MetadataForm({ request, busy, onCancel, onSubmit, t }: {
               setValues(current => ({ ...current, [field.name]: event.target.value }))
             }}
           />
-          <span className="yxspec-item-field-hint">
+          <span className={css.fieldHint}>
             {field.choices === undefined ? field.detail : t('item.choices', { values: field.choices.join(' / ') })}
           </span>
         </label>
       ))}
-      <div className="yxspec-item-actions">
+      <div className={css.actions}>
         <Button type="submit" disabled={busy}>{t('item.confirm')}</Button>
         <Button variant="ghost" type="button" onClick={onCancel}>{t('item.cancel')}</Button>
       </div>
@@ -199,26 +202,24 @@ export function ItemBindings({
   }
 
   return (
-    <div className="yxspec-items">
-      <span className="yxspec-items-title">{t('section.items')}</span>
+    <div className={css.section} data-yxspec-items="">
+      <span className={css.groupTitle}>{t('section.items')}</span>
       {items.map((entry) => {
         const adoption = adoptionLabel(entry.adoption)
+        const tone = entry.landed ? 'ok' : 'missing'
         return (
-          <div key={entry.item} className="yxspec-item" data-tone={entry.landed ? 'ok' : 'pending'}>
-            <div className="yxspec-item-head">
-              <span className="yxspec-item-title">{entry.item}</span>
-              <span className="yxspec-item-process">{entry.process}</span>
-              <span className="yxspec-item-state">
-                {t(entry.landed ? 'item.landed' : 'item.absent')}
-              </span>
+          <div key={entry.item} className={css.card} data-tone={tone} data-yxspec-item={entry.item}>
+            <div className={css.head}>
+              <span className={css.aspice}>{entry.process}</span>
+              <span className={css.title} title={entry.item}>{entry.item}</span>
+              <span className={css.state}>{adoption ?? t(entry.landed ? 'item.landed' : 'item.absent')}</span>
             </div>
-            <PathLabel className="yxspec-item-path" path={entry.path} />
-            {adoption === undefined ? null : <span className="yxspec-item-adoption">{adoption}</span>}
+            <PathLabel className={css.path} path={entry.path} />
             {entry.findings.length === 0 ? null : (
-              <div className="yxspec-item-findings">
+              <div className={css.findings} data-yxspec-findings="">
                 {/* The heading states the rule's standing rather than being one of the findings. */}
-                <span className="yxspec-item-findings-title">{t('item.findings')}</span>
-                <ul>
+                <span className={css.findingsTitle}>{t('item.findings')}</span>
+                <ul className={css.findingsList}>
                   {entry.findings.map(finding => (
                     <li key={finding.rule}>{finding.rule}：{finding.detail}</li>
                   ))}
@@ -230,7 +231,7 @@ export function ItemBindings({
               * file, and offering a withdrawal here would promise an edit this surface cannot make.
               */}
             {entry.adoption === 'declared' ? null : (
-              <div className="yxspec-item-actions">
+              <div className={css.actions} data-yxspec-actions="">
                 {entry.adoption === undefined ? (
                   <>
                     <Button variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'path' }) }}>
@@ -293,7 +294,7 @@ export function ItemBindings({
         )
       })}
       {failure === undefined ? null : (
-        <p className="yxspec-item-failure" role="alert">{t('item.failed', { message: failure })}</p>
+        <p className={css.failure} data-yxspec-failure="" role="alert">{t('item.failed', { message: failure })}</p>
       )}
     </div>
   )

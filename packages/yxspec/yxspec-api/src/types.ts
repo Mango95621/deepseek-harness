@@ -138,6 +138,16 @@ export interface YxspecStageView {
   landed?: boolean
   /** The declared inputs that are still missing. Present only alongside `landed: false`. */
   missing?: readonly string[]
+  /**
+   * How many of the stage's steps are complete, counted from its first step. Absent when the
+   * caller did not ask for this stage's status.
+   *
+   * A step is complete when the documents it produces have landed, which is the same reading the
+   * step driver refuses to move past; a step that produces nothing is complete when the step after
+   * it is. The count stops at the first incomplete step, so it reads as the stage's position rather
+   * than as a tally of everything that happens to be on disk.
+   */
+  completedSteps?: number
 }
 
 /** One functional domain and its track assignment. */
