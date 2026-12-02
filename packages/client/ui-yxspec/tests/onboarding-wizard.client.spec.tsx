@@ -508,17 +508,19 @@ function footerOf(container: HTMLElement): HTMLElement {
 }
 
 /**
- * The forward control, wherever the step that owns it put it.
+ * The step's own forward control.
  *
  * Each step commits from its own body (`wizard.next`), because the step is what knows whether
- * its inputs are supplied; the footer's Next exists only to leave a reopened step, where the
- * body is a form for a step that is already answered. A reopened step renders both, and the
- * body's comes first in the card — so the first match is the one that does the work, which is
- * what a spec pressing "next" means in every case here.
+ * its inputs are supplied. The footer carries a differently named control — 回到当前步骤 — for
+ * leaving a step that was reopened *before* the outstanding one, so the two are never the same
+ * button: a step renders exactly one "next", wherever it sits in the card.
  */
 function nextButton(): HTMLButtonElement {
   const [first] = screen.getAllByRole('button', { name: zh['wizard.next'] }) as HTMLButtonElement[]
   if (first === undefined) throw new Error('the step rendered no forward control')
+  if (screen.getAllByRole('button', { name: zh['wizard.next'] }).length !== 1) {
+    throw new Error('the card rendered more than one forward control')
+  }
   return first
 }
 
@@ -802,10 +804,22 @@ describe('the footer', () => {
     fireEvent.click(within(footerOf(view.container)).getByRole('button', { name: zh['wizard.back'] }))
     expect(shownStep(view.container)).toBe('repositories')
 
-    fireEvent.click(within(footerOf(view.container)).getByRole('button', { name: zh['wizard.next'] }))
+    fireEvent.click(within(footerOf(view.container)).getByRole('button', { name: zh['wizard.forward'] }))
     expect(shownStep(view.container)).toBe('specification')
     // The detour wrote nothing: the operator changed no answer, so there is nothing to save.
     expect(b.store.writes).toHaveLength(1)
+  })
+
+  it('offers no second forward control when the reopened step is the outstanding one', () => {
+    // Going back to the step the wizard is actually on leaves nothing to return to: the step's
+    // own Continue is the only way forward, and the footer stays empty. A second control named
+    // the same rendered a button that changed nothing — the card stayed exactly what it was.
+    const b = bench({ progress: { solo: EMPTY_PROGRESS } })
+    const view = render(<OnboardingWizard {...b.props} />)
+    expect(shownStep(view.container)).toBe('project')
+    expect(within(footerOf(view.container)).queryByRole('button', { name: zh['wizard.forward'] })).toBeNull()
+    expect(within(footerOf(view.container)).queryByRole('button', { name: zh['wizard.next'] })).toBeNull()
+    expect(nextButton()).toBeTruthy()
   })
 
   it('confirms the summary from the last step', () => {

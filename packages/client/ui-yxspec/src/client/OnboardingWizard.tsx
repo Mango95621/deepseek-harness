@@ -385,10 +385,14 @@ export function OnboardingWizard(props: OnboardingWizardProps): ReactNode {
                   {t('wizard.finish')}
                 </Button>
               )
-              : review
+              : review && shown !== step
                 ? (
+                  // The way back to the outstanding step, and it exists only when the operator is
+                  // standing on an *earlier* one: a reopened step that is also the outstanding one
+                  // has nothing to return to, and a second control labelled like the step's own
+                  // read as a button that did nothing — the step simply stayed what it was.
                   <Button variant="ghost" disabled={busy} onClick={() => { setRevisit(undefined); setNotice(undefined) }}>
-                    {t('wizard.next')}
+                    {t('wizard.forward')}
                   </Button>
                 )
                 : null}
