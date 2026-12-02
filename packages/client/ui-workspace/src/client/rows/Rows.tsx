@@ -200,8 +200,11 @@ function ProjectRow({
   const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
   const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)
   const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
-  const workspaceMenuTarget = row.workspaceId !== undefined && row.cwd !== undefined
-    ? { workspaceId: row.workspaceId, path: row.cwd } : undefined
+  // The path is offered when there is one: a project the onboarding walk created has no
+  // repository yet, and that is a state whose row still has a project to rename or delete.
+  const workspaceMenuTarget = row.workspaceId === undefined
+    ? undefined
+    : { workspaceId: row.workspaceId, ...row.cwd === undefined ? {} : { path: row.cwd } }
   const ownRow = (
     <div
       className={clsx(css.projectRow, menuOpen && css.menuOpen)}

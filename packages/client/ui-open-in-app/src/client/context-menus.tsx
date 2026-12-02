@@ -74,6 +74,8 @@ export function registerContextMenus(
   ctx.effect(() => ctx.contextMenus.register({
     id: 'open-in-app.workspace', target: 'workspace', order: 200,
     resolve: async ({ path }, signal) => {
+      // A project with no repository yet has no directory to reveal.
+      if (path === undefined) return []
       await directories.load()
       signal.throwIfAborted()
       const manager = directories.apps.getSnapshot()?.find(id => ['finder', 'explorer', 'filemanager'].includes(id))

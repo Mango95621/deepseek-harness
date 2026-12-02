@@ -610,6 +610,25 @@ describe('workspace browser rows', () => {
     expect(screen.getByRole('treeitem').className).toContain(rowCss.menuOpen)
   })
 
+  it('offers the menu for a project whose repositories are not declared yet', () => {
+    // The onboarding walk creates a project from its name and adds the directories afterwards, so
+    // a row without a path is an ordinary state — and the one an operator is in when they decide
+    // the project was a mistake. Gating the menu on the path left those rows unactionable: no
+    // rename, no delete, and nothing on screen that said why.
+    const renderFactorySlot = vi.fn(renderMenuButton)
+    const group: GroupNode = {
+      key: 'rootless', workspaceId: wid('rootless'), cwd: undefined, createdAt: 0, label: 'YX-IVI-1',
+      sessionCount: 0, expanded: false, containsCurrent: false, sessions: [],
+    }
+    render(<ProjectRowItem group={group} onToggle={vi.fn()} onCreate={vi.fn()}
+      renderFactorySlot={renderFactorySlot} t={t} />)
+    expect(renderFactorySlot).toHaveBeenLastCalledWith('contextMenu.button', {
+      target: { kind: 'workspace', value: { workspaceId: wid('rootless'), displayTitle: 'YX-IVI-1' } },
+      label: '项目“YX-IVI-1”的操作',
+      className: rowCss.iconButton,
+    })
+  })
+
   it('workspace row offers only the actions its Workspace access snapshot allows', () => {
     const group: GroupNode = {
       key: 'project', workspaceId: wid('project'), cwd: '/projects/project', createdAt: 0, label: 'Project',

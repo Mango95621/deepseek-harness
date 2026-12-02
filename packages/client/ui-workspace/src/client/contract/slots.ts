@@ -59,8 +59,16 @@ import type { createWorkspaceViewStore } from '../stores.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
   interface ContextMenuTargetMap {
-    /** Registered Workspace header; path and title belong to the clicked row. */
-    workspace: { readonly workspaceId: WorkspaceId; readonly path: string; readonly displayTitle: string }
+    /**
+     * Registered Workspace header; the title belongs to the clicked row, and the path is its
+     * primary repository.
+     *
+     * The path is absent for a project whose repositories are not declared yet — the state the
+     * onboarding walk creates a project in before it knows where the code lives. Actions that
+     * need a directory are the ones that must answer for that absence; the project's own rename
+     * and delete do not, and gating the menu on the path is what made those rows unactionable.
+     */
+    workspace: { readonly workspaceId: WorkspaceId; readonly path?: string; readonly displayTitle: string }
   }
 }
 
