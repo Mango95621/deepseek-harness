@@ -146,6 +146,24 @@ describe('YxspecSection', () => {
     expect(rows).toHaveLength(3)
   })
 
+  it('draws each declared server as one card of the servers block, with its destination and its test control', async () => {
+    const section = view(resolving(status([])), {
+      servers: [server({ title: 'Build farm' })],
+    })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-server]')).toBeTruthy() })
+    const block = section.container.querySelector('[data-yxspec-servers]')
+    // The block follows the flow's shape: a title over a row of cards.
+    expect(block?.querySelector('h3')?.textContent).toBe(zh['section.servers'])
+    expect(block?.firstElementChild?.tagName).toBe('H3')
+    const card = section.container.querySelector('[data-yxspec-server]')!
+    expect(card.tagName).toBe('LI')
+    expect([...card.classList].some(name => name.includes('flowCard'))).toBe(true)
+    expect(card.querySelector('[data-state]')).not.toBeNull()
+    // The destination is the card's own line, not a tooltip only.
+    expect(card.textContent).toContain('ci@farm')
+    expect([...card.querySelectorAll('button')].map(button => button.textContent)).toEqual([zh['server.probe']])
+  })
+
   it('reports a connection whose probe named no platform as connected all the same', async () => {
     // The platform is a detail of a success rather than a state of its own: a host that answered
     // without one is reachable, and the row must not read as untested for the missing detail.

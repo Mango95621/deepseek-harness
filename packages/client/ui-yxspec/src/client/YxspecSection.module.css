@@ -77,6 +77,26 @@
   width: 200px;
 }
 
+/* A card that carries a document and its controls rather than a count: wide
+   enough for the destination and the buttons beside it, and still one cell of
+   the same wrapping row. */
+.flowCard {
+  flex: none;
+  width: 280px;
+}
+
+/* A control's label is what the operator reads before pressing it; the button
+   keeps its own width and wraps its label rather than clipping it when the
+   card is narrow. */
+.card button {
+  flex: none;
+  white-space: normal;
+}
+
+.card .actions {
+  align-items: flex-start;
+}
+
 .flowArrow {
   display: inline-flex;
   flex: none;

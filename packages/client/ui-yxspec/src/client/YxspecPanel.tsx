@@ -10,7 +10,7 @@
  * operator is looking at when they have to say which document the project already holds.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChevronRightOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView, YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec-api/types'
 import { ItemBindings } from './ItemBindings.tsx'
 import css from './YxspecSection.module.css'
@@ -190,30 +190,36 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
    * operator whose process service is missing still needs to know whether the machine that
    * compiles is reachable, and one with no build-server plugin still needs the stage list.
    *
-   * A server row carries no tone of its own: the row's state is the dot it shows, and a second
-   * verdict drawn from the same record would be a second answer to the same question.
+   * A server card carries no tone of its own: the state it shows is the dot, and a second verdict
+   * drawn from the same record would be a second answer to the same question. The card is as wide
+   * as an information item's, because both carry a destination and a control rather than a count.
    */
   const serversBlock = servers.length === 0
     ? null
     : (
-      <div className={css.card} data-yxspec-servers="">
-        <div className={css.head}>
-          <span className={css.title}>{props.t('section.servers')}</span>
-        </div>
-        {servers.map(server => (
-          <div key={server.serverId} className={css.meta} data-yxspec-server={server.serverId}>
-            <span className={css.title} title={server.destination}>{server.title || server.serverId}</span>
-            <ServerStateDot server={server} t={props.t} className={css.state} />
-            <Button
-              variant="ghost"
-              disabled={probing !== undefined}
-              onClick={() => { void test(server.serverId) }}
-            >
-              {props.t('server.probe')}
-            </Button>
-          </div>
-        ))}
-      </div>
+      <section className={css.flowGroup} data-yxspec-servers="">
+        <h3 className={css.flowTitle}>{props.t('section.servers')}</h3>
+        <ul className={css.flowRow}>
+          {servers.map(server => (
+            <li key={server.serverId} className={`${css.card} ${css.flowCard}`} data-yxspec-server={server.serverId}>
+              <div className={css.head}>
+                <span className={css.title} title={server.destination}>{server.title || server.serverId}</span>
+              </div>
+              <PathLabel className={css.path} path={server.destination} />
+              <ServerStateDot server={server} t={props.t} className={css.state} />
+              <div className={css.actions}>
+                <Button
+                  variant="ghost"
+                  disabled={probing !== undefined}
+                  onClick={() => { void test(server.serverId) }}
+                >
+                  {props.t('server.probe')}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     )
   if (unavailable) {
     return (
