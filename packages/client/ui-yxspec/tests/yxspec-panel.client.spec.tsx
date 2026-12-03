@@ -309,6 +309,54 @@ describe('YxspecSection', () => {
   })
 })
 
+describe('YxspecSection process flow', () => {
+  /** The stages of one flow, in the order the model declares them. */
+  function flowStages(): YxspecStageView[] {
+    return [
+      stage({ id: 'ingest', aspice: 'ACQ.4', group: 'ingestion', title: '资料解析' }),
+      stage({ id: 'prd', aspice: 'SYS.1', group: 'requirements', title: 'PRD 生成' }),
+      stage({ id: 'sys-req', aspice: 'SYS.2', group: 'requirements', title: '系统需求分析' }),
+      stage({ id: 'arch', aspice: 'SYS.3', group: 'design', title: '系统架构设计' }),
+    ]
+  }
+
+  it('heads each group with its localized title and lays its stages out in declaration order', async () => {
+    const section = view(resolving(status(flowStages())))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-group]')).toBeTruthy() })
+    const groups = [...section.container.querySelectorAll<HTMLElement>('[data-yxspec-group]')]
+    expect(groups.map(group => group.getAttribute('data-yxspec-group'))).toEqual(['ingestion', 'requirements', 'design'])
+    expect(groups.map(group => group.querySelector('h3')?.textContent))
+      .toEqual([zh['group.ingestion'], zh['group.requirements'], zh['group.design']])
+    // One group holds the stages that declare it, in the order the model declares them.
+    expect([...groups[1]!.querySelectorAll('[data-yxspec-step]')].map(item => item.getAttribute('data-yxspec-step')))
+      .toEqual(['prd', 'sys-req'])
+    expect(groups.flatMap(group => [...group.querySelectorAll('[data-yxspec-step]')]))
+      .toHaveLength(flowStages().length)
+  })
+
+  it('points every stage at the next one, and the last of a group at nothing', async () => {
+    const section = view(resolving(status(flowStages())))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-group]')).toBeTruthy() })
+    const rows = [...section.container.querySelectorAll<HTMLElement>('ol')]
+    expect(rows).toHaveLength(3)
+    for (const row of rows) {
+      const steps = [...row.children]
+      expect(steps.every(item => item.querySelector('svg') !== null)).toBe(true)
+    }
+    // The connector is a sibling of the card inside the step, so a wrapped row
+    // never begins with one.
+    const first = section.container.querySelector('[data-yxspec-step]')!
+    expect(first.children).toHaveLength(2)
+    expect(first.lastElementChild?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('heads a group the dictionaries do not know with its declared name', async () => {
+    const section = view(resolving(status([stage({ id: 'custom', group: 'certification', title: 'Certification' })])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-group]')).toBeTruthy() })
+    expect(section.container.querySelector('[data-yxspec-group]')?.querySelector('h3')?.textContent).toBe('certification')
+  })
+})
+
 /** One information item with the document behind it, as the host reports it. */
 function item(overrides: Partial<YxspecItemView> = {}): YxspecItemView {
   return {

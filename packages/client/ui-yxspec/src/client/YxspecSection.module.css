@@ -38,36 +38,93 @@
   background: var(--dsw-alias-bg-layer-1);
 }
 
+/* The process reads as a flow: one heading per stage group, its stages side by
+   side under it, each pointing at the next. The steps are one wrapping row, so
+   a group whose stages do not fit continues at the next row's start. */
+.flowGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.flowTitle {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-12);
+  font-weight: 500;
+}
+
+.flowRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One step and the connector to the next: the two wrap together, so a row
+   never begins with a stranded arrow. */
+.flowStep {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.flowStep > .card {
+  flex: none;
+  width: 200px;
+}
+
+.flowArrow {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* The last step of a group points at nothing. */
+.flowStep:last-child .flowArrow {
+  visibility: hidden;
+}
+
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 2px 6px;
 }
 
 .aspice {
   flex: none;
+  order: 1;
   color: var(--dsw-alias-label-tertiary);
   font-size: 11px;
   letter-spacing: 0.02em;
 }
 
-.title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* The verdict reads at the card's end edge: one line per card, whatever the counts say. */
 .state {
   flex: none;
+  order: 2;
+  margin-inline-start: auto;
   color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
   line-height: 18px;
+}
+
+/* A flow card is 200px wide, so the title takes its own line under the code
+   and the verdict instead of clipping to an ellipsis. */
+.title {
+  flex: 1 1 100%;
+  order: 3;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .card[data-tone='ok'] .state {

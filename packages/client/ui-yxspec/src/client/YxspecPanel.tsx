@@ -10,13 +10,55 @@
  * operator is looking at when they have to say which document the project already holds.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView, YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec-api/types'
 import { ItemBindings } from './ItemBindings.tsx'
 import css from './YxspecSection.module.css'
 import { resolveProjectId } from './project.ts'
 import { ServerStateDot } from './ServerStateDot.tsx'
 import type { YxspecSectionProps } from './slots.ts'
+import type { YxspecKey } from './locales.ts'
+
+/**
+ * Dictionary keys of the stage groups the shipped model declares. A deployment
+ * that declares another group keeps its own name as the heading, because the
+ * model is configurable and an unknown group is not an error.
+ */
+const GROUP_KEYS: Record<string, YxspecKey | undefined> = {
+  ingestion: 'group.ingestion',
+  requirements: 'group.requirements',
+  design: 'group.design',
+  implementation: 'group.implementation',
+  verification: 'group.verification',
+}
+
+/**
+ * The heading of one stage group: its localized title, or the declared name
+ * for a group the dictionaries do not know.
+ * @param name - the group name the stage model declares.
+ * @param props - the section's slot props, carrying the bound translator.
+ * @returns the heading text.
+ */
+function groupTitle(name: string, props: YxspecSectionProps): string {
+  const key = GROUP_KEYS[name]
+  return key === undefined ? name : props.t(key)
+}
+
+/**
+ * Group the stages the way the flow reads: in declaration order, one heading
+ * per group, each stage under the group it declares.
+ * @param stages - the stages as the host reported them.
+ * @returns the groups in first-appearance order, each with its stages.
+ */
+function groupStages(stages: readonly YxspecStageView[]): { readonly name: string; readonly stages: readonly YxspecStageView[] }[] {
+  const groups: { name: string; stages: YxspecStageView[] }[] = []
+  for (const stage of stages) {
+    const found = groups.find(group => group.name === stage.group)
+    if (found === undefined) groups.push({ name: stage.group, stages: [stage] })
+    else found.stages.push(stage)
+  }
+  return groups
+}
 
 /**
  * One stage card: the process it realizes, how far its work has run, and what is still missing.
@@ -191,7 +233,23 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         <span>{props.t('identity.specId')} <span className={css.identityValue}>{state.identity.specId}</span></span>
         <span>{props.t('identity.customer')} <span className={css.identityValue}>{state.identity.customer}</span></span>
       </div>
-      {state.stages.map(stage => <StageCard key={stage.id} stage={stage} props={props} />)}
+      {groupStages(state.stages).map(group => (
+        <section key={group.name} className={css.flowGroup} data-yxspec-group={group.name}>
+          <h3 className={css.flowTitle}>
+            {groupTitle(group.name, props)}
+          </h3>
+          <ol className={css.flowRow}>
+            {group.stages.map(stage => (
+              <li key={stage.id} className={css.flowStep} data-yxspec-step={stage.id}>
+                <StageCard stage={stage} props={props} />
+                <span className={css.flowArrow} aria-hidden="true">
+                  <IconChevronRightOutlineRegular size={16} />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
       <ItemBindings
         loadItems={loadItems}
         adoptItem={adoptItem}
