@@ -19,7 +19,7 @@ import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import type { DomainFacility, KvTable } from '@deepseek-ai/dsh-storage-domain'
+import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
 // Type-only: pulls the `ctx.web` service merge the URL collection reads.
 import type {} from '@deepseek-ai/dsh-web'
 import {
@@ -1184,8 +1184,14 @@ export class YxspecService extends Service {
     // registered on the facility rather than a property read, so a deployment that mounts no
     // domain storage keeps working on the file's own declarations, and one that supplies the
     // facility after this service still gets its records.
-    ctx.inject(['storageDomain'], async (storage) => {
-      await this.openAdoptionStore(storage.storageDomain)
+    ctx.inject(['storageDomain'], (scope) => {
+      scope.effect(async () => {
+        const domain = await scope.storageDomain.open(adoptionDomainSpec)
+        const table: KvTable<string, AdoptionRecord> = domain.table('adoptions')
+        this.adoptionsTable = table
+        this.rebind(table)
+        return () => domain.close()
+      }, 'yxspec.adoptionStore')
     })
 
     const fromFile = projectPath === undefined ? undefined : readProjectIdentity(projectPath)
@@ -1554,18 +1560,6 @@ export class YxspecService extends Service {
     const removed = await table.delete(adoptionKey(this.workspaceRoot, item))
     if (removed) this.rebind(table)
     return removed
-  }
-
-  /**
-   * Open the adoption domain and bind the records this workspace holds.
-   * @param storage - the mounted domain facility.
-   */
-  private async openAdoptionStore(storage: DomainFacility): Promise<void> {
-    const domain = await storage.open(adoptionDomainSpec)
-    this.ctx.effect(() => () => domain.close(), 'yxspec.adoptionDomainClose')
-    const table: KvTable<string, AdoptionRecord> = domain.table('adoptions')
-    this.adoptionsTable = table
-    this.rebind(table)
   }
 
   /**

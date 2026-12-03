@@ -176,11 +176,21 @@ export class YxspecRemoteService extends Service {
     return this.opening
   }
 
-  private async open(): Promise<void> {
-    const domain: Domain<typeof remoteDomainSpec> = await this.ctx.storageDomain.open(remoteDomainSpec)
-    this.ctx.effect(() => () => domain.close(), 'yxspec-remote.domainClose')
-    this.servers = domain.table('servers')
-    this.runs = domain.table('runs')
+  private open(): Promise<void> {
+    const domain: Promise<Domain<typeof remoteDomainSpec>> = this.ctx.storageDomain.open(remoteDomainSpec)
+    // Registered before the open resolves, with the closer inside an effect body that awaits the
+    // same promise. The fiber can unload while the open is in flight — a `--help` boot disposes
+    // the context right after loading — and a closer registered then would throw, leaving the
+    // opened domain unclosed. An effect body's disposer awaits its setup, so unloading mid-open
+    // still closes the domain.
+    this.ctx.effect(async () => {
+      const opened = await domain
+      return () => opened.close()
+    }, 'yxspec-remote.domain')
+    return domain.then((opened) => {
+      this.servers = opened.table('servers')
+      this.runs = opened.table('runs')
+    })
   }
   /**
    * Declare (or replace) a build server for one project.
