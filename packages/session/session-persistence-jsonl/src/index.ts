@@ -420,6 +420,11 @@ export class JsonlSessionPersistence extends SessionPersistence {
    * @param id - stored Session identity.
    * @returns whether the artifact exists.
    */
+  async hasStoredJsonl(id: SessionId): Promise<boolean> {
+    await this.ensureRootEncoding()
+    return await this.findLog(id) !== undefined
+  }
+
   /**
    * Remove the record this session id owns.
    *
@@ -440,11 +445,6 @@ export class JsonlSessionPersistence extends SessionPersistence {
     await rm(dirname(selected.sourcePath), { recursive: true, force: true })
     this.coldLogMemo.delete(id)
     return true
-  }
-
-  async hasStoredJsonl(id: SessionId): Promise<boolean> {
-    await this.ensureRootEncoding()
-    return await this.findLog(id) !== undefined
   }
 
   // --- SessionPersistence service API ---

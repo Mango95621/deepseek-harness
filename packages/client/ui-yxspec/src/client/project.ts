@@ -82,6 +82,19 @@ export function resolveProjectId(
  * @param target - the project a recorded walk of the wizard created, when there is one.
  * @returns the project id, or undefined while it cannot be determined.
  */
+export function resolveOnboardingProject(
+  workspaces: WorkspaceSnapshot,
+  sessions: SessionListState,
+  target: WorkspaceId | undefined,
+): WorkspaceId | undefined {
+  // The same arrival guard the catalogue rule applies, and it has to come first: a half-arrived
+  // list cannot confirm the recorded target is still registered any more than it can name one,
+  // and a wizard opened over an unconfirmed id would gate the wrong project — or none.
+  if (workspaces.phase !== 'ready') return undefined
+  if (target !== undefined && workspaces.items.some(item => item.workspaceId === target)) return target
+  return resolveProjectId(workspaces, sessions)
+}
+
 /**
  * Whether the walk recorded a project this host no longer holds.
  *
@@ -100,17 +113,4 @@ export function onboardingTargetLost(
 ): boolean {
   if (workspaces.phase !== 'ready' || target === undefined) return false
   return !workspaces.items.some(item => item.workspaceId === target)
-}
-
-export function resolveOnboardingProject(
-  workspaces: WorkspaceSnapshot,
-  sessions: SessionListState,
-  target: WorkspaceId | undefined,
-): WorkspaceId | undefined {
-  // The same arrival guard the catalogue rule applies, and it has to come first: a half-arrived
-  // list cannot confirm the recorded target is still registered any more than it can name one,
-  // and a wizard opened over an unconfirmed id would gate the wrong project — or none.
-  if (workspaces.phase !== 'ready') return undefined
-  if (target !== undefined && workspaces.items.some(item => item.workspaceId === target)) return target
-  return resolveProjectId(workspaces, sessions)
 }
