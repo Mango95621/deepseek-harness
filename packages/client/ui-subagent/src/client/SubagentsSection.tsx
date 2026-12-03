@@ -27,9 +27,9 @@ const NO_ENTRIES: SubagentCatalogSnapshot['entries'] = []
 export type SubagentsProgressProps =
   PropsRuntime<'conversation.session.panel.section.actions'> & PropsLocale<typeof NS>
 
-/** Full props of the running dot on the Session panel toggle. */
+/** Full props of the running dot on the Environment View's tab. */
 export type SubagentsRunningIndicatorProps =
-  PropsRuntime<'conversation.session.panel.indicator'> & PropsLocale<typeof NS>
+  PropsRuntime<'conversation.view.indicator'> & PropsLocale<typeof NS>
 
 function deriveSummaries(state: Parameters<Parameters<SubagentsSectionProps['useSessions']>[0]>[0]) {
   return state.byId
@@ -87,13 +87,12 @@ function sectionOrder(
  * kept per Session. The section renders nothing while the Session has no
  * subagents and no failed catalog read. Showing it reads nothing: rows offer
  * expansion from locally known catalogs, and expanding a branch or retrying a
- * failed read prepares that level. Opening a subagent closes the panel's
- * overlay.
- * @param props - Session hooks, panel owner values, the fold store, catalog actions, and copy.
+ * failed read prepares that level.
+ * @param props - Session hooks, the fold store, catalog actions, and copy.
  * @returns the section body, or null with nothing to show.
  */
 export function SubagentsSection({
-  sessionId, dismissOverlay, useSessions, useSessionStatus, useStore, actions, openChild, openChildAside, prepareCatalog,
+  sessionId, useSessions, useSessionStatus, useStore, actions, openChild, openChildAside, prepareCatalog,
   renderFactorySlot, t,
 }: SubagentsSectionProps) {
   const { catalogs, summaries } = useCatalogs({ useSessions, useSessionStatus })
@@ -124,7 +123,6 @@ export function SubagentsSection({
           openChild={openChild}
           openChildAside={openChildAside}
           prepareLevel={prepareLevel}
-          onOpened={dismissOverlay}
           panelDetails={panelDetails}
           t={t}
         />
@@ -153,15 +151,15 @@ export function SubagentsProgress({ sessionId, useSessions, useSessionStatus, t 
 }
 
 /**
- * Show on the panel toggle that direct subagents run while the panel does not
- * show them. External tasks do not count, as in the section's progress.
- * @param props - Session hooks, whether the panel shows, and copy.
+ * Show on the Environment View's tab that direct subagents run while the View
+ * does not show them. External tasks do not count, as in the section's progress.
+ * @param props - Session hooks, whether the View shows, and copy.
  * @returns the dot with its name for assistive technology, or null with nothing to report.
  */
-export function SubagentsRunningIndicator({ sessionId, panelShown, useSessions, useSessionStatus, t }: SubagentsRunningIndicatorProps) {
+export function SubagentsRunningIndicator({ sessionId, viewShown, useSessions, useSessionStatus, t }: SubagentsRunningIndicatorProps) {
   const { catalogs } = useCatalogs({ useSessions, useSessionStatus })
   const running = catalogs[sessionId]?.entries.filter(entry => entry.mode !== 'external' && entry.activity === 'running').length ?? 0
-  if (panelShown || running === 0) return null
+  if (viewShown || running === 0) return null
   return (
     <span className={css.runningIndicator} data-subagents-running="">
       <span className={css.visuallyHidden}>{t('indicator.running', { count: running })}</span>

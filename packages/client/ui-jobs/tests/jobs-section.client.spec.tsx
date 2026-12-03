@@ -109,22 +109,22 @@ function props(
 }
 
 describe('JobsRunningIndicator', () => {
-  function indicator(jobs: readonly JobView[], panelShown: boolean, watchRows: JobsSectionProps['watchRows'] = () => () => {}) {
+  function indicator(jobs: readonly JobView[], viewShown: boolean, watchRows: JobsSectionProps['watchRows'] = () => () => {}) {
     const section = props(jobs, undefined, {}, undefined, watchRows)
     const dotProps = {
-      sessionId: section.sessionId, useJobs: section.useJobs, watchRows: section.watchRows, t: section.t, panelShown,
-    } as Pick<JobsRunningIndicatorProps, 'sessionId' | 'useJobs' | 'watchRows' | 't' | 'panelShown'> as JobsRunningIndicatorProps
+      sessionId: section.sessionId, useJobs: section.useJobs, watchRows: section.watchRows, t: section.t, viewShown,
+    } as Pick<JobsRunningIndicatorProps, 'sessionId' | 'useJobs' | 'watchRows' | 't' | 'viewShown'> as JobsRunningIndicatorProps
     return render(<JobsRunningIndicator {...dotProps} />)
   }
 
-  it('shows a named dot while jobs run and the panel does not show them, counting stopping jobs', () => {
+  it('shows a named dot while jobs run and the Environment View does not show them, counting stopping jobs', () => {
     const view = indicator([
       job(), job({ id: 'bash-2' as JobView['id'], status: 'stopping' }), job({ id: 'bash-3' as JobView['id'], status: 'completed' }),
     ], false)
     expect(view.container.querySelector('[data-jobs-running]')?.textContent).toBe(zh['indicator.running'].replace('{count}', '2'))
   })
 
-  it('renders nothing while the panel shows, without jobs, and after they settle', () => {
+  it('renders nothing while the Environment View shows, without jobs, and after they settle', () => {
     expect(indicator([job()], true).container.innerHTML).toBe('')
     cleanup()
     expect(indicator([], false).container.innerHTML).toBe('')
@@ -132,7 +132,7 @@ describe('JobsRunningIndicator', () => {
     expect(indicator([job({ status: 'completed' })], false).container.innerHTML).toBe('')
   })
 
-  it('keeps the roster stream open while the toggle is mounted, even while the panel shows', () => {
+  it('keeps the roster stream open while the toggle is mounted, even while the Environment View shows', () => {
     const stop = vi.fn()
     const watchRows = vi.fn(() => stop)
     const view = indicator([], true, watchRows)

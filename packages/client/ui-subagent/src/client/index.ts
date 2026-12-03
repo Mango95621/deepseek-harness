@@ -114,11 +114,11 @@ export function apply(ctx: ClientContext): void {
       locale: NS,
     }, SubagentsProgress)
   })
-  ctx.slots.inject('conversation.session.panel.indicator', () => ctx.slots.register({
-    name: 'conversation.session.panel.indicator',
-    id: 'subagents.running',
+  ctx.slots.inject('conversation.view.indicator', () => ctx.slots.register({
+    name: 'conversation.view.indicator',
+    key: 'environment',
     // Below an attention mark, which paints above running dots.
-    order: 10,
+    priority: 10,
     locale: NS,
   }, SubagentsRunningIndicator))
   ctx.slots.inject(

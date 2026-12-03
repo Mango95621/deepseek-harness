@@ -19,7 +19,7 @@ import {
   webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace, newEnglishPage, saveFailureShot, sessionPanelToggle, showSessionPanel } from './support.ts'
+import { connectFreshWorkspace, environmentTab, newEnglishPage, saveFailureShot, showChatView, showEnvironmentView } from './support.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/sidebar-subagent-activity', import.meta.url))
@@ -146,8 +146,7 @@ describe('web e2e: sidebar subagent activity', () => {
     )
     expect(await ownerRow.locator('[data-state="ongoing"]').count()).toBe(1)
     await ownerRow.click()
-    const toggle = sessionPanelToggle(page)
-    const subagents = (await showSessionPanel(page)).locator('[data-session-panel-section="subagents"]')
+    const subagents = (await showEnvironmentView(page)).locator('[data-session-panel-section="subagents"]')
     await subagents.getByRole('treeitem').locator('[data-state="ongoing"]').waitFor({ timeout: 10_000 })
     expect(await subagents.getByText('1 in progress', { exact: true }).isVisible()).toBe(true)
     // This directly created owner has no tool preset; the fixture collects its own job.
@@ -162,25 +161,25 @@ describe('web e2e: sidebar subagent activity', () => {
       },
     })
     const viewport = page.viewportSize()!
-    const panel = page.locator('[data-session-panel]')
+    const panel = page.locator('[data-environment-view]')
     const assertRunningSections = async (): Promise<void> => {
-      await showSessionPanel(page)
+      await showEnvironmentView(page)
       for (const section of ['subagents', 'background-jobs']) {
         await panel.locator(`[data-session-panel-section="${section}"]`).locator('[data-state="ongoing"]').first()
           .waitFor({ timeout: 10_000 })
       }
-      expect(await panel.getAttribute('data-session-panel')).toBe('overlay')
-      await page.keyboard.press('Escape')
+      await showChatView(page)
       await panel.waitFor({ state: 'detached' })
     }
     try {
       await assertRunningSections()
-      await toggle.focus()
+      const tab = environmentTab(page)
+      await tab.focus()
       await page.setViewportSize({ width: 390, height: 700 })
-      expect(await toggle.evaluate(element => element === document.activeElement)).toBe(true)
+      expect(await tab.evaluate(element => element === document.activeElement)).toBe(true)
       await compareOrRefreshGolden(
         join(SNAPSHOT_DIR, 'compact-running.expected.md'),
-        await captureStableAria(page, 'header:has([data-session-panel-toggle])', scaffold.workspaceCwd),
+        await captureStableAria(page, 'header:has([data-conversation-tabs])', scaffold.workspaceCwd),
         MODE,
       )
       await saveFailureShot(page, 'web-e2e-compact-running-header')

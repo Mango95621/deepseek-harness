@@ -3,29 +3,29 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-agent-team/README.md
 /:
-  en: 7dc6eba0f4471f92
-  zh: 9fdf11a94995a75d
+  en: 8163e197916c357c
+  zh: 3426cab58823942b
 /deepseek-ai-dsh-client-ui-agent-team:
   en: 39c47e6e926425bf
   zh: 0fd155c454355e3a
 /deepseek-ai-dsh-client-ui-agent-team/summary:
-  en: f856eb1b0b6645d1
-  zh: 91fa3b344ec21e66
+  en: edfee452363a4d21
+  zh: 29eabc0b1faf668e
 /deepseek-ai-dsh-client-ui-agent-team/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-agent-team/use-this-package:
-  en: 8a132e3052543d8e
-  zh: b51b602604796800
+  en: a0cf28b75ea78de4
+  zh: 70201240d9925b75
 /deepseek-ai-dsh-client-ui-agent-team/use-this-package/inspect-the-task-board:
-  en: 49312c9357e23060
-  zh: ce1a9b52667977e8
+  en: 6b2c48cb9797d508
+  zh: 8f4b1166724924bd
 /deepseek-ai-dsh-client-ui-agent-team/understand-the-implementation:
-  en: 34ad591d4c206d69
-  zh: 0f6796c19f4ebfb8
+  en: 49b3b5a7fe77b75e
+  zh: a4b329b04b9785eb
 /deepseek-ai-dsh-client-ui-agent-team/further-exploration:
-  en: 5bc48efe19557367
-  zh: c00e5e1a75d0afa8
+  en: b34184de6cbdfb47
+  zh: 08febaf1cd1148f6
 /deepseek-ai-dsh-client-ui-agent-team/model-experience:
   en: 47ebeba07d72759d
   zh: 8fe8133f6dd845a9

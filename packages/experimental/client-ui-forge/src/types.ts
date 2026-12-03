@@ -518,7 +518,7 @@ export interface ForgeChangedFile {
   readonly binary: boolean
 }
 
-/** Size of the `branch` scope, which the Session panel's local changes row shows. */
+/** Size of the `branch` scope, which the Environment View's local changes row shows. */
 export interface ForgeLocalChanges {
   /** Ref or abbreviated commit the scope compares with. */
   readonly base: string

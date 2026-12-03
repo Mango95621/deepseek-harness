@@ -25,7 +25,7 @@ import { sessionFixtureName } from '@deepseek-ai/dsh-session-snapshot'
 import { snapshotSubagentDescriptor } from '@deepseek-ai/dsh-subagent'
 import { createChatScrollFixture, type ChatScrollFixture } from './chat-scroll-fixture.ts'
 import { launchWebScaffold, parseSeedFixture, seedSession, watchConsole, webSnapshotMode, type WebScaffold } from './scaffold.ts'
-import { newEnglishPage, openSettings, showSessionPanel } from './support.ts'
+import { newEnglishPage, openSettings, showEnvironmentView } from './support.ts'
 
 declare global {
   interface Window {
@@ -621,7 +621,7 @@ async function prepareWorld(browser: Browser, scenario: Case, scaffold: WebScaff
   await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
   await openSessionBySearch(page, parentFixture.markers.user(1))
   await choosePreferences(page, scenario)
-  const panel = await showSessionPanel(page)
+  const panel = await showEnvironmentView(page)
   const openAside = panel.getByRole('treeitem', { name: new RegExp(CHILD_LABEL) })
     .getByRole('button', { name: /^Open .+ in sidebar$/u })
   await expect.poll(() => openAside.count()).toBe(1)

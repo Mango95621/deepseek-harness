@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for 2026-12-03-environment-view-replaces-session-panel.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-03-environment-view-replaces-session-panel.md
+/agent-note-the-environment-view-replaces-the-session-panel:
+  en: 2e359444b52fae60
+  zh: 6abc3d43c25deaeb
+/agent-note-the-environment-view-replaces-the-session-panel/problem:
+  en: b175997c45cd3fbf
+  zh: 4ea80602baea4320
+/agent-note-the-environment-view-replaces-the-session-panel/decision:
+  en: 8a643cf32ce9bacd
+  zh: 8c94c69475a8f407
+/agent-note-the-environment-view-replaces-the-session-panel/alternatives-considered:
+  en: 29131da94ed4a390
+  zh: 6bd8e577d596445f
+/agent-note-the-environment-view-replaces-the-session-panel/consequences:
+  en: 328c53ca1792d87c
+  zh: 874cfd83175ea725

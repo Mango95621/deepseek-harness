@@ -42,7 +42,7 @@ async function bench(): Promise<{ ctx: Context; fiber: ReturnType<Context['plugi
     name: 'root',
     children: {
       'conversation.session.panel.section': { kind: 'list', scope: 'session' },
-      'conversation.session.panel.indicator': { kind: 'list', scope: 'session' },
+      'conversation.view.indicator': { kind: 'keyed', scope: 'session' },
     },
   } as never, () => null)
   ctx.provide('jobs', {
@@ -111,14 +111,14 @@ describe('ui-jobs browser half', () => {
     const entry = ctx.slots.entries('conversation.session.panel.section').find(candidate => candidate.options.id === 'background-jobs')
     expect(entry?.options.order).toBe(300)
     expect(resolveSlotLabel(entry?.options.label)).toBe(zh['list.aria'])
-    const dot = ctx.slots.entries('conversation.session.panel.indicator')[0]
-    expect(dot).toMatchObject({ options: { id: 'background-jobs.running', order: 20 } })
+    const dot = ctx.slots.entries('conversation.view.indicator')[0]
+    expect(dot).toMatchObject({ options: { key: 'environment', priority: 20 } })
     const face = dot?.inject as (() => JobsRunningIndicatorInjected) | undefined
     face?.().watchRows('dot-session' as SessionId)()
     expect(watched).toContain('dot-session')
     await fiber.dispose()
     expect(sectionEntryIds(ctx)).not.toContain('background-jobs')
-    expect(ctx.slots.entries('conversation.session.panel.indicator')).toHaveLength(0)
+    expect(ctx.slots.entries('conversation.view.indicator')).toHaveLength(0)
   })
 
   it('registers both dictionaries under its own namespace and releases them with the fiber', async () => {

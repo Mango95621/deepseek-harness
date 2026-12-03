@@ -35,7 +35,7 @@ const t: SubagentHeaderLineageProps['t'] = makeTranslate(zh)
 /** One Session's section store, as the registration mints it. */
 type SectionStore = ReturnType<ReturnType<typeof createSubagentsSectionStore>['create']>
 
-type HeaderCatalogProps = SubagentHeaderLineageProps & { dismissOverlay?: () => void; store?: SectionStore | undefined }
+type HeaderCatalogProps = SubagentHeaderLineageProps & { store?: SectionStore | undefined }
 
 type CatalogFixtureEntry<Entry = SubagentCatalogEntry> = Entry extends SubagentCatalogEntry
   ? Omit<Entry, 'createdAt'> & { activity: 'running' | 'inactive' }
@@ -230,12 +230,12 @@ function renderPanelFactory(name: string, input: object) {
   return <button type="button" data-fold="" aria-expanded={fold.expanded} aria-label={fold.name} onClick={fold.onToggle}>{fold.label}</button>
 }
 
-/** The section with the panel owner values, its Session's store (a fresh one unless given), and the fold control. */
-function Section({ store, dismissOverlay, ...props }: Omit<HeaderCatalogProps, 'lineageSessionId' | 'displayTitle'>) {
+/** The section with its Session's store (a fresh one unless given) and the fold control. */
+function Section({ store, ...props }: Omit<HeaderCatalogProps, 'lineageSessionId' | 'displayTitle'>) {
   const [own] = useState(() => store ?? createSubagentsSectionStore().create())
   const [useStore] = useState(() => bindSnapshotSelector(own))
   const sectionProps = {
-    ...props, presentation: 'docked', dismissOverlay: dismissOverlay ?? vi.fn(), useStore, actions: own.actions, renderFactorySlot: renderPanelFactory,
+    ...props, useStore, actions: own.actions, renderFactorySlot: renderPanelFactory,
   } as SubagentsSectionProps
   return <SubagentsSection {...sectionProps} />
 }
@@ -773,8 +773,7 @@ describe('SubagentsSection', () => {
     const input = props(catalog({
       entries: [{ id: CHILD, mode: 'continuable', label: description, activity: 'running' }],
     }))
-    const dismissOverlay = vi.fn()
-    render(<HeaderCatalog {...input} dismissOverlay={dismissOverlay} />)
+    render(<HeaderCatalog {...input} />)
     const row = screen.getByRole('treeitem', { name: new RegExp(CHILD) })
     const primary = within(row).getByText(description)
     expect(within(row).queryByText(CHILD)).toBeNull()
@@ -786,8 +785,7 @@ describe('SubagentsSection', () => {
     expect(within(row).queryByRole('button', { name: /描述/ })).toBeNull()
     fireEvent.click(primary)
     expect(input.openChild).toHaveBeenCalledExactlyOnceWith({ parentSessionId: PARENT, childSessionId: CHILD, mode: 'continuable' })
-    // Opening a subagent closes the panel overlay; the section keeps its tree.
-    expect(dismissOverlay).toHaveBeenCalledOnce()
+    // The section keeps its tree; opening a subagent navigates away from it.
     expect(screen.getByRole('treeitem')).toBeTruthy()
   })
 
@@ -1479,9 +1477,9 @@ describe('SubagentsSection', () => {
   })
 
   it('shows a named running dot while direct subagents run and the panel does not show them', () => {
-    const indicator = (over: Parameters<typeof catalog>[0], panelShown: boolean, summaries?: Record<SessionId, SessionSummary>) => {
+    const indicator = (over: Parameters<typeof catalog>[0], viewShown: boolean, summaries?: Record<SessionId, SessionSummary>) => {
       const input = props(catalog(over), {}, summaries)
-      const dotProps = { ...input, sessionId: PARENT, panelShown } as SubagentsRunningIndicatorProps
+      const dotProps = { ...input, sessionId: PARENT, viewShown } as SubagentsRunningIndicatorProps
       return render(<SubagentsRunningIndicator {...dotProps} />)
     }
     const external = 'external' as SessionId
@@ -1502,7 +1500,7 @@ describe('SubagentsSection', () => {
     expect(indicator(idle, false).container.innerHTML).toBe('')
     cleanup()
     const noCatalog = props(undefined)
-    const absent = { ...noCatalog, sessionId: PARENT, panelShown: false } as SubagentsRunningIndicatorProps
+    const absent = { ...noCatalog, sessionId: PARENT, viewShown: false } as SubagentsRunningIndicatorProps
     expect(render(<SubagentsRunningIndicator {...absent} />).container.innerHTML).toBe('')
   })
 

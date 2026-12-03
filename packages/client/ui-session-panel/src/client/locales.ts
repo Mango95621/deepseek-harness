@@ -5,10 +5,7 @@ export const NS = 'sessionPanel'
 
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
-  'panel.name': '会话面板',
-  'toggle.show': '显示会话面板',
-  'toggle.hide': '隐藏会话面板',
-  'toggle.unavailable': '切换到「对话」视图后可显示会话面板',
+  'view.environment': '环境',
   'section.environment': '环境',
   'project.label': '工作目录',
   'project.actions': '工作目录操作',
@@ -19,10 +16,7 @@ export type SessionPanelKey = keyof typeof zh
 
 /** English dictionary, key-identical to the Chinese source of truth. */
 export const en: Record<SessionPanelKey, string> = {
-  'panel.name': 'Session panel',
-  'toggle.show': 'Show session panel',
-  'toggle.hide': 'Hide session panel',
-  'toggle.unavailable': 'Switch to the Chat view to show the session panel',
+  'view.environment': 'Environment',
   'section.environment': 'Environment',
   'project.label': 'Working folder',
   'project.actions': 'Working folder actions',
@@ -30,10 +24,7 @@ export const en: Record<SessionPanelKey, string> = {
 
 /** Japanese dictionary. */
 export const ja = {
-  'panel.name': 'セッションパネル',
-  'toggle.show': 'セッションパネルを表示',
-  'toggle.hide': 'セッションパネルを非表示',
-  'toggle.unavailable': '「チャット」ビューに切り替えるとセッションパネルを表示できます',
+  'view.environment': '環境',
   'section.environment': '環境',
   'project.label': '作業フォルダー',
   'project.actions': '作業フォルダーの操作',
@@ -41,10 +32,7 @@ export const ja = {
 
 /** Spanish dictionary. */
 export const es = {
-  'panel.name': 'Panel de la sesión',
-  'toggle.show': 'Mostrar el panel de la sesión',
-  'toggle.hide': 'Ocultar el panel de la sesión',
-  'toggle.unavailable': 'Cambia a la vista Chat para mostrar el panel de la sesión',
+  'view.environment': 'Entorno',
   'section.environment': 'Entorno',
   'project.label': 'Carpeta de trabajo',
   'project.actions': 'Acciones de la carpeta de trabajo',
@@ -52,10 +40,7 @@ export const es = {
 
 /** French dictionary. */
 export const fr = {
-  'panel.name': 'Panneau de session',
-  'toggle.show': 'Afficher le panneau de session',
-  'toggle.hide': 'Masquer le panneau de session',
-  'toggle.unavailable': 'Passez à la vue Discussion pour afficher le panneau de session',
+  'view.environment': 'Environnement',
   'section.environment': 'Environnement',
   'project.label': 'Dossier de travail',
   'project.actions': 'Actions sur le dossier de travail',
@@ -63,10 +48,7 @@ export const fr = {
 
 /** German dictionary. */
 export const de = {
-  'panel.name': 'Sitzungsbereich',
-  'toggle.show': 'Sitzungsbereich anzeigen',
-  'toggle.hide': 'Sitzungsbereich ausblenden',
-  'toggle.unavailable': 'Wechseln Sie zur Ansicht „Chat“, um den Sitzungsbereich anzuzeigen',
+  'view.environment': 'Umgebung',
   'section.environment': 'Umgebung',
   'project.label': 'Arbeitsordner',
   'project.actions': 'Aktionen für den Arbeitsordner',
@@ -74,10 +56,7 @@ export const de = {
 
 /** Russian dictionary. */
 export const ru = {
-  'panel.name': 'Панель сеанса',
-  'toggle.show': 'Показать панель сеанса',
-  'toggle.hide': 'Скрыть панель сеанса',
-  'toggle.unavailable': 'Переключитесь на вид «Чат», чтобы показать панель сеанса',
+  'view.environment': 'Среда',
   'section.environment': 'Среда',
   'project.label': 'Рабочая папка',
   'project.actions': 'Действия с рабочей папкой',
@@ -85,10 +64,7 @@ export const ru = {
 
 /** Brazilian Portuguese dictionary. */
 export const pt = {
-  'panel.name': 'Painel da sessão',
-  'toggle.show': 'Mostrar painel da sessão',
-  'toggle.hide': 'Ocultar painel da sessão',
-  'toggle.unavailable': 'Mude para a visualização Chat para mostrar o painel da sessão',
+  'view.environment': 'Ambiente',
   'section.environment': 'Ambiente',
   'project.label': 'Pasta de trabalho',
   'project.actions': 'Ações da pasta de trabalho',

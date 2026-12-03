@@ -1,0 +1,297 @@
+/* The Environment View is a page in the conversation's scrollport: a centered
+   column of section cards, each holding the rows its registrant draws. Rows of
+   every section share one look through the `data-session-panel-row` and
+   `data-row-part` hooks the panel's rows already used; the rules that lay them
+   out are scoped to the page below. */
+
+.page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 20px 24px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.card {
+  padding: 10px 12px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+/* An empty body hides its card, as the panel hid its section: a plain section
+   renders into one outlet anchor, and a shared section renders its own row
+   outlet inside it. */
+.card:has(> .body > [data-slot]:empty),
+.card:has(> .body > [data-slot] > [data-slot]:only-child:empty) {
+  display: none;
+}
+
+.card + .card {
+  margin-top: 12px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0 6px 4px;
+}
+
+.title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Takes what the title leaves and clips first, so long progress never squeezes the title. */
+.actions {
+  display: inline-flex;
+  flex: 1 1000 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.actions:has(> [data-slot]:empty) {
+  display: none;
+}
+
+/* Rows. The rows of every section share one look without sharing a component:
+   each contributor writes its row's markup and marks the parts, and these
+   rules lay them out.
+
+   [data-session-panel-row]        the row: one 28px line
+     [data-row-part='body']        the icon and the text; a <button> body is
+                                   the row's action, and its press area covers
+                                   the whole row
+       [data-row-part='icon']      a 16px glyph in the row ink
+       [data-row-part='content']   one line of text, clipped with an ellipsis
+       [data-row-part='lines']     in a two-line row, wraps the content and the detail
+         [data-row-part='detail']  a second line in smaller tertiary type
+     [data-row-part='trailing']    a value or control after the text
+     [data-row-part='menu']        row actions, such as a More button
+
+   A rule for a part has the specificity of one class, so a row's own class
+   adjusts it. */
+.page :where([data-session-panel-row]) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+}
+
+.page :where([data-session-panel-row] > [data-row-part='body']) {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 28px;
+}
+
+.page :where([data-session-panel-row] > button[data-row-part='body']) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.page :where([data-session-panel-row] > button[data-row-part='body'])::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+}
+
+.page :where([data-session-panel-row] > button[data-row-part='body']:focus-visible) {
+  outline: none;
+}
+
+.page :where([data-session-panel-row]:has(> button[data-row-part='body']:focus-visible)) {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.page :where([data-session-panel-row] [data-row-part='icon']) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.page :where([data-session-panel-row] [data-row-part='icon']) svg {
+  width: 16px;
+  height: 16px;
+}
+
+.page :where([data-session-panel-row] [data-row-part='content']) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A detail line under the content: the row grows by its 17px line and 4px
+   insets, and the icon keeps the first line's 20px box, so its center stays
+   level with that line. */
+.page :where([data-session-panel-row] > [data-row-part='body']:has([data-row-part='detail'])) {
+  align-items: flex-start;
+  height: auto;
+  padding: 4px 0;
+}
+
+.page :where([data-session-panel-row] > [data-row-part='body']:has([data-row-part='detail']) > [data-row-part='icon']) {
+  height: 20px;
+}
+
+.page :where([data-session-panel-row] [data-row-part='lines']) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.page :where([data-session-panel-row] [data-row-part='detail']) {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page :where([data-session-panel-row] > [data-row-part='trailing'], [data-session-panel-row] > [data-row-part='menu']) {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.page :where([data-session-panel-row] > [data-row-part='trailing']) {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* A 16px column, so the action's 24px target reaches past it without moving the glyph. */
+.page :where([data-session-panel-row] > [data-row-part='menu']) {
+  justify-content: center;
+  width: 16px;
+}
+
+/* A shared menu button renders nothing while its target has no menu entries. */
+.page :where([data-session-panel-row] > [data-row-part='menu']:empty) {
+  display: none;
+}
+
+/* Row actions share the row's highlight: the glyph darkens on hover, without a fill. */
+.page :where([data-session-panel-row] > [data-row-part='menu']) button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-xs);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.page :where([data-session-panel-row] > [data-row-part='menu']) button:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .page :where([data-session-panel-row]:has(> button[data-row-part='body'], > [data-row-part='menu']:not(:empty)):hover) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  .page :where([data-session-panel-row] > [data-row-part='menu']) {
+    opacity: 0;
+  }
+
+  .page :where([data-session-panel-row]:hover > [data-row-part='menu'], [data-session-panel-row]:focus-within > [data-row-part='menu']) {
+    opacity: 1;
+  }
+
+  .page :where([data-session-panel-row] > [data-row-part='menu']) button:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+/* An open menu keeps its row highlighted and its trigger visible after the
+   pointer leaves for the menu. Only the menu part counts: a body button that
+   discloses something else carries aria-expanded too, and its row highlights
+   on hover alone. */
+.page :where([data-session-panel-row]:has(> [data-row-part='menu'] [aria-expanded='true'])) {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.page :where([data-session-panel-row] > [data-row-part='menu']:has([aria-expanded='true'])) {
+  opacity: 1;
+}
+
+.page :where([data-session-panel-row] > [data-row-part='menu']) button[aria-expanded='true'] {
+  color: var(--dsw-alias-label-primary);
+}
+
+.page :where([data-session-panel-row]:has(> button[data-row-part='body']:active)) {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+/* A list's fold control (data-session-panel-row='fold'): the last row of a
+   list or of one of its groups, which shows the rows held back or folds them
+   again. It is quieter than a data row: the type of the counts beside the
+   section titles, with a 14px chevron in the icon column and the text where
+   the row names start. These rules follow the row rules they adjust, since
+   every rule for a part has the same specificity. */
+.page :where([data-session-panel-row='fold']) {
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-xxs-12);
+  font-variant-numeric: tabular-nums;
+}
+
+.page :where([data-session-panel-row='fold'] [data-row-part='icon']) svg {
+  width: 14px;
+  height: 14px;
+}
+
+.page :where([data-session-panel-row='fold']:has(> button:focus-visible)) {
+  color: var(--dsw-alias-label-secondary);
+}
+
+@media (hover: hover) {
+  .page :where([data-session-panel-row='fold']:hover) {
+    color: var(--dsw-alias-label-secondary);
+  }
+}

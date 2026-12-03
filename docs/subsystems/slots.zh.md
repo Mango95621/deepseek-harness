@@ -16,7 +16,7 @@ root 作用域的 list `sidebar.panellist.actions`、`conversation.session.heade
 
 [ui-settings](../../packages/client/ui-settings/README.zh.md#filling-the-settings-slots) 记录设置页面与导航图标扩展点。
 
-[ui-session-panel](../../packages/client/ui-session-panel/README.zh.md#contribute-a-section) 记录会话面板的分栏、标题控件、行与开关角标扩展位置。
+[ui-session-panel](../../packages/client/ui-session-panel/README.zh.md#contribute-a-section) 记录环境视图的分栏、标题控件与行扩展位置，以及视图标签上的角标。
 
 ## 声明与生命周期
 
@@ -152,9 +152,8 @@ root [AppFrame]
       │     ├─ conversation.session.header.lineage
       │     ├─ conversation.session.header.actions
       │     ├─ conversation.session.header.utilities
-      │     │  └─ id=session-panel [SessionPanelToggle]
-      │     │     └─ conversation.session.panel.indicator [list, inline]
       │     ├─ conversation.session.header.views.actions
+      │     │  └─ conversation.view.indicator [keyed, inline]
       │     └─ conversation.session.header.corner
       └─ calls Factory: conversation.content
 
@@ -164,7 +163,7 @@ Factory: conversation.content [ConversationContent]
 │     ├─ id=chat [ChatView]
 │     │  ├─ conversation.chat.text-interaction [list]
 │     │  ├─ conversation.chat.markdown.fence [hoc, keyed by fence language]
-│     │  ├─ conversation.chat.aside [SessionPanel]
+│     │  ├─ id=environment [EnvironmentView]
 │     │  │  ├─ conversation.session.panel.section [list]
 │     │  │  │  └─ id=environment [EnvironmentSection]
 │     │  │  │     └─ conversation.session.panel.environment.row [list]

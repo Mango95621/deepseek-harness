@@ -1,19 +1,20 @@
 /**
  * ui-session-panel plugin halves: the browser entry's dictionaries, fold
- * control Factory, header toggle, panel, Environment section, and project row against the real
- * SlotRegistry, the inject faces those entries receive, the section roster
- * projection, fiber teardown removing every contribution (HMR safety), and
- * the inert node entry.
+ * control Factory, Environment View, Environment section, and project row
+ * against the real SlotRegistry, the inject faces those entries receive, the
+ * section roster projection, fiber teardown removing every contribution (HMR
+ * safety), and the inert node entry.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
+import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
 import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import { apply as applyLocale, inject as localeInject } from '@deepseek-ai/dsh-client-locale/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { apply, inject } from '../src/client/index.ts'
-import type { ProjectRowInjected, SessionPanelInjected, SessionPanelToggleInjected } from '../src/client/slots.ts'
+import type { EnvironmentViewInjected, ProjectRowInjected } from '../src/client/slots.ts'
 import { apply as applyNode } from '../src/index.ts'
 
 const SID = 'session-1' as SessionId
@@ -22,15 +23,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** Boot the browser half over a real slot tree that declares the header utilities and the Chat aside. */
+/** Boot the browser half over a real slot tree that declares the Conversation View list. */
 async function bench() {
   const ctx = new Context()
   await ctx.plugin(SlotRegistry).await()
   ctx.slots.register({
     name: 'root',
     children: {
-      'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
-      'conversation.chat.aside': { kind: 'single', scope: 'session' },
+      'conversation.view': { kind: 'list', scope: 'session' },
     },
   } as never, () => null)
   const host = { home: '/Users/me', isLoopback: true }
@@ -57,44 +57,22 @@ describe('ui-session-panel browser half', () => {
     expect(inject).toEqual(['slots', 'locale', 'remote'])
   })
 
-  it('registers the fold control and row details Factories, the toggle first among the header utilities, the panel in the Chat aside, the Environment section, and the project row', async () => {
+  it('registers the fold control and row details Factories, the Environment View, the Environment section, and the project row', async () => {
     const { ctx } = await bench()
     expect(ctx.slots.snapshot('factory:conversation.session.panel.fold')).toHaveLength(1)
     expect(ctx.slots.snapshot('factory:conversation.session.panel.details')).toHaveLength(1)
-    const toggle = ctx.slots.entries('conversation.session.header.utilities').find(entry => entry.options.id === 'session-panel')
-    expect(toggle?.options.order).toBe(-10)
-    expect(ctx.slots.entries('conversation.chat.aside')).toHaveLength(1)
+    const view = ctx.slots.entries('conversation.view').find(entry => entry.options.id === 'environment')
+    expect(view?.options.order).toBe(20)
+    expect(resolveSlotLabel(view?.options.label)).toBe('环境')
     const section = ctx.slots.entries('conversation.session.panel.section').find(entry => entry.options.id === 'environment')
     expect(section?.options.order).toBe(0)
     expect(ctx.slots.entries('conversation.session.panel.environment.row').map(entry => entry.options.id)).toEqual(['project'])
   })
 
-  it('hands the toggle the room to dock the panel tracks, and both the shared visibility', async () => {
-    const { ctx, fiber } = await bench()
-    const toggle = faceOf(ctx, 'conversation.session.header.utilities', 'session-panel') as SessionPanelToggleInjected
-    const panel = faceOf(ctx, 'conversation.chat.aside', undefined) as SessionPanelInjected
-    expect(toggle.hooks.visibility).toBe(panel.hooks.visibility)
-    const attach = panel.createProbeRef(SID, 'main')
-    // The node suite has no DOM or ResizeObserver; the probe enters without room and stays unobserved.
-    attach({} as HTMLElement)
-    expect(panel.hooks.probes.getSnapshot().get('main')).toBe(false)
-    expect(toggle.hooks.dockable.getSnapshot().get(SID)).toBe(false)
-    toggle.toggle(SID)
-    expect(panel.hooks.visibility.getSnapshot()).toEqual({ pinned: true, overlay: SID })
-    panel.closeOverlay(SID)
-    expect(panel.hooks.visibility.getSnapshot().overlay).toBeNull()
-    toggle.toggle(SID)
-    // Disposing the plugin withdraws the probe and stops the open overlay from following the room to dock.
-    await fiber.dispose()
-    expect(toggle.hooks.dockable.getSnapshot().has(SID)).toBe(false)
-    attach(null)
-    expect(panel.hooks.visibility.getSnapshot().overlay).toBe(SID)
-  })
-
   it('projects the section roster in the active locale and keeps it stable between changes', async () => {
     const { ctx } = await bench()
-    const panel = faceOf(ctx, 'conversation.chat.aside', undefined) as SessionPanelInjected
-    const roster = panel.hooks.sections
+    const view = faceOf(ctx, 'conversation.view', 'environment') as EnvironmentViewInjected
+    const roster = view.hooks.sections
     const first = roster.getSnapshot()
     expect(first).toEqual([{ id: 'environment', label: '环境' }])
     expect(roster.getSnapshot()).toBe(first)
@@ -132,8 +110,7 @@ describe('ui-session-panel browser half', () => {
     await fiber.dispose()
     expect(ctx.slots.snapshot('factory:conversation.session.panel.fold')).toHaveLength(0)
     expect(ctx.slots.snapshot('factory:conversation.session.panel.details')).toHaveLength(0)
-    expect(ctx.slots.entries('conversation.session.header.utilities')).toHaveLength(0)
-    expect(ctx.slots.entries('conversation.chat.aside')).toHaveLength(0)
+    expect(ctx.slots.entries('conversation.view')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.session.panel.section')).toHaveLength(0)
   })
 })

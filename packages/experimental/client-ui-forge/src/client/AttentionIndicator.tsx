@@ -16,7 +16,7 @@ export interface AttentionIndicatorInjected {
 
 /** Full props of the attention indicator. */
 export type AttentionIndicatorProps =
-  PropsRuntime<'conversation.session.panel.indicator'>
+  PropsRuntime<'conversation.view.indicator'>
   & InjectFace<AttentionIndicatorInjected>
   & PropsLocale<typeof NS>
 

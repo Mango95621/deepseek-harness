@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-11-05-session-panel.md
 /agent-note-session-panel-in-the-chat-view-s-end-gutter:
-  en: 1dc9957a0c9336e0
-  zh: 88d41c8490c2710c
+  en: bc018a5b497816a9
+  zh: 519395b7abb474b2
 /agent-note-session-panel-in-the-chat-view-s-end-gutter/problem:
   en: c69d9843bc6f0b87
   zh: c31bb1b2b4d9b781

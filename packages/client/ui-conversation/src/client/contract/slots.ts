@@ -284,6 +284,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     /** Registered Conversation target Views, rendered one at a time. */
     'conversation.view': { kind: 'list'; scope: 'session'; owner: ConvViewOwnerProps }
     /**
+     * Marks over one Conversation View's tab, keyed by the View's `id`: the
+     * attention a View's own surface would otherwise only show once opened.
+     * Each occupant is one element the tab sizes at the label's end, and a
+     * higher `priority` paints above a lower one. An occupant that only
+     * repeats what the open View shows renders nothing while `viewShown`.
+     */
+    'conversation.view.indicator': {
+      kind: 'keyed'
+      scope: 'session'
+      inline: true
+      owner: ConversationViewIndicatorOwnerProps
+    }
+    /**
      * Selector-routed replacements for the current Session's resident composer; fixed overlays must
      * portal to the document body because the docked composer contains them.
      */
@@ -518,6 +531,12 @@ export interface ConversationViewActionsOwnerProps {
   readonly onDismiss: () => void
 }
 
+/** Owner share of the marks over one Conversation View's tab. */
+export interface ConversationViewIndicatorOwnerProps {
+  /** Whether the View this tab selects is the open one. */
+  readonly viewShown: boolean
+}
+
 /** Business callbacks injected into the strict Session header. */
 export interface ConversationSessionHeaderInjected {
   /** Open the clicked title's actions. */
@@ -728,6 +747,7 @@ export type ConversationSessionHeaderSlotProps =
     | 'conversation.session.header.utilities'
     | 'conversation.session.header.corner'
     | 'conversation.session.header.views.actions'
+    | 'conversation.view.indicator'
   >
   & PropsStore<ConversationStore>
   & InjectFace<ConversationSessionHeaderInjected>

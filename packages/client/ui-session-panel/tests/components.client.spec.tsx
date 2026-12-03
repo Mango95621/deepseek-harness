@@ -1,27 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { useRef, type ReactNode } from 'react'
-import { useModalLayer } from '@deepseek-ai/dsh-client-ui-primitives'
-import { bindSnapshotSelector, contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import type { ReactNode } from 'react'
+import { contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { EnvironmentSection } from '../src/client/EnvironmentSection.tsx'
+import { EnvironmentView } from '../src/client/EnvironmentView.tsx'
 import { PanelDetails } from '../src/client/PanelDetails.tsx'
 import { PanelFold } from '../src/client/PanelFold.tsx'
 import { ProjectRow } from '../src/client/ProjectRow.tsx'
-import { SessionPanel } from '../src/client/SessionPanel.tsx'
-import { SessionPanelToggle } from '../src/client/SessionPanelToggle.tsx'
 import type {
-  EnvironmentSectionProps, PanelDetailsProps, ProjectRowProps, SessionPanelDockable, SessionPanelProbes, SessionPanelProps,
-  SessionPanelSectionEntry, SessionPanelSectionOwnerProps, SessionPanelToggleProps, SessionPanelVisibility,
+  EnvironmentSectionProps, EnvironmentViewProps, PanelDetailsProps, ProjectRowProps, SessionPanelSectionEntry,
 } from '../src/client/slots.ts'
-import { SessionPanelState } from '../src/client/visibility.ts'
 import { en, zh } from '../src/client/locales.ts'
 
 const SID = 'session-1' as SessionId
-const t = makeTranslate(zh) as SessionPanelToggleProps['t']
-const DOCKED: SessionPanelVisibility = { pinned: true, overlay: null }
+const t = makeTranslate(zh) as EnvironmentViewProps['t']
 
 function selectorOf<T>(value: T) {
   return <S,>(select: (current: T) => S): S => select(value)
@@ -52,330 +47,62 @@ function tooltipAfterHover(anchor: Element): { readonly early: boolean; readonly
   return { early, at500: screen.queryByRole('tooltip', { hidden: true }) !== null }
 }
 
-describe('SessionPanelToggle', () => {
-  function toggleProps(dockable: boolean | undefined, visibility: SessionPanelVisibility, toggle = vi.fn()) {
-    const renderSlot = vi.fn(() => <span>需要处理</span>)
-    const entries: SessionPanelDockable = new Map(dockable === undefined ? [] : [[SID, dockable]])
-    const props = {
-      sessionId: SID, useDockable: selectorOf(entries), useVisibility: selectorOf(visibility), toggle, renderSlot, t,
-    } as SessionPanelToggleProps
-    return { props, toggle, renderSlot }
-  }
-
-  it('names the panel together with its indicators and reports the docked panel as expanded', () => {
-    const { props, renderSlot } = toggleProps(true, DOCKED)
-    render(<SessionPanelToggle {...props} />)
-    const button = screen.getByRole('button', { name: '会话面板 需要处理' })
-    expect(button.getAttribute('aria-expanded')).toBe('true')
-    expect(button.getAttribute('aria-controls')).toBe(`dsh-session-panel-${SID}`)
-    expect(renderSlot).toHaveBeenCalledWith('conversation.session.panel.indicator', { panelShown: true })
-  })
-
-  it('flips docking with room to dock and opens the overlay without it', () => {
-    const wide = toggleProps(true, DOCKED)
-    render(<SessionPanelToggle {...wide.props} />)
-    fireEvent.click(screen.getByRole('button'))
-    expect(wide.toggle).toHaveBeenCalledWith(SID)
-    cleanup()
-    const narrow = toggleProps(false, DOCKED)
-    render(<SessionPanelToggle {...narrow.props} />)
-    const button = screen.getByRole('button')
-    expect(button.getAttribute('aria-expanded')).toBe('false')
-    expect(button.hasAttribute('aria-controls')).toBe(false)
-    fireEvent.click(button)
-    expect(narrow.toggle).toHaveBeenCalledWith(SID)
-  })
-
-  it('reports an open overlay as expanded', () => {
-    const { props } = toggleProps(false, { pinned: false, overlay: SID })
-    render(<SessionPanelToggle {...props} />)
-    expect(screen.getByRole('button').getAttribute('aria-expanded')).toBe('true')
-  })
-
-  it('tells its indicators whether the panel shows', () => {
-    const { props, renderSlot } = toggleProps(false, DOCKED)
-    render(<SessionPanelToggle {...props} />)
-    expect(renderSlot).toHaveBeenCalledWith('conversation.session.panel.indicator', { panelShown: false })
-  })
-
-  it('shows its tooltip after 500ms of hover', () => {
-    const { props } = toggleProps(true, DOCKED)
-    render(<SessionPanelToggle {...props} />)
-    expect(tooltipAfterHover(screen.getByRole('button'))).toEqual({ early: false, at500: true })
-  })
-
-  it('is unavailable and says why while no Chat View shows the Session', () => {
-    const { props } = toggleProps(undefined, { pinned: true, overlay: SID })
-    render(<SessionPanelToggle {...props} />)
-    const button = screen.getByRole('button')
-    expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(button.getAttribute('aria-expanded')).toBe('false')
-    expect(button.hasAttribute('aria-controls')).toBe(false)
-    fireEvent.keyDown(document.body, { key: 'Tab' })
-    fireEvent.focus(button)
-    expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe('切换到「对话」视图后可显示会话面板')
-  })
-})
-
-describe('SessionPanel', () => {
+describe('EnvironmentView', () => {
   const SECTIONS: readonly SessionPanelSectionEntry[] = [
     { id: 'environment', label: '环境' },
     { id: 'change-requests', label: '变更请求' },
   ]
 
-  /** Ids of the probes the rendered panels created, so a later props object answers for the mounted panel. */
-  const probeIds = new Set<string>()
-  afterEach(() => { probeIds.clear() })
-
-  /** Panel props whose dock probes all have, or all lack, room to dock. */
-  function panelProps(dockable: boolean, visibility: SessionPanelVisibility, closeOverlay = vi.fn()) {
-    const owners: SessionPanelSectionOwnerProps[] = []
-    const renderSlot = ((key: string, owner: object, opts?: { only?: string; entryKey?: string }): ReactNode => {
+  /** View props whose section bodies render one paragraph each, and whose actions render for one section only. */
+  function viewProps(sections: readonly SessionPanelSectionEntry[] = SECTIONS) {
+    const rendered: { readonly slot: string; readonly opts: { only?: string; entryKey?: string } | undefined }[] = []
+    const renderSlot = ((key: string, _owner: object, opts?: { only?: string; entryKey?: string }): ReactNode => {
+      rendered.push({ slot: key, opts })
       if (key === 'conversation.session.panel.section.actions') {
         return opts?.entryKey === 'change-requests' ? <button type="button">刷新</button> : null
       }
-      owners.push(owner as SessionPanelSectionOwnerProps)
       return <p>{`${opts?.only ?? ''} body`}</p>
-    }) as SessionPanelProps['renderSlot']
-    const attached = vi.fn<(element: HTMLElement | null) => void>()
-    const createProbeRef = vi.fn((_sessionId: SessionId, probe: string) => {
-      probeIds.add(probe)
-      return attached
-    })
-    const props = {
-      sessionId: SID,
-      useVisibility: selectorOf(visibility),
-      useSections: selectorOf(SECTIONS),
-      useProbes: <S,>(select: (probes: SessionPanelProbes) => S): S => select(new Map([...probeIds].map(id => [id, dockable]))),
-      createProbeRef,
-      closeOverlay,
-      renderSlot,
-      t,
-    } as SessionPanelProps
-    return { props, owners, closeOverlay, createProbeRef, attached }
+    }) as EnvironmentViewProps['renderSlot']
+    return { props: { sessionId: SID, useSections: selectorOf(sections), renderSlot, t } as EnvironmentViewProps, rendered }
   }
 
-  it('attaches its dock probe through the injected ref once and detaches it on unmount', () => {
-    const { props, createProbeRef, attached } = panelProps(true, DOCKED)
-    const view = render(<SessionPanel {...props} />)
-    const probe = view.container.querySelector('[data-session-panel-probe]')
-    expect(probe).not.toBeNull()
-    expect(createProbeRef.mock.calls).toEqual([[SID, expect.any(String)]])
-    expect(attached.mock.calls).toEqual([[probe]])
-    // A later render keeps the ref, so the probe is neither detached nor attached again.
-    const next = panelProps(true, DOCKED)
-    view.rerender(<SessionPanel {...next.props} />)
-    expect(next.createProbeRef).not.toHaveBeenCalled()
-    expect(attached).toHaveBeenCalledTimes(1)
-    view.unmount()
-    expect(attached.mock.calls.at(-1)).toEqual([null])
-  })
-
-  it('renders again only when its dock probe flips', () => {
-    const observed: { readonly element: Element; readonly callback: ResizeObserverCallback }[] = []
-    vi.stubGlobal('ResizeObserver', class {
-      private readonly callback: ResizeObserverCallback
-      constructor(callback: ResizeObserverCallback) { this.callback = callback }
-      observe(element: Element): void { observed.push({ element, callback: this.callback }) }
-      unobserve(): void {}
-      disconnect(): void {}
-    })
-    const state = new SessionPanelState()
-    const base = panelProps(false, DOCKED)
-    const props = {
-      ...base.props,
-      useProbes: bindSnapshotSelector(state.probes),
-      createProbeRef: (sessionId: SessionId, probe: string) => state.createProbeRef(sessionId, probe),
-    } as SessionPanelProps
-    const view = render(<SessionPanel {...props} />)
-    const resize = (width: number): void => {
-      act(() => {
-        for (const { element, callback } of observed) {
-          callback([{ target: element, contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver)
-        }
-      })
-    }
-    expect(observed.map(entry => entry.element)).toEqual([view.container.querySelector('[data-session-panel-probe]')])
-    expect(screen.queryByRole('complementary')).toBeNull()
-    expect(state.dockable.getSnapshot().get(SID)).toBe(false)
-    resize(1)
-    expect(screen.getByRole('complementary').getAttribute('data-session-panel')).toBe('docked')
-    // CSS sizes the docked panel; no measured width reaches its style.
-    expect(screen.getByRole('complementary').getAttribute('style')).toBeNull()
-    const settled = base.owners.length
-    resize(1)
-    expect(base.owners).toHaveLength(settled)
-    // A probe under 1px wide sits within a pixel below the gutter that docks the panel.
-    resize(0.5)
-    expect(screen.queryByRole('complementary')).toBeNull()
-    expect(state.dockable.getSnapshot().get(SID)).toBe(false)
-    view.unmount()
-    expect(state.dockable.getSnapshot().has(SID)).toBe(false)
-  })
-
-  it('renders only its dock probe while hidden', () => {
-    const { props } = panelProps(true, { pinned: false, overlay: null })
-    const view = render(<SessionPanel {...props} />)
-    expect(view.container.querySelector('[data-session-panel]')).toBeNull()
-    expect(view.container.children).toHaveLength(1)
-    expect(view.container.firstElementChild?.hasAttribute('data-session-panel-probe')).toBe(true)
-  })
-
-  it('docks with one titled region per section in roster order and each section body', () => {
-    const { props, owners } = panelProps(true, DOCKED)
-    render(<SessionPanel {...props} />)
-    const panel = screen.getByRole('complementary', { name: '会话面板' })
-    expect(panel.getAttribute('data-session-panel')).toBe('docked')
-    expect(panel.id).toBe(`dsh-session-panel-${SID}`)
-    const regions = screen.getAllByRole('region')
-    expect(regions.map(region => region.getAttribute('aria-labelledby'))).toEqual([
-      `dsh-session-panel-${SID}-environment`, `dsh-session-panel-${SID}-change-requests`,
-    ])
-    expect(screen.getByRole('heading', { name: '变更请求' })).toBeTruthy()
+  it('gives every section a card in roster order, titled and labelled by the section id', () => {
+    const { props } = viewProps()
+    const view = render(<EnvironmentView {...props} />)
+    const page = view.container.querySelector('[data-environment-view]') as HTMLElement
+    expect(page.getAttribute('aria-label')).toBe('环境')
+    const cards = [...page.querySelectorAll('[data-session-panel-section]')]
+    expect(cards.map(card => card.getAttribute('data-session-panel-section'))).toEqual(['environment', 'change-requests'])
+    expect([...page.querySelectorAll('h2')].map(heading => heading.textContent)).toEqual(['环境', '变更请求'])
+    expect(cards.map(card => card.querySelector('h2')?.id)).toEqual(cards.map(card => card.getAttribute('aria-labelledby')))
     expect(screen.getByText('environment body')).toBeTruthy()
+    expect(screen.getByText('change-requests body')).toBeTruthy()
+  })
+
+  it('renders each section body alone and each section\'s trailing actions under that section\'s key', () => {
+    const { props, rendered } = viewProps()
+    render(<EnvironmentView {...props} />)
+    expect(rendered).toEqual([
+      { slot: 'conversation.session.panel.section.actions', opts: { entryKey: 'environment' } },
+      { slot: 'conversation.session.panel.section', opts: { only: 'environment' } },
+      { slot: 'conversation.session.panel.section.actions', opts: { entryKey: 'change-requests' } },
+      { slot: 'conversation.session.panel.section', opts: { only: 'change-requests' } },
+    ])
     expect(screen.getByRole('button', { name: '刷新' })).toBeTruthy()
-    expect(owners.every(owner => owner.presentation === 'docked')).toBe(true)
   })
 
-  it('closes the overlay on Escape from inside and returns focus to the toggle', () => {
-    const { props, owners, closeOverlay } = panelProps(false, { pinned: true, overlay: SID })
-    const toggle = document.createElement('button')
-    toggle.id = `dsh-session-panel-toggle-${SID}`
-    document.body.append(toggle)
-    try {
-      render(<SessionPanel {...props} />)
-      const panel = screen.getByRole('complementary')
-      expect(panel.getAttribute('data-session-panel')).toBe('overlay')
-      fireEvent.keyDown(document, { key: 'Enter' })
-      expect(closeOverlay).not.toHaveBeenCalled()
-      screen.getByRole('button', { name: '刷新' }).focus()
-      fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
-      expect(closeOverlay).toHaveBeenCalledWith(SID)
-      expect(document.activeElement).toBe(toggle)
-      owners[0]?.dismissOverlay()
-      expect(closeOverlay).toHaveBeenCalledTimes(2)
-    } finally {
-      toggle.remove()
-    }
-  })
-
-  it('closes the overlay on Escape from the page without moving focus', () => {
-    const { props, closeOverlay } = panelProps(false, { pinned: true, overlay: SID })
-    render(<SessionPanel {...props} />)
-    const outside = document.createElement('input')
-    document.body.append(outside)
-    try {
-      outside.focus()
-      fireEvent.keyDown(outside, { key: 'Escape' })
-      expect(closeOverlay).toHaveBeenCalledWith(SID)
-      expect(document.activeElement).toBe(outside)
-    } finally {
-      outside.remove()
-    }
-  })
-
-  it('closes the overlay on an outside pointerdown but not on the panel, the toggle, or an open menu', () => {
-    const { props, closeOverlay } = panelProps(false, { pinned: true, overlay: SID })
-    const toggle = document.createElement('button')
-    toggle.id = `dsh-session-panel-toggle-${SID}`
-    const menu = document.createElement('div')
-    menu.setAttribute('role', 'menu')
-    const item = document.createElement('button')
-    menu.append(item)
-    document.body.append(toggle, menu)
-    try {
-      render(<SessionPanel {...props} />)
-      fireEvent.pointerDown(screen.getByText('environment body'))
-      fireEvent.pointerDown(toggle)
-      fireEvent.pointerDown(item)
-      expect(closeOverlay).not.toHaveBeenCalled()
-      fireEvent.pointerDown(document.body)
-      expect(closeOverlay).toHaveBeenCalledWith(SID)
-    } finally {
-      toggle.remove()
-      menu.remove()
-    }
-  })
-
-  it('leaves Escape to other handlers while docked, after another handler took it, or behind a modal', () => {
-    const docked = panelProps(true, DOCKED)
-    render(<SessionPanel {...docked.props} />)
-    fireEvent.keyDown(document, { key: 'Escape' })
-    fireEvent.pointerDown(document.body)
-    expect(docked.closeOverlay).not.toHaveBeenCalled()
-    cleanup()
-    const overlay = panelProps(false, { pinned: true, overlay: SID })
-    render(<SessionPanel {...overlay.props} />)
-    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-    event.preventDefault()
-    document.dispatchEvent(event)
-    expect(overlay.closeOverlay).not.toHaveBeenCalled()
-    // A modal opened over the overlay registers its Escape after the panel's, so the panel sees it first.
-    function Modal() {
-      const dialog = useRef<HTMLDivElement>(null)
-      useModalLayer(dialog, true, () => {})
-      return <div ref={dialog} role="dialog" aria-modal="true" />
-    }
-    const modal = render(<Modal />)
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(overlay.closeOverlay).not.toHaveBeenCalled()
-    modal.unmount()
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(overlay.closeOverlay).toHaveBeenCalledWith(SID)
-  })
-
-  it('leaves Escape to an input method composing text, including the key that ends the composition', () => {
-    const { props, closeOverlay } = panelProps(false, { pinned: true, overlay: SID })
-    render(<SessionPanel {...props} />)
-    fireEvent(document, new Event('compositionstart'))
-    fireEvent.keyDown(document, { key: 'Escape', isComposing: true })
-    fireEvent(document, new Event('compositionend'))
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(closeOverlay).not.toHaveBeenCalled()
-    fireEvent.keyUp(document, { key: 'Escape' })
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(closeOverlay).toHaveBeenCalledWith(SID)
-  })
-
-  it('hands focus to the toggle when the panel hides with the keyboard inside it', () => {
-    const toggle = document.createElement('button')
-    toggle.id = `dsh-session-panel-toggle-${SID}`
-    const outside = document.createElement('button')
-    document.body.append(toggle, outside)
-    try {
-      const docked = panelProps(true, DOCKED)
-      const view = render(<SessionPanel {...docked.props} />)
-      const control = screen.getByRole('button', { name: '刷新' })
-      control.focus()
-      // Moves within the panel, and blurs that name no next target, keep the keyboard inside.
-      fireEvent.focusOut(control, { relatedTarget: screen.getByRole('complementary') })
-      fireEvent.focusOut(control, { relatedTarget: null })
-      view.rerender(<SessionPanel {...panelProps(false, DOCKED).props} />)
-      expect(document.activeElement).toBe(toggle)
-      // Focus that already left the panel stays where it went.
-      view.rerender(<SessionPanel {...docked.props} />)
-      screen.getByRole('button', { name: '刷新' }).focus()
-      outside.focus()
-      view.rerender(<SessionPanel {...panelProps(false, DOCKED).props} />)
-      expect(document.activeElement).toBe(outside)
-      // A panel that hides without having held focus moves nothing.
-      view.rerender(<SessionPanel {...docked.props} />)
-      view.rerender(<SessionPanel {...panelProps(false, DOCKED).props} />)
-      expect(document.activeElement).toBe(outside)
-    } finally {
-      toggle.remove()
-      outside.remove()
-    }
+  it('renders no card while no section is registered', () => {
+    const { props } = viewProps([])
+    const view = render(<EnvironmentView {...props} />)
+    expect(view.container.querySelectorAll('[data-session-panel-section]')).toHaveLength(0)
   })
 })
 
 describe('EnvironmentSection', () => {
-  it('renders its rows straight into the section body with the section owner values', () => {
+  it('renders its rows straight into the section body', () => {
     const renderSlot = vi.fn(() => <span>row</span>)
-    const dismissOverlay = vi.fn<() => void>()
-    render(<>{EnvironmentSection({ presentation: 'overlay', dismissOverlay, renderSlot } as Pick<EnvironmentSectionProps,
-      'presentation' | 'dismissOverlay' | 'renderSlot'> as EnvironmentSectionProps)}</>)
-    expect(renderSlot).toHaveBeenCalledWith('conversation.session.panel.environment.row', { presentation: 'overlay', dismissOverlay })
+    render(<>{EnvironmentSection({ renderSlot } as Pick<EnvironmentSectionProps, 'renderSlot'> as EnvironmentSectionProps)}</>)
+    expect(renderSlot).toHaveBeenCalledWith('conversation.session.panel.environment.row', {})
     expect(screen.getByText('row')).toBeTruthy()
   })
 })

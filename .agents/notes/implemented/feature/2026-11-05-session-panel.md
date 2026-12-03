@@ -4,6 +4,8 @@ Status: implemented
 
 English | [中文](2026-11-05-session-panel.zh.md)
 
+Superseded by [The Environment View replaces the Session panel](../architecture/2026-12-03-environment-view-replaces-session-panel.md): the panel and its header toggle are gone, and the sections it hosted are pages of the Environment View. This note records the panel's own design.
+
 ## Problem
 
 Facts about the current Session — its project directory, the change requests it opened, and later its outputs — had no common home. Each owner added its own Session header button and, for anything larger than a menu, a right-sidebar tab: the forge change requests are one such tab. A sidebar tab takes width from the transcript while it shows, shows one tab at a time, and leaves the facts one click away from every message. The required surface is a summary the user can keep beside the conversation without covering it, that several plugins fill independently, that hides when there is no room, and that the user can show or hide from the Session header.

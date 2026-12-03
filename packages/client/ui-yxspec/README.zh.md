@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-用 `dsh-client-ui-yxspec` 把流程摆到操作者面前：一个会话面板分区，列出每个已声明 ASPICE 阶段（步骤数、❄ 标记、输入是否已落盘）、每个信息项及其背后的文档与绑定控件，以及项目的构建服务器与它们的最近一次测试；另有引导向导，在项目、代码库、规格与服务器都确定之前保持空白会话关闭。该分区不能推进任何步骤——那始终是经宿主门禁的一次工具调用——它的控件是采纳与服务器测试。
+用 `dsh-client-ui-yxspec` 把流程摆到操作者面前：一个环境视图分区，列出每个已声明 ASPICE 阶段（步骤数、❄ 标记、输入是否已落盘）、每个信息项及其背后的文档与绑定控件，以及项目的构建服务器与它们的最近一次测试；另有引导向导，在项目、代码库、规格与服务器都确定之前保持空白会话关闭。该分区不能推进任何步骤——那始终是经宿主门禁的一次工具调用——它的控件是采纳与服务器测试。
 
 ## 目录
 
@@ -91,7 +91,7 @@ kind: "package-reference"
 |---|---|
 | [`src/index.ts`](src/index.ts) | 宿主半边：一个空 `apply`，让插件留在加载器名册上 |
 | [`src/client/index.ts`](src/client/index.ts) | 浏览器半边：分区与向导的注册、其注入，以及防御式 Remote 读取 |
-| [`src/client/YxspecPanel.tsx`](src/client/YxspecPanel.tsx) | 会话面板分区、其阶段行，以及它组合进来的信息项区块 |
+| [`src/client/YxspecPanel.tsx`](src/client/YxspecPanel.tsx) | 环境视图分区、其阶段行，以及它组合进来的信息项区块 |
 | [`src/client/ItemBindings.tsx`](src/client/ItemBindings.tsx) | 采纳界面：每个信息项一行，给出其文档与绑定控件 |
 | [`src/client/OnboardingWizard.tsx`](src/client/OnboardingWizard.tsx) | hero frame 上的门与五步向导 |
 | [`src/client/onboarding.ts`](src/client/onboarding.ts) | 纯向导状态迁移、答案形状，以及本次引导的 target 记录 |

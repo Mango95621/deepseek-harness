@@ -9,6 +9,7 @@ import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, Props
 import type { createJobsSectionStore, JobGroup } from './jobs-store.ts'
 import { NS } from './locales.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-session-panel/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import css from './JobsSection.module.css'
 
 /** Registration-side business face for the background-jobs section. */
@@ -46,12 +47,12 @@ export type JobsSectionProps =
   & InjectFace<JobsSectionInjected>
   & PropsStore<ReturnType<typeof createJobsSectionStore>>
 
-/** Business face of the running dot on the Session panel toggle. */
+/** Business face of the running dot on the Environment View tab. */
 export type JobsRunningIndicatorInjected = Pick<JobsSectionInjected, 'hooks' | 'watchRows'>
 
-/** Full props of the running dot on the Session panel toggle. */
+/** Full props of the running dot on the Environment View tab. */
 export type JobsRunningIndicatorProps =
-  PropsRuntime<'conversation.session.panel.indicator'>
+  PropsRuntime<'conversation.view.indicator'>
   & PropsLocale<typeof NS>
   & InjectFace<JobsRunningIndicatorInjected>
 
@@ -507,17 +508,17 @@ export function JobsSection({
 }
 
 /**
- * Show on the panel toggle that the Session's background jobs run while the
- * panel does not show them. The toggle stays mounted while the section does
- * not, so this keeps the Session's roster stream open itself; the client
+ * Show on the Environment View's tab that the Session's background jobs run
+ * while the View does not show them. The tab stays mounted while the section
+ * does not, so this keeps the Session's roster stream open itself; the client
  * service counts its watchers.
- * @param props - Session values, the jobs snapshot hook, the roster control, whether the panel shows, and copy.
+ * @param props - Session values, the jobs snapshot hook, the roster control, whether the View shows, and copy.
  * @returns the dot with its name for assistive technology, or null with nothing to report.
  */
-export function JobsRunningIndicator({ sessionId, panelShown, useJobs, watchRows, t }: JobsRunningIndicatorProps) {
+export function JobsRunningIndicator({ sessionId, viewShown, useJobs, watchRows, t }: JobsRunningIndicatorProps) {
   const running = useJobs(state => (state.rows[sessionId] ?? NO_JOBS).filter(isLive).length)
   useEffect(() => watchRows(sessionId), [sessionId, watchRows])
-  if (panelShown || running === 0) return null
+  if (viewShown || running === 0) return null
   return (
     <span className={css.runningIndicator} data-jobs-running="">
       <span className={css.visuallyHidden}>{t('indicator.running', { count: running })}</span>

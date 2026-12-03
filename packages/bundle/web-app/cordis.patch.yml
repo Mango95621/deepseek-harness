@@ -174,7 +174,7 @@
 
     # YXSpec ASPICE process surface: the host Remote owner exposes the stage
     # model plus each stage's artifact landing status as the `yxspec` namespace,
-    # and the client half renders it as a section inside the Session panel.
+    # and the client half renders it as a section inside the Environment View.
     #
     # Mount order matters: yxspec (domain service) and yxspec-artifact (landing
     # ledger) are injected by yxspec-api, and yxspec-gate/freeze/step wrap the
@@ -508,12 +508,12 @@
     - id: ui-schedule
       name: '@deepseek-ai/dsh-client-ui-schedule'
 
-    # Session panel: the header toggle and the floating panel over the main
-    # Conversation body, with the Environment section other plugins extend.
+    # Environment View: the Conversation page whose cards are the sections
+    # other plugins register, with the Environment section they extend.
     - id: ui-session-panel
       name: '@deepseek-ai/dsh-client-ui-session-panel'
 
-    # YXSpec ASPICE stage/artifact section inside the Session panel, over the
+    # YXSpec ASPICE stage/artifact section inside the Environment View, over the
     # `yxspec` Remote namespace. Read-only by design: advancing a stage stays
     # behind the host gate, never a client control.
     - id: ui-yxspec

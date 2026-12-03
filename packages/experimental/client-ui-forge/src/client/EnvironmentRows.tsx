@@ -195,7 +195,7 @@ export function ConnectionRow({ usePanel, reconnect, t }: ConnectionRowProps): R
  * @returns the row, or null while the branch changes no files.
  */
 export function LocalChangesRow({
-  usePanel, dismissOverlay, viewLocalChanges, createChangeRequest, t,
+  usePanel, viewLocalChanges, createChangeRequest, t,
 }: LocalChangesRowProps): ReactNode {
   const local = usePanel(snapshot => snapshot.state?.local ?? null)
   const creatable = usePanel(snapshot => snapshot.state !== null && snapshot.state.repository !== null
@@ -209,10 +209,7 @@ export function LocalChangesRow({
     deletions += file.deletions
   }
   const count = local.files.length
-  const view = (): void => {
-    viewLocalChanges()
-    dismissOverlay()
-  }
+  const view = (): void => { viewLocalChanges() }
   return (
     <div className={css.envRow} data-session-panel-row="" data-forge-local="">
       <button

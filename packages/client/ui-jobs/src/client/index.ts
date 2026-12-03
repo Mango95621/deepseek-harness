@@ -14,6 +14,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session-panel/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { en, ja, es, fr, de, ru, pt, NS, zh, type JobKey } from './locales.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -55,11 +56,11 @@ export function apply(ctx: ClientContext): void {
       }),
     }, JobsSection),
   )
-  ctx.slots.inject('conversation.session.panel.indicator', () => ctx.slots.register({
-    name: 'conversation.session.panel.indicator',
-    id: 'background-jobs.running',
+  ctx.slots.inject('conversation.view.indicator', () => ctx.slots.register({
+    name: 'conversation.view.indicator',
+    key: 'environment',
     // Below an attention mark, which paints above running dots.
-    order: 20,
+    priority: 20,
     locale: NS,
     inject: (): JobsRunningIndicatorInjected => ({
       hooks: { jobs: ctx.jobs.state },

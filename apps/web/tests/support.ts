@@ -515,50 +515,49 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
   await page.getByRole('menuitem', { name: labels[locale][1], exact: true }).click()
 }
 
-/** The Session panel toggle in the Session header. */
-export function sessionPanelToggle(page: Page): Locator {
-  return page.locator('[data-session-panel-toggle]')
-}
-
 /**
- * Show the Session panel unless it already shows, and wait for its entrance
- * animation so geometry reads see the final position. A panel over the
- * conversation closes on presses outside it and a narrower window can hide
- * it, so each step that reads the panel shows it first. While the layout
- * settles after a resize the gutter can briefly read wide enough to dock, so
- * the toggle is pressed again until the panel stays visible.
- * @param page - the page under test.
- * @returns the panel.
+ * Shipped labels of one View tab, so a helper reads in every locale the lane
+ * covers. The tab's accessible name starts with its label and continues with
+ * the marks its occupants add, so the match is a prefix.
  */
-export async function showSessionPanel(page: Page): Promise<Locator> {
-  const toggle = sessionPanelToggle(page)
-  const panel = page.locator('[data-session-panel]')
-  await toggle.waitFor({ timeout: 20_000 })
-  // A plain loop, not expect.poll, so suite setup can call it too.
-  const deadline = Date.now() + 20_000
-  while (true) {
-    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
-    if (await panel.isVisible()) break
-    if (Date.now() >= deadline) throw new Error('the Session panel did not show')
-    await page.waitForTimeout(250)
-  }
-  await panel.evaluate(async (element) => {
-    await Promise.all(element.getAnimations().map(animation => animation.finished))
-  })
-  return panel
+const VIEW_TABS = {
+  environment: /^(Environment|环境|環境|Entorno|Environnement|Umgebung|Среда|Ambiente)(?: |$)/,
+  chat: /^(Chat|对话|チャット|Discussion|Чат)(?: |$)/,
+} as const
+
+/** The Environment View's tab in the Session header's View row. */
+export function environmentTab(page: Page): Locator {
+  return page.getByRole('tab', { name: VIEW_TABS.environment })
 }
 
 /**
- * Close the Session panel shown over the conversation with Escape.
+ * Select the Environment View and wait for its sections to mount. The View is
+ * a page beside the transcript rather than a panel over it, so selecting the
+ * tab is the whole gesture.
+ * @param page - the page under test.
+ * @returns the Environment View.
+ */
+export async function showEnvironmentView(page: Page): Promise<Locator> {
+  const tab = environmentTab(page)
+  const view = page.locator('[data-environment-view]')
+  await tab.waitFor({ timeout: 20_000 })
+  if (await tab.getAttribute('aria-selected') !== 'true') await tab.click()
+  await view.waitFor({ timeout: 20_000 })
+  return view
+}
+
+/**
+ * Return to the transcript by selecting the Chat View's tab.
  * @param page - the page under test.
  */
-export async function dismissSessionPanel(page: Page): Promise<void> {
-  await page.keyboard.press('Escape')
-  await page.locator('[data-session-panel]').waitFor({ state: 'detached' })
+export async function showChatView(page: Page): Promise<void> {
+  const chat = page.getByRole('tab', { name: VIEW_TABS.chat })
+  await chat.click()
+  await expect.poll(async () => await chat.getAttribute('aria-selected')).toBe('true')
 }
 
 /**
- * Measure a Session panel fold control against a data row of its list: both
+ * Measure an Environment View fold control against a data row of its list: both
  * heights, how far the control's chevron sits from the row's state mark and
  * its text from the row's name, in px, and the control's type size and state.
  * @param control - the fold control row (`[data-session-panel-row="fold"]`).
@@ -593,16 +592,6 @@ export async function foldControlLayout(control: Locator, row: Locator, name: st
       expanded: element.querySelector('button')!.getAttribute('aria-expanded'),
     }
   }, rowBox)
-}
-
-/**
- * Hide the Session panel unless it is already hidden.
- * @param page - the page under test.
- */
-export async function hideSessionPanel(page: Page): Promise<void> {
-  const toggle = sessionPanelToggle(page)
-  if (await toggle.getAttribute('aria-expanded') === 'true') await toggle.click()
-  await expect.poll(() => toggle.getAttribute('aria-expanded')).toBe('false')
 }
 
 /**

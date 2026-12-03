@@ -158,7 +158,7 @@ function SignInRow({ need, copyText, t }: {
  * @returns the cards, or null with neither bound change requests nor a sign-in to complete.
  */
 export function ChangeRequestsSection({
-  usePanel, useLocale, dismissOverlay, refresh, remove, markReady, merge, readChecks,
+  usePanel, useLocale, refresh, remove, markReady, merge, readChecks,
   rerunChecks, requestReviews, reviewerCandidates, updateBranch, openLink, copyText, viewChanges, useStore, actions: store, renderSlot,
   renderFactorySlot, t,
 }: ChangeRequestsSectionProps): ReactNode {
@@ -176,10 +176,7 @@ export function ChangeRequestsSection({
   const actions: ChangeRequestActions = {
     openLink, copyLink: copyText, retry: () => { void refresh() }, remove, markReady, merge, readChecks,
     rerunChecks, requestReviews, reviewerCandidates, updateBranch,
-    viewChanges: (entry) => {
-      viewChanges(entry)
-      dismissOverlay()
-    },
+    viewChanges: (entry) => { viewChanges(entry) },
     renderActions: owner => renderSlot('forge.change-request.card.actions', owner),
     renderDetails,
   }

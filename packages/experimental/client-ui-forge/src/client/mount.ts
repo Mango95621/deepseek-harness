@@ -457,11 +457,11 @@ function registerUi(ctx: Context): void {
       name: 'conversation.session.panel.environment.row', id: 'forge.connection', order: 40, locale: NS, inject: connectionFace,
     }, ConnectionRow)
   })
-  ctx.slots.inject('conversation.session.panel.indicator', () => ctx.slots.register({
-    name: 'conversation.session.panel.indicator',
-    id: 'forge.attention',
+  ctx.slots.inject('conversation.view.indicator', () => ctx.slots.register({
+    name: 'conversation.view.indicator',
+    key: 'environment',
     // Paints above running dots: what needs attention outranks what merely runs.
-    order: 100,
+    priority: 100,
     locale: NS,
     inject: attentionFace,
   }, AttentionIndicator))

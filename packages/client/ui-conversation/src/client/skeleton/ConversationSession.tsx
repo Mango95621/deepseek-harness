@@ -234,6 +234,11 @@ export function ConversationSessionHeader({
                 onClick={() => { selectView(viewTab.id) }}
               >
                 <ViewTabLabel label={viewTab.label} />
+                {renderSlot(
+                  'conversation.view.indicator',
+                  { viewShown: viewTab.id === active?.id },
+                  { entryKey: viewTab.id },
+                )}
               </button>
             ))}
           </div>

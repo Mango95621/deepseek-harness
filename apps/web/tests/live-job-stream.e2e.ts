@@ -1,5 +1,5 @@
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
-// The Session panel's background-jobs section driven by a real background
+// The Environment View's background-jobs section driven by a real background
 // bash run: the job row arrives over the job roster stream, expanding it opens
 // the output observation stream, and the row shows the process's real output
 // while it is still running. No model call is involved.
@@ -18,7 +18,7 @@ import {
   assertFixtureInventory, captureStableAria, compareOrRefreshGolden,
   launchWebScaffold, seedSession, watchConsole, webSnapshotMode, type WebScaffold,
 } from './scaffold.ts'
-import { hideSessionPanel, newEnglishPage, saveFailureShot, showSessionPanel } from './support.ts'
+import { showChatView, newEnglishPage, saveFailureShot, showEnvironmentView } from './support.ts'
 
 const FIXTURE = fileURLToPath(new URL('../../../snapshots/web/fresh-round-trip/session.v2.jsonl', import.meta.url))
 const SNAPSHOT_DIR = fileURLToPath(new URL('./snapshots/live-job-stream', import.meta.url))
@@ -88,7 +88,7 @@ describe.skipIf(MODE === 'record')('web e2e: live job stream', () => {
     let phase = 'streaming'
     onTestFailed(() => saveFailureShot(page, `web-e2e-live-job-${phase}`))
     const list = page.locator(SECTION).getByRole('list')
-    await showSessionPanel(page)
+    await showEnvironmentView(page)
     expect(await list.count()).toBe(0)
 
     const started = await executeToolFixture(scaffold.ctx, {
@@ -124,13 +124,13 @@ describe.skipIf(MODE === 'record')('web e2e: live job stream', () => {
     expect(tripwire.pageErrors).toEqual([])
     expect(tripwire.warnings).toEqual([])
 
-    // Hiding the panel unmounts the section, which closes the observation
-    // stream; showing it again lists the row collapsed, and expanding it
+    // Leaving the View unmounts the section, which closes the observation
+    // stream; returning to it lists the row collapsed, and expanding it
     // reopens the stream from the retained output.
-    await hideSessionPanel(page)
+    await showChatView(page)
     await list.waitFor({ state: 'detached' })
     expect(await page.getByText('streamed-marker-line', { exact: true }).count()).toBe(0)
-    await showSessionPanel(page)
+    await showEnvironmentView(page)
     await list.getByRole('button', { name: /Show live output/ }).click()
     await list.getByRole('button', { name: /Hide live output/ }).waitFor()
     await list.getByText('streamed-marker-line', { exact: true }).waitFor({ timeout: 15_000 })

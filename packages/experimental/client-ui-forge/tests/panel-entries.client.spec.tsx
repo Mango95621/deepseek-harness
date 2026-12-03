@@ -68,7 +68,6 @@ function section(state: ForgePanelState | null, options: { disconnected?: boolea
     openLink: vi.fn<(url: string) => void>(),
     copyText: vi.fn<(text: string) => void>(),
     viewChanges: vi.fn<(entry: ForgePanelChangeRequest) => void>(),
-    dismissOverlay: vi.fn<() => void>(),
     // Plugins' card actions: a marker naming the change request it was drawn for.
     renderSlot: vi.fn((_name: string, owner: { url: string }) => <span data-plugin-action={owner.url} />),
     // The panel's Component Factories: the fold control as a button, and a row's hover details as a marker.
@@ -80,7 +79,6 @@ function section(state: ForgePanelState | null, options: { disconnected?: boolea
   }
   const props = {
     sessionId: SESSION,
-    presentation: 'docked',
     usePanel: bindSnapshotSelector(panel),
     useLocale: bindSnapshotSelector(createSnapshotStore<string>('en')),
     useStore: bindSnapshotSelector(store),
@@ -88,7 +86,7 @@ function section(state: ForgePanelState | null, options: { disconnected?: boolea
     ...handlers,
     t,
   } as Pick<ChangeRequestsSectionProps,
-    'sessionId' | 'presentation' | 'usePanel' | 'useLocale' | 'useStore' | 'actions' | 'dismissOverlay' | 'refresh'
+    'sessionId' | 'usePanel' | 'useLocale' | 'useStore' | 'actions' | 'refresh'
     | 'remove' | 'markReady' | 'merge' | 'readChecks' | 'openLink' | 'copyText' | 'viewChanges' | 'renderSlot' | 'renderFactorySlot'
     | 't'> as ChangeRequestsSectionProps
   const view = render(<ChangeRequestsSection {...props} />)
@@ -210,13 +208,12 @@ describe('ChangeRequestsSection', () => {
     expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.session.panel.details', { title: 'github.com/octo/demo/pull/8', lines: ['#8'] })
   })
 
-  it('opens the changes of a card from its line and closes the panel\'s overlay', () => {
+  it('opens the changes of a card from its line', () => {
     const value = entry(7, snapshot(7))
     const b = section(ready({ changeRequests: [value, entry(8, snapshot(8))] }))
     const line = b.view.container.querySelector('[data-forge-change="https://github.com/octo/demo/pull/7"] [data-row-part="body"]') as HTMLElement
     fireEvent.click(line)
     expect(b.viewChanges.mock.calls).toEqual([[value]])
-    expect(b.dismissOverlay).toHaveBeenCalledOnce()
     expect(b.openLink).not.toHaveBeenCalled()
   })
 
@@ -249,8 +246,6 @@ describe('ChangeRequestsSection', () => {
     expect(b.copyText).toHaveBeenCalledWith('https://github.com/octo/demo/pull/7')
     expect(b.viewChanges).toHaveBeenCalledTimes(2)
     expect(b.viewChanges).toHaveBeenCalledWith(value)
-    // Viewing changes opens the sidebar, so the panel overlay gives way.
-    expect(b.dismissOverlay).toHaveBeenCalledTimes(2)
     expect(b.remove).toHaveBeenCalledWith(value)
     expect(b.refresh).toHaveBeenCalledOnce()
     await act(async () => {})
@@ -570,13 +565,12 @@ describe('LocalChangesRow', () => {
     const panel = panelStore(state)
     const viewLocalChanges = vi.fn<() => void>()
     const createChangeRequest = vi.fn<() => void>()
-    const dismissOverlay = vi.fn<() => void>()
     const props = {
-      sessionId: SESSION, usePanel: bindSnapshotSelector(panel), dismissOverlay, viewLocalChanges, createChangeRequest, t,
+      sessionId: SESSION, usePanel: bindSnapshotSelector(panel), viewLocalChanges, createChangeRequest, t,
     } as Pick<LocalChangesRowProps,
-      'sessionId' | 'usePanel' | 'dismissOverlay' | 'viewLocalChanges' | 'createChangeRequest' | 't'> as LocalChangesRowProps
+      'sessionId' | 'usePanel' | 'viewLocalChanges' | 'createChangeRequest' | 't'> as LocalChangesRowProps
     const view = render(<LocalChangesRow {...props} />)
-    return { view, viewLocalChanges, createChangeRequest, dismissOverlay }
+    return { view, viewLocalChanges, createChangeRequest }
   }
 
   it.each([
@@ -604,12 +598,9 @@ describe('LocalChangesRow', () => {
     fireEvent.click(within(element).getByRole('button', { name: en['changes.local.actions'] }))
     fireEvent.click(screen.getByRole('menuitem', { name: en['change.viewChanges'] }))
     expect(b.viewLocalChanges).toHaveBeenCalledTimes(2)
-    // Opening the view in the sidebar closes the panel overlay.
-    expect(b.dismissOverlay).toHaveBeenCalledTimes(2)
     fireEvent.click(within(element).getByRole('button', { name: en['changes.local.actions'] }))
     fireEvent.click(screen.getByRole('menuitem', { name: en['changes.local.create'] }))
     expect(b.createChangeRequest).toHaveBeenCalledOnce()
-    expect(b.dismissOverlay).toHaveBeenCalledTimes(2)
     const more = within(element).getByRole('button', { name: en['changes.local.actions'] })
     fireEvent.click(more)
     fireEvent.click(more)

@@ -58,6 +58,9 @@ export function treeItems(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>('[role="treeitem"]:not([aria-disabled="true"])'))
 }
 
+/** A tree rendered into a page has no surrounding surface to close after a row opens. */
+const NOOP = (): void => {}
+
 /** Compact token count shared in shape with the conversation stats strip. */
 function formatTokens(value: number, t: TranslateNS<typeof NS>): string {
   const scaled = (next: number): string => next >= 100
@@ -515,8 +518,8 @@ export interface CatalogTreeProps {
   openChildAside: (address: SubagentAddress) => void
   /** Read a level's catalog and its direct children; the tree calls it on branch expansion and retry. */
   prepareLevel: (parentSessionId: SessionId) => void
-  /** Called after a row opened a Session, so a surrounding popover or overlay can close. */
-  onOpened: () => void
+  /** Called after a row opened a Session, so a surrounding popover or overlay can close; a tree rendered into a page passes nothing. */
+  onOpened?: (() => void) | undefined
   /** Focus the first row on mount, as a keyboard-opened popover does. */
   focusFirst?: boolean
   /**
@@ -593,7 +596,7 @@ export function CatalogTree({
         openChildAside={openChildAside}
         refreshProjection={prepareLevel}
         toggleBranch={toggleBranch}
-        closeCatalog={onOpened}
+        closeCatalog={onOpened ?? NOOP}
         panelDetails={panelDetails}
         t={t}
       />
