@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
-  Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, PathLabel,
+  Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconQuestionOutlineRegular, Modal, PathLabel,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView, YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec-api/types'
 import { ItemBindings } from './ItemBindings.tsx'
@@ -155,6 +155,9 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const [state, setState] = useState<YxspecStatusValue | undefined>()
   const [unavailable, setUnavailable] = useState(false)
   const [servers, setServers] = useState<readonly YxspecRemoteServerView[]>([])
+  // A refused test leaves its reason on the declaration; the card shows a
+  // control rather than the words, so a long host message cannot reshape it.
+  const [serverDetail, setServerDetail] = useState<{ readonly title: string; readonly reason: string } | undefined>(undefined)
   const [probing, setProbing] = useState<string | undefined>(undefined)
   const { load, loadServers, probeServer, loadItems, adoptItem, collectItem, unadoptItem } = props
   const { loadMetadataRequest, conformMetadata } = props
@@ -231,26 +234,41 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
       <section className={css.flowGroup} data-yxspec-servers="">
         <h3 className={css.flowTitle}>{props.t('section.servers')}</h3>
         <ul className={css.flowRow}>
-          {servers.map(server => (
-            <li key={server.serverId} className={`${css.card} ${css.flowCard} ${css.serverCard}`} data-yxspec-server={server.serverId}>
-              <div className={css.head}>
-                <span className={css.title} title={server.destination}>{server.title || server.serverId}</span>
-                {/* The state reads at the card's top-right corner, beside the name it belongs to. */}
-                <ServerStateDot server={server} t={props.t} className={css.state} />
-              </div>
-              <PathLabel className={css.path} path={server.destination} />
-              <div className={css.actions}>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={probing !== undefined}
-                  onClick={() => { void test(server.serverId) }}
-                >
-                  {props.t('server.probe')}
-                </Button>
-              </div>
-            </li>
-          ))}
+          {servers.map((server) => {
+            const failure = server.lastProbeError
+            const name = server.title || server.serverId
+            return (
+              <li key={server.serverId} className={`${css.card} ${css.flowCard} ${css.serverCard}`} data-yxspec-server={server.serverId}>
+                <div className={css.head}>
+                  <span className={css.title} title={server.destination}>{name}</span>
+                  {/* The state reads at the card's top-right corner, beside the name it belongs to. */}
+                  <ServerStateDot server={server} t={props.t} className={css.state} words={false} />
+                  {failure === undefined ? null : (
+                    <button
+                      type="button"
+                      className={css.info}
+                      aria-label={props.t('server.detail')}
+                      data-yxspec-server-detail=""
+                      onClick={() => { setServerDetail({ title: name, reason: failure }) }}
+                    >
+                      <IconQuestionOutlineRegular size={14} />
+                    </button>
+                  )}
+                </div>
+                <PathLabel className={css.path} path={server.destination} />
+                <div className={css.actions}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={probing !== undefined}
+                    onClick={() => { void test(server.serverId) }}
+                  >
+                    {props.t('server.probe')}
+                  </Button>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       </section>
     )
@@ -314,6 +332,18 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         stageTitles={stageTitles}
       />
       {serversBlock}
+      {serverDetail === undefined ? null : (
+        <Modal
+          open
+          tone="warning"
+          title={props.t('server.detailTitle')}
+          description={serverDetail.title}
+          closeLabel={props.t('server.detailClose')}
+          onClose={() => { setServerDetail(undefined) }}
+        >
+          <p className={css.detailReason} data-yxspec-server-reason="">{serverDetail.reason}</p>
+        </Modal>
+      )}
     </div>
   )
 }

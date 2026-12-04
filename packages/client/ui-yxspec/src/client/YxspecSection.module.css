@@ -118,9 +118,45 @@
   align-items: center;
 }
 
+/* The name gives way before the card does: it clips with an ellipsis rather
+   than pushing the state and the failure control out of the row. */
 .serverCard .title {
   order: 1;
   flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The failure's own control: a question mark at the card's top-right corner,
+   so a host message the size of a paragraph never enters the layout. */
+.info {
+  display: inline-flex;
+  flex: none;
+  order: 3;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: -2px -2px -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-xs);
+  background: transparent;
+  color: var(--dsw-alias-state-warn-primary);
+  cursor: pointer;
+}
+
+.info:focus-visible {
+  outline-offset: -2px;
+}
+
+.detailReason {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
 .serverCard .head > span:last-child {

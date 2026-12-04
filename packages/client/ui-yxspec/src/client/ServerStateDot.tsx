@@ -21,12 +21,15 @@ import css from './ServerStateDot.module.css'
  * @param props.t - the surface's copy seat.
  * @param props.className - the calling surface's class for the words the state shows; a state
  * without words renders none, because a dot carries it on its own.
+ * @param props.words - whether a failure shows its words beside the dot. A surface that gives the
+ * failure its own control passes false and keeps the words off the line.
  * @returns the state line: a dot, and whatever text belongs with it.
  */
-export function ServerStateDot({ server, t, className }: {
+export function ServerStateDot({ server, t, className, words = true }: {
   server: YxspecRemoteServerView
   t: CopySeat
   className?: string | undefined
+  words?: boolean
 }): ReactNode {
   const state = serverState(server, t)
   const probedAt = serverProbedAt(server, t)
@@ -36,7 +39,7 @@ export function ServerStateDot({ server, t, className }: {
       title={probedAt === undefined ? state.label : `${state.label} · ${probedAt}`}
     >
       <StateDot state={state.dot} />
-      {server.lastProbeError === undefined
+      {server.lastProbeError === undefined || !words
         ? <span className={css.visuallyHidden}>{state.label}</span>
         : <span className={className}>{state.label}</span>}
     </span>

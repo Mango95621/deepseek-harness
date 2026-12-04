@@ -10,7 +10,7 @@
  * appended to the step count.
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -144,6 +144,36 @@ describe('YxspecSection', () => {
     expect(screen.getByText(zh['server.unreachable'].replace('{error}', 'Connection refused'))).toBeTruthy()
     expect(screen.getByText(zh['server.neverProbed'])).toBeTruthy()
     expect(rows).toHaveLength(3)
+  })
+
+  it('keeps a failed test\\u2019s reason out of the card and behind a question mark', async () => {
+    const reason = 'subprocess-local: Windows Job runner exited with exit code 3221225794 before proving its managed range empty'
+    const section = view(resolving(status([])), {
+      servers: [server({ lastProbeError: reason, lastProbeAt: '2026-02-03T04:05:06.000Z' })],
+    })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-server]')).toBeTruthy() })
+    // The card shows a control, not the message: a host failure the size of a
+    // paragraph would otherwise decide the card's shape. The words stay for
+    // assistive technology, which reads them from the dot's hidden label.
+    const card = section.container.querySelector('[data-yxspec-server]')!
+    const carriers = [...card.querySelectorAll('*')]
+      .filter(node => node.children.length === 0 && node.textContent?.includes(reason))
+    expect(carriers).not.toHaveLength(0)
+    expect(carriers.every(node => [...node.classList].some(name => name.includes('visuallyHidden')))).toBe(true)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(card.querySelector('[data-yxspec-server-detail]')!)
+    const dialog = await screen.findByRole('dialog', { name: zh['server.detailTitle'] })
+    expect(dialog.textContent).toContain(reason)
+    fireEvent.click(within(dialog).getByRole('button', { name: zh['server.detailClose'] }))
+    await vi.waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+  })
+
+  it('offers no failure control while a test concluded or was never run', async () => {
+    const section = view(resolving(status([])), {
+      servers: [server({ lastProbeAt: '2026-02-03T04:05:06.000Z', lastPlatform: 'Linux' }), server({ serverId: 'build-3' })],
+    })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-server]')).toBeTruthy() })
+    expect(section.container.querySelectorAll('[data-yxspec-server-detail]')).toHaveLength(0)
   })
 
   it('draws each declared server as one card of the servers block, with its destination and its test control', async () => {
