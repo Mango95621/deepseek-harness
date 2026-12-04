@@ -53,6 +53,21 @@ describe('landed', () => {
     expect(await ledger.landed('project/inputs/absent.json')).toBe(false)
   })
 
+  it('finds an artifact a session produced under the documentation tree', async () => {
+    // The project keeps its process tree under `YX_Docs` — its own `yxspec.json` and
+    // the deliveries beside it — while the registered root is the repository above.
+    // A stage declares the path relative to that tree, and the session writes it there.
+    const { ledger, root } = await harness()
+    expect(await ledger.landed('project/inputs/manifest.json')).toBe(false)
+    await mkdir(join(root, 'YX_Docs', 'project', 'inputs'), { recursive: true })
+    await writeFile(join(root, 'YX_Docs', 'project', 'inputs', 'manifest.json'), '{}', 'utf8')
+    expect(await ledger.landed('project/inputs/manifest.json')).toBe(true)
+    // A pattern is looked for there too.
+    await writeFile(join(root, 'YX_Docs', 'project', 'inputs', 'srs-a.md'), 'x', 'utf8')
+    expect(await ledger.landed('project/inputs/srs-*.md')).toBe(true)
+    expect(await ledger.landed('project/inputs/absent-*.md')).toBe(false)
+  })
+
   it('counts a directory, because a cell can declare a tree as its product', async () => {
     const { ledger } = await harness()
     expect(await ledger.landed('project/inputs')).toBe(true)

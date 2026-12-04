@@ -32,6 +32,20 @@ import { join } from 'node:path'
 export const PROJECT_CONFIG_PATH = 'yxspec.json'
 
 /**
+ * Where a project keeps the tree its stage model describes, relative to a
+ * registered project root, in the order they are consulted.
+ *
+ * The paths a stage declares — what its steps consume and produce — are written
+ * against the tree the process works in, and that tree is one of two places: the
+ * project root itself, or the documentation tree beside the code when the project
+ * keeps its deliveries under `YX_Docs` (its own `yxspec.json` sits there too, with
+ * a `workspace_layout` this same tree is relative to). A registered root that
+ * carries neither is simply a project whose declarations resolve nowhere, which is
+ * the same answer the file reads give.
+ */
+export const PROJECT_TREE_ROOTS = ['', 'YX_Docs'] as const
+
+/**
  * The location a project's YXSpec declaration occupied before the root-level file.
  *
  * Kept as a fallback rather than dropped: a project set up under the older layout is

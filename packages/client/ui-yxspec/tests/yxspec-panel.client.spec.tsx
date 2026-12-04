@@ -10,9 +10,10 @@
  * appended to the step count.
  */
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {
@@ -97,6 +98,7 @@ function view(load: YxspecSectionProps['load'], options: {
   conformMetadata?: YxspecSectionProps['conformMetadata']
   proposeStep?: YxspecSectionProps['proposeStep']
   showChat?: YxspecSectionProps['showChat']
+  useSessions?: YxspecSectionProps['useSessions']
 } = {}) {
   const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
   const probeServer = options.probeServer ?? (async (workspaceId: string, serverId: string) => {
@@ -106,7 +108,7 @@ function view(load: YxspecSectionProps['load'], options: {
   const loadItems = options.loadItems ?? (() => Promise.resolve([...(options.items ?? [])]))
   const write = (next: readonly YxspecItemView[]) => async () => [...next]
   const props = {
-    load, loadServers, probeServer, loadItems, t,
+    sessionId: 's1', load, loadServers, probeServer, loadItems, t,
     // The writes default to answering with the report they were handed, so a spec asserting on a
     // refreshed render says which report it expects rather than waiting for a second read.
     adoptItem: options.adoptItem ?? write(options.items ?? []),
@@ -117,7 +119,7 @@ function view(load: YxspecSectionProps['load'], options: {
     proposeStep: options.proposeStep ?? (() => true),
     showChat: options.showChat ?? (() => {}),
     useWorkspaces: <S,>(select: (value: WorkspaceSnapshot) => S): S => select(WORKSPACES),
-    useSessions: <S,>(select: (value: SessionListState) => S): S => select(SESSIONS),
+    useSessions: options.useSessions ?? (<S,>(select: (value: SessionListState) => S): S => select(SESSIONS)),
   } as unknown as YxspecSectionProps
   return render(<YxspecSection {...props} />)
 }
@@ -474,6 +476,28 @@ describe('YxspecSection process flow', () => {
     ])))
     await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
     expect(section.container.querySelectorAll('[data-yxspec-stage-missing]')).toHaveLength(0)
+  })
+
+  it('reads the process state again when the Session appends, so the cards follow the work', async () => {
+    // A step the agent finishes moves nothing on screen until the host is asked again;
+    // the Session's update stamp is what says it is worth asking.
+    const sessions = createSnapshotStore<SessionListState>({
+      ids: ['s1'], byId: { s1: { sessionId: 's1', updatedAt: 1, retainedBy: { mainView: 1 } } },
+    } as unknown as SessionListState)
+    const reads: number[] = []
+    const section = view(
+      async () => {
+        reads.push(1)
+        return status([stage({ id: 'prd', landed: false, missing: ['a.md'] })])
+      },
+      { useSessions: bindSnapshotSelector(sessions) },
+    )
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    expect(reads).toHaveLength(1)
+    await act(async () => {
+      sessions.set({ ids: ['s1'], byId: { s1: { sessionId: 's1', updatedAt: 2, retainedBy: { mainView: 1 } } } } as unknown as SessionListState)
+    })
+    await vi.waitFor(() => { expect(reads).toHaveLength(2) })
   })
 
   it('marks the stage the process stands at: the first one that is not finished', async () => {

@@ -14,7 +14,8 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { readdir, stat } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
+import { PROJECT_TREE_ROOTS } from '@deepseek-ai/dsh-yxspec/project'
 import type {} from '@deepseek-ai/dsh-yxspec'
 
 /**
@@ -106,27 +107,45 @@ export class YxspecArtifactLedger extends Service {
   }
 
   /**
-   * Whether a workspace-relative path has landed. Re-reads on every call; a path that
+   * Whether a project-relative path has landed. Re-reads on every call; a path that
    * vanished since an earlier call reads as absent.
    *
    * A path with no `*` is one entry, and counts whether it is a file or a directory: a
    * cell that emits a tree declares the tree. A path containing `*` matches any entry the
    * pattern fits, which is how a step that writes one file per module declares its
    * product — see {@link PATTERN_ENTRY_BUDGET} for the bound on that search.
-   * @param rel - the workspace-relative path (POSIX separators).
-   * @returns true when the path exists, or when some entry matches the pattern.
+   *
+   * The path is looked for under every tree the project may keep it in — see
+   * {@link PROJECT_TREE_ROOTS} — because a stage declares its artifacts against the tree
+   * the process works in, and a project that keeps that tree under `YX_Docs` writes the
+   * same relative path the project root would otherwise hold. A session that produced an
+   * artifact there and a card that still reports it missing is the failure this avoids.
+   * @param rel - the project-relative path (POSIX separators).
+   * @returns true when the path exists under one of the project's trees, or when some entry matches the pattern.
    */
   async landed(rel: string): Promise<boolean> {
     const norm = this.normalize(rel)
-    if (!norm.includes('*')) {
-      try {
-        await stat(this.resolveOne(norm))
-        return true
-      } catch {
-        return false
+    for (const base of this.treeBases()) {
+      if (!norm.includes('*')) {
+        try {
+          await stat(resolve(base, norm))
+          return true
+        } catch {
+          continue
+        }
       }
+      if (await this.matchesPattern(norm.split('/'), base, 0, { left: PATTERN_ENTRY_BUDGET })) return true
     }
-    return await this.matchesPattern(norm.split('/'), this.root, 0, { left: PATTERN_ENTRY_BUDGET })
+    return false
+  }
+
+  /**
+   * The absolute roots a declared project path may be written under, in the
+   * order they are consulted.
+   * @returns one absolute root per candidate tree.
+   */
+  private treeBases(): readonly string[] {
+    return PROJECT_TREE_ROOTS.map(relative => relative === '' ? this.root : join(this.root, relative))
   }
 
   /**
@@ -253,9 +272,19 @@ export class YxspecArtifactLedger extends Service {
     return resolve(this.root, rel)
   }
 
+  /**
+   * The declared path one observed absolute path stands for: its path relative to
+   * whichever tree of the project holds it, so a write under `YX_Docs` is recorded
+   * under the same name the stage model declared it by.
+   */
   private relativize(abs: string): string {
-    const rel = abs.slice(this.root.length).replace(/^[\\/]+/, '')
-    return this.normalize(rel)
+    for (const base of this.treeBases()) {
+      const prefix = base.replace(/[\\/]+$/, '')
+      if (abs === prefix || abs.startsWith(prefix + sep) || abs.startsWith(`${prefix}/`)) {
+        return this.normalize(abs.slice(prefix.length).replace(/^[\\/]+/, ''))
+      }
+    }
+    return this.normalize(abs)
   }
 
   private normalize(rel: string): string {

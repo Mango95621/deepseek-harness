@@ -178,6 +178,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const [missingStage, setMissingStage] = useState<YxspecStageView | undefined>(undefined)
   const [probing, setProbing] = useState<string | undefined>(undefined)
   const { load, loadServers, probeServer, loadItems, adoptItem, collectItem, unadoptItem } = props
+  const { sessionId } = props
   const { loadMetadataRequest, conformMetadata, proposeStep, showChat } = props
   const { useWorkspaces, useSessions } = props
   // The project comes from the same two catalogues the wizard resolves it from, rather than from a
@@ -186,18 +187,30 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const sessions = useSessions(whole => whole)
   const projectId = resolveProjectId(workspaces, sessions)
 
+  /*
+   * The process state is read from the host, which answers from the filesystem — so the
+   * read is only as fresh as its last call, and a step the Session just finished moves
+   * nothing here until the next one. The Session's own update stamp is what says the
+   * agent appended something: one turn that produced an artifact updates it, and the
+   * cards follow the work rather than the page's age. It is a stamp, not the events
+   * themselves, because what changed is on disk and the ledger reads it from there.
+   */
+  const sessionUpdatedAt = useSessions(snapshot => snapshot.byId[sessionId]?.updatedAt)
   useEffect(() => {
     let live = true
     void load().then(
       (value) => {
         if (!live) return
         if (value === undefined) setUnavailable(true)
-        else setState(value)
+        else {
+          setState(value)
+          setUnavailable(false)
+        }
       },
       () => { if (live) setUnavailable(true) },
     )
     return () => { live = false }
-  }, [load])
+  }, [load, sessionUpdatedAt])
 
   const reloadServers = useCallback((): void => {
     if (projectId === undefined) {
