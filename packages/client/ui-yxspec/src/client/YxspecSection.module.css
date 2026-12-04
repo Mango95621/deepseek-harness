@@ -88,6 +88,31 @@
   width: 280px;
 }
 
+/* A build server: its name at the start of the first line and its state at the
+   end of it, its destination under them, and its test control at the card's
+   bottom-right — the corner an operator's eye finishes on. The row stretches
+   its cards, so `margin-top: auto` is what puts the control at the bottom
+   rather than right under the destination. */
+.serverCard .head {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.serverCard .title {
+  order: 1;
+  flex: 1 1 auto;
+}
+
+.serverCard .head > span:last-child {
+  order: 2;
+  margin-inline-start: auto;
+}
+
+.serverCard .actions {
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
 /* A control's label is what the operator reads before pressing it; the button
    keeps its own width and wraps its label rather than clipping it when the
    card is narrow. */

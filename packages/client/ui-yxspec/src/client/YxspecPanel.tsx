@@ -201,12 +201,13 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         <h3 className={css.flowTitle}>{props.t('section.servers')}</h3>
         <ul className={css.flowRow}>
           {servers.map(server => (
-            <li key={server.serverId} className={`${css.card} ${css.flowCard}`} data-yxspec-server={server.serverId}>
+            <li key={server.serverId} className={`${css.card} ${css.flowCard} ${css.serverCard}`} data-yxspec-server={server.serverId}>
               <div className={css.head}>
                 <span className={css.title} title={server.destination}>{server.title || server.serverId}</span>
+                {/* The state reads at the card's top-right corner, beside the name it belongs to. */}
+                <ServerStateDot server={server} t={props.t} className={css.state} />
               </div>
               <PathLabel className={css.path} path={server.destination} />
-              <ServerStateDot server={server} t={props.t} className={css.state} />
               <div className={css.actions}>
                 <Button
                   variant="ghost"

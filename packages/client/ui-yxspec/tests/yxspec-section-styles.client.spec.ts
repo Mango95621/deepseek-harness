@@ -45,4 +45,16 @@ describe('YxspecSection.module.css controls', () => {
     expect(declarationsOf('.card button')).toMatchObject({ flex: 'none', 'white-space': 'normal' })
     expect(declarationsOf('.card .actions')['align-items']).toBe('flex-start')
   })
+
+  it('puts a build server’s state at the end of its first line and its test control at the card’s bottom-right', () => {
+    expect(declarationsOf('.serverCard .head')).toMatchObject({ 'flex-wrap': 'nowrap', 'align-items': 'center' })
+    expect(declarationsOf('.serverCard .title')).toMatchObject({ order: '1', flex: '1 1 auto' })
+    expect(declarationsOf('.serverCard .head > span:last-child')).toMatchObject({
+      order: '2', 'margin-inline-start': 'auto',
+    })
+    // The row stretches its cards, so the control reaches the bottom only with an auto top margin.
+    expect(declarationsOf('.serverCard .actions')).toMatchObject({
+      'justify-content': 'flex-end', 'margin-top': 'auto',
+    })
+  })
 })

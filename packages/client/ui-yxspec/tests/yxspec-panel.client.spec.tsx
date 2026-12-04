@@ -161,7 +161,13 @@ describe('YxspecSection', () => {
     expect(card.querySelector('[data-state]')).not.toBeNull()
     // The destination is the card's own line, not a tooltip only.
     expect(card.textContent).toContain('ci@farm')
-    expect([...card.querySelectorAll('button')].map(button => button.textContent)).toEqual([zh['server.probe']])
+    // The state shares the first line with the name — it is that line's end — and
+    // the test control is the card's last element, in the action row.
+    const head = card.querySelector('[data-state]')!.parentElement!.parentElement
+    expect(head?.textContent).toContain('Build farm')
+    expect(head?.textContent).toContain(zh['server.neverProbed'])
+    const actions = card.lastElementChild
+    expect([...actions!.querySelectorAll('button')].map(button => button.textContent)).toEqual([zh['server.probe']])
   })
 
   it('reports a connection whose probe named no platform as connected all the same', async () => {
