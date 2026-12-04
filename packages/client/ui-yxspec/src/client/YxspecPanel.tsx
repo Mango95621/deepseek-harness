@@ -78,7 +78,7 @@ function StageCard({ stage, props }: { stage: YxspecStageView; props: YxspecSect
   const tone = stage.landed === undefined ? 'unknown' : stage.landed ? 'ok' : 'missing'
   const done = stage.completedSteps
   return (
-    <div className={css.card} data-tone={tone} data-yxspec-stage={stage.id}>
+    <div className={`${css.card} ${css.flowStage}`} data-tone={tone} data-yxspec-stage={stage.id}>
       <div className={css.head}>
         <span className={css.aspice}>{stage.aspice}</span>
         <span className={css.title} title={stage.title}>{stage.title}</span>

@@ -413,6 +413,26 @@ async function itemRows(container: HTMLElement): Promise<HTMLElement[]> {
 }
 
 describe('YxspecSection information items', () => {
+  it('draws the items as steps of the flow, each pointing at the next', async () => {
+    const section = view(resolving(status([])), {
+      items: [item(), item({ item: '软件需求属性与非功能需求表', path: 'project/specs/sw-srs/attributes.md' })],
+    })
+    await itemRows(section.container)
+    const block = section.container.querySelector('[data-yxspec-items]')
+    expect(block?.querySelector('h3')?.textContent).toBe(zh['section.items'])
+    const steps = [...block!.querySelectorAll<HTMLElement>('[data-yxspec-step]')]
+    expect(steps.map(step => step.getAttribute('data-yxspec-step'))).toEqual(['软件需求规格书', '软件需求属性与非功能需求表'])
+    // Each step holds its card and one connector, and the card keeps the item's own hook.
+    for (const step of steps) {
+      expect(step.tagName).toBe('LI')
+      expect(step.children).toHaveLength(2)
+      expect(step.firstElementChild?.getAttribute('data-yxspec-item')).not.toBeNull()
+      const arrow = step.lastElementChild
+      expect(arrow?.getAttribute('aria-hidden')).toBe('true')
+      expect(arrow?.querySelector('svg')).not.toBeNull()
+    }
+  })
+
   it('draws one row per item, with the document behind it and whether it landed', async () => {
     const section = view(resolving(status([])), {
       items: [

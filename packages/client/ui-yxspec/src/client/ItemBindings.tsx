@@ -14,7 +14,7 @@
  * to the standard before anything reads it.
  */
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Button, Input, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconChevronRightOutlineRegular, Input, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecItemView, YxspecMetadataRequestView } from '@deepseek-ai/dsh-yxspec-api/types'
 import type { YxspecSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
@@ -209,88 +209,93 @@ export function ItemBindings({
           const adoption = adoptionLabel(entry.adoption)
           const tone = entry.landed ? 'ok' : 'missing'
           return (
-            <li key={entry.item} className={`${css.card} ${css.flowCard}`} data-tone={tone} data-yxspec-item={entry.item}>
-              <div className={css.head}>
-                <span className={css.aspice}>{entry.process}</span>
-                <span className={css.title} title={entry.item}>{entry.item}</span>
-                <span className={css.state}>{adoption ?? t(entry.landed ? 'item.landed' : 'item.absent')}</span>
-              </div>
-              <PathLabel className={css.path} path={entry.path} />
-              {entry.findings.length === 0 ? null : (
-                <div className={css.findings} data-yxspec-findings="">
-                  {/* The heading states the rule's standing rather than being one of the findings. */}
-                  <span className={css.findingsTitle}>{t('item.findings')}</span>
-                  <ul className={css.findingsList}>
-                    {entry.findings.map(finding => (
-                      <li key={finding.rule}>{finding.rule}：{finding.detail}</li>
-                    ))}
-                  </ul>
+            <li key={entry.item} className={css.flowStep} data-yxspec-step={entry.item}>
+              <div className={`${css.card} ${css.flowCard}`} data-tone={tone} data-yxspec-item={entry.item}>
+                <div className={css.head}>
+                  <span className={css.aspice}>{entry.process}</span>
+                  <span className={css.title} title={entry.item}>{entry.item}</span>
+                  <span className={css.state}>{adoption ?? t(entry.landed ? 'item.landed' : 'item.absent')}</span>
                 </div>
-              )}
-              {/*
+                <PathLabel className={css.path} path={entry.path} />
+                {entry.findings.length === 0 ? null : (
+                  <div className={css.findings} data-yxspec-findings="">
+                    {/* The heading states the rule's standing rather than being one of the findings. */}
+                    <span className={css.findingsTitle}>{t('item.findings')}</span>
+                    <ul className={css.findingsList}>
+                      {entry.findings.map(finding => (
+                        <li key={finding.rule}>{finding.rule}：{finding.detail}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {/*
               * A declared adoption gets no control: that statement belongs to the project's own
               * file, and offering a withdrawal here would promise an edit this surface cannot make.
               */}
-              {entry.adoption === 'declared' ? null : (
-                <div className={css.actions} data-yxspec-actions="">
-                  {entry.adoption === undefined ? (
-                    <>
-                      <Button variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'path' }) }}>
-                        {t('item.bind')}
-                      </Button>
-                      <Button variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'url' }) }}>
-                        {t('item.collect')}
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      {/*
+                {entry.adoption === 'declared' ? null : (
+                  <div className={css.actions} data-yxspec-actions="">
+                    {entry.adoption === undefined ? (
+                      <>
+                        <Button variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'path' }) }}>
+                          {t('item.bind')}
+                        </Button>
+                        <Button variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'url' }) }}>
+                          {t('item.collect')}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        {/*
                       * The offer the standard makes for a document that departs from it: the
                       * report says what is wrong, and this says what to do about it. Generated
                       * documents get no such control — the gate blocks them until they conform,
                       * because bringing them to standard is work the flow owes.
                       */}
-                      {entry.findings.length === 0 ? null : (
-                        <Button variant="ghost" disabled={busy} onClick={() => { openMigration(entry.item) }}>
-                          {t('item.conform')}
+                        {entry.findings.length === 0 ? null : (
+                          <Button variant="ghost" disabled={busy} onClick={() => { openMigration(entry.item) }}>
+                            {t('item.conform')}
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => { void run(async () => await unadoptItem(entry.item)) }}
+                        >
+                          {t('item.unbind')}
                         </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => { void run(async () => await unadoptItem(entry.item)) }}
-                      >
-                        {t('item.unbind')}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
-              {open?.item !== entry.item ? null : (
-                <EntryForm
-                  entry={open.entry}
-                  busy={busy}
-                  t={t}
-                  onCancel={() => { setOpen(undefined) }}
-                  onSubmit={(value) => {
-                    const entryKind = open.entry
-                    void run(async () => await (entryKind === 'url'
-                      ? collectItem(entry.item, value)
-                      : adoptItem(entry.item, value)))
-                  }}
-                />
-              )}
-              {migrating?.item !== entry.item ? null : (
-                <MetadataForm
-                  request={migrating}
-                  busy={busy}
-                  t={t}
-                  onCancel={() => { setMigrating(undefined) }}
-                  onSubmit={(values) => {
-                    void run(async () => await conformMetadata(entry.item, values))
-                  }}
-                />
-              )}
+                      </>
+                    )}
+                  </div>
+                )}
+                {open?.item !== entry.item ? null : (
+                  <EntryForm
+                    entry={open.entry}
+                    busy={busy}
+                    t={t}
+                    onCancel={() => { setOpen(undefined) }}
+                    onSubmit={(value) => {
+                      const entryKind = open.entry
+                      void run(async () => await (entryKind === 'url'
+                        ? collectItem(entry.item, value)
+                        : adoptItem(entry.item, value)))
+                    }}
+                  />
+                )}
+                {migrating?.item !== entry.item ? null : (
+                  <MetadataForm
+                    request={migrating}
+                    busy={busy}
+                    t={t}
+                    onCancel={() => { setMigrating(undefined) }}
+                    onSubmit={(values) => {
+                      void run(async () => await conformMetadata(entry.item, values))
+                    }}
+                  />
+                )}
+              </div>
+              <span className={css.flowArrow} aria-hidden="true">
+                <IconChevronRightOutlineRegular size={16} />
+              </span>
             </li>
           )
         })}

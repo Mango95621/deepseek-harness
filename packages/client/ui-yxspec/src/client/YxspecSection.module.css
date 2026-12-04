@@ -74,6 +74,10 @@
 
 .flowStep > .card {
   flex: none;
+}
+
+/* A stage card: the process code, its title, and its counts. */
+.flowStage {
   width: 200px;
 }
 
@@ -81,7 +85,6 @@
    enough for the destination and the buttons beside it, and still one cell of
    the same wrapping row. */
 .flowCard {
-  flex: none;
   width: 280px;
 }
 
