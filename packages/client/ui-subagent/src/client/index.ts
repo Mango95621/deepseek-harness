@@ -97,9 +97,9 @@ export function apply(ctx: ClientContext): void {
       inject: catalogActions,
     }, SubagentHeaderLineage),
   )
-  ctx.slots.inject('conversation.session.panel.section', function* () {
+  ctx.slots.inject('conversation.environment.section', function* () {
     yield ctx.slots.register({
-      name: 'conversation.session.panel.section',
+      name: 'conversation.environment.section',
       id: 'subagents',
       // After change requests (100), before shared tasks (250).
       order: 200,
@@ -109,7 +109,7 @@ export function apply(ctx: ClientContext): void {
       inject: catalogActions,
     }, SubagentsSection)
     yield ctx.slots.register({
-      name: 'conversation.session.panel.section.actions',
+      name: 'conversation.environment.section.actions',
       key: 'subagents',
       locale: NS,
     }, SubagentsProgress)

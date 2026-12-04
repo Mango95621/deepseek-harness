@@ -70,9 +70,9 @@ export function registerAgentTeamUi(ctx: ClientContext): void {
       }, TeamModePane))
     })
   })
-  ctx.slots.inject('conversation.session.panel.section', function* () {
+  ctx.slots.inject('conversation.environment.section', function* () {
     yield ctx.slots.register({
-      name: 'conversation.session.panel.section',
+      name: 'conversation.environment.section',
       id: 'shared-tasks',
       // After subagents (200), before background jobs (300).
       order: 250,
@@ -81,7 +81,7 @@ export function registerAgentTeamUi(ctx: ClientContext): void {
       store: createTeamBoardStore(),
     }, TeamBoard)
     yield ctx.slots.register({
-      name: 'conversation.session.panel.section.actions',
+      name: 'conversation.environment.section.actions',
       key: 'shared-tasks',
       locale: NS,
     }, TeamProgress)

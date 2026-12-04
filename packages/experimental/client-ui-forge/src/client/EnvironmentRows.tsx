@@ -34,7 +34,7 @@ export interface CheckoutRowInjected {
 
 /** Full props of the checkout row. */
 export type CheckoutRowProps =
-  PropsRuntime<'conversation.session.panel.environment.row'>
+  PropsRuntime<'conversation.environment.row'>
   & PropsRenderFactories
   & InjectFace<CheckoutRowInjected>
   & PropsLocale<typeof NS>
@@ -51,7 +51,7 @@ export interface LocalChangesRowInjected {
 
 /** Full props of the local changes row. */
 export type LocalChangesRowProps =
-  PropsRuntime<'conversation.session.panel.environment.row'>
+  PropsRuntime<'conversation.environment.row'>
   & InjectFace<LocalChangesRowInjected>
   & PropsLocale<typeof NS>
 
@@ -158,7 +158,7 @@ export interface ConnectionRowInjected {
 
 /** Full props of the connection row. */
 export type ConnectionRowProps =
-  PropsRuntime<'conversation.session.panel.environment.row'>
+  PropsRuntime<'conversation.environment.row'>
   & InjectFace<ConnectionRowInjected>
   & PropsLocale<typeof NS>
 

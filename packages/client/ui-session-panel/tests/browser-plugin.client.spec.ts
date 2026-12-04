@@ -59,14 +59,14 @@ describe('ui-session-panel browser half', () => {
 
   it('registers the fold control and row details Factories, the Environment View, the Environment section, and the project row', async () => {
     const { ctx } = await bench()
-    expect(ctx.slots.snapshot('factory:conversation.session.panel.fold')).toHaveLength(1)
-    expect(ctx.slots.snapshot('factory:conversation.session.panel.details')).toHaveLength(1)
+    expect(ctx.slots.snapshot('factory:conversation.environment.fold')).toHaveLength(1)
+    expect(ctx.slots.snapshot('factory:conversation.environment.details')).toHaveLength(1)
     const view = ctx.slots.entries('conversation.view').find(entry => entry.options.id === 'environment')
     expect(view?.options.order).toBe(20)
     expect(resolveSlotLabel(view?.options.label)).toBe('环境')
-    const section = ctx.slots.entries('conversation.session.panel.section').find(entry => entry.options.id === 'environment')
+    const section = ctx.slots.entries('conversation.environment.section').find(entry => entry.options.id === 'environment')
     expect(section?.options.order).toBe(0)
-    expect(ctx.slots.entries('conversation.session.panel.environment.row').map(entry => entry.options.id)).toEqual(['project'])
+    expect(ctx.slots.entries('conversation.environment.row').map(entry => entry.options.id)).toEqual(['project'])
   })
 
   it('projects the section roster in the active locale and keeps it stable between changes', async () => {
@@ -83,7 +83,7 @@ describe('ui-session-panel browser half', () => {
     expect(roster.getSnapshot()).toEqual([{ id: 'environment', label: 'Environment' }])
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const dispose = ctx.slots.register({ name: 'conversation.session.panel.section', id: 'untitled', order: 5 }, () => null)
+    const dispose = ctx.slots.register({ name: 'conversation.environment.section', id: 'untitled', order: 5 }, () => null)
     expect(roster.getSnapshot()).toEqual([{ id: 'environment', label: 'Environment' }])
     roster.getSnapshot()
     expect(error).toHaveBeenCalledTimes(1)
@@ -96,7 +96,7 @@ describe('ui-session-panel browser half', () => {
 
   it('gives the project row the Host facts and follows connection resets', async () => {
     const { ctx, host } = await bench()
-    const row = faceOf(ctx, 'conversation.session.panel.environment.row', 'project') as ProjectRowInjected
+    const row = faceOf(ctx, 'conversation.environment.row', 'project') as ProjectRowInjected
     expect(row.hooks.host.getSnapshot()).toBe(host)
     const listener = vi.fn()
     const off = row.hooks.host.subscribe(listener)
@@ -108,10 +108,10 @@ describe('ui-session-panel browser half', () => {
   it('removes every contribution with the fiber (HMR safety)', async () => {
     const { ctx, fiber } = await bench()
     await fiber.dispose()
-    expect(ctx.slots.snapshot('factory:conversation.session.panel.fold')).toHaveLength(0)
-    expect(ctx.slots.snapshot('factory:conversation.session.panel.details')).toHaveLength(0)
+    expect(ctx.slots.snapshot('factory:conversation.environment.fold')).toHaveLength(0)
+    expect(ctx.slots.snapshot('factory:conversation.environment.details')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.view')).toHaveLength(0)
-    expect(ctx.slots.entries('conversation.session.panel.section')).toHaveLength(0)
+    expect(ctx.slots.entries('conversation.environment.section')).toHaveLength(0)
   })
 })
 

@@ -41,7 +41,7 @@ export interface JobsSectionInjected {
 
 /** Full props for the Session panel's background-jobs section. */
 export type JobsSectionProps =
-  PropsRuntime<'conversation.session.panel.section'>
+  PropsRuntime<'conversation.environment.section'>
   & PropsRenderFactories
   & PropsLocale<typeof NS>
   & InjectFace<JobsSectionInjected>
@@ -234,7 +234,7 @@ function JobItem({ job, view, expanded, now, onToggle, kill, renderFactorySlot, 
       <HoverCard
         grouped
         disabled={onStop && kill !== undefined}
-        content={renderFactorySlot('conversation.session.panel.details', {
+        content={renderFactorySlot('conversation.environment.details', {
           lines: [job.kind],
           status: { state: dotState(job), label: state },
           facts: [{ kind: 'duration', label: duration }],
@@ -465,7 +465,7 @@ export function JobsSection({
     const label = unfolded[group] ? t('fold.less') : t(`${group}.more`, { count: hidden })
     return (
       <li key={`fold-${group}`} className={css.item}>
-        {renderFactorySlot('conversation.session.panel.fold', {
+        {renderFactorySlot('conversation.environment.fold', {
           expanded: unfolded[group],
           label,
           name: t(`${group}.foldName`, { label }),

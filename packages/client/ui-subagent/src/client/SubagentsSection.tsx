@@ -12,7 +12,7 @@ import css from './SubagentCatalog.module.css'
 
 /** Full props of the subagents section. */
 export type SubagentsSectionProps =
-  PropsRuntime<'conversation.session.panel.section'>
+  PropsRuntime<'conversation.environment.section'>
   & PropsRenderFactories
   & InjectFace<SubagentCatalogInjected>
   & PropsStore<ReturnType<typeof createSubagentsSectionStore>>
@@ -25,7 +25,7 @@ const NO_ENTRIES: SubagentCatalogSnapshot['entries'] = []
 
 /** Full props of the section's progress title control. */
 export type SubagentsProgressProps =
-  PropsRuntime<'conversation.session.panel.section.actions'> & PropsLocale<typeof NS>
+  PropsRuntime<'conversation.environment.section.actions'> & PropsLocale<typeof NS>
 
 /** Full props of the running dot on the Environment View's tab. */
 export type SubagentsRunningIndicatorProps =
@@ -100,7 +100,7 @@ export function SubagentsSection({
   const unfolded = useStore(state => state.unfolded)
   const prepareLevel = useMemo(() => levelPreparer(prepareCatalog), [prepareCatalog])
   const panelDetails = useCallback(
-    (details: PanelDetailsProps) => renderFactorySlot('conversation.session.panel.details', details), [renderFactorySlot],
+    (details: PanelDetailsProps) => renderFactorySlot('conversation.environment.details', details), [renderFactorySlot],
   )
   const ordered = useMemo(() => catalog === undefined ? NO_ENTRIES : sectionOrder(catalog.entries, summaries), [catalog, summaries])
   // Folding holds back two rows or more, since the fold control takes a row itself.
@@ -127,7 +127,7 @@ export function SubagentsSection({
           t={t}
         />
       </HoverCardGroup>
-      {foldable && renderFactorySlot('conversation.session.panel.fold', {
+      {foldable && renderFactorySlot('conversation.environment.fold', {
         expanded: unfolded,
         label,
         name: t('list.foldName', { label }),

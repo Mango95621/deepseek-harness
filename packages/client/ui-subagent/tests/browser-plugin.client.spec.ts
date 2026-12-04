@@ -67,8 +67,8 @@ async function provideSlotFaces(ctx: Context): Promise<void> {
     name: 'root',
     children: {
       'conversation.session.header.lineage': { kind: 'single', scope: 'session' },
-      'conversation.session.panel.section': { kind: 'list', scope: 'session' },
-      'conversation.session.panel.section.actions': { kind: 'keyed', scope: 'session' },
+      'conversation.environment.section': { kind: 'list', scope: 'session' },
+      'conversation.environment.section.actions': { kind: 'keyed', scope: 'session' },
       'conversation.view.indicator': { kind: 'keyed', scope: 'session' },
       'conversation.composer': { kind: 'chain', scope: 'session' },
     },
@@ -123,7 +123,7 @@ describe('apply', () => {
     ctx.provide('sidebarRightTabs', { register: registerTab } as never)
     await vi.waitFor(() => { expect(registerResource).toHaveBeenCalledOnce() })
     expect(registerTab).toHaveBeenCalledOnce()
-    expect(ctx.slots.entries('conversation.session.panel.section').map(entry => entry.options.id)).toEqual(['subagents'])
+    expect(ctx.slots.entries('conversation.environment.section').map(entry => entry.options.id)).toEqual(['subagents'])
   })
 
   it('reads direct child catalogs sequentially after reading the parent', async () => {
@@ -188,11 +188,11 @@ describe('apply', () => {
     // The Session panel section registers with the same business face,
     // after change requests (100) and before background jobs (300), together
     // with its progress control beside the title.
-    const sectionEntry = ctx.slots.entries('conversation.session.panel.section')
+    const sectionEntry = ctx.slots.entries('conversation.environment.section')
       .find(entry => entry.options.id === 'subagents')!
     expect(sectionEntry.options.order).toBe(200)
     expect(resolveSlotLabel(sectionEntry.options.label)).toBe(en['section.title'])
-    expect(ctx.slots.entries('conversation.session.panel.section.actions').map(entry => entry.options.key)).toEqual(['subagents'])
+    expect(ctx.slots.entries('conversation.environment.section.actions').map(entry => entry.options.key)).toEqual(['subagents'])
     expect(ctx.slots.entries('conversation.view.indicator')[0]).toMatchObject({ options: { key: 'environment', priority: 10 } })
     const sectionActions = (sectionEntry.inject as (id: SessionId) => SubagentCatalogInjected)(sid('parent'))
     expect(Object.keys(sectionActions).sort()).toEqual(['openChild', 'openChildAside', 'prepareCatalog', 'refreshProjection'])

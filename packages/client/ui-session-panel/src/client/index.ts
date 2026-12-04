@@ -50,8 +50,8 @@ export function apply(ctx: ClientContext): void {
     subscribe: listener => ctx.on('connection/reset', listener),
   }
 
-  ctx.slots.registerFactory({ name: 'conversation.session.panel.fold', scope: 'root' }, PanelFold)
-  ctx.slots.registerFactory({ name: 'conversation.session.panel.details', scope: 'root' }, PanelDetails)
+  ctx.slots.registerFactory({ name: 'conversation.environment.fold', scope: 'root' }, PanelFold)
+  ctx.slots.registerFactory({ name: 'conversation.environment.details', scope: 'root' }, PanelDetails)
 
   ctx.slots.inject('conversation.view', () => ctx.slots.register({
     name: 'conversation.view',
@@ -62,24 +62,24 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
     label: () => t('view.environment'),
     children: {
-      'conversation.session.panel.section': { kind: 'list', scope: 'session' },
-      'conversation.session.panel.section.actions': { kind: 'keyed', scope: 'session' },
+      'conversation.environment.section': { kind: 'list', scope: 'session' },
+      'conversation.environment.section.actions': { kind: 'keyed', scope: 'session' },
     },
     inject: (): EnvironmentViewInjected => ({ hooks: { sections } }),
   }, EnvironmentView))
 
-  ctx.slots.inject('conversation.session.panel.section', () => ctx.slots.register({
-    name: 'conversation.session.panel.section',
+  ctx.slots.inject('conversation.environment.section', () => ctx.slots.register({
+    name: 'conversation.environment.section',
     id: 'environment',
     order: 0,
     label: () => t('section.environment'),
     children: {
-      'conversation.session.panel.environment.row': { kind: 'list', scope: 'session' },
+      'conversation.environment.row': { kind: 'list', scope: 'session' },
     },
   }, EnvironmentSection))
 
-  ctx.slots.inject('conversation.session.panel.environment.row', () => ctx.slots.register({
-    name: 'conversation.session.panel.environment.row',
+  ctx.slots.inject('conversation.environment.row', () => ctx.slots.register({
+    name: 'conversation.environment.row',
     id: 'project',
     order: 0,
     locale: NS,

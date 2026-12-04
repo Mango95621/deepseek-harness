@@ -428,9 +428,9 @@ function registerUi(ctx: Context): void {
       bases: (query, signal) => ctx.remote.forgePanel.worktreeBases(sessionId, query, signal),
     }
   }
-  ctx.slots.inject('conversation.session.panel.section', function* () {
+  ctx.slots.inject('conversation.environment.section', function* () {
     yield ctx.slots.register({
-      name: 'conversation.session.panel.section',
+      name: 'conversation.environment.section',
       id: 'change-requests',
       // The first section after the Environment section (0).
       order: 100,
@@ -441,20 +441,20 @@ function registerUi(ctx: Context): void {
       children: { 'forge.change-request.card.actions': { kind: 'list', scope: 'session' } },
     }, ChangeRequestsSection)
     yield ctx.slots.register({
-      name: 'conversation.session.panel.section.actions', key: 'change-requests', locale: NS, inject: sectionActionsFace,
+      name: 'conversation.environment.section.actions', key: 'change-requests', locale: NS, inject: sectionActionsFace,
     }, ChangeRequestsActions)
   })
-  ctx.slots.inject('conversation.session.panel.environment.row', function* () {
+  ctx.slots.inject('conversation.environment.row', function* () {
     // After the project row (0).
     yield ctx.slots.register({
-      name: 'conversation.session.panel.environment.row', id: 'forge.checkout', order: 20, locale: NS, inject: checkoutFace,
+      name: 'conversation.environment.row', id: 'forge.checkout', order: 20, locale: NS, inject: checkoutFace,
     }, CheckoutRow)
     yield ctx.slots.register({
-      name: 'conversation.session.panel.environment.row', id: 'forge.local', order: 30, locale: NS, inject: localFace,
+      name: 'conversation.environment.row', id: 'forge.local', order: 30, locale: NS, inject: localFace,
     }, LocalChangesRow)
     // Last in the section: a lost stream leaves every forge row above it out of date.
     yield ctx.slots.register({
-      name: 'conversation.session.panel.environment.row', id: 'forge.connection', order: 40, locale: NS, inject: connectionFace,
+      name: 'conversation.environment.row', id: 'forge.connection', order: 40, locale: NS, inject: connectionFace,
     }, ConnectionRow)
   })
   ctx.slots.inject('conversation.view.indicator', () => ctx.slots.register({

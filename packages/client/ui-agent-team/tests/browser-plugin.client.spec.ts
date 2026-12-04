@@ -21,17 +21,17 @@ async function bench() {
   const collapseHeader = ctx.slots.register({
     name: 'root',
     children: {
-      'conversation.session.panel.section': { kind: 'list', scope: 'session' },
-      'conversation.session.panel.section.actions': { kind: 'keyed', scope: 'session' },
+      'conversation.environment.section': { kind: 'list', scope: 'session' },
+      'conversation.environment.section.actions': { kind: 'keyed', scope: 'session' },
       'conversation.input.model': { kind: 'single', scope: 'session' },
       'shell.overlay': { kind: 'list', scope: 'root' },
     },
   } as never, () => null)
   const fiber = ctx.plugin({ inject: [...inject], apply })
   await fiber.await()
-  const entry = () => ctx.slots.entries('conversation.session.panel.section')
+  const entry = () => ctx.slots.entries('conversation.environment.section')
     .find(candidate => candidate.component === TeamBoard)
-  const progress = () => ctx.slots.entries('conversation.session.panel.section.actions')
+  const progress = () => ctx.slots.entries('conversation.environment.section.actions')
     .find(candidate => candidate.component === TeamProgress)
   return { ctx, fiber, entry, progress, collapseHeader }
 }
@@ -64,8 +64,8 @@ describe('task-board browser plugin', () => {
     b.ctx.slots.register({
       name: 'root',
       children: {
-        'conversation.session.panel.section': { kind: 'list', scope: 'session' },
-        'conversation.session.panel.section.actions': { kind: 'keyed', scope: 'session' },
+        'conversation.environment.section': { kind: 'list', scope: 'session' },
+        'conversation.environment.section.actions': { kind: 'keyed', scope: 'session' },
       },
     } as never, () => null)
     await Promise.resolve()

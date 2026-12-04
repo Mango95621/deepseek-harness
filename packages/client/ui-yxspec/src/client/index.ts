@@ -144,8 +144,8 @@ export function apply(ctx: ClientContext): void {
     return result.ok ? result.value : undefined
   }
 
-  ctx.slots.inject('conversation.session.panel.section', () => ctx.slots.register({
-    name: 'conversation.session.panel.section',
+  ctx.slots.inject('conversation.environment.section', () => ctx.slots.register({
+    name: 'conversation.environment.section',
     id: 'yxspec',
     order: 20,
     label: () => ctx.locale.bind(NS)('section.title'),

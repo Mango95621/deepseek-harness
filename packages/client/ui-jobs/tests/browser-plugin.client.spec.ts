@@ -21,7 +21,7 @@ import { en, NS, zh } from '../src/client/locales.ts'
 /** Slot ledger reader: entry ids currently registered in the Session panel section list. */
 function sectionEntryIds(ctx: Context): (string | undefined)[] {
   return ctx.slots
-    .entries('conversation.session.panel.section')
+    .entries('conversation.environment.section')
     .map(entry => entry.options.id)
 }
 
@@ -41,7 +41,7 @@ async function bench(): Promise<{ ctx: Context; fiber: ReturnType<Context['plugi
   ctx.slots.register({
     name: 'root',
     children: {
-      'conversation.session.panel.section': { kind: 'list', scope: 'session' },
+      'conversation.environment.section': { kind: 'list', scope: 'session' },
       'conversation.view.indicator': { kind: 'keyed', scope: 'session' },
     },
   } as never, () => null)
@@ -83,7 +83,7 @@ describe('ui-jobs browser half', () => {
   it('exposes the jobs source and the roster, observation, and kill controls through the inject face', async () => {
     const { ctx } = await bench()
     const entry = ctx.slots
-      .entries('conversation.session.panel.section')
+      .entries('conversation.environment.section')
       .find(candidate => candidate.options.id === 'background-jobs')
     const inject = entry?.inject as (() => JobsSectionInjected) | undefined
     if (inject === undefined) throw new Error('background-jobs entry registered no inject face')
@@ -108,7 +108,7 @@ describe('ui-jobs browser half', () => {
   it('registers the Session panel section, and fiber teardown removes it (HMR safety)', async () => {
     const { ctx, fiber } = await bench()
     expect(sectionEntryIds(ctx)).toContain('background-jobs')
-    const entry = ctx.slots.entries('conversation.session.panel.section').find(candidate => candidate.options.id === 'background-jobs')
+    const entry = ctx.slots.entries('conversation.environment.section').find(candidate => candidate.options.id === 'background-jobs')
     expect(entry?.options.order).toBe(300)
     expect(resolveSlotLabel(entry?.options.label)).toBe(zh['list.aria'])
     const dot = ctx.slots.entries('conversation.view.indicator')[0]

@@ -1,7 +1,7 @@
 /**
  * The fold control of a Session panel list: the list's last row, which shows
  * the rows the list holds back or folds them again. The plugin offers it as
- * the `conversation.session.panel.fold` Component Factory, so the lists of
+ * the `conversation.environment.fold` Component Factory, so the lists of
  * every section fold through one control.
  */
 import type { ReactNode } from 'react'
@@ -16,7 +16,7 @@ import type {} from './slots.ts'
  * @param props - whether the list shows every row, the copy for that state, and the toggle.
  * @returns the row.
  */
-export function PanelFold({ expanded, label, name, onToggle }: FactoryComponentPropsOf<'conversation.session.panel.fold'>): ReactNode {
+export function PanelFold({ expanded, label, name, onToggle }: FactoryComponentPropsOf<'conversation.environment.fold'>): ReactNode {
   return (
     <div data-session-panel-row="fold">
       <button type="button" data-row-part="body" aria-expanded={expanded} aria-label={name} onClick={onToggle}>

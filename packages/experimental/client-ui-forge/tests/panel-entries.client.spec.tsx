@@ -72,7 +72,7 @@ function section(state: ForgePanelState | null, options: { disconnected?: boolea
     renderSlot: vi.fn((_name: string, owner: { url: string }) => <span data-plugin-action={owner.url} />),
     // The panel's Component Factories: the fold control as a button, and a row's hover details as a marker.
     renderFactorySlot: vi.fn((name: string, input: object) => {
-      if (name !== 'conversation.session.panel.fold') return <span data-panel-details="" />
+      if (name !== 'conversation.environment.fold') return <span data-panel-details="" />
       const fold = input as PanelFoldProps
       return <button type="button" data-fold="" aria-expanded={fold.expanded} aria-label={fold.name} onClick={fold.onToggle}>{fold.label}</button>
     }),
@@ -202,10 +202,10 @@ describe('ChangeRequestsSection', () => {
 
   it('draws each card\'s hover details through the panel\'s details Factory', () => {
     const b = section(ready({ changeRequests: [entry(7, snapshot(7)), entry(8, null)] }))
-    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.session.panel.details', {
+    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.environment.details', {
       title: 'Change 7', lines: ['#7 · feat → main'], status: { state: 'done', label: en['change.ci.passed'] },
     })
-    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.session.panel.details', { title: 'github.com/octo/demo/pull/8', lines: ['#8'] })
+    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.environment.details', { title: 'github.com/octo/demo/pull/8', lines: ['#8'] })
   })
 
   it('opens the changes of a card from its line', () => {

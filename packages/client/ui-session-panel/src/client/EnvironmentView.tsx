@@ -26,11 +26,11 @@ export function EnvironmentView({ useSections, renderSlot, t }: EnvironmentViewP
             <div className={css.head}>
               <h2 id={titleId} className={css.title}>{section.label}</h2>
               <div className={css.actions}>
-                {renderSlot('conversation.session.panel.section.actions', {}, { entryKey: section.id })}
+                {renderSlot('conversation.environment.section.actions', {}, { entryKey: section.id })}
               </div>
             </div>
             <div className={css.body}>
-              {renderSlot('conversation.session.panel.section', {}, { only: section.id })}
+              {renderSlot('conversation.environment.section', {}, { only: section.id })}
             </div>
           </section>
         )

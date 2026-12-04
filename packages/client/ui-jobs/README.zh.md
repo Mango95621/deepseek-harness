@@ -49,7 +49,7 @@ kind: "package-reference"
 <details>
 <summary>实现内幕——点击展开</summary>
 
-一条 `conversation.session.panel.section` 注册渲染分栏正文；会话面板绘制其标题、提供内边距并负责滚动。所有数据经 `ctx.jobs` 到达——组件不持有任何传输状态。名册跟随挂载：一个 `useEffect` 在分栏挂载期间（即会话面板显示期间）保持会话的 `job.list` 流打开。观测跟随可见性：另一个 `useEffect` 为展开行的 job 打开流，并在收起或卸载时关闭它，包括面板隐藏时。
+一条 `conversation.environment.section` 注册渲染分栏正文；会话面板绘制其标题、提供内边距并负责滚动。所有数据经 `ctx.jobs` 到达——组件不持有任何传输状态。名册跟随挂载：一个 `useEffect` 在分栏挂载期间（即会话面板显示期间）保持会话的 `job.list` 流打开。观测跟随可见性：另一个 `useEffect` 为展开行的 job 打开流，并在收起或卸载时关闭它，包括面板隐藏时。
 
 | 文件 | 角色 |
 |---|---|

@@ -16,7 +16,7 @@ import css from './TeamBoard.module.css'
 
 /** Full props of the shared tasks section body. */
 export type TeamBoardProps =
-  PropsRuntime<'conversation.session.panel.section'>
+  PropsRuntime<'conversation.environment.section'>
   & PropsRenderFactories
   & PropsStore<ReturnType<typeof createTeamBoardStore>>
   & PropsLocale<typeof NS>
@@ -30,7 +30,7 @@ const NO_TASKS: readonly VisibleTask[] = []
 
 /** Full props of the progress beside the section title. */
 export type TeamProgressProps =
-  PropsRuntime<'conversation.session.panel.section.actions'> & PropsLocale<typeof NS>
+  PropsRuntime<'conversation.environment.section.actions'> & PropsLocale<typeof NS>
 
 const statusKeys = {
   pending: 'status.pending', in_progress: 'status.in_progress', completed: 'status.completed',
@@ -103,7 +103,7 @@ function TaskRow({ task, rootId, expanded, onToggle, renderFactorySlot, t }: Pic
             <span className={css.chevron} aria-hidden><IconChevronDownOutlineRegular size={14} /></span>
           </button>
         )}
-        content={renderFactorySlot('conversation.session.panel.details', {
+        content={renderFactorySlot('conversation.environment.details', {
           title: task.subject,
           lines: [t('hover.owner', { name: owner }), ...task.description ? [task.description] : []],
           status: { state, label: status },
@@ -165,7 +165,7 @@ export function TeamBoard({ sessionId, useProjection, useStore, actions, renderF
           </ul>
         </HoverCardGroup>
       )}
-      {foldable && renderFactorySlot('conversation.session.panel.fold', {
+      {foldable && renderFactorySlot('conversation.environment.fold', {
         expanded: unfolded,
         label,
         name: t('list.foldName', { label }),

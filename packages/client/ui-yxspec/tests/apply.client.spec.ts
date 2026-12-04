@@ -34,7 +34,7 @@ import { apply as applyNode } from '../src/index.ts'
 
 /** The two clips the gate rides; the root declaration supplies both. */
 const HERO_FRAME = 'conversation.hero.frame'
-const PANEL_SECTION = 'conversation.session.panel.section'
+const PANEL_SECTION = 'conversation.environment.section'
 
 /** A project id, branded the way the registry hands one back. */
 const wid = (id: string): WorkspaceId => id as WorkspaceId

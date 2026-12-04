@@ -58,7 +58,7 @@ describe('EnvironmentView', () => {
     const rendered: { readonly slot: string; readonly opts: { only?: string; entryKey?: string } | undefined }[] = []
     const renderSlot = ((key: string, _owner: object, opts?: { only?: string; entryKey?: string }): ReactNode => {
       rendered.push({ slot: key, opts })
-      if (key === 'conversation.session.panel.section.actions') {
+      if (key === 'conversation.environment.section.actions') {
         return opts?.entryKey === 'change-requests' ? <button type="button">刷新</button> : null
       }
       return <p>{`${opts?.only ?? ''} body`}</p>
@@ -83,10 +83,10 @@ describe('EnvironmentView', () => {
     const { props, rendered } = viewProps()
     render(<EnvironmentView {...props} />)
     expect(rendered).toEqual([
-      { slot: 'conversation.session.panel.section.actions', opts: { entryKey: 'environment' } },
-      { slot: 'conversation.session.panel.section', opts: { only: 'environment' } },
-      { slot: 'conversation.session.panel.section.actions', opts: { entryKey: 'change-requests' } },
-      { slot: 'conversation.session.panel.section', opts: { only: 'change-requests' } },
+      { slot: 'conversation.environment.section.actions', opts: { entryKey: 'environment' } },
+      { slot: 'conversation.environment.section', opts: { only: 'environment' } },
+      { slot: 'conversation.environment.section.actions', opts: { entryKey: 'change-requests' } },
+      { slot: 'conversation.environment.section', opts: { only: 'change-requests' } },
     ])
     expect(screen.getByRole('button', { name: '刷新' })).toBeTruthy()
   })
@@ -102,7 +102,7 @@ describe('EnvironmentSection', () => {
   it('renders its rows straight into the section body', () => {
     const renderSlot = vi.fn(() => <span>row</span>)
     render(<>{EnvironmentSection({ renderSlot } as Pick<EnvironmentSectionProps, 'renderSlot'> as EnvironmentSectionProps)}</>)
-    expect(renderSlot).toHaveBeenCalledWith('conversation.session.panel.environment.row', {})
+    expect(renderSlot).toHaveBeenCalledWith('conversation.environment.row', {})
     expect(screen.getByText('row')).toBeTruthy()
   })
 })
@@ -196,7 +196,7 @@ describe('ProjectRow', () => {
 })
 
 describe('PanelFold', () => {
-  type FoldProps = FactoryComponentPropsOf<'conversation.session.panel.fold'>
+  type FoldProps = FactoryComponentPropsOf<'conversation.environment.fold'>
 
   /** Render the control with the props a list passes; the renderer's standard seats are left out, as the control reads none. */
   function fold(expanded: boolean) {
@@ -236,7 +236,7 @@ describe('PanelFold', () => {
 describe('PanelDetails', () => {
   /** Render the details with the props a row passes; the renderer's standard seats are left out, as the details read none. */
   function details(input: PanelDetailsProps): HTMLElement {
-    const view = render(<PanelDetails {...input as FactoryComponentPropsOf<'conversation.session.panel.details'>} />)
+    const view = render(<PanelDetails {...input as FactoryComponentPropsOf<'conversation.environment.details'>} />)
     return view.container.querySelector('[data-session-panel-details]') as HTMLElement
   }
 

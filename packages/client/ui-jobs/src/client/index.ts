@@ -37,9 +37,9 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-jobs: dictionaries')
   const t = ctx.locale.bind(NS)
   ctx.slots.inject(
-    'conversation.session.panel.section',
+    'conversation.environment.section',
     () => ctx.slots.register({
-      name: 'conversation.session.panel.section',
+      name: 'conversation.environment.section',
       id: 'background-jobs',
       // After change requests (100) and subagents (200).
       order: 300,

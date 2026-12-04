@@ -1,7 +1,7 @@
 /**
  * Slot-owner contract for the YXSpec process section and the onboarding wizard frame.
  *
- * The section reuses the session panel's own `conversation.session.panel.section` slot, so
+ * The section reuses the session panel's own `conversation.environment.section` slot, so
  * its owner values are the panel's; this module only names the section's own registration
  * values. The wizard layer rides `conversation.hero.frame`, whose owner share is the
  * conversation package's — nothing is added to it, because the wizard resolves its own
@@ -107,7 +107,7 @@ export interface YxspecSectionInjected {
 
 /** Full props of the YXSpec process section. */
 export type YxspecSectionProps =
-  PropsRuntime<'conversation.session.panel.section'>
+  PropsRuntime<'conversation.environment.section'>
   & PropsLocale<typeof NS>
   & Pick<
     YxspecSectionInjected,

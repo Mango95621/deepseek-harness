@@ -215,7 +215,7 @@ function HeaderCatalog({ store, ...props }: HeaderCatalogProps) {
  * label, and a row's details as one element per part in order. ui-session-panel's own suite owns their markup.
  */
 function renderPanelFactory(name: string, input: object) {
-  if (name === 'conversation.session.panel.details') {
+  if (name === 'conversation.environment.details') {
     const { title, lines = [], status, facts = [] } = input as PanelDetailsProps
     return (
       <div data-session-panel-details="">

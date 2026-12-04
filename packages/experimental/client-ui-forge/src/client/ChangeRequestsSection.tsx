@@ -57,7 +57,7 @@ export interface ChangeRequestsSectionInjected {
 
 /** Full props of the change requests section. */
 export type ChangeRequestsSectionProps =
-  PropsRuntime<'conversation.session.panel.section'>
+  PropsRuntime<'conversation.environment.section'>
   & Pick<PropsRenderSlots<'forge.change-request.card.actions'>, 'renderSlot'>
   & PropsRenderFactories
   & InjectFace<ChangeRequestsSectionInjected>
@@ -72,7 +72,7 @@ export interface ChangeRequestsActionsInjected {
 
 /** Full props of the section's title control. */
 export type ChangeRequestsActionsProps =
-  PropsRuntime<'conversation.session.panel.section.actions'>
+  PropsRuntime<'conversation.environment.section.actions'>
   & InjectFace<ChangeRequestsActionsInjected>
   & PropsLocale<typeof NS>
 
@@ -167,7 +167,7 @@ export function ChangeRequestsSection({
   const chosen = useStore(current => current.expanded)
   const unfolded = useStore(current => current.unfolded)
   const renderDetails = useCallback(
-    (details: PanelDetailsProps) => renderFactorySlot('conversation.session.panel.details', details), [renderFactorySlot],
+    (details: PanelDetailsProps) => renderFactorySlot('conversation.environment.details', details), [renderFactorySlot],
   )
   const state = snapshot.state
   if (state === null) return null
@@ -209,7 +209,7 @@ export function ChangeRequestsSection({
           </ul>
         </HoverCardGroup>
       )}
-      {foldable && renderFactorySlot('conversation.session.panel.fold', {
+      {foldable && renderFactorySlot('conversation.environment.fold', {
         expanded: unfolded,
         label,
         name: t('fold.name', { label }),

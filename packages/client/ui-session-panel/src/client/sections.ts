@@ -4,7 +4,7 @@ import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { resolveSlotLabel, type StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionPanelSectionEntry } from './slots.ts'
 
-const SECTION_SLOT = 'conversation.session.panel.section'
+const SECTION_SLOT = 'conversation.environment.section'
 
 /**
  * Project live section registrations in display order. A registration

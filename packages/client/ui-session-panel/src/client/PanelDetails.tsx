@@ -1,6 +1,6 @@
 /**
  * The details of one Session panel row, shown in the row's HoverCard. The
- * plugin offers it as the `conversation.session.panel.details` Component
+ * plugin offers it as the `conversation.environment.details` Component
  * Factory, so the rows of every section describe themselves alike.
  */
 import type { ReactNode } from 'react'
@@ -24,7 +24,7 @@ const factIcons = {
  */
 export function PanelDetails({
   title, lines = [], status, facts = [],
-}: FactoryComponentPropsOf<'conversation.session.panel.details'>): ReactNode {
+}: FactoryComponentPropsOf<'conversation.environment.details'>): ReactNode {
   return (
     <div className={css.details} data-session-panel-details="">
       {title !== undefined && <div className={css.title}>{title}</div>}

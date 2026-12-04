@@ -9,5 +9,5 @@ import type { EnvironmentSectionProps } from './slots.ts'
  * @returns the row outlet.
  */
 export function EnvironmentSection({ renderSlot }: EnvironmentSectionProps): ReactNode {
-  return renderSlot('conversation.session.panel.environment.row', {})
+  return renderSlot('conversation.environment.row', {})
 }

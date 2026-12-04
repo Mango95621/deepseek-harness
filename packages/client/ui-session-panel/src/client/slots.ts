@@ -18,11 +18,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * title, which the view draws on the section's card. A section with
      * nothing to show renders nothing, and the view hides its card with it.
      */
-    'conversation.session.panel.section': { kind: 'list'; scope: 'session' }
+    'conversation.environment.section': { kind: 'list'; scope: 'session' }
     /** Trailing controls of one section title, keyed by the section's `id`. */
-    'conversation.session.panel.section.actions': { kind: 'keyed'; scope: 'session' }
+    'conversation.environment.section.actions': { kind: 'keyed'; scope: 'session' }
     /** Rows of the built-in Environment section in ascending `order`. */
-    'conversation.session.panel.environment.row': { kind: 'list'; scope: 'session' }
+    'conversation.environment.row': { kind: 'list'; scope: 'session' }
   }
   interface SlotFactoryMap {
     /**
@@ -32,14 +32,14 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * since the control takes a row itself. The list keeps the fold state and
      * decides which rows show.
      */
-    'conversation.session.panel.fold': { scope: 'root'; props: PanelFoldProps }
+    'conversation.environment.fold': { scope: 'root'; props: PanelFoldProps }
     /**
      * The details of one panel row, for the content of the row's HoverCard: the
      * row's full name, secondary lines such as its owner, its state, and its
      * measures. A row whose single line clips or leaves these out shows them
      * here.
      */
-    'conversation.session.panel.details': { scope: 'root'; props: PanelDetailsProps }
+    'conversation.environment.details': { scope: 'root'; props: PanelDetailsProps }
   }
 }
 
@@ -104,18 +104,18 @@ export interface ProjectRowInjected {
 /** Full props of the Environment View. */
 export type EnvironmentViewProps =
   PropsRuntime<'conversation.view'>
-  & PropsRenderSlots<'conversation.session.panel.section' | 'conversation.session.panel.section.actions'>
+  & PropsRenderSlots<'conversation.environment.section' | 'conversation.environment.section.actions'>
   & InjectFace<EnvironmentViewInjected>
   & PropsLocale<typeof NS>
 
 /** Full props of the built-in Environment section. */
 export type EnvironmentSectionProps =
-  PropsRuntime<'conversation.session.panel.section'>
-  & PropsRenderSlots<'conversation.session.panel.environment.row'>
+  PropsRuntime<'conversation.environment.section'>
+  & PropsRenderSlots<'conversation.environment.row'>
 
 /** Full props of the project row. */
 export type ProjectRowProps =
-  PropsRuntime<'conversation.session.panel.environment.row'>
+  PropsRuntime<'conversation.environment.row'>
   & PropsRenderFactories
   & InjectFace<ProjectRowInjected>
   & PropsLocale<typeof NS>

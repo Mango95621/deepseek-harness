@@ -262,9 +262,9 @@ async function base() {
       'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'session' },
       'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
       'conversation.session.header.actions': { kind: 'list', scope: 'session' },
-      'conversation.session.panel.section': { kind: 'list', scope: 'session' },
-      'conversation.session.panel.section.actions': { kind: 'keyed', scope: 'session' },
-      'conversation.session.panel.environment.row': { kind: 'list', scope: 'session' },
+      'conversation.environment.section': { kind: 'list', scope: 'session' },
+      'conversation.environment.section.actions': { kind: 'keyed', scope: 'session' },
+      'conversation.environment.row': { kind: 'list', scope: 'session' },
       'conversation.view.indicator': { kind: 'keyed', scope: 'session', inline: true },
       'conversation.hero.options': { kind: 'list', scope: 'session' },
       'conversation.input.dock': { kind: 'list', scope: 'session' },
@@ -288,11 +288,11 @@ async function fixture() {
   assert(dispose !== undefined)
   const entry = (slot: Parameters<typeof b.ctx.slots.entries>[0], component: unknown) =>
     b.ctx.slots.entries(slot).find(candidate => candidate.component === component)
-  const sectionInject = entry('conversation.session.panel.section', ChangeRequestsSection)?.inject
-  const actionsInject = entry('conversation.session.panel.section.actions', ChangeRequestsActions)?.inject
-  const checkoutInject = entry('conversation.session.panel.environment.row', CheckoutRow)?.inject
-  const localInject = entry('conversation.session.panel.environment.row', LocalChangesRow)?.inject
-  const connectionInject = entry('conversation.session.panel.environment.row', ConnectionRow)?.inject
+  const sectionInject = entry('conversation.environment.section', ChangeRequestsSection)?.inject
+  const actionsInject = entry('conversation.environment.section.actions', ChangeRequestsActions)?.inject
+  const checkoutInject = entry('conversation.environment.row', CheckoutRow)?.inject
+  const localInject = entry('conversation.environment.row', LocalChangesRow)?.inject
+  const connectionInject = entry('conversation.environment.row', ConnectionRow)?.inject
   const attentionInject = entry('conversation.view.indicator', AttentionIndicator)?.inject
   const changesInject = entry('sidebar.right.pane.tab', ChangesTab)?.inject
   const worktreeInject = entry('conversation.hero.options', WorktreeToggle)?.inject
@@ -386,16 +386,16 @@ describe('mountForgePanel registration', () => {
     const f = await fixture()
     expect(f.sidebarRightTabs.register).toHaveBeenCalledOnce()
     expect(f.sidebarRightTabs.register.mock.calls[0]?.[0]).toMatchObject({ id: CHANGES_ID, kind: CHANGES_KIND })
-    const section = f.entry('conversation.session.panel.section', ChangeRequestsSection)
+    const section = f.entry('conversation.environment.section', ChangeRequestsSection)
     expect(section).toMatchObject({ options: { id: 'change-requests', order: 100 }, locale: NS })
     const label = section?.options.label
     expect([en['tab.title'], zh['tab.title']]).toContain(typeof label === 'function' ? label() : label)
-    expect(f.entry('conversation.session.panel.section.actions', ChangeRequestsActions))
+    expect(f.entry('conversation.environment.section.actions', ChangeRequestsActions))
       .toMatchObject({ options: { key: 'change-requests' }, locale: NS })
-    expect(f.ctx.slots.entries('conversation.session.panel.section.actions').map(registration => registration.options.key)).toEqual(['change-requests'])
-    expect(f.entry('conversation.session.panel.environment.row', CheckoutRow)).toMatchObject({ options: { id: 'forge.checkout', order: 20 }, locale: NS })
-    expect(f.entry('conversation.session.panel.environment.row', LocalChangesRow)).toMatchObject({ options: { id: 'forge.local', order: 30 }, locale: NS })
-    expect(f.entry('conversation.session.panel.environment.row', ConnectionRow))
+    expect(f.ctx.slots.entries('conversation.environment.section.actions').map(registration => registration.options.key)).toEqual(['change-requests'])
+    expect(f.entry('conversation.environment.row', CheckoutRow)).toMatchObject({ options: { id: 'forge.checkout', order: 20 }, locale: NS })
+    expect(f.entry('conversation.environment.row', LocalChangesRow)).toMatchObject({ options: { id: 'forge.local', order: 30 }, locale: NS })
+    expect(f.entry('conversation.environment.row', ConnectionRow))
       .toMatchObject({ options: { id: 'forge.connection', order: 40 }, locale: NS })
     expect(f.entry('conversation.view.indicator', AttentionIndicator))
       .toMatchObject({ options: { key: 'environment', priority: 100 }, locale: NS })
@@ -432,11 +432,11 @@ describe('mountForgePanel registration', () => {
     expect(f.unregisterTab).toHaveBeenCalled()
     expect(f.unmount).toHaveBeenCalledOnce()
     for (const [slot, component] of [
-      ['conversation.session.panel.section', ChangeRequestsSection],
-      ['conversation.session.panel.section.actions', ChangeRequestsActions],
-      ['conversation.session.panel.environment.row', CheckoutRow],
-      ['conversation.session.panel.environment.row', LocalChangesRow],
-      ['conversation.session.panel.environment.row', ConnectionRow],
+      ['conversation.environment.section', ChangeRequestsSection],
+      ['conversation.environment.section.actions', ChangeRequestsActions],
+      ['conversation.environment.row', CheckoutRow],
+      ['conversation.environment.row', LocalChangesRow],
+      ['conversation.environment.row', ConnectionRow],
       ['conversation.view.indicator', AttentionIndicator],
       ['sidebar.right.pane.tab', ChangesTab],
       ['sidebar.right.pane.tab.title', ChangesTabTitle],

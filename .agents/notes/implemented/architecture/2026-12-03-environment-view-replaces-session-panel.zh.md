@@ -20,7 +20,7 @@ Status: implemented
 
 **保留面板，去掉开关。** 没有控件打开的面板就是一直在那里，与视图页面无异，只是仍然要背那套布局决策。
 
-**随宿主一起改名。** `conversation.session.panel.section` 现在命名的是一个不存在的面板。改名会牵动每个注册方、它们的测试、客户端 slot catalog，以及每一处提到该槽位的 README，而这次改动已经在迁移宿主；名字留作后续。
+**随宿主一起改名。** `conversation.environment.section` 现在命名的是一个不存在的面板。改名会牵动每个注册方、它们的测试、客户端 slot catalog，以及每一处提到该槽位的 README，而这次改动已经在迁移宿主；名字留作后续。
 
 **角标也画在「更多」菜单里。** 被宽度预算折进「更多」菜单的视图在那里不显示角标，因为该菜单的行来自 `ui-entry-customization`，需要新加一套按条目渲染角标的契约。角标是「一眼看到」的提示；溢出菜单是操作者主动查看的地方。
 
@@ -29,5 +29,6 @@ Status: implemented
 - 选中「环境」标签就是全部操作；不再有停靠偏好、`dsh.sessionPanel.pinned` 键、停靠探针，也没有关闭处理。已存偏好会被忽略。
 - 打开别的界面时顺手关闭面板的分栏，现在只是打开该界面，视图保持原样；视图不是一层遮盖物。
 - 角标槽位以视图 id 为键，因此将来的视图无需新槽位就能带角标，占位的 `priority` 决定它与同一视图其他占位的先后。
+- 行的 `data-session-panel-*` 属性保留面板时期的拼写：它们是某张样式表与其测试内部的 CSS 钩子，而不是插件契约，也是本次迁移唯一没有清算的名字。
 - 面板自身的设计笔记[「停靠在 Chat 视图末端留白的会话面板」](../feature/2026-11-05-session-panel.zh.md)在宿主这一面已被取代：其中关于停靠、浮层与「开关上的角标」的决策已不再描述实际实现，而关于分栏注册的理由仍然成立。
 - 按下标题栏开关并等待 `[data-session-panel]` 的测试，现在选择 `environment` 标签并等待 `[data-environment-view]`；测量停靠与浮层几何的 `apps/web/tests/session-panel-layout.e2e.ts` 与 `apps/web/tests/jobs-panel-layering.e2e.ts` 随之一并移除。

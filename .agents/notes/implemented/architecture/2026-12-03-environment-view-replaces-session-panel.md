@@ -20,7 +20,7 @@ The marks moved with it. `conversation.session.panel.indicator` (a list over the
 
 **Keep the panel, drop the toggle.** A panel without a control to show it is a panel that is always there, which is the same as a View page except that it still needs the layout decisions.
 
-**Rename the slots with the host.** `conversation.session.panel.section` now names a panel that does not exist. The rename would touch every registrant, its tests, the client slot catalog, and every README that names the slot, in the same change that already moves the host; the names are a follow-up.
+**Rename the slots with the host.** `conversation.environment.section` now names a panel that does not exist. The rename would touch every registrant, its tests, the client slot catalog, and every README that names the slot, in the same change that already moves the host; the names are a follow-up.
 
 **Marks in the More menu too.** A View the width budget folds into the More menu shows no marks there, because that menu's rows come from `ui-entry-customization` and would need a per-entry indicator contract. A mark is an at-a-glance cue; the overflow menu is where an operator looks deliberately.
 
@@ -29,5 +29,6 @@ The marks moved with it. `conversation.session.panel.indicator` (a list over the
 - Selecting the Environment tab is the whole gesture; there is no docking preference, no `dsh.sessionPanel.pinned` key, no dock probe, and no dismissal handling. A stored preference is ignored.
 - A section that opened another surface while closing the panel now opens it and leaves the View as it was; the View is not a covering layer.
 - The indicator slot is keyed by View id, so a future View can carry marks without another slot, and an occupant's `priority` orders it against other occupants of the same View.
+- The `data-session-panel-*` row attributes keep their panel-era spelling: they are CSS hooks inside one stylesheet and its tests, not a plugin contract, and they are the one name the migration did not spend.
 - The panel's design note, [Session panel in the Chat View's end gutter](../feature/2026-11-05-session-panel.md), is superseded for the host: its docking, overlay, and indicator-over-the-toggle decisions no longer describe what ships, while its section-registration rationale still holds.
 - Tests that pressed the header toggle and waited for `[data-session-panel]` now select the `environment` tab and wait for `[data-environment-view]`; `apps/web/tests/session-panel-layout.e2e.ts` and `apps/web/tests/jobs-panel-layering.e2e.ts` measured the dock and overlay geometry and were removed with it.
