@@ -55,16 +55,36 @@ describe('EnvironmentView', () => {
 
   /** View props whose section bodies render one paragraph each, and whose actions render for one section only. */
   function viewProps(sections: readonly SessionPanelSectionEntry[] = SECTIONS) {
-    const rendered: { readonly slot: string; readonly opts: { only?: string; entryKey?: string } | undefined }[] = []
-    const renderSlot = ((key: string, _owner: object, opts?: { only?: string; entryKey?: string }): ReactNode => {
-      rendered.push({ slot: key, opts })
+    interface Rendered {
+      readonly slot: string
+      readonly opts: { only?: string; entryKey?: string } | undefined
+      readonly owner: object
+    }
+    const rendered: Rendered[] = []
+    const renderSlot = ((key: string, owner: object, opts?: { only?: string; entryKey?: string }): ReactNode => {
+      rendered.push({ slot: key, opts, owner })
       if (key === 'conversation.environment.section.actions') {
         return opts?.entryKey === 'change-requests' ? <button type="button">刷新</button> : null
       }
       return <p>{`${opts?.only ?? ''} body`}</p>
     }) as EnvironmentViewProps['renderSlot']
-    return { props: { sessionId: SID, useSections: selectorOf(sections), renderSlot, t } as EnvironmentViewProps, rendered }
+    const openSessionView = vi.fn<() => void>()
+    return {
+      props: { sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView, t } as EnvironmentViewProps,
+      rendered,
+      openSessionView,
+    }
   }
+
+  it('hands every section the way back to the View holding the composer', () => {
+    const { props, openSessionView, rendered } = viewProps()
+    render(<EnvironmentView {...props} />)
+    const owner = rendered.find(entry => entry.slot === 'conversation.environment.section')?.owner as { showChat: () => void } | undefined
+    expect(owner?.showChat).toBe(openSessionView)
+    // The section names no View: the shell's own capability is what it gets.
+    owner!.showChat()
+    expect(openSessionView).toHaveBeenCalled()
+  })
 
   it('gives every section a card in roster order, titled and labelled by the section id', () => {
     const { props } = viewProps()
@@ -82,7 +102,7 @@ describe('EnvironmentView', () => {
   it('renders each section body alone and each section\'s trailing actions under that section\'s key', () => {
     const { props, rendered } = viewProps()
     render(<EnvironmentView {...props} />)
-    expect(rendered).toEqual([
+    expect(rendered.map(({ slot, opts }) => ({ slot, opts }))).toEqual([
       { slot: 'conversation.environment.section.actions', opts: { entryKey: 'environment' } },
       { slot: 'conversation.environment.section', opts: { only: 'environment' } },
       { slot: 'conversation.environment.section.actions', opts: { entryKey: 'change-requests' } },

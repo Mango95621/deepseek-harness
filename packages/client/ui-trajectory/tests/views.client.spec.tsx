@@ -245,6 +245,7 @@ function standaloneProps(
     inspectCall: undefined,
     viewRequest: null,
     openView: () => {},
+    openSessionView: () => {},
     completeViewRequest: () => {},
     // Image seats the outlet would bake: standalone renders omit the gallery.
     renderSlot: () => null,
@@ -407,7 +408,7 @@ function mount(fixture: Awaited<ReturnType<typeof bench>>) {
       })()
       : injected
     const viewProps: ConvViewProps & Pick<PropsRenderSlots<'conversation.trajectory.images'>, 'renderSlot'> = {
-      ...owner, ...standardProps, renderSlot: () => null,
+      ...owner, ...standardProps, renderSlot: () => null, openSessionView: () => {},
     }
     return (
       <View

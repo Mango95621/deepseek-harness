@@ -387,3 +387,77 @@
   font-size: 12px;
   line-height: 18px;
 }
+
+/* The stage's verdict, when it opens the missing-artifact dialog: the same type
+   as the plain verdict, with the underline an operator reads as "pressable". */
+.stateAction {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.stateAction:focus-visible {
+  outline-offset: 2px;
+}
+
+/* The missing-artifact dialog: one block per step that owes something. */
+.missingBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.missingStep {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+}
+
+.missingStepTitle {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.missingList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-inline-start: 16px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.missingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.missingGuide,
+.missingNone,
+.missingOutcome {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.missingOutcome {
+  color: var(--dsw-alias-label-secondary);
+}

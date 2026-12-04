@@ -472,6 +472,13 @@ export interface ConvViewOwnerProps {
   viewRequest: import('./views.ts').ConversationViewRequest | null
   /** Select a View and address one opaque focus identity to it. */
   openView: (view: string, focus: string) => void
+  /**
+   * Select the View this Session opened in — the resident transcript View that
+   * holds the composer. A View that hands work back to the Session's agent
+   * writes into that composer, so this is how it shows the operator where the
+   * request went without naming another View's id.
+   */
+  openSessionView: () => void
   /** Acknowledge the current one-shot focus request. */
   completeViewRequest: () => void
 }

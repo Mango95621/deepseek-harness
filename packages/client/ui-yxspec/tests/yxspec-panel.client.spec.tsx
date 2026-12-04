@@ -95,6 +95,8 @@ function view(load: YxspecSectionProps['load'], options: {
   unadoptItem?: YxspecSectionProps['unadoptItem']
   loadMetadataRequest?: YxspecSectionProps['loadMetadataRequest']
   conformMetadata?: YxspecSectionProps['conformMetadata']
+  proposeStep?: YxspecSectionProps['proposeStep']
+  showChat?: YxspecSectionProps['showChat']
 } = {}) {
   const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
   const probeServer = options.probeServer ?? (async (workspaceId: string, serverId: string) => {
@@ -112,6 +114,8 @@ function view(load: YxspecSectionProps['load'], options: {
     unadoptItem: options.unadoptItem ?? write(options.items ?? []),
     loadMetadataRequest: options.loadMetadataRequest ?? (async () => METADATA_REQUEST),
     conformMetadata: options.conformMetadata ?? write(options.items ?? []),
+    proposeStep: options.proposeStep ?? (() => true),
+    showChat: options.showChat ?? (() => {}),
     useWorkspaces: <S,>(select: (value: WorkspaceSnapshot) => S): S => select(WORKSPACES),
     useSessions: <S,>(select: (value: SessionListState) => S): S => select(SESSIONS),
   } as unknown as YxspecSectionProps
@@ -402,6 +406,74 @@ describe('YxspecSection process flow', () => {
     const first = section.container.querySelector('[data-yxspec-step]')!
     expect(first.children).toHaveLength(2)
     expect(first.lastElementChild?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('opens what a stage owes from its missing count, and hands one step to the composer', async () => {
+    const proposed: string[] = []
+    const shown: string[] = []
+    const section = view(resolving(status([
+      stage({
+        id: 'prd', aspice: 'SYS.1', title: 'PRD 生成', landed: false, missing: ['project/specs/prd/prd-a.md', 'project/specs/prd/prd-b.md'],
+        steps: [
+          { ...step('draft'), title: '起草 PRD', produces: ['project/specs/prd/prd-a.md'] },
+          { ...step('review'), title: '评审 PRD', produces: ['project/specs/prd/prd-b.md'] },
+        ],
+        completedSteps: 0,
+      }),
+    ])), {
+      proposeStep: (prompt) => { proposed.push(prompt); return true },
+      showChat: () => { shown.push('chat') },
+    })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+
+    // The count is the way in, not a dead label.
+    const opener = section.container.querySelector('[data-yxspec-stage-missing]')!
+    expect(opener.textContent).toBe(zh['section.missing'].replace('{count}', '2'))
+    expect(opener.getAttribute('aria-label')).toBe(zh['stage.missingDetail'])
+    fireEvent.click(opener)
+
+    const dialog = await screen.findByRole('dialog', { name: zh['stage.missingTitle'] })
+    expect(dialog.textContent).toContain('SYS.1 PRD 生成')
+    // Every artifact is listed under the step that declares it.
+    const steps = [...dialog.querySelectorAll('[data-yxspec-missing-step]')]
+    expect(steps.map(node => node.getAttribute('data-yxspec-missing-step'))).toEqual(['起草 PRD', '评审 PRD'])
+    expect(steps[0]?.textContent).toContain('project/specs/prd/prd-a.md')
+
+    // Generating asks first; only the confirmation reaches the composer.
+    fireEvent.click(steps[0]!.querySelector('[data-yxspec-missing-generate]')!)
+    expect(proposed).toHaveLength(0)
+    expect(dialog.textContent).toContain(zh['stage.confirm'])
+    fireEvent.click(within(dialog).getByRole('button', { name: zh['stage.start'] }))
+    expect(proposed).toHaveLength(1)
+    expect(proposed[0]).toContain('SYS.1 PRD 生成')
+    expect(proposed[0]).toContain('起草 PRD')
+    expect(proposed[0]).toContain('project/specs/prd/prd-a.md')
+    expect(shown).toEqual(['chat'])
+    expect(dialog.textContent).toContain(zh['stage.proposed'])
+  })
+
+  it('says the conversation is not ready when the composer refuses the request', async () => {
+    const shown: string[] = []
+    const section = view(resolving(status([
+      stage({ id: 'prd', landed: false, missing: ['a.md'], steps: [{ ...step('draft'), title: '起草', produces: ['a.md'] }], completedSteps: 0 }),
+    ])), { proposeStep: () => false, showChat: () => { shown.push('chat') } })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    fireEvent.click(section.container.querySelector('[data-yxspec-stage-missing]')!)
+    const dialog = await screen.findByRole('dialog', { name: zh['stage.missingTitle'] })
+    fireEvent.click(dialog.querySelector('[data-yxspec-missing-generate]')!)
+    fireEvent.click(within(dialog).getByRole('button', { name: zh['stage.start'] }))
+    expect(dialog.textContent).toContain(zh['stage.proposeFailed'])
+    // The View is only selected when there is a request to read there.
+    expect(shown).toEqual([])
+  })
+
+  it('opens what a stage owes from its missing count only', async () => {
+    // A landed stage keeps a plain verdict: nothing to explain, nothing to press.
+    const section = view(resolving(status([
+      stage({ id: 'ok', landed: true, missing: [], steps: [step('a')], completedSteps: 1 }),
+    ])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    expect(section.container.querySelectorAll('[data-yxspec-stage-missing]')).toHaveLength(0)
   })
 
   it('marks the stage the process stands at: the first one that is not finished', async () => {

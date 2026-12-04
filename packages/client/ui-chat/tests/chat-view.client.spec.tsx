@@ -577,6 +577,7 @@ function makeHarness(
     inspectCall: (callId: string) => { openView('trajectory', callId) },
     viewRequest: null,
     openView,
+    openSessionView: () => { openView('chat', '') },
     completeViewRequest: () => {},
     openFile,
     openExternalLink: vi.fn(),

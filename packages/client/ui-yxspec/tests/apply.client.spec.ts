@@ -162,7 +162,21 @@ async function bench() {
   const creates: WorkspaceCreateRequest[] = []
   const workspaces = workspacesService(creates)
   ctx.provide('workspaces', workspaces as never)
-  ctx.provide('sessions', { list: { getSnapshot: () => ({ ids: [] }), subscribe: () => () => {} } } as never)
+  ctx.provide('sessions', {
+    list: { getSnapshot: () => ({ ids: [] }), subscribe: () => () => {} },
+    binding: (id: string) => ({ id }),
+  } as never)
+  // The section writes a step request into the Session's composer; the bench records what it was
+  // asked to write rather than mounting a conversation shell.
+  const drafts: string[] = []
+  ctx.provide('conversation', {
+    input: {
+      requestDraftInitialization: (_binding: unknown, options: { prompt?: string }) => {
+        drafts.push(options.prompt ?? '')
+        return 'applied'
+      },
+    },
+  } as never)
   // The guided-creation flow navigates through `uiWorkspace`: it is what moves the operator to the
   // blank home the gate rides, and what opens the project a finished walk created. Both are
   // recorded so a spec can assert the navigation happened, not merely that it was reachable.
@@ -214,14 +228,14 @@ async function bench() {
   onTestFinished(() => ctx.fiber.dispose())
 
   const sectionFace = ctx.slots.entries(PANEL_SECTION)
-    .find(entry => entry.options.id === 'yxspec')?.inject as (() => YxspecSectionInjected) | undefined
+    .find(entry => entry.options.id === 'yxspec')?.inject as ((sessionId: string) => YxspecSectionInjected) | undefined
   const wizardFace = ctx.slots.entries(HERO_FRAME)[0]?.inject as (() => OnboardingWizardInjected) | undefined
   if (sectionFace === undefined || wizardFace === undefined) {
     throw new Error('expected both halves to register an inject face')
   }
   return {
-    ctx, fiber, remote, creates, workspaces, uiWorkspace,
-    section: sectionFace(),
+    ctx, fiber, remote, creates, workspaces, uiWorkspace, drafts,
+    section: sectionFace('session-1' as never),
     wizard: wizardFace(),
     setYxspec: (next: unknown): void => { Object.assign(remote, { yxspec: next }) },
     setYxspecRemote: (next: unknown): void => { Object.assign(remote, { yxspecRemote: next }) },
@@ -233,7 +247,7 @@ describe('ui-yxspec browser half', () => {
   it('declares the services it drives', () => {
     expect(inject).toEqual([
       'remote', 'remote.yxspec', 'remote.yxspecRemote', 'remote.directoryPicker',
-      'slots', 'locale', 'workspaces', 'sessions', 'uiWorkspace',
+      'slots', 'locale', 'workspaces', 'sessions', 'uiWorkspace', 'conversation',
     ])
   })
 

@@ -15,6 +15,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView, YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec-api/types'
 import { ItemBindings } from './ItemBindings.tsx'
+import { StageMissing } from './StageMissing.tsx'
 import css from './YxspecSection.module.css'
 import { resolveProjectId } from './project.ts'
 import { ServerStateDot } from './ServerStateDot.tsx'
@@ -94,10 +95,11 @@ function groupStages(stages: readonly YxspecStageView[]): { readonly name: strin
  * A stage the caller did not ask about carries neither: its card states what the model declares and
  * nothing about the filesystem.
  */
-function StageCard({ stage, props, current }: {
+function StageCard({ stage, props, current, onMissing }: {
   readonly stage: YxspecStageView
   readonly props: YxspecSectionProps
   readonly current: boolean
+  readonly onMissing: (stage: YxspecStageView) => void
 }): ReactNode {
   const frozen = stage.steps.filter(step => step.frozen).length
   const state = stage.landed === undefined
@@ -113,7 +115,21 @@ function StageCard({ stage, props, current }: {
         <span className={css.aspice}>{stage.aspice}</span>
         {current ? <span className={css.current}>{props.t('stage.current')}</span> : null}
         <span className={css.title} title={stage.title}>{stage.title}</span>
-        <span className={css.state}>{state}</span>
+        {(stage.missing?.length ?? 0) === 0 ? (
+          <span className={css.state}>{state}</span>
+        ) : (
+          // The count is the way in: what is missing, and how to produce it, is
+          // the answer a card cannot carry.
+          <button
+            type="button"
+            className={`${css.state} ${css.stateAction}`}
+            aria-label={props.t('stage.missingDetail')}
+            data-yxspec-stage-missing={stage.id}
+            onClick={() => { onMissing(stage) }}
+          >
+            {state}
+          </button>
+        )}
       </div>
       <div className={css.meta}>
         <span data-yxspec-stage-count="">
@@ -158,9 +174,11 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   // A refused test leaves its reason on the declaration; the card shows a
   // control rather than the words, so a long host message cannot reshape it.
   const [serverDetail, setServerDetail] = useState<{ readonly title: string; readonly reason: string } | undefined>(undefined)
+  // The stage whose missing artifacts are open in a dialog, if any.
+  const [missingStage, setMissingStage] = useState<YxspecStageView | undefined>(undefined)
   const [probing, setProbing] = useState<string | undefined>(undefined)
   const { load, loadServers, probeServer, loadItems, adoptItem, collectItem, unadoptItem } = props
-  const { loadMetadataRequest, conformMetadata } = props
+  const { loadMetadataRequest, conformMetadata, proposeStep, showChat } = props
   const { useWorkspaces, useSessions } = props
   // The project comes from the same two catalogues the wizard resolves it from, rather than from a
   // prop the panel owner would have to thread through every other section.
@@ -312,7 +330,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
           <ol className={css.flowRow}>
             {group.stages.map(stage => (
               <li key={stage.id} className={css.flowStep} data-yxspec-step={stage.id}>
-                <StageCard stage={stage} props={props} current={stage.id === current} />
+                <StageCard stage={stage} props={props} current={stage.id === current} onMissing={setMissingStage} />
                 <span className={css.flowArrow} aria-hidden="true">
                   <IconChevronRightOutlineRegular size={16} />
                 </span>
@@ -332,6 +350,15 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         stageTitles={stageTitles}
       />
       {serversBlock}
+      {missingStage === undefined ? null : (
+        <StageMissing
+          stage={missingStage}
+          props={props}
+          propose={proposeStep}
+          showChat={showChat}
+          onClose={() => { setMissingStage(undefined) }}
+        />
+      )}
       {serverDetail === undefined ? null : (
         <Modal
           open

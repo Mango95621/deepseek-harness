@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import type { ConversationSessionSlotProps } from '../contract/slots.ts'
 import { conversationPhase } from '../contract/snapshot.ts'
+import { FIXED_VIEW_ID } from '../view-pins.ts'
 import { resolveActiveView } from '../view-selection.ts'
 import css from './ConversationRoot.module.css'
 
@@ -37,6 +38,8 @@ export function DefaultConversationViews({
         inspectCall,
         viewRequest,
         openView,
+        // The View every Session opens in: the one holding the composer.
+        openSessionView: () => { openView(FIXED_VIEW_ID, '') },
         completeViewRequest: actions.completeViewRequest,
       }, { only: viewId })}
     </div>

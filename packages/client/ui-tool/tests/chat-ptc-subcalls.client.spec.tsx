@@ -89,6 +89,7 @@ const VIEW_OWNER: ConvViewOwnerProps = {
   inspectCall: undefined,
   viewRequest: null,
   openView: () => {},
+  openSessionView: () => {},
   completeViewRequest: () => {},
 }
 function AppRoot({ renderSlot }: AppRootProps) {

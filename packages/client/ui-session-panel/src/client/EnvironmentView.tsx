@@ -12,11 +12,14 @@ import css from './EnvironmentView.module.css'
  * Render every section as a card, in the order the section roster gives. A
  * section whose body renders nothing hides its card, title included, through
  * the same rule the panel used.
- * @param props - the section roster, the child renderer, and copy.
+ * @param props - the section roster, the child renderer, the View selection, and copy.
  * @returns the Environment page.
  */
-export function EnvironmentView({ useSections, renderSlot, t }: EnvironmentViewProps): ReactNode {
+export function EnvironmentView({ useSections, renderSlot, openSessionView, t }: EnvironmentViewProps): ReactNode {
   const sections = useSections(entries => entries)
+  // One owner value for every section: the way back to the composer, which
+  // only the Chat View holds.
+  const owner = { showChat: openSessionView }
   return (
     <div className={css.page} data-environment-view="" aria-label={t('view.environment')}>
       {sections.map((section) => {
@@ -30,7 +33,7 @@ export function EnvironmentView({ useSections, renderSlot, t }: EnvironmentViewP
               </div>
             </div>
             <div className={css.body}>
-              {renderSlot('conversation.environment.section', {}, { only: section.id })}
+              {renderSlot('conversation.environment.section', owner, { only: section.id })}
             </div>
           </section>
         )

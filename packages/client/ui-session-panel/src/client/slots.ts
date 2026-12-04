@@ -18,7 +18,11 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * title, which the view draws on the section's card. A section with
      * nothing to show renders nothing, and the view hides its card with it.
      */
-    'conversation.environment.section': { kind: 'list'; scope: 'session' }
+    'conversation.environment.section': {
+      kind: 'list'
+      scope: 'session'
+      owner: EnvironmentSectionOwnerProps
+    }
     /** Trailing controls of one section title, keyed by the section's `id`. */
     'conversation.environment.section.actions': { kind: 'keyed'; scope: 'session' }
     /** Rows of the built-in Environment section in ascending `order`. */
@@ -99,6 +103,19 @@ export interface EnvironmentViewInjected {
 export interface ProjectRowInjected {
   /** Host facts from the connection's ready frame; the renderer binds them as `useHost`. */
   readonly hooks: { readonly host: ObservableSnapshot<RemoteHostFacts> }
+}
+
+/** Values every section receives from the Environment View. */
+export interface EnvironmentSectionOwnerProps {
+  /**
+   * Select the Chat View of this Session, where the composer lives.
+   *
+   * A section that hands work to the Session's agent writes into the composer
+   * (there is one composer per Session, and it belongs to the Chat View), so it
+   * needs the way back to it. No other View is named: the View a section wants
+   * it shown in is the one every Session starts in.
+   */
+  readonly showChat: () => void
 }
 
 /** Full props of the Environment View. */

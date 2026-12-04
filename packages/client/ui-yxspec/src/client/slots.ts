@@ -103,6 +103,17 @@ export interface YxspecSectionInjected {
    * @returns the refreshed item report.
    */
   readonly conformMetadata: (item: string, values: Record<string, string>) => Promise<YxspecItemView[]>
+  /**
+   * Write one request into the Session's composer without sending it.
+   *
+   * The artifact a stage owes is produced by the Session's own agent, so the
+   * section hands the request to the composer rather than to a model call of
+   * its own; the operator reads it, edits it if the words are wrong, and sends.
+   * @param prompt - the request text, sent verbatim once the operator sends it.
+   * @returns whether the composer accepted it; false when the Session is not
+   * retained, has a pending submission, or the Client holds no such Session.
+   */
+  readonly proposeStep: (prompt: string) => boolean
 }
 
 /** Full props of the YXSpec process section. */
@@ -120,4 +131,5 @@ export type YxspecSectionProps =
     | 'unadoptItem'
     | 'loadMetadataRequest'
     | 'conformMetadata'
+    | 'proposeStep'
   >
