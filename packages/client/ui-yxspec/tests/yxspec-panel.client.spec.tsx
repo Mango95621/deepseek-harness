@@ -374,6 +374,39 @@ describe('YxspecSection process flow', () => {
     expect(first.lastElementChild?.getAttribute('aria-hidden')).toBe('true')
   })
 
+  it('marks the stage the process stands at: the first one that is not finished', async () => {
+    const section = view(resolving(status([
+      stage({ id: 'done', group: 'requirements', landed: true, steps: [step('a')], completedSteps: 1 }),
+      stage({ id: 'standing', group: 'design', landed: true, steps: [step('b'), step('c')], completedSteps: 1 }),
+      stage({ id: 'later', group: 'verification', landed: false, missing: ['x'], steps: [step('d')], completedSteps: 0 }),
+    ])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    const marked = [...section.container.querySelectorAll('[data-yxspec-stage]')]
+      .filter(card => card.hasAttribute('data-current'))
+    expect(marked.map(card => card.getAttribute('data-yxspec-stage'))).toEqual(['standing'])
+    expect(marked[0]?.textContent).toContain(zh['stage.current'])
+    // The marker is a chip beside the code, and the verdict keeps the line's end.
+    expect(marked[0]?.querySelector('[data-yxspec-stage-count]')).not.toBeNull()
+  })
+
+  it('marks no stage while every one of them is finished', async () => {
+    const section = view(resolving(status([
+      stage({ id: 'one', landed: true, steps: [step('a')], completedSteps: 1 }),
+      stage({ id: 'two', landed: true, steps: [], completedSteps: 0 }),
+    ])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    expect(section.container.querySelectorAll('[data-current]')).toHaveLength(0)
+  })
+
+  it('marks no stage whose status nobody read', async () => {
+    // An unread stage is neither finished nor in progress: the panel asks about
+    // every stage it draws, so this state says the read failed, and a marker
+    // there would claim to know where the work stands.
+    const section = view(resolving(status([stage({ id: 'unread', steps: [step('a')] })])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    expect(section.container.querySelectorAll('[data-current]')).toHaveLength(0)
+  })
+
   it('heads a group the dictionaries do not know with its declared name', async () => {
     const section = view(resolving(status([stage({ id: 'custom', group: 'certification', title: 'Certification' })])))
     await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-group]')).toBeTruthy() })
@@ -419,6 +452,30 @@ async function itemRows(container: HTMLElement): Promise<HTMLElement[]> {
 }
 
 describe('YxspecSection information items', () => {
+  it('groups the items under the process that asks for them, spelled out when a stage declares it', async () => {
+    const section = view(resolving(status([
+      stage({ id: 'swe1', aspice: 'SWE.1', title: '软件需求分析' }),
+      stage({ id: 'sup1', aspice: 'SUP.1', title: '质量保证' }),
+    ])), {
+      items: [
+        item({ process: 'SWE.1' }),
+        item({ item: '软件需求分析结果', process: 'SUP.1', path: 'project/specs/sw-srs/analysis.md' }),
+        // A process the model does not declare keeps its own code as the heading.
+        item({ item: '未声明过程的产品', process: 'MAN.3', path: 'project/specs/man/plan.md' }),
+        item({ item: '软件需求属性与非功能需求表', process: 'SWE.1', path: 'project/specs/sw-srs/attributes.md' }),
+      ],
+    })
+    await itemRows(section.container)
+    const groups = [...section.container.querySelectorAll<HTMLElement>('[data-yxspec-item-group]')]
+    expect(groups.map(group => group.getAttribute('data-yxspec-item-group'))).toEqual(['SWE.1', 'SUP.1', 'MAN.3'])
+    expect(groups.map(group => group.querySelector('h4')?.textContent))
+      .toEqual(['SWE.1 软件需求分析', 'SUP.1 质量保证', 'MAN.3'])
+    // Items of one process share their group, in the host's order.
+    expect([...groups[0]!.querySelectorAll('[data-yxspec-item]')].map(card => card.getAttribute('data-yxspec-item')))
+      .toEqual(['软件需求规格书', '软件需求属性与非功能需求表'])
+    expect(section.container.querySelectorAll('[data-yxspec-item]')).toHaveLength(4)
+  })
+
   it('draws the items as steps of the flow, each pointing at the next', async () => {
     const section = view(resolving(status([])), {
       items: [item(), item({ item: '软件需求属性与非功能需求表', path: 'project/specs/sw-srs/attributes.md' })],

@@ -45,6 +45,30 @@ function groupTitle(name: string, props: YxspecSectionProps): string {
 }
 
 /**
+ * Whether one stage's work is finished: every step it declares is complete,
+ * and the inputs it declares are all on disk. A stage nobody asked about is not
+ * called finished — the panel asks, so an unread stage means the read failed.
+ * @param stage - the stage as the host reported it.
+ * @returns true when nothing about the stage is left to do.
+ */
+function stageComplete(stage: YxspecStageView): boolean {
+  return stage.landed === true && stage.completedSteps === stage.steps.length
+}
+
+/**
+ * The stage the process stands at: the first one in declaration order whose
+ * status is known and whose work is unfinished. Everything before it is done
+ * and everything after it waits, so one marker is enough to say where the work
+ * is; a process whose every stage is finished has none, and a stage nobody
+ * asked about is skipped rather than guessed at.
+ * @param stages - the stages as the host reported them, in declaration order.
+ * @returns the id of the current stage, or undefined when no stage is known to be unfinished.
+ */
+function currentStageId(stages: readonly YxspecStageView[]): string | undefined {
+  return stages.find(stage => stage.landed !== undefined && !stageComplete(stage))?.id
+}
+
+/**
  * Group the stages the way the flow reads: in declaration order, one heading
  * per group, each stage under the group it declares.
  * @param stages - the stages as the host reported them.
@@ -68,7 +92,11 @@ function groupStages(stages: readonly YxspecStageView[]): { readonly name: strin
  * A stage the caller did not ask about carries neither: its card states what the model declares and
  * nothing about the filesystem.
  */
-function StageCard({ stage, props }: { stage: YxspecStageView; props: YxspecSectionProps }): ReactNode {
+function StageCard({ stage, props, current }: {
+  readonly stage: YxspecStageView
+  readonly props: YxspecSectionProps
+  readonly current: boolean
+}): ReactNode {
   const frozen = stage.steps.filter(step => step.frozen).length
   const state = stage.landed === undefined
     ? props.t('section.unknown')
@@ -78,9 +106,10 @@ function StageCard({ stage, props }: { stage: YxspecStageView; props: YxspecSect
   const tone = stage.landed === undefined ? 'unknown' : stage.landed ? 'ok' : 'missing'
   const done = stage.completedSteps
   return (
-    <div className={`${css.card} ${css.flowStage}`} data-tone={tone} data-yxspec-stage={stage.id}>
+    <div className={`${css.card} ${css.flowStage}`} data-tone={tone} data-yxspec-stage={stage.id} data-current={current ? '' : undefined}>
       <div className={css.head}>
         <span className={css.aspice}>{stage.aspice}</span>
+        {current ? <span className={css.current}>{props.t('stage.current')}</span> : null}
         <span className={css.title} title={stage.title}>{stage.title}</span>
         <span className={css.state}>{state}</span>
       </div>
@@ -234,6 +263,12 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
     return <div className={css.section} data-yxspec-loading="">{serversBlock}</div>
   }
 
+  // One marker for the whole flow: the stage the process stands at.
+  const current = currentStageId(state.stages)
+  // The items name the process that asks for them; the stage list is where those
+  // codes are spelled out.
+  const stageTitles = new Map(state.stages.map(stage => [stage.aspice, stage.title]))
+
   return (
     <div className={css.section} data-yxspec-root="">
       <div className={css.identity} data-yxspec-identity="">
@@ -248,7 +283,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
           <ol className={css.flowRow}>
             {group.stages.map(stage => (
               <li key={stage.id} className={css.flowStep} data-yxspec-step={stage.id}>
-                <StageCard stage={stage} props={props} />
+                <StageCard stage={stage} props={props} current={stage.id === current} />
                 <span className={css.flowArrow} aria-hidden="true">
                   <IconChevronRightOutlineRegular size={16} />
                 </span>
@@ -265,6 +300,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         loadMetadataRequest={loadMetadataRequest}
         conformMetadata={conformMetadata}
         t={props.t}
+        stageTitles={stageTitles}
       />
       {serversBlock}
     </div>

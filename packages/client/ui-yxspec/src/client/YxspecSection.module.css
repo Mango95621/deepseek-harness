@@ -154,10 +154,28 @@
   letter-spacing: 0.02em;
 }
 
+/* The stage the process stands at: a chip beside its code and an accent on the
+   card's border, so one card in the flow says where the work is without the
+   reader comparing ten of them. */
+.current {
+  flex: none;
+  order: 2;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-label-primary-foreground);
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.card[data-current] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
 /* The verdict reads at the card's end edge: one line per card, whatever the counts say. */
 .state {
   flex: none;
-  order: 2;
+  order: 3;
   margin-inline-start: auto;
   color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
@@ -168,7 +186,7 @@
    and the verdict instead of clipping to an ellipsis. */
 .title {
   flex: 1 1 100%;
-  order: 3;
+  order: 4;
   min-width: 0;
   color: var(--dsw-alias-label-primary);
   font-size: 13px;

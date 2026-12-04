@@ -46,6 +46,19 @@ describe('YxspecSection.module.css controls', () => {
     expect(declarationsOf('.card .actions')['align-items']).toBe('flex-start')
   })
 
+  it('marks the current stage with a chip beside its code and an accent on its border', () => {
+    expect(declarationsOf('.current')).toMatchObject({
+      order: '2', background: 'var(--dsw-alias-state-business-primary)',
+    })
+    expect(declarationsOf('.card[data-current]')['border-color']).toBe('var(--dsw-alias-state-business-primary)')
+    // The chip sits on the code's line, before the verdict that ends it and the
+    // title that takes the next one.
+    const order = (selector: string): number => Number(declarationsOf(selector)['order'])
+    expect(order('.aspice')).toBeLessThan(order('.current'))
+    expect(order('.current')).toBeLessThan(order('.state'))
+    expect(order('.state')).toBeLessThan(order('.title'))
+  })
+
   it('puts a build server’s state at the end of its first line and its test control at the card’s bottom-right', () => {
     expect(declarationsOf('.serverCard .head')).toMatchObject({ 'flex-wrap': 'nowrap', 'align-items': 'center' })
     expect(declarationsOf('.serverCard .title')).toMatchObject({ order: '1', flex: '1 1 auto' })
