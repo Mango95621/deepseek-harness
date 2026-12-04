@@ -461,3 +461,22 @@
 .missingOutcome {
   color: var(--dsw-alias-label-secondary);
 }
+
+/* A dialog whose content is however much the host reported: it takes the width
+   the artifact paths need, never grows past the frame, and scrolls inside
+   itself when the list is longer than the room. The cap is against the Modal's
+   padding box (`100%`), never a viewport calc of our own. */
+.missingDialog {
+  width: min(560px, 100%);
+  max-height: min(640px, 100%);
+}
+
+.detailDialog {
+  width: min(480px, 100%);
+  max-height: min(480px, 100%);
+}
+
+.missingScroll {
+  min-height: 0;
+  overflow-y: auto;
+}

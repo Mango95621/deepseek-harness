@@ -46,6 +46,14 @@ describe('YxspecSection.module.css controls', () => {
     expect(declarationsOf('.card .actions')['align-items']).toBe('flex-start')
   })
 
+  it('caps a report dialog at the frame and scrolls its content, however long the host report is', () => {
+    // The Modal sizes its card against its own padding box, so a consumer caps
+    // growth with `max-height: 100%` rather than a viewport calc of its own.
+    expect(declarationsOf('.missingDialog')).toMatchObject({ width: 'min(560px, 100%)', 'max-height': 'min(640px, 100%)' })
+    expect(declarationsOf('.detailDialog')).toMatchObject({ width: 'min(480px, 100%)', 'max-height': 'min(480px, 100%)' })
+    expect(declarationsOf('.missingScroll')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+  })
+
   it('connects one group to the next with a line under the row and a chevron into the title', () => {
     expect(declarationsOf('.flowLink')).toMatchObject({
       display: 'inline-flex', 'flex-direction': 'column', 'align-self': 'flex-start',

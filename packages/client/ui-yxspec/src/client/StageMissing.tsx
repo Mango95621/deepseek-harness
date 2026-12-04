@@ -73,6 +73,8 @@ export function StageMissing({ stage, props, onClose, propose, showChat }: {
       title={props.t('stage.missingTitle')}
       description={`${stage.aspice} ${stage.title}`}
       closeLabel={props.t('stage.close')}
+      className={css.missingDialog as string}
+      contentClassName={css.missingScroll as string}
       onClose={onClose}
     >
       <div className={css.missingBody} data-yxspec-missing="">

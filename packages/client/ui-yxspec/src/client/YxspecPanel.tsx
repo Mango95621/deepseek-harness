@@ -366,6 +366,8 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
           title={props.t('server.detailTitle')}
           description={serverDetail.title}
           closeLabel={props.t('server.detailClose')}
+          className={css.detailDialog as string}
+          contentClassName={css.missingScroll as string}
           onClose={() => { setServerDetail(undefined) }}
         >
           <p className={css.detailReason} data-yxspec-server-reason="">{serverDetail.reason}</p>
