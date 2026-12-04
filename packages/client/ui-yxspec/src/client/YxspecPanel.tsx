@@ -10,7 +10,9 @@
  * operator is looking at when they have to say which document the project already holds.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, IconChevronRightOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, PathLabel,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView, YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec-api/types'
 import { ItemBindings } from './ItemBindings.tsx'
 import css from './YxspecSection.module.css'
@@ -239,6 +241,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
               <PathLabel className={css.path} path={server.destination} />
               <div className={css.actions}>
                 <Button
+                  size="sm"
                   variant="ghost"
                   disabled={probing !== undefined}
                   onClick={() => { void test(server.serverId) }}
@@ -275,8 +278,16 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         <span>{props.t('identity.specId')} <span className={css.identityValue}>{state.identity.specId}</span></span>
         <span>{props.t('identity.customer')} <span className={css.identityValue}>{state.identity.customer}</span></span>
       </div>
-      {groupStages(state.stages).map(group => (
+      {groupStages(state.stages).map((group, index) => (
         <section key={group.name} className={css.flowGroup} data-yxspec-group={group.name}>
+          {index === 0 ? null : (
+            // The flow continues into the next group: a line and a chevron under
+            // the row above, so the groups read as one process rather than as
+            // separate lists that happen to share a page.
+            <span className={css.flowLink} aria-hidden="true">
+              <IconChevronDownOutlineRegular size={14} />
+            </span>
+          )}
           <h3 className={css.flowTitle}>
             {groupTitle(group.name, props)}
           </h3>

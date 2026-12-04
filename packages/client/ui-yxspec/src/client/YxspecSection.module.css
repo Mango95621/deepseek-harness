@@ -47,6 +47,26 @@
   gap: 6px;
 }
 
+/* The connector from one group's row down to the next group's title: a short
+   line under the row and a chevron pointing at the title it leads to. */
+.flowLink {
+  display: inline-flex;
+  flex-direction: column;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: flex-end;
+  height: 22px;
+  margin-inline-start: 6px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.flowLink::before {
+  width: 1px;
+  height: 6px;
+  background: var(--dsw-alias-border-l3);
+  content: '';
+}
+
 .flowTitle {
   margin: 0;
   color: var(--dsw-alias-label-secondary);

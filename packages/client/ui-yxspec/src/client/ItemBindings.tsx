@@ -108,7 +108,7 @@ function EntryForm({ entry, busy, onCancel, onSubmit, t }: {
         onChange={(event) => { setValue(event.target.value) }}
       />
       <Button type="submit" disabled={busy || value.trim().length === 0}>{t('item.confirm')}</Button>
-      <Button variant="ghost" type="button" onClick={onCancel}>{t('item.cancel')}</Button>
+      <Button size="sm" variant="ghost" type="button" onClick={onCancel}>{t('item.cancel')}</Button>
     </form>
   )
 }
@@ -160,7 +160,7 @@ function MetadataForm({ request, busy, onCancel, onSubmit, t }: {
       ))}
       <div className={css.actions}>
         <Button type="submit" disabled={busy}>{t('item.confirm')}</Button>
-        <Button variant="ghost" type="button" onClick={onCancel}>{t('item.cancel')}</Button>
+        <Button size="sm" variant="ghost" type="button" onClick={onCancel}>{t('item.cancel')}</Button>
       </div>
     </form>
   )
@@ -274,10 +274,10 @@ export function ItemBindings({
                       <div className={css.actions} data-yxspec-actions="">
                         {entry.adoption === undefined ? (
                           <>
-                            <Button variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'path' }) }}>
+                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'path' }) }}>
                               {t('item.bind')}
                             </Button>
-                            <Button variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'url' }) }}>
+                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'url' }) }}>
                               {t('item.collect')}
                             </Button>
                           </>
@@ -290,7 +290,7 @@ export function ItemBindings({
                       * because bringing them to standard is work the flow owes.
                       */}
                             {entry.findings.length === 0 ? null : (
-                              <Button variant="ghost" disabled={busy} onClick={() => { openMigration(entry.item) }}>
+                              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { openMigration(entry.item) }}>
                                 {t('item.conform')}
                               </Button>
                             )}

@@ -46,6 +46,15 @@ describe('YxspecSection.module.css controls', () => {
     expect(declarationsOf('.card .actions')['align-items']).toBe('flex-start')
   })
 
+  it('connects one group to the next with a line under the row and a chevron into the title', () => {
+    expect(declarationsOf('.flowLink')).toMatchObject({
+      display: 'inline-flex', 'flex-direction': 'column', 'align-self': 'flex-start',
+    })
+    // The line above the chevron is drawn by the pseudo-element, so the
+    // connector needs no second element in the markup.
+    expect(css).toContain('.flowLink::before')
+  })
+
   it('marks the current stage with a chip beside its code and an accent on its border', () => {
     expect(declarationsOf('.current')).toMatchObject({
       order: '2', background: 'var(--dsw-alias-state-business-primary)',
