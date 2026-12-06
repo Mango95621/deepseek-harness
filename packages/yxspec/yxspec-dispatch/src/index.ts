@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import type {} from '@deepseek-ai/dsh-yxspec'
+import { agentProject } from '@deepseek-ai/dsh-yxspec-artifact'
 
 /** Plugin configuration. */
 export interface Config {
@@ -57,6 +58,8 @@ export interface DispatchHandle {
 /** What `spawn` needs: a handle plus the worker's task scope. */
 export interface DispatchRequest {
   readonly handle: DispatchHandle
+  /** The project tree the handle was rendered against, which the worker is told to stay in. */
+  readonly root: string
   /** Workspace-relative paths the worker may write; the output contract. */
   readonly outputContract: readonly string[]
   /** Attempt number, bounded by the caller's retry policy. */
@@ -76,7 +79,6 @@ export class YxspecDispatcher extends Service {
   // and the dispatcher dies with "cannot get property yxspec without inject".
   static inject = ['yxspec']
 
-  private readonly root: string
   private readonly spawnDir: string
   private readonly promptDir: string
 
@@ -86,7 +88,6 @@ export class YxspecDispatcher extends Service {
    */
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'yxspecDispatch')
-    this.root = ctx.yxspec.root
     this.spawnDir = config.spawnDir ?? 'project/traceability/spawn/dispatch'
     this.promptDir = config.promptDir ?? 'project/traceability/prompts'
   }
@@ -99,23 +100,31 @@ export class YxspecDispatcher extends Service {
    * than dispatching a prompt with an unresolved placeholder — the same all-or-nothing rule
    * the original renderer enforced.
    *
+   * @param workingDirectory - the directory the caller works in, which decides the project
+   *   whose tree the prompt lands in; omitted reads the deployment's own root.
    * @param role - the worker role (kebab-case), naming the `prompts/<role>.md` template.
    * @param workerId - per-worker unique id; two concurrent same-role dispatches must differ.
    * @param parameters - the authoritative run parameters filling the anchors.
    * @returns a handle carrying the file path and hash, never the body.
    */
-  async render(role: string, workerId: string, parameters: Readonly<Record<string, string>>): Promise<DispatchHandle> {
-    const templatePath = resolve(this.root, this.promptDir, `${role}.md`)
+  async render(
+    workingDirectory: string | undefined,
+    role: string,
+    workerId: string,
+    parameters: Readonly<Record<string, string>>,
+  ): Promise<DispatchHandle> {
+    const { root } = await agentProject(this.ctx, workingDirectory)
+    const templatePath = resolve(root, this.promptDir, `${role}.md`)
     const template = await readFile(templatePath, 'utf8')
     const rendered = fill(template, parameters)
     const leftover = findAnchors(rendered)
     if (leftover.length > 0) {
       throw new Error(`render failed: unresolved anchors ${leftover.join(', ')}`)
     }
-    const target = resolve(this.root, this.spawnDir, `${role}-${workerId}.md`)
+    const target = resolve(root, this.spawnDir, `${role}-${workerId}.md`)
     await mkdir(dirname(target), { recursive: true })
     await writeFile(target, rendered, 'utf8')
-    withinWorkspace(this.root, target)
+    withinWorkspace(root, target)
     return {
       role,
       workerId,
@@ -149,7 +158,7 @@ export class YxspecDispatcher extends Service {
       '不符 → 立即返回 failed/prompt_hash_mismatch，不要继续。',
       '相符 → 该文件即你的唯一 role 依据。',
       '',
-      `项目根：${this.root}`,
+      `项目根：${request.root}`,
       `可写路径（输出契约）：${request.outputContract.length > 0 ? request.outputContract.join('、') : '（由角色提示词规定）'}`,
       `尝试次数：${request.attempt ?? 1}`,
       '',

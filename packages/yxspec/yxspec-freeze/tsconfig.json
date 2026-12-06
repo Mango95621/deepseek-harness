@@ -11,6 +11,8 @@
     { "path": "../../../vendor/schemastery" },
     { "path": "../yxspec" },
     { "path": "../../core/tools" },
-    { "path": "../../interaction/user-approval" }
+    { "path": "../../interaction/user-approval" },
+    { "path": "../yxspec-artifact" },
+    { "path": "../../session/working-directory" }
   ]
 }

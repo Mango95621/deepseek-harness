@@ -32,7 +32,8 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@deepseek-ai/schemastery": "workspace:~",
+    "@deepseek-ai/dsh-yxspec-artifact": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
@@ -42,6 +43,7 @@
   "devDependencies": {
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-yxspec": "workspace:*"
+    "@deepseek-ai/dsh-yxspec": "workspace:*",
+    "@deepseek-ai/dsh-yxspec-artifact": "workspace:*"
   }
 }

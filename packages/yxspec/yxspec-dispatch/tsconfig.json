@@ -21,6 +21,9 @@
       "path": "../yxspec"
     },
     {
+      "path": "../yxspec-artifact"
+    },
+    {
       "path": "../../core/tools"
     }
   ]

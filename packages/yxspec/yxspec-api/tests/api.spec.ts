@@ -21,7 +21,7 @@ import { MemoryMediaPool, MemoryStorageBackend } from '../../../storage/storage-
 import { remoteErrorOf, remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 import YxspecService from '@deepseek-ai/dsh-yxspec'
 import type { YxspecStage } from '@deepseek-ai/dsh-yxspec'
-import { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
+import { YxspecArtifactLedger, YxspecProjects } from '@deepseek-ai/dsh-yxspec-artifact'
 import YxspecController from '../src/index.ts'
 // Type-only: `remote.ts` carries the `ctx.yxspecRemoteController` Context merge.
 import type {} from '../src/remote.ts'
@@ -119,6 +119,10 @@ async function boot(
   await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
   const ledger = await ctx.plugin(YxspecArtifactLedger)
   cleanups.push(() => ledger.dispose())
+  // The deployment mounts what resolves a project's services beside them: the same service the
+  // tool guards and the Remote owner read, so a spec exercises the shipped resolution.
+  const projects = await ctx.plugin(YxspecProjects)
+  cleanups.push(() => projects.dispose())
   const fiber = await ctx.plugin(YxspecController)
   cleanups.push(() => fiber.dispose())
   return { ctx, controller: ctx.yxspecController }
@@ -389,16 +393,19 @@ describe('the yxspec Remote namespace', () => {
     const first = await controller.status('p1')
     expect(first.identity.specId).toBe('nested-1')
     expect(first.root).toBe(join(nested, 'YX_Docs'))
-    // The one artifact seeded under `YX_Docs` counts; the six the project has not produced yet
-    // are still listed, which is the count the panel draws.
+    // The model is the deployment's own — a project does not restate the process it is run
+    // under — while the paths inside it are read in the tree the project keeps.
+    expect(first.stages.map(stage => stage.id)).toEqual(['swe-arch'])
     expect(first.stages[0]?.landed).toBe(false)
-    expect(first.stages[0]?.missing).toHaveLength(6)
+    expect(first.stages[0]?.missing).toHaveLength(2)
+    // The artifact the project seeded is not one of them, because the seeded path is not a
+    // declared output of the deployment's model.
     expect(first.stages[0]?.missing).not.toContain('project/inputs/manifest.json')
 
     const second = await controller.status('p2')
     expect(second.identity.specId).toBe('flat-1')
     expect(second.root).toBe(flat)
-    expect(second.stages[0]).toMatchObject({ id: 'init', landed: false })
+    expect(second.stages[0]).toMatchObject({ id: 'swe-arch', landed: false })
 
     // The deployment's own services are untouched by either: they still read the root their
     // configuration named, which is what a single-project deployment relies on.

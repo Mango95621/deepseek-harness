@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-freeze` to make a ❄ freeze point mean what the flow says it means: a tool call belonging to a frozen step does not run until a human grants it through `ctx.approval`. Mount it beside the domain service in any gated deployment. The failure mode is the point — a flow with nobody at the keyboard stops at the freeze point rather than signing itself off, because every outcome but `allowed-once` denies the call. It runs after the structural gate, so a call that already fails on missing inputs is denied before the user is ever asked.
+Use `dsh-yxspec-freeze` to make a ❄ freeze point mean what the flow says it means: a tool call belonging to a frozen step does not run until a human grants it through `ctx.approval`. Mount it beside the domain service in any gated deployment. The failure mode is the point: a flow with nobody at the keyboard stops rather than signing itself off, because every outcome but `allowed-once` denies the call. It runs after the structural gate and reads the project the calling Session works in.
 
 ## Table of Contents
 

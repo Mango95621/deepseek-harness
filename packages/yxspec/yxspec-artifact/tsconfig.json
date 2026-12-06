@@ -19,6 +19,15 @@
     },
     {
       "path": "../yxspec"
+    },
+    {
+      "path": "../../core/session"
+    },
+    {
+      "path": "../../session/working-directory"
+    },
+    {
+      "path": "../../workspace/workspace"
     }
   ]
 }

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-gate` to make the ASPICE step gates real: a write to a frozen ❄ artifact is denied, and any tool call made while the active step's declared inputs are absent is denied with the missing paths named. Mount it beside the domain service and the ledger in any gated deployment. The rules run as a `tools/pre-execute` hook, so they catch every model tool call rather than asking each step cell to check itself, and there is no path around them. An optional deterministic gate script can run in addition, routed on its exit code.
+Use `dsh-yxspec-gate` to make the ASPICE step gates real: a write to a frozen ❄ artifact is denied, and any tool call made while the active step's declared inputs are absent is denied with the missing paths named. Mount it beside the domain service and the ledger. The rules run as a `tools/pre-execute` hook, so they catch every model tool call rather than asking each step cell to check itself. They read the project the calling Session works in, so one project's frozen set is never enforced against another project's paths. A declared gate script can also run.
 
 ## Table of Contents
 

@@ -28,8 +28,10 @@ import { resolve } from 'node:path'
 import type {} from '@deepseek-ai/dsh-yxspec'
 import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
 import type { YxspecFinding } from '@deepseek-ai/dsh-yxspec/conformance'
-import type { YxspecArtifact } from '@deepseek-ai/dsh-yxspec'
-import type {} from '@deepseek-ai/dsh-yxspec-artifact'
+import type { YxspecArtifact, YxspecService } from '@deepseek-ai/dsh-yxspec'
+import { agentProject } from '@deepseek-ai/dsh-yxspec-artifact'
+// Type-only: pulls the `ctx.workingDirectory` service merge.
+import type {} from '@deepseek-ai/dsh-working-directory'
 
 /** Plugin configuration. */
 export interface Config {
@@ -62,7 +64,7 @@ export const Config: z<Config> = z.object({
 })
 
 export const name = 'yxspec-gate'
-export const inject = ['tools', 'yxspec', 'yxspecArtifacts']
+export const inject = ['tools', 'yxspec', 'yxspecArtifacts', 'workingDirectory']
 
 /** Workspace-relative paths a tool call is about to write, if any. */
 function writeTargets(exec: ToolExecution, writeTools: readonly string[]): readonly string[] {
@@ -94,9 +96,9 @@ function relativize(root: string, target: string): string {
  * Every frozen output path across the stage model. A path is frozen when its owning step
  * is a ❄ point; the step's declared inputs are the artifacts that got signed off.
  */
-function frozenPaths(ctx: Context): readonly string[] {
+function frozenPaths(domain: YxspecService): readonly string[] {
   const out = new Set<string>()
-  for (const stage of ctx.yxspec.stages()) {
+  for (const stage of domain.stages()) {
     for (const step of stage.steps) {
       if (!step.frozen) continue
       for (const artifact of step.consumes) out.add(artifact.path.replace(/\\/g, '/'))
@@ -146,12 +148,12 @@ async function runGateScript(script: string, cwd: string, timeoutMs: number): Pr
  * @returns the sidecar path and its findings, or `undefined` when nothing failed.
  */
 async function nonConforming(
-  ctx: Context,
+  domain: YxspecService,
   artifacts: readonly YxspecArtifact[],
   root: string,
 ): Promise<{ path: string; findings: readonly YxspecFinding[] } | undefined> {
   for (const artifact of artifacts) {
-    if (artifact.item === undefined || ctx.yxspec.isAdopted(artifact.item)) continue
+    if (artifact.item === undefined || domain.isAdopted(artifact.item)) continue
     const sidecar = conformanceSidecarPath(artifact.path)
     if (sidecar === undefined) continue
     let text: string
@@ -183,13 +185,16 @@ export function apply(ctx: Context, config: Config = {}): void {
   const writeTools = config.writeTools ?? DEFAULT_WRITE_TOOLS
   const runScripts = config.runGateScripts ?? false
   const gateTimeoutMs = config.gateTimeoutMs ?? 30_000
-  const root = ctx.yxspec.root
 
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+    // Everything below reads the project the calling agent works in: a gate that enforced the
+    // deployment's root would check paths from another project's model.
+    const directory = exec.agent === undefined ? undefined : ctx.workingDirectory.get(exec.agent.session)
+    const { root, domain, artifacts } = await agentProject(ctx, directory)
     // 1. Frozen-artifact protection: a signed-off artifact is not rewritten in place.
     const targets = writeTargets(exec, writeTools)
     if (targets.length > 0) {
-      const frozen = frozenPaths(ctx)
+      const frozen = frozenPaths(domain)
       for (const target of targets) {
         const rel = relativize(root, target)
         if (frozen.includes(rel)) {
@@ -202,10 +207,10 @@ export function apply(ctx: Context, config: Config = {}): void {
     }
 
     // 2. Input gate: the active step's declared inputs must exist on disk.
-    const active = exec.agent === undefined ? undefined : ctx.yxspec.activeStep?.(exec.agent)
+    const active = exec.agent === undefined ? undefined : domain.activeStep?.(exec.agent)
     if (active !== undefined) {
       const { step, stage } = active
-      const missing = await ctx.yxspecArtifacts.missingOf(step.consumes.map(artifact => artifact.path))
+      const missing = await artifacts.missingOf(step.consumes.map(artifact => artifact.path))
       if (missing.length > 0) {
         return {
           kind: 'deny',
@@ -217,7 +222,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       // not, because a project keeping a document that predates the standard is a migration
       // rather than a defect, and blocking it would be the regeneration the adoption exists
       // to avoid.
-      const failing = await nonConforming(ctx, step.consumes, root)
+      const failing = await nonConforming(domain, step.consumes, root)
       if (failing !== undefined) {
         return {
           kind: 'deny',

@@ -21,7 +21,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { sessionDeclaresYxspecProcess } from '@deepseek-ai/dsh-yxspec/project'
 import { JSON_TOOL_OUTPUT } from '@deepseek-ai/dsh-yxspec/tool-output'
 import type {} from '@deepseek-ai/dsh-yxspec'
-import type {} from '@deepseek-ai/dsh-yxspec-artifact'
+import { agentProject } from '@deepseek-ai/dsh-yxspec-artifact'
 import type {} from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-workspace'
 import type { YxspecStage, YxspecStep } from '@deepseek-ai/dsh-yxspec'
@@ -69,6 +69,19 @@ export const inject = ['tools', 'yxspec', 'yxspecArtifacts', 'workingDirectory',
 function whenYxspecProject(ctx: Context) {
   return ({ agent }: { agent: Agent }): boolean =>
     sessionDeclaresYxspecProcess(ctx, agent.session)
+}
+
+/**
+ * The working directory of the agent a call belongs to, or undefined when the hook was driven
+ * without one. The resolution the guard and this driver share reads it from here.
+ * @param ctx - the plugin's context.
+ * @param exec - the tool execution, when the caller supplied one.
+ * @returns the directory, or undefined.
+ */
+function directoryOf(ctx: Context, exec: { readonly agent?: { readonly session: unknown } } | undefined): string | undefined {
+  const agent = exec?.agent
+  if (agent === undefined) return undefined
+  return ctx.workingDirectory.get(agent.session as never)
 }
 
 /** The declared outputs of a step, which the driver requires before advancing. */
@@ -121,12 +134,13 @@ export function apply(ctx: Context, config: Config = {}): void {
       },
     },
     output: JSON_TOOL_OUTPUT,
-    async execute(args, _exec) {
+    async execute(args, exec) {
+      const { domain, artifacts, root } = await agentProject(ctx, directoryOf(ctx, exec))
       const wanted = typeof args.stage === 'string' && args.stage.length > 0 ? args.stage : undefined
       const rows = []
-      for (const stage of ctx.yxspec.stages()) {
+      for (const stage of domain.stages()) {
         if (wanted !== undefined && stage.id !== wanted) continue
-        const status = await ctx.yxspec.status(stage.id, p => ctx.yxspecArtifacts.landed(p))
+        const status = await domain.status(stage.id, p => artifacts.landed(p))
         rows.push({
           stage: stage.id,
           title: stage.title,
@@ -137,8 +151,8 @@ export function apply(ctx: Context, config: Config = {}): void {
         })
       }
       return {
-        identity: ctx.yxspec.spec,
-        root: ctx.yxspec.root,
+        identity: domain.spec,
+        root,
         stages: rows,
       } as never
     },
@@ -162,15 +176,16 @@ export function apply(ctx: Context, config: Config = {}): void {
     },
     output: JSON_TOOL_OUTPUT,
     async execute(args, exec) {
+      const { domain, artifacts } = await agentProject(ctx, directoryOf(ctx, exec))
       const stageId = typeof args.stage === 'string' && args.stage.length > 0
         ? args.stage
-        : config.defaultStage ?? ctx.yxspec.stages()[0]?.id
-      const stage = stageId === undefined ? undefined : ctx.yxspec.stage(stageId)
+        : config.defaultStage ?? domain.stages()[0]?.id
+      const stage = stageId === undefined ? undefined : domain.stage(stageId)
       if (stage === undefined) {
         return { ok: false, error: `未知阶段：${String(stageId)}` } as never
       }
 
-      const status = await ctx.yxspec.status(stage.id, p => ctx.yxspecArtifacts.landed(p))
+      const status = await domain.status(stage.id, p => artifacts.landed(p))
       const explicit = typeof args.step === 'string' && args.step.length > 0 ? args.step : undefined
       let target: YxspecStep | undefined
       if (explicit !== undefined) {
@@ -200,7 +215,7 @@ export function apply(ctx: Context, config: Config = {}): void {
        * change to either one would otherwise let a step advance on artifacts it never
        * produced, and failing open here is the worst outcome. */
       if (leaving !== undefined && !status.complete) {
-        const missing = await ctx.yxspecArtifacts.missingOf(stepOutputs(leaving))
+        const missing = await artifacts.missingOf(stepOutputs(leaving))
         if (missing.length > 0) {
           return {
             ok: false,
@@ -213,7 +228,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       }
       /* v8 ignore stop */
 
-      if (exec.agent !== undefined) ctx.yxspec.setActiveStep(exec.agent, stage.id, target.id)
+      if (exec.agent !== undefined) domain.setActiveStep(exec.agent, stage.id, target.id)
       return {
         ok: true,
         stage: stage.id,

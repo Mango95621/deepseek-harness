@@ -17,6 +17,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-yxspec'
+import { agentProject } from '@deepseek-ai/dsh-yxspec-artifact'
+// Type-only: pulls the `ctx.workingDirectory` service merge.
+import type {} from '@deepseek-ai/dsh-working-directory'
 import type {} from '@deepseek-ai/dsh-user-approval'
 
 /** Plugin configuration. */
@@ -44,7 +47,7 @@ export const Config: z<Config> = z.object({
 })
 
 export const name = 'yxspec-freeze'
-export const inject = ['tools', 'yxspec', 'approval']
+export const inject = ['tools', 'yxspec', 'approval', 'workingDirectory']
 
 /**
  * Register the freeze hook. Runs after the stage gate so a call that fails the structural
@@ -61,7 +64,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const agent = exec.agent
     if (agent === undefined) return next()
 
-    const active = ctx.yxspec.activeStep(agent)
+    const active = (await agentProject(ctx, ctx.workingDirectory.get(agent.session))).domain.activeStep(agent)
     if (active === undefined || !active.step.frozen) return next()
 
     const outcome = await ctx.approval.request({

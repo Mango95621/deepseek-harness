@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.2-rc.4/yxspec-reads-the-named-project/guide.md
 /:
-  en: 3d6ca1762958a186
-  zh: 2c6ecc56a4d6525e
-/the-yxspec-remote-namespace-reads-the-project-a-call-names:
-  en: 11dd996245df8a40
-  zh: 4c2f0de02462a8f6
-/the-yxspec-remote-namespace-reads-the-project-a-call-names/change:
-  en: f2ca44ce764d87e1
-  zh: 857b9ec9ede2e87f
-/the-yxspec-remote-namespace-reads-the-project-a-call-names/migration:
-  en: bad5ab8b2b9e85e0
-  zh: 66d1a8d0eda5b495
+  en: a4b59fb91af69c92
+  zh: 31136ec94df65a3f
+/the-yxspec-surfaces-read-the-project-a-call-names:
+  en: 38f8c4b7bfc2a711
+  zh: a8b5152d3570ae8e
+/the-yxspec-surfaces-read-the-project-a-call-names/change:
+  en: bc8c18771c10aaa2
+  zh: e95849f7bb621c34
+/the-yxspec-surfaces-read-the-project-a-call-names/migration:
+  en: 6df1e02282f4b8e0
+  zh: cf3508463b39480e

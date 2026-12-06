@@ -22,7 +22,7 @@ import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
 import YxspecService from '@deepseek-ai/dsh-yxspec'
 import type { YxspecStage } from '@deepseek-ai/dsh-yxspec'
-import { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
+import { YxspecArtifactLedger, YxspecProjects } from '@deepseek-ai/dsh-yxspec-artifact'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
 import * as yxspecGate from '../src/index.ts'
@@ -139,6 +139,8 @@ async function harness(
   cleanups.push(() => ctx.fiber.dispose())
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  // The hook reads the directory a guarded call works in; one project, one directory.
+  ctx.provide('workingDirectory', { get: () => root } as never)
   await ctx.plugin(YxspecService, { workspaceRoot: root, stages: [...stages] })
   const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
   cleanups.push(() => ledgerFiber.dispose())
@@ -228,6 +230,85 @@ describe('document conformance', () => {
 })
 
 describe('frozen-artifact protection', () => {
+  it('reads the project the calling agent works in, not the deployment root', async () => {
+    // A deployment serves many projects. Its own root is not the agent's, and the agent's
+    // project keeps its tree under `YX_Docs`, which is where the model's paths — and its
+    // frozen artifacts — are relative to. An absolute target under that tree is the case
+    // that tells the two apart: the gate can only place it against the root it resolved.
+    const deployment = await mkdtemp(join(tmpdir(), 'dsh-yxspec-gate-deploy-'))
+    cleanups.push(() => rm(deployment, { recursive: true, force: true }))
+    const project = await mkdtemp(join(tmpdir(), 'dsh-yxspec-gate-project-'))
+    cleanups.push(() => rm(project, { recursive: true, force: true }))
+    const tree = join(project, 'YX_Docs')
+    await mkdir(tree, { recursive: true })
+    await writeFile(join(tree, 'yxspec.json'), '{}', 'utf8')
+
+    const ctx = new Context()
+    cleanups.push(() => ctx.fiber.dispose())
+    await ctx.plugin(SystemPrompt)
+    await ctx.plugin(ToolRuntime)
+    // A Session works below the root it was registered at as readily as at it, so the directory
+    // the gate reads is a nested one.
+    const workingDirectory = join(tree, 'project', 'inputs')
+    ctx.provide('workingDirectory', { get: () => workingDirectory } as never)
+    ctx.provide('workspaceRegistry', { list: () => [{ id: 'p1', roots: [project] }] } as never)
+    await ctx.plugin(YxspecService, { workspaceRoot: deployment, stages: STAGES })
+    const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
+    cleanups.push(() => ledgerFiber.dispose())
+    const projects = await ctx.plugin(YxspecProjects)
+    cleanups.push(() => projects.dispose())
+    ctx.tools.register(write)
+    const fiber = await ctx.plugin(yxspecGate, {})
+    cleanups.push(() => fiber.dispose())
+
+    // The stage model travels from the deployment into the project's own services, so the
+    // frozen check fires there even though the project's file declares no model.
+    const agent = fakeAgent()
+    const target = join(tree, FROZEN)
+    const denied = await call(ctx, 'write', { file_path: target }, agent)
+    expect(denied.isError).toBe(true)
+    expect(denied.text).toContain('产物已冻结')
+    // The same call with no agent reads the deployment's root, which cannot place that path
+    // under itself — so it is judged by its written spelling and is not the frozen entry.
+    expect((await call(ctx, 'write', { file_path: target })).isError).toBe(false)
+    // The model the project's services enforce is the deployment's, not the built-in default:
+    // a deployment that configured its own stages keeps them for every project it serves.
+    const services = await ctx.yxspecProjects.forDirectory(workingDirectory)
+    expect(services?.domain.stages()).toEqual(STAGES)
+  })
+
+  it('falls back to the deployment for a directory no declared project owns', async () => {
+    // A Session can work outside every registered project — a scratch directory, another
+    // checkout. It then has no project of its own, and the deployment's own pair is what
+    // answers, which is what a single-project deployment relies on.
+    const root = await mkdtemp(join(tmpdir(), 'dsh-yxspec-gate-unowned-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const elsewhere = await mkdtemp(join(tmpdir(), 'dsh-yxspec-gate-elsewhere-'))
+    cleanups.push(() => rm(elsewhere, { recursive: true, force: true }))
+    const sibling = await mkdtemp(join(tmpdir(), 'dsh-yxspec-gate-unowned-sib-'))
+    cleanups.push(() => rm(sibling, { recursive: true, force: true }))
+
+    const ctx = new Context()
+    cleanups.push(() => ctx.fiber.dispose())
+    await ctx.plugin(SystemPrompt)
+    await ctx.plugin(ToolRuntime)
+    ctx.provide('workspaceRegistry', { list: () => [{ id: 'p1', roots: [sibling] }] } as never)
+    await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
+    const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
+    cleanups.push(() => ledgerFiber.dispose())
+    const projects = await ctx.plugin(YxspecProjects)
+    cleanups.push(() => projects.dispose())
+
+    expect(await ctx.yxspecProjects.forDirectory(elsewhere)).toBeUndefined()
+    // The unowned directory must not silently redirect the guard: the deployment's own frozen
+    // set is still the one enforced.
+    ctx.tools.register(write)
+    ctx.provide('workingDirectory', { get: () => elsewhere } as never)
+    const fiber = await ctx.plugin(yxspecGate, {})
+    cleanups.push(() => fiber.dispose())
+    expect((await call(ctx, 'write', { file_path: FROZEN }, fakeAgent())).isError).toBe(true)
+  })
+
   it('denies a write whose target is a frozen step output', async () => {
     const { ctx } = await harness()
     const { isError, text } = await call(ctx, 'write', { file_path: FROZEN })
@@ -333,6 +414,8 @@ describe('input gate', () => {
     cleanups.push(() => ctx.fiber.dispose())
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    // The hook reads the directory a guarded call works in; one project, one directory.
+    ctx.provide('workingDirectory', { get: () => root } as never)
     await ctx.plugin(YxspecService, {
       workspaceRoot: root,
       stages: [{
@@ -404,6 +487,8 @@ describe('gate scripts', () => {
     cleanups.push(() => ctx.fiber.dispose())
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    // The hook reads the directory a guarded call works in; one project, one directory.
+    ctx.provide('workingDirectory', { get: () => root } as never)
     await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
     const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
     cleanups.push(() => ledgerFiber.dispose())
@@ -420,8 +505,8 @@ describe('gate scripts', () => {
 })
 
 describe('plugin wiring', () => {
-  it('declares the three seams its hook reads', () => {
-    expect(yxspecGate.inject).toEqual(['tools', 'yxspec', 'yxspecArtifacts'])
+  it('declares the seams its hook reads', () => {
+    expect(yxspecGate.inject).toEqual(['tools', 'yxspec', 'yxspecArtifacts', 'workingDirectory'])
     expect(yxspecGate.name).toBe('yxspec-gate')
   })
 
@@ -452,6 +537,8 @@ describe('plugin wiring', () => {
     cleanups.push(() => ctx.fiber.dispose())
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
+    // The hook reads the directory a guarded call works in; one project, one directory.
+    ctx.provide('workingDirectory', { get: () => root } as never)
     await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
     const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
     cleanups.push(() => ledgerFiber.dispose())

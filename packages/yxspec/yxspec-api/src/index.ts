@@ -15,9 +15,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
-import { resolveProjectTree } from '@deepseek-ai/dsh-yxspec/project'
-import { YxspecService } from '@deepseek-ai/dsh-yxspec'
-import { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
+import type { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
+import type { YxspecService } from '@deepseek-ai/dsh-yxspec'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 // Type-only: pulls the `ctx.workspaceRegistry` service merge.
@@ -79,8 +78,6 @@ export class YxspecController extends TypertRemoteService {
    * would vanish with no diagnostic rather than reporting what is missing.
    * @param ctx - Host context carrying the domain service and artifact ledger.
    */
-  private readonly projects = new Map<string, { yxspec: YxspecService; artifacts: YxspecArtifactLedger }>()
-
   constructor(ctx: Context) {
     super(ctx, 'yxspecController', { namespace: 'yxspec' })
     // Second Remote owner of this package, mounted here because this module is the Loader
@@ -252,59 +249,28 @@ export class YxspecController extends TypertRemoteService {
    * Resolve the process services that read one project.
    *
    * A deployment mounts the domain service once, at a root its own configuration
-   * names; a Client asks about a project, and the two are the same thing only
-   * when the deployment serves exactly that one. So a call naming a project gets
-   * a service pair mounted on *that* project's tree — see
-   * {@link resolveProjectTree} — built on first use and kept for the life of this
-   * controller. A call naming none keeps the deployment's own pair, which is what
-   * a single-project deployment wants and what the wizard uses before a project is
-   * created.
+   * names; a Client asks about a project, and the two are the same thing only when
+   * the deployment serves exactly that one. `ctx.yxspecProjects` owns that
+   * resolution, the same one the tool guards and the step driver use, so a caller
+   * asking about a project and a tool acting in it cannot read different trees.
    * @param workspaceId - the declared project whose tree to read, if the caller named one.
    * @returns the domain service and artifact ledger that read that project.
    * @throws RemoteError when the named project is not declared, or the services are absent.
    */
   private async services(workspaceId?: string): Promise<{ yxspec: YxspecService; artifacts: YxspecArtifactLedger | undefined }> {
-    // The ledger is optional even here: a read of the stage model alone (`declaredArtifacts`)
-    // is answered by a deployment that mounts no ledger, and only the calls that read the
-    // filesystem report the absent seam — by name, where they need it.
+    // The ledger is optional even here: a read of the stage model alone reads it as absent
+    // and reports the seam by name, rather than losing the answer it can give.
     if (workspaceId === undefined) return { yxspec: this.domain(), artifacts: this.ctx.get('yxspecArtifacts') }
-    const tree = this.projectTree(workspaceId)
-    const mounted = this.ctx.get('yxspec')
-    if (mounted !== undefined && resolve(mounted.root) === tree) {
-      return { yxspec: mounted, artifacts: this.ctx.get('yxspecArtifacts') }
+    const projects = this.ctx.get('yxspecProjects')
+    if (projects === undefined) {
+      throw new RemoteError('yxspec/service-unavailable', 'ctx.yxspecProjects is not mounted', {})
     }
-    const cached = this.projects.get(tree)
-    if (cached !== undefined) return cached
-    // A second copy of both services under their own isolated scope: the names stay
-    // unambiguous, and the tree each one reads is the project's rather than the deployment's.
-    const scoped = this.ctx.isolate('yxspec').isolate('yxspecArtifacts')
-    await scoped.plugin(YxspecService, { workspaceRoot: tree })
-    await scoped.plugin(YxspecArtifactLedger, { emitIntervalMs: 0 })
-    const yxspec = scoped.get('yxspec')
-    const artifacts = scoped.get('yxspecArtifacts')
-    /* v8 ignore next 3 -- the two plugins just mounted provide these names; the guard is the
-     * controller's own invariant rather than a state a caller can reach. */
-    if (yxspec === undefined || artifacts === undefined) {
-      throw new RemoteError('yxspec/service-unavailable', `ctx.yxspec is not mounted for '${tree}'`, {})
+    try {
+      const scoped = await projects.forWorkspace(workspaceId)
+      return { yxspec: scoped.domain, artifacts: scoped.artifacts }
+    } catch (error: unknown) {
+      throw new RemoteError('yxspec/project-unknown', messageOf(error), {})
     }
-    const services = { yxspec, artifacts }
-    this.projects.set(tree, services)
-    return services
-  }
-
-  /**
-   * The tree one declared project keeps its process in.
-   * @param workspaceId - the declared project.
-   * @returns the absolute tree root.
-   * @throws RemoteError when no declared project carries that id.
-   */
-  private projectTree(workspaceId: string): string {
-    const workspace = this.ctx.get('workspaceRegistry')?.list().find(candidate => candidate.id === workspaceId)
-    const root = workspace?.roots[0]
-    if (root === undefined) {
-      throw new RemoteError('yxspec/project-unknown', `no declared project '${workspaceId}'`, {})
-    }
-    return resolveProjectTree(root) ?? root
   }
 
   /** Resolve the domain service or fail with an actionable diagnostic. */

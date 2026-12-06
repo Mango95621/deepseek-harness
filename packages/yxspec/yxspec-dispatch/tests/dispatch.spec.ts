@@ -18,6 +18,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import YxspecService from '@deepseek-ai/dsh-yxspec'
+import { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
 import * as yxspecDispatch from '../src/index.ts'
 import { YxspecDispatcher } from '../src/index.ts'
 
@@ -51,6 +52,8 @@ async function harness(config: Parameters<typeof yxspecDispatch.apply>[1] = {}) 
   const ctx = new Context()
   cleanups.push(() => ctx.fiber.dispose())
   await ctx.plugin(YxspecService, { workspaceRoot: root })
+  const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
+  cleanups.push(() => ledgerFiber.dispose())
   const fiber = await ctx.plugin(YxspecDispatcher, config)
   cleanups.push(() => fiber.dispose())
   return { ctx, dispatcher: ctx.yxspecDispatch, root }
@@ -59,7 +62,7 @@ async function harness(config: Parameters<typeof yxspecDispatch.apply>[1] = {}) 
 describe('render', () => {
   it('fills every anchor and lands the prompt under a per-worker path', async () => {
     const { dispatcher, root } = await harness()
-    const handle = await dispatcher.render('reviewer', 'w1', { role: '评审员', project: 'IVI' })
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: '评审员', project: 'IVI' })
 
     expect(handle.role).toBe('reviewer')
     expect(handle.workerId).toBe('w1')
@@ -69,7 +72,7 @@ describe('render', () => {
 
   it('digests the rendered bytes, so the worker can verify what it reads', async () => {
     const { dispatcher } = await harness()
-    const handle = await dispatcher.render('reviewer', 'w1', { role: '评审员', project: 'IVI' })
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: '评审员', project: 'IVI' })
     const expected = createHash('sha256').update('你是 评审员。项目：IVI。\n', 'utf8').digest('hex')
     expect(handle.promptSha256).toBe(expected)
     // The byte count is the rendered UTF-8 length, not the character count.
@@ -79,8 +82,8 @@ describe('render', () => {
   it('gives two concurrent same-role dispatches different paths', async () => {
     const { dispatcher } = await harness()
     const params = { role: '评审员', project: 'IVI' }
-    const first = await dispatcher.render('reviewer', 'w1', params)
-    const second = await dispatcher.render('reviewer', 'w2', params)
+    const first = await dispatcher.render(undefined, 'reviewer', 'w1', params)
+    const second = await dispatcher.render(undefined, 'reviewer', 'w2', params)
     expect(first.promptFile).not.toBe(second.promptFile)
     // Same input, same digest: the hash identifies content, not the file.
     expect(first.promptSha256).toBe(second.promptSha256)
@@ -88,13 +91,13 @@ describe('render', () => {
 
   it('refuses to land a prompt with an unresolved anchor', async () => {
     const { dispatcher } = await harness()
-    await expect(dispatcher.render('broken', 'w1', { role: '评审员' }))
+    await expect(dispatcher.render(undefined, 'broken', 'w1', { role: '评审员' }))
       .rejects.toThrow(/unresolved anchors missing/)
   })
 
   it('refuses to land anything when the template itself is absent', async () => {
     const { dispatcher } = await harness()
-    await expect(dispatcher.render('ghost', 'w1', {}))
+    await expect(dispatcher.render(undefined, 'ghost', 'w1', {}))
       .rejects.toThrow(/ENOENT|no such file/)
   })
 
@@ -102,7 +105,7 @@ describe('render', () => {
     const { dispatcher } = await harness()
     // The template's own `{{project}}` is supplied here; an extra key that the
     // template does not use is simply not substituted.
-    const handle = await dispatcher.render('reviewer', 'w1', { role: 'R', project: 'P', unused: 'x' })
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: 'R', project: 'P', unused: 'x' })
     expect(handle.bytes).toBeGreaterThan(0)
   })
 
@@ -114,13 +117,15 @@ describe('render', () => {
     const ctx = new Context()
     cleanups.push(() => ctx.fiber.dispose())
     await ctx.plugin(YxspecService, { workspaceRoot: root })
+    const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
+    cleanups.push(() => ledgerFiber.dispose())
     const fiber = await ctx.plugin(YxspecDispatcher, {
       spawnDir: 'custom/spawn',
       promptDir: 'custom/templates',
     })
     cleanups.push(() => fiber.dispose())
 
-    const handle = await ctx.yxspecDispatch.render('reviewer', 'w9', { role: 'R' })
+    const handle = await ctx.yxspecDispatch.render(undefined, 'reviewer', 'w9', { role: 'R' })
     expect(handle.promptFile).toBe(join(root, 'custom', 'spawn', 'reviewer-w9.md'))
   })
 
@@ -132,13 +137,15 @@ describe('render', () => {
     const ctx = new Context()
     cleanups.push(() => ctx.fiber.dispose())
     await ctx.plugin(YxspecService, { workspaceRoot: root })
+    const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
+    cleanups.push(() => ledgerFiber.dispose())
     const fiber = await ctx.plugin(YxspecDispatcher, { spawnDir: '../escaped-prompts' })
     cleanups.push(() => fiber.dispose())
 
     // The template is still readable, so the failure is the escape check rather
     // than a missing file; the staging file is written first and then rejected.
     await writeFile(join(root, 'project', 'traceability', 'prompts', 'reviewer.md'), 'R {{role}}\n', 'utf8')
-    await expect(ctx.yxspecDispatch.render('reviewer', 'w1', { role: 'R' }))
+    await expect(ctx.yxspecDispatch.render(undefined, 'reviewer', 'w1', { role: 'R' }))
       .rejects.toThrow(/escapes workspace/)
   })
 
@@ -150,10 +157,12 @@ describe('render', () => {
     const ctx = new Context()
     cleanups.push(() => ctx.fiber.dispose())
     await ctx.plugin(YxspecService, { workspaceRoot: root })
+    const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
+    cleanups.push(() => ledgerFiber.dispose())
     const fiber = await ctx.plugin(YxspecDispatcher, { spawnDir: '.' })
     cleanups.push(() => fiber.dispose())
 
-    const handle = await ctx.yxspecDispatch.render('reviewer', 'w1', { role: 'R', project: 'P' })
+    const handle = await ctx.yxspecDispatch.render(undefined, 'reviewer', 'w1', { role: 'R', project: 'P' })
     expect(handle.promptFile).toBe(join(root, 'reviewer-w1.md'))
   })
 })
@@ -161,7 +170,7 @@ describe('render', () => {
 describe('describe', () => {
   it('reports counts and a digest prefix, never the body', async () => {
     const { dispatcher } = await harness()
-    const handle = await dispatcher.render('reviewer', 'w1', { role: '评审员', project: 'IVI' })
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: '评审员', project: 'IVI' })
     const line = dispatcher.describe(handle)
 
     expect(line).toContain('reviewer/w1')
@@ -174,9 +183,9 @@ describe('describe', () => {
 
 describe('buildSpawnPrompt', () => {
   it('tells the worker to verify the hash before acting', async () => {
-    const { dispatcher } = await harness()
-    const handle = await dispatcher.render('reviewer', 'w1', { role: '评审员', project: 'IVI' })
-    const prompt = dispatcher.buildSpawnPrompt({ handle, outputContract: ['project/out.md'] })
+    const { dispatcher, root } = await harness()
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: '评审员', project: 'IVI' })
+    const prompt = dispatcher.buildSpawnPrompt({ handle, root, outputContract: ['project/out.md'] })
 
     expect(prompt).toContain(handle.promptFile)
     expect(prompt).toContain(handle.promptSha256)
@@ -188,23 +197,23 @@ describe('buildSpawnPrompt', () => {
   })
 
   it('defers to the role prompt when no output contract is declared', async () => {
-    const { dispatcher } = await harness()
-    const handle = await dispatcher.render('reviewer', 'w1', { role: 'R', project: 'P' })
-    const prompt = dispatcher.buildSpawnPrompt({ handle, outputContract: [] })
+    const { dispatcher, root } = await harness()
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: 'R', project: 'P' })
+    const prompt = dispatcher.buildSpawnPrompt({ handle, root, outputContract: [] })
     expect(prompt).toContain('由角色提示词规定')
   })
 
   it('reports the attempt number the caller supplied', async () => {
-    const { dispatcher } = await harness()
-    const handle = await dispatcher.render('reviewer', 'w1', { role: 'R', project: 'P' })
-    const prompt = dispatcher.buildSpawnPrompt({ handle, outputContract: [], attempt: 3 })
+    const { dispatcher, root } = await harness()
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: 'R', project: 'P' })
+    const prompt = dispatcher.buildSpawnPrompt({ handle, root, outputContract: [], attempt: 3 })
     expect(prompt).toContain('尝试次数：3')
   })
 
   it('names the project root, so the worker can resolve relative contracts', async () => {
     const { dispatcher, root } = await harness()
-    const handle = await dispatcher.render('reviewer', 'w1', { role: 'R', project: 'P' })
-    expect(dispatcher.buildSpawnPrompt({ handle, outputContract: [] })).toContain(root)
+    const handle = await dispatcher.render(undefined, 'reviewer', 'w1', { role: 'R', project: 'P' })
+    expect(dispatcher.buildSpawnPrompt({ handle, root, outputContract: [] })).toContain(root)
   })
 })
 
@@ -222,7 +231,7 @@ describe('plugin wiring', () => {
 
   it('defaults its two directories through the schema', async () => {
     const { ctx, root } = await harness()
-    const handle = await ctx.yxspecDispatch.render('reviewer', 'w1', { role: 'R', project: 'P' })
+    const handle = await ctx.yxspecDispatch.render(undefined, 'reviewer', 'w1', { role: 'R', project: 'P' })
     expect(handle.promptFile.startsWith(join(root, 'project', 'traceability'))).toBe(true)
   })
 
@@ -233,10 +242,12 @@ describe('plugin wiring', () => {
     const ctx = new Context()
     cleanups.push(() => ctx.fiber.dispose())
     await ctx.plugin(YxspecService, { workspaceRoot: root })
+    const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
+    cleanups.push(() => ledgerFiber.dispose())
     const fiber = await ctx.plugin(yxspecDispatch)
     cleanups.push(() => fiber.dispose())
 
-    const handle = await ctx.yxspecDispatch.render('reviewer', 'w1', { role: 'R', project: 'P' })
+    const handle = await ctx.yxspecDispatch.render(undefined, 'reviewer', 'w1', { role: 'R', project: 'P' })
     expect(handle.promptFile).toContain(join('project', 'traceability', 'spawn', 'dispatch'))
   })
 })

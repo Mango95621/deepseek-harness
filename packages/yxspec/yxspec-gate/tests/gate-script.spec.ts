@@ -132,6 +132,8 @@ async function harness(gateTimeoutMs?: number) {
   cleanups.push(() => ctx.fiber.dispose())
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  // The hook reads the directory a guarded call works in; one project, one directory.
+  ctx.provide('workingDirectory', { get: () => root } as never)
   await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
   const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
   cleanups.push(() => ledgerFiber.dispose())

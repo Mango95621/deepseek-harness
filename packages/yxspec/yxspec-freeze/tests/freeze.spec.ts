@@ -112,6 +112,8 @@ async function harness(
       return answer
     },
   } as never)
+  // The hook reads the directory a guarded call works in; one project, one directory.
+  ctx.provide('workingDirectory', { get: () => root } as never)
   await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
   const ledgerFiber = await ctx.plugin(YxspecArtifactLedger)
   cleanups.push(() => ledgerFiber.dispose())
@@ -226,7 +228,7 @@ describe('disablement and wiring', () => {
   })
 
   it('declares the three seams its hook reads', () => {
-    expect(yxspecFreeze.inject).toEqual(['tools', 'yxspec', 'approval'])
+    expect(yxspecFreeze.inject).toEqual(['tools', 'yxspec', 'approval', 'workingDirectory'])
     expect(yxspecFreeze.name).toBe('yxspec-freeze')
   })
 
@@ -253,6 +255,8 @@ describe('disablement and wiring', () => {
     ctx.provide('approval', {
       request: async () => 'rejected' as ApprovalOutcome,
     } as never)
+    // The hook reads the directory a guarded call works in; one project, one directory.
+    ctx.provide('workingDirectory', { get: () => root } as never)
     await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
     ctx.tools.register(guardTool('write'))
     yxspecFreeze.apply(ctx)

@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-step` to move an ASPICE flow one step at a time without trusting the agent's word that it finished: `yxspec_status` reports where every stage stands, and `yxspec_next` returns the current step's contract and advances the cursor. Mount it beside the domain service and the ledger in any gated deployment. The advance is decided by disk state rather than by self-report, so a step whose declared outputs never landed is refused with the missing paths named. `yxspec_next` stays the only sanctioned way to move the flow forward, and a frozen ❄ step comes back marked.
+Use `dsh-yxspec-step` to move an ASPICE flow one step at a time without trusting the agent's word that it finished: `yxspec_status` reports where every stage stands, and `yxspec_next` returns the current step's contract and advances the cursor. Mount it beside the domain service and the ledger. The advance is decided by disk state rather than by self-report, so a step whose declared outputs never landed is refused with the missing paths named. `yxspec_next` stays the only sanctioned way forward, and both tools read the project the calling Session works in.
 
 ## Table of Contents
 

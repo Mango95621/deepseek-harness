@@ -51,6 +51,18 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 `isDeclared(rel)` reports whether any stage step names the path as a required input, which is what lets a deployment distinguish an artifact the flow cares about from an ordinary file write. `observe(rel)` records one write and is public so an out-of-band watcher can feed the ledger; the plugin's own hook calls it for writes the harness performs.
 
+### Reading the project a call belongs to
+
+`YxspecProjects` (the `yxspecProjects` service) answers which project a caller works in, as the domain service and the ledger that read that project, and `agentProject(ctx, workingDirectory)` is the helper the flow's other plugins call for it. A deployment serves many projects while mounting one domain service and one ledger, so a plugin holding an agent — a gate, a freeze check, a step driver — must resolve the agent's project before it can enforce anything: without that, it enforces the deployment's process against another project's paths.
+
+| Method | Resolves |
+|---|---|
+| `forWorkspace(workspaceId)` | The declared project with that Workspace id, from the workspace registry |
+| `forDirectory(workingDirectory)` | The declared project whose roots contain that directory, or `undefined` when its project declares no process |
+| `deployment()` | The pair the deployment itself mounted, at the root its configuration named |
+
+A project is resolved the same way the wizard and the tool guards resolve it: to the tree carrying its `yxspec.json`, the registered root or the documentation tree beside it. The pair for that tree is mounted on first use under isolated `yxspec` / `yxspecArtifacts` scopes, carries the deployment's stage model, and is kept for the life of the service, so two calls about one project share one ledger. `agentProject` falls back to the deployment's pair for a directory whose project declares no process and for a hook driven with no agent at all, which is what a single-project deployment has always run against.
+
 -----
 
 <a id="understand-the-implementation"></a>
@@ -61,13 +73,15 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 `YxspecArtifactLedger` extends Cordis `Service` under the `yxspecArtifacts` key and resolves its root from `ctx.yxspec.root`, so every path it answers for is relative to the same base the gates relativize against. `landed` performs one `stat` inside a `try` and returns `false` for any failure, so "absent" and "unreadable" both read as not landed: the gate wants to know whether the artifact is there to be read.
 
+`YxspecProjects` mounts each project's pair by instantiating the domain service and the ledger on a context isolated by both service names, rather than by constructing them itself: the pair then behaves exactly as the deployment-mounted one does, and the names stay unambiguous inside the isolated scope. The context isolation is what lets one process hold several instances of a service whose key is a singleton in the deployment's own scope.
+
 The class deliberately keeps no set of observed writes. An accumulated set would answer from history and report a deleted file as present, so `landed` re-stats on every call and `observe` exists only for the optional event and for the byte count it returns. `emitIntervalMs` is a positive-integer setting because the event is a diagnostic tap rather than a correctness mechanism; the ledger behaves identically at zero.
 
 ### Source map
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | The ledger service, its existence queries, and the optional observation event |
+| [`src/index.ts`](src/index.ts) | The ledger service, its existence queries, the optional observation event, and the per-project resolver |
 
 </details>
 

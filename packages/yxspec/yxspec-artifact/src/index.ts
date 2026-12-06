@@ -15,8 +15,10 @@ import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { readdir, stat } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
-import { PROJECT_TREE_ROOTS } from '@deepseek-ai/dsh-yxspec/project'
-import type {} from '@deepseek-ai/dsh-yxspec'
+import { PROJECT_TREE_ROOTS, resolveProjectTree } from '@deepseek-ai/dsh-yxspec/project'
+import { YxspecService } from '@deepseek-ai/dsh-yxspec'
+// Type-only: pulls the `ctx.workspaceRegistry` service merge.
+import type {} from '@deepseek-ai/dsh-workspace'
 
 /**
  * The most directory entries one pattern query may visit.
@@ -292,9 +294,173 @@ export class YxspecArtifactLedger extends Service {
   }
 }
 
+/**
+ * The process services one agent's work must be read through.
+ *
+ * Every plugin that acts on a call — a gate, a freeze check, the step driver —
+ * has an agent in hand and must read the same project that agent works in, or
+ * the process it enforces is the deployment's rather than the operator's. An
+ * agent whose Session's project declares no process, and a caller driving a hook
+ * with no agent at all, both fall back to the deployment's own services, which is
+ * what a single-project deployment has always run against.
+ * @param ctx - the plugin's context.
+ * @param agent - the agent the call belongs to, when it has one.
+ * @returns the services reading that agent's project.
+ */
+export async function agentProject(
+  ctx: Context,
+  workingDirectory: string | undefined,
+): Promise<YxspecProjectServices> {
+  const projects = ctx.get('yxspecProjects')
+  // A deployment that mounts the ledger class without the resolver still runs: it has exactly
+  // one project, which is the one the deployment named.
+  if (projects === undefined) return deploymentProject(ctx)
+  if (workingDirectory === undefined) return projects.deployment()
+  return await projects.forDirectory(workingDirectory) ?? projects.deployment()
+}
+
+/**
+ * The deployment's own process services, read through `ctx.get` so an absent seam is
+ * reported at the call that needs it rather than holding the plugin pending.
+ * @param ctx - the plugin's context.
+ * @returns the deployment's process services.
+ * @throws when the domain service or its ledger is not mounted.
+ */
+function deploymentProject(ctx: Context): YxspecProjectServices {
+  const domain = ctx.get('yxspec')
+  const artifacts = ctx.get('yxspecArtifacts')
+  if (domain === undefined || artifacts === undefined) {
+    throw new Error('the yxspec domain service and its ledger are not mounted')
+  }
+  return { root: domain.root, domain, artifacts }
+}
+
+/**
+ * Whether a directory is a project root or lies below it.
+ * @param root - the registered project root.
+ * @param directory - the directory to place.
+ * @returns whether the directory belongs to that root's tree.
+ */
+function contains(root: string, directory: string): boolean {
+  return directory === root || directory.startsWith(root + sep)
+}
+
+/** The process services of one project, and the tree they read. */
+export interface YxspecProjectServices {
+  /** The absolute root every declared path of this project is relative to. */
+  readonly root: string
+  /** The domain service reading this project's model. */
+  readonly domain: YxspecService
+  /** The ledger answering what this project has produced. */
+  readonly artifacts: YxspecArtifactLedger
+}
+
+/**
+ * Which project a Session works in, and the services that read it.
+ *
+ * A deployment mounts one domain service and one ledger, at the root its own
+ * configuration names — but a deployment serves many projects, and every plugin
+ * that reads the process has an agent in hand (a tool call, a gate, a step). So
+ * the resolution the wizard, the tool guards, and the Remote owner already share
+ * is here as a service: from the Session's working directory to the project that
+ * declares it, to the tree that project keeps its process in (§PROJECT_TREE_ROOTS),
+ * to a pair of services mounted on that tree.
+ *
+ * The pair is built on first use and kept for the life of this service, so two
+ * calls about one project share one ledger rather than re-reading the model each
+ * time. A Session whose project declares no process resolves to nothing, and a
+ * caller with no session at all — a deployment-wide read — gets the deployment's
+ * own pair, which is what a single-project deployment has always used.
+ */
+export class YxspecProjects extends Service {
+  static inject = ['yxspec', 'yxspecArtifacts']
+
+  private readonly projects = new Map<string, YxspecProjectServices>()
+
+  /**
+   * @param ctx - the owning context.
+   */
+  constructor(ctx: Context) {
+    super(ctx, 'yxspecProjects')
+  }
+
+  /**
+   * The services reading one declared project.
+   * @param workspaceId - the declared project's id.
+   * @returns its process services.
+   * @throws when no declared project carries that id.
+   */
+  async forWorkspace(workspaceId: string): Promise<YxspecProjectServices> {
+    const workspace = this.ctx.get('workspaceRegistry')?.list().find(candidate => candidate.id === workspaceId)
+    const root = workspace?.roots[0]
+    if (root === undefined) throw new Error(`no declared project '${workspaceId}'`)
+    return await this.mount(resolveProjectTree(root) ?? root)
+  }
+
+  /**
+   * The services reading the project one working directory belongs to.
+   * @param workingDirectory - the directory the caller is working in.
+   * @returns its process services, or `undefined` when its project declares none.
+   */
+  async forDirectory(workingDirectory: string): Promise<YxspecProjectServices | undefined> {
+    // Read through `ctx.get`: a deployment that declares no projects has one root, its own, and
+    // the caller falls back to it rather than losing the read.
+    const registry = this.ctx.get('workspaceRegistry')
+    const directory = resolve(workingDirectory)
+    // A Session may work below its project's root, so a root that contains the directory
+    // answers as well as the root itself.
+    const root = (registry?.list() ?? [])
+      .flatMap(candidate => candidate.roots)
+      .find(candidate => contains(resolve(candidate), directory))
+    const tree = root === undefined ? undefined : resolveProjectTree(root)
+    return tree === undefined ? undefined : await this.mount(tree)
+  }
+
+  /**
+   * The services the deployment itself mounted, at the root its configuration named.
+   * @returns the deployment's process services.
+   */
+  deployment(): YxspecProjectServices {
+    return deploymentProject(this.ctx)
+  }
+
+  /**
+   * The services of one tree, mounted on first use.
+   * @param tree - the absolute tree the project keeps its process in.
+   * @returns that tree's process services.
+   */
+  private async mount(tree: string): Promise<YxspecProjectServices> {
+    const mounted = this.ctx.get('yxspec')
+    if (mounted !== undefined && resolve(mounted.root) === resolve(tree)) return this.deployment()
+    const cached = this.projects.get(tree)
+    if (cached !== undefined) return cached
+    // Both services under their own isolated scope: the names stay unambiguous, and each pair
+    // reads one project rather than the deployment's root. The stage model travels with the
+    // deployment — it is the process this deployment enforces, and a project configured for a
+    // custom model must keep it — while everything the project declares for itself (identity,
+    // mode, adoptions) is read from the tree resolved above.
+    const stages = mounted?.stages() ?? []
+    const scoped = this.ctx.isolate('yxspec').isolate('yxspecArtifacts')
+    await scoped.plugin(YxspecService, stages.length > 0
+      ? { workspaceRoot: tree, stages: [...stages] }
+      : { workspaceRoot: tree })
+    await scoped.plugin(YxspecArtifactLedger, { emitIntervalMs: 0 })
+    const domain = scoped.get('yxspec')
+    const artifacts = scoped.get('yxspecArtifacts')
+    /* v8 ignore next 3 -- the two plugins mounted just above provide both names. */
+    if (domain === undefined || artifacts === undefined) {
+      throw new Error(`the yxspec services did not register for ${tree}`)
+    }
+    const services: YxspecProjectServices = { root: tree, domain, artifacts }
+    this.projects.set(tree, services)
+    return services
+  }
+}
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     yxspecArtifacts: YxspecArtifactLedger
+    yxspecProjects: YxspecProjects
   }
 
   interface Events {
@@ -315,4 +481,5 @@ declare module '@deepseek-ai/cordis' {
  */
 export function apply(ctx: Context, config: Config = {}): void {
   ctx.plugin(YxspecArtifactLedger, config)
+  ctx.plugin(YxspecProjects)
 }

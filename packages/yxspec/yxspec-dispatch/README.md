@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-dispatch` to dispatch a worker without the controller ever seeing the prompt it dispatches: `render` fills a role template, lands the result, and returns a handle carrying only the path, byte count, and SHA-256, while `spawn` builds a prompt telling the worker to re-read that file and verify the hash first. Mount it where a controller fans work out to subagents. Keeping the body out of the controller's context becomes a property of the API rather than a rule to honour, because no method returns the rendered text. Template anchors are all-or-nothing, so an unresolved placeholder fails the render.
+Use `dsh-yxspec-dispatch` to dispatch a worker without the controller ever seeing the prompt it dispatches: `render` fills a role template, lands the result, and returns a handle carrying only the path, byte count, and SHA-256, while `spawn` builds a prompt telling the worker to re-read that file and verify the hash first. Mount it where a controller fans work out to subagents. Keeping the body out of the controller's context is a property of the API, because no method returns the rendered text. `render` reads the project the caller works in, so the prompt lands in that project's tree.
 
 ## Table of Contents
 
