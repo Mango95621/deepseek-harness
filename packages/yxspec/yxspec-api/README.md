@@ -29,7 +29,7 @@ Load the package where the browser should see the process, and let the Web clien
 
 ### When to choose it
 
-Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, `declaredArtifactsOf`, and `informationItems` on the `yxspec` namespace, records an adoption with `adopt`, retrieves one with `collect`, and withdraws one with `unadopt`; the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace. Without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
+Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, `declaredArtifactsOf`, and `informationItems` on the `yxspec` namespace, records an adoption with `adopt`, retrieves one with `collect`, and withdraws one with `unadopt`; every one of those takes the project it is about as its first argument, and a call naming none reads the deployment’s own configured root; the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace. Without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
 
 ### Minimal configuration
 
@@ -42,6 +42,10 @@ Choose it for any deployment whose Web bundle mounts the [process panel](../../c
 | (none) | — | The package declares no `Config` fields |
 
 This package declares no `Config`: the two seams it projects are read per call through `ctx.get`, so mounting it costs nothing beyond the controllers themselves.
+
+### Reading the project a call names
+
+One deployment serves many projects, so a call names the project it asks about: the controller resolves that workspace’s first registered root, finds the tree the project keeps its process in (the root itself, or the documentation tree beside it; see `PROJECT_TREE_ROOTS`), and answers from services mounted on that tree — built on first use and kept for the life of the controller. A call naming no project keeps the deployment’s own services, which is what a single-project deployment wants and what the onboarding wizard uses before any project exists. An id no declared project carries is refused as `yxspec/project-unknown` rather than answered from the wrong tree.
 
 ### Projecting a missing seam
 

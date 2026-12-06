@@ -198,7 +198,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const sessionUpdatedAt = useSessions(snapshot => snapshot.byId[sessionId]?.updatedAt)
   useEffect(() => {
     let live = true
-    void load().then(
+    void load(projectId, undefined).then(
       (value) => {
         if (!live) return
         if (value === undefined) setUnavailable(true)
@@ -210,7 +210,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
       () => { if (live) setUnavailable(true) },
     )
     return () => { live = false }
-  }, [load, sessionUpdatedAt])
+  }, [load, projectId, sessionUpdatedAt])
 
   const reloadServers = useCallback((): void => {
     if (projectId === undefined) {
@@ -353,6 +353,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
         </section>
       ))}
       <ItemBindings
+        project={projectId}
         loadItems={loadItems}
         adoptItem={adoptItem}
         collectItem={collectItem}

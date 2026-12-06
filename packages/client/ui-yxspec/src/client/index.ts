@@ -138,10 +138,10 @@ export function apply(ctx: ClientContext): void {
   const loadServers = loadServersFor(ctx)
   const probeServer = probeServerFor(ctx)
 
-  const load = async (landedStages?: string[]): Promise<YxspecStatusValue | undefined> => {
+  const load = async (workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue | undefined> => {
     const namespace = ctx.remote.yxspec
     if (namespace === undefined) return undefined
-    const result = await namespace.status(landedStages) as RemoteOutcome<YxspecStatusValue>
+    const result = await namespace.status(workspaceId, landedStages) as RemoteOutcome<YxspecStatusValue>
     return result.ok ? result.value : undefined
   }
 
@@ -175,19 +175,19 @@ export function apply(ctx: ClientContext): void {
       adoptItem: itemWriteFor(ctx, 'adopt'),
       collectItem: itemWriteFor(ctx, 'collect'),
       unadoptItem: itemWriteFor(ctx, 'unadopt'),
-      loadMetadataRequest: async (item: string) => {
+      loadMetadataRequest: async (workspaceId: string | undefined, item: string) => {
         const namespace = ctx.remote.yxspec
         if (namespace === undefined) throw new Error('the process namespace is not mounted')
-        const result = await namespace.metadataRequest(item) as RemoteOutcome<YxspecMetadataRequestView>
+        const result = await namespace.metadataRequest(workspaceId, item) as RemoteOutcome<YxspecMetadataRequestView>
         if (!result.ok || result.value === undefined) {
           throw new Error(result.error?.message ?? 'the request was refused')
         }
         return result.value
       },
-      conformMetadata: async (item: string, values: Record<string, string>) => {
+      conformMetadata: async (workspaceId: string | undefined, item: string, values: Record<string, string>) => {
         const namespace = ctx.remote.yxspec
         if (namespace === undefined) throw new Error('the process namespace is not mounted')
-        const result = await namespace.conformMetadata(item, values) as RemoteOutcome<YxspecItemView[]>
+        const result = await namespace.conformMetadata(workspaceId, item, values) as RemoteOutcome<YxspecItemView[]>
         if (!result.ok || result.value === undefined) {
           throw new Error(result.error?.message ?? 'the migration was refused')
         }
@@ -247,10 +247,10 @@ const probeServerFor = (ctx: ClientContext) =>
  * @returns the item reader the section injects.
  */
 const loadItemsFor = (ctx: ClientContext) =>
-  async (): Promise<YxspecItemView[]> => {
+  async (workspaceId: string | undefined): Promise<YxspecItemView[]> => {
     const namespace = ctx.remote.yxspec
     if (namespace === undefined) return []
-    const result = await namespace.informationItems() as RemoteOutcome<YxspecItemView[]>
+    const result = await namespace.informationItems(workspaceId) as RemoteOutcome<YxspecItemView[]>
     return result.ok ? result.value ?? [] : []
   }
 
@@ -266,16 +266,16 @@ const loadItemsFor = (ctx: ClientContext) =>
  * @returns the write binding the section injects.
  */
 const itemWriteFor = (ctx: ClientContext, operation: 'adopt' | 'collect' | 'unadopt') =>
-  async (item: string, value?: string): Promise<YxspecItemView[]> => {
+  async (workspaceId: string | undefined, item: string, value?: string): Promise<YxspecItemView[]> => {
     const namespace = ctx.remote.yxspec
     if (namespace === undefined) throw new Error('the process namespace is not mounted')
     // The overload the operation names decides the arguments: `unadopt` takes the item alone.
     const result = await (
       operation === 'adopt'
-        ? namespace.adopt(item, value ?? '')
+        ? namespace.adopt(workspaceId, item, value ?? '')
         : operation === 'collect'
-          ? namespace.collect(item, value ?? '')
-          : namespace.unadopt(item)
+          ? namespace.collect(workspaceId, item, value ?? '')
+          : namespace.unadopt(workspaceId, item)
     ) as RemoteOutcome<YxspecItemView[]>
     if (!result.ok || result.value === undefined) {
       throw new Error(result.error?.message ?? 'the recording was refused')

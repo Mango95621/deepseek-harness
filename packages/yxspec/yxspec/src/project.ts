@@ -84,6 +84,28 @@ export function resolveProjectConfigPath(root: string): string | undefined {
 }
 
 /**
+ * The tree one registered root keeps its YXSpec process in, or `undefined` when
+ * it declares none.
+ *
+ * The declaration is looked for under each tree a project may keep it in — see
+ * {@link PROJECT_TREE_ROOTS} — and the first that carries one answers. This is the
+ * one place that decision is made: the tool guard, the wizard's enumeration, the
+ * artifact ledger, and the process service the Client reads all have to agree on
+ * *which* directory a project's model, identity, and declared paths belong to, and
+ * a copy of the ordering in each is a chance to disagree about a project whose
+ * tree is not its repository root.
+ * @param root - an absolute registered project root.
+ * @returns the absolute tree root, or undefined when the root declares no process.
+ */
+export function resolveProjectTree(root: string): string | undefined {
+  for (const relative of PROJECT_TREE_ROOTS) {
+    const candidate = relative === '' ? root : join(root, relative)
+    if (resolveProjectConfigPath(candidate) !== undefined) return candidate
+  }
+  return undefined
+}
+
+/**
  * Whether one project root declares a YXSpec process.
  *
  * A missing or unreadable file reads as `false`, which is the safe direction. The
@@ -92,10 +114,10 @@ export function resolveProjectConfigPath(root: string): string | undefined {
  * cost of the opposite mistake is a schema carried in the request context of
  * every unrelated session in the deployment.
  * @param root - an absolute project root.
- * @returns true when the root carries the project's YXSpec config.
+ * @returns true when the root carries the project's YXSpec config, in either of its trees.
  */
 export function declaresYxspecProcess(root: string): boolean {
-  return resolveProjectConfigPath(root) !== undefined
+  return resolveProjectTree(root) !== undefined
 }
 
 /**

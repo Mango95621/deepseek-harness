@@ -15,10 +15,11 @@
 import { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
+import { resolveProjectTree } from '@deepseek-ai/dsh-yxspec/project'
+import { YxspecService } from '@deepseek-ai/dsh-yxspec'
+import { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import type {} from '@deepseek-ai/dsh-yxspec'
-import type {} from '@deepseek-ai/dsh-yxspec-artifact'
 // Type-only: pulls the `ctx.workspaceRegistry` service merge.
 import type {} from '@deepseek-ai/dsh-workspace'
 import { YxspecRemoteController } from './remote.ts'
@@ -50,6 +51,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'yxspec/ledger-unavailable': {}
     /** The domain service refused the recording; the message carries its reason. */
     'yxspec/record-refused': {}
+    /** The named project is not one this deployment declared. */
+    'yxspec/project-unknown': {}
   }
 }
 
@@ -76,6 +79,8 @@ export class YxspecController extends TypertRemoteService {
    * would vanish with no diagnostic rather than reporting what is missing.
    * @param ctx - Host context carrying the domain service and artifact ledger.
    */
+  private readonly projects = new Map<string, { yxspec: YxspecService; artifacts: YxspecArtifactLedger }>()
+
   constructor(ctx: Context) {
     super(ctx, 'yxspecController', { namespace: 'yxspec' })
     // Second Remote owner of this package, mounted here because this module is the Loader
@@ -88,14 +93,16 @@ export class YxspecController extends TypertRemoteService {
   /**
    * The declared identity, stage model, and dual-track map in one call, plus each named
    * stage's landing status.
+   * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
    * @param landedStages - stage ids to compute status for; omitted means every stage.
    * @returns the projected process state.
-   * @throws RemoteError when the domain service or its ledger is not mounted.
+   * @throws RemoteError when the project is not declared or the services are not mounted.
    */
   @Remote
-  async status(landedStages?: string[]): Promise<YxspecStatusValue> {
-    const yxspec = this.domain()
-    const ledger = this.ledger()
+  async status(workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue> {
+    const services = await this.services(workspaceId)
+    const { yxspec } = services
+    const ledger = this.requireLedger(services)
     const snapshot = await yxspec.snapshot()
     const wanted = landedStages ?? snapshot.stages.map(stage => stage.id)
 
@@ -200,13 +207,15 @@ export class YxspecController extends TypertRemoteService {
   /**
    * Every workspace-relative path the domain model declares, so a client can render the
    * artifact tree without hardcoding the layout.
+   * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
    * @returns the declared artifact paths, de-duplicated and sorted.
-   * @throws RemoteError when the domain service is not mounted.
+   * @throws RemoteError when the project is not declared or the domain service is not mounted.
    */
   @Remote
-  declaredArtifacts(): string[] {
+  async declaredArtifacts(workspaceId?: string): Promise<string[]> {
+    const { yxspec } = await this.services(workspaceId)
     const out = new Set<string>()
-    for (const stage of this.domain().stages()) {
+    for (const stage of yxspec.stages()) {
       for (const step of stage.steps) {
         for (const artifact of [...step.consumes, ...step.produces]) {
           out.add(artifact.path.replace(/\\/g, '/'))
@@ -219,14 +228,16 @@ export class YxspecController extends TypertRemoteService {
   /**
    * The declared artifact paths belonging to one stage. A client rendering a stage detail
    * view calls this instead of filtering {@link declaredArtifacts}.
+   * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
    * @param stageId - the stage whose declared artifacts to return.
    * @returns the stage's declared artifact paths, de-duplicated and sorted; empty when the
    *   stage id is unknown.
-   * @throws RemoteError when the domain service is not mounted.
+   * @throws RemoteError when the project is not declared or the domain service is not mounted.
    */
   @Remote
-  declaredArtifactsOf(stageId: string): string[] {
-    const stage = this.domain().stage(stageId)
+  async declaredArtifactsOf(workspaceId: string | undefined, stageId: string): Promise<string[]> {
+    const { yxspec } = await this.services(workspaceId)
+    const stage = yxspec.stage(stageId)
     if (stage === undefined) return []
     const out = new Set<string>()
     for (const step of stage.steps) {
@@ -235,6 +246,65 @@ export class YxspecController extends TypertRemoteService {
       }
     }
     return [...out].sort()
+  }
+
+  /**
+   * Resolve the process services that read one project.
+   *
+   * A deployment mounts the domain service once, at a root its own configuration
+   * names; a Client asks about a project, and the two are the same thing only
+   * when the deployment serves exactly that one. So a call naming a project gets
+   * a service pair mounted on *that* project's tree — see
+   * {@link resolveProjectTree} — built on first use and kept for the life of this
+   * controller. A call naming none keeps the deployment's own pair, which is what
+   * a single-project deployment wants and what the wizard uses before a project is
+   * created.
+   * @param workspaceId - the declared project whose tree to read, if the caller named one.
+   * @returns the domain service and artifact ledger that read that project.
+   * @throws RemoteError when the named project is not declared, or the services are absent.
+   */
+  private async services(workspaceId?: string): Promise<{ yxspec: YxspecService; artifacts: YxspecArtifactLedger | undefined }> {
+    // The ledger is optional even here: a read of the stage model alone (`declaredArtifacts`)
+    // is answered by a deployment that mounts no ledger, and only the calls that read the
+    // filesystem report the absent seam — by name, where they need it.
+    if (workspaceId === undefined) return { yxspec: this.domain(), artifacts: this.ctx.get('yxspecArtifacts') }
+    const tree = this.projectTree(workspaceId)
+    const mounted = this.ctx.get('yxspec')
+    if (mounted !== undefined && resolve(mounted.root) === tree) {
+      return { yxspec: mounted, artifacts: this.ctx.get('yxspecArtifacts') }
+    }
+    const cached = this.projects.get(tree)
+    if (cached !== undefined) return cached
+    // A second copy of both services under their own isolated scope: the names stay
+    // unambiguous, and the tree each one reads is the project's rather than the deployment's.
+    const scoped = this.ctx.isolate('yxspec').isolate('yxspecArtifacts')
+    await scoped.plugin(YxspecService, { workspaceRoot: tree })
+    await scoped.plugin(YxspecArtifactLedger, { emitIntervalMs: 0 })
+    const yxspec = scoped.get('yxspec')
+    const artifacts = scoped.get('yxspecArtifacts')
+    /* v8 ignore next 3 -- the two plugins just mounted provide these names; the guard is the
+     * controller's own invariant rather than a state a caller can reach. */
+    if (yxspec === undefined || artifacts === undefined) {
+      throw new RemoteError('yxspec/service-unavailable', `ctx.yxspec is not mounted for '${tree}'`, {})
+    }
+    const services = { yxspec, artifacts }
+    this.projects.set(tree, services)
+    return services
+  }
+
+  /**
+   * The tree one declared project keeps its process in.
+   * @param workspaceId - the declared project.
+   * @returns the absolute tree root.
+   * @throws RemoteError when no declared project carries that id.
+   */
+  private projectTree(workspaceId: string): string {
+    const workspace = this.ctx.get('workspaceRegistry')?.list().find(candidate => candidate.id === workspaceId)
+    const root = workspace?.roots[0]
+    if (root === undefined) {
+      throw new RemoteError('yxspec/project-unknown', `no declared project '${workspaceId}'`, {})
+    }
+    return resolveProjectTree(root) ?? root
   }
 
   /** Resolve the domain service or fail with an actionable diagnostic. */
@@ -257,13 +327,15 @@ export class YxspecController extends TypertRemoteService {
    * report is the whole of what an operator needs to decide whether to bring a document to
    * standard, which is the answer the standard gives for one a project already held —
    * report and offer, rather than block.
+   * @param workspaceId - the project to read; omitted reads the deployment's own root.
    * @returns one entry per item the model places, in stage order.
-   * @throws RemoteError when the domain service or its ledger is not mounted.
+   * @throws RemoteError when the project is not declared, or the domain service or its ledger is not mounted.
    */
   @Remote
-  async informationItems(): Promise<YxspecItemView[]> {
-    const yxspec = this.domain()
-    const ledger = this.ledger()
+  async informationItems(workspaceId?: string): Promise<YxspecItemView[]> {
+    const services = await this.services(workspaceId)
+    const { yxspec } = services
+    const ledger = this.requireLedger(services)
     const out: YxspecItemView[] = []
     const seen = new Set<string>()
     for (const stage of yxspec.stages()) {
@@ -299,6 +371,7 @@ export class YxspecController extends TypertRemoteService {
    * itself belongs to the domain service, which validates the item and the document and holds
    * the record durably; this method is a front door onto that one operation, exactly as
    * `declareServer` is for a build-server declaration.
+   * @param workspaceId - the project the adoption belongs to; omitted reads the deployment's own root.
    * @param item - the information item's name, as the standard gives it.
    * @param path - the document's workspace-relative path.
    * @returns the refreshed item report, so a client renders the new binding without a second
@@ -306,13 +379,13 @@ export class YxspecController extends TypertRemoteService {
    * @throws RemoteError when the domain service is not mounted, or it refused the recording.
    */
   @Remote
-  async adopt(item: string, path: string): Promise<YxspecItemView[]> {
+  async adopt(workspaceId: string | undefined, item: string, path: string): Promise<YxspecItemView[]> {
     try {
-      await this.domain().recordAdoption(item, path)
+      await (await this.services(workspaceId)).yxspec.recordAdoption(item, path)
     } catch (error) {
       throw new RemoteError('yxspec/record-refused', messageOf(error), {})
     }
-    return await this.informationItems()
+    return await this.informationItems(workspaceId)
   }
 
   /**
@@ -323,19 +396,20 @@ export class YxspecController extends TypertRemoteService {
    * declares for the item. Nothing is stored until a complete document is in place, so a URL
    * that answers with an error page, a truncated body, or nothing at all leaves the flow
    * exactly as it was.
+   * @param workspaceId - the project the collection belongs to; omitted reads the deployment's own root.
    * @param item - the information item's name, as the standard gives it.
    * @param url - the URL to collect the document from.
    * @returns the refreshed item report.
    * @throws RemoteError when the domain service is not mounted, or it refused the collection.
    */
   @Remote
-  async collect(item: string, url: string): Promise<YxspecItemView[]> {
+  async collect(workspaceId: string | undefined, item: string, url: string): Promise<YxspecItemView[]> {
     try {
-      await this.domain().collectAdoption(item, url)
+      await (await this.services(workspaceId)).yxspec.collectAdoption(item, url)
     } catch (error) {
       throw new RemoteError('yxspec/record-refused', messageOf(error), {})
     }
-    return await this.informationItems()
+    return await this.informationItems(workspaceId)
   }
 
   /**
@@ -344,14 +418,15 @@ export class YxspecController extends TypertRemoteService {
    * The standard's answer for an adopted document that departs from it is to report and offer,
    * and this is the offer's first half: the fields the information item determines, which the
    * host will write, and the fields only the project can state, which the form asks for.
+   * @param workspaceId - the project the item belongs to; omitted reads the deployment's own root.
    * @param item - the information item whose document to bring to standard.
    * @returns the request the client renders as a form.
    * @throws RemoteError when the domain service is not mounted, or it refused the request.
    */
   @Remote
-  async metadataRequest(item: string): Promise<YxspecMetadataRequestView> {
+  async metadataRequest(workspaceId: string | undefined, item: string): Promise<YxspecMetadataRequestView> {
     try {
-      return await this.domain().metadataRequestOf(item)
+      return await (await this.services(workspaceId)).yxspec.metadataRequestOf(item)
     } catch (error) {
       throw new RemoteError('yxspec/record-refused', messageOf(error), {})
     }
@@ -363,19 +438,20 @@ export class YxspecController extends TypertRemoteService {
    * A migration that would leave the document short of the standard is refused with the fields
    * still missing, so a half-conforming sidecar is never written; the refused answer carries the
    * domain service's own words for the form to show.
+   * @param workspaceId - the project the document belongs to; omitted reads the deployment's own root.
    * @param item - the information item whose document to migrate.
    * @param values - what the operator stated for the fields the request named.
    * @returns the refreshed item report.
    * @throws RemoteError when the domain service is not mounted, or it refused the migration.
    */
   @Remote
-  async conformMetadata(item: string, values: Record<string, string>): Promise<YxspecItemView[]> {
+  async conformMetadata(workspaceId: string | undefined, item: string, values: Record<string, string>): Promise<YxspecItemView[]> {
     try {
-      await this.domain().migrateMetadata(item, values)
+      await (await this.services(workspaceId)).yxspec.migrateMetadata(item, values)
     } catch (error) {
       throw new RemoteError('yxspec/record-refused', messageOf(error), {})
     }
-    return await this.informationItems()
+    return await this.informationItems(workspaceId)
   }
 
   /**
@@ -383,18 +459,19 @@ export class YxspecController extends TypertRemoteService {
    *
    * Only what the host recorded is withdrawn. A declaration in the project's own file stays:
    * that statement belongs to the project, and the operator who wants it gone edits the file.
+   * @param workspaceId - the project the withdrawal belongs to; omitted reads the deployment's own root.
    * @param item - the information item's name.
    * @returns the refreshed item report.
    * @throws RemoteError when the domain service is not mounted, or it refused the withdrawal.
    */
   @Remote
-  async unadopt(item: string): Promise<YxspecItemView[]> {
+  async unadopt(workspaceId: string | undefined, item: string): Promise<YxspecItemView[]> {
     try {
-      await this.domain().forgetAdoption(item)
+      await (await this.services(workspaceId)).yxspec.forgetAdoption(item)
     } catch (error) {
       throw new RemoteError('yxspec/record-refused', messageOf(error), {})
     }
-    return await this.informationItems()
+    return await this.informationItems(workspaceId)
   }
 
   /**
@@ -422,13 +499,10 @@ export class YxspecController extends TypertRemoteService {
     return checkDocumentMetadata(parsed).map(finding => ({ rule: finding.rule, detail: finding.detail }))
   }
 
-  /** Resolve the artifact ledger or fail with an actionable diagnostic. */
-  private ledger() {
-    const artifacts = this.ctx.get('yxspecArtifacts')
-    if (artifacts === undefined) {
-      throw new RemoteError('yxspec/ledger-unavailable', 'ctx.yxspecArtifacts is not mounted', {})
-    }
-    return artifacts
+  /** Resolve the ledger one project's services carry, or fail with an actionable diagnostic. */
+  private requireLedger(services: { artifacts: YxspecArtifactLedger | undefined }) {
+    if (services.artifacts === undefined) throw new RemoteError('yxspec/ledger-unavailable', 'ctx.yxspecArtifacts is not mounted', {})
+    return services.artifacts
   }
 }
 

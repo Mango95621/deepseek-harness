@@ -184,7 +184,8 @@ async function bench() {
   ctx.provide('uiWorkspace', uiWorkspace as never)
 
   const yxspec = {
-    status: (landedStages?: string[]) => Promise.resolve({ ok: true, value: { stages: [], landedStages } }),
+    status: (_workspaceId: string | undefined, landedStages?: string[]) =>
+      Promise.resolve({ ok: true, value: { stages: [], landedStages } }),
     documents: (workspaceId: string) => Promise.resolve({
       ok: true,
       value: {
@@ -297,8 +298,8 @@ describe('the section data face', () => {
     const b = await bench()
     // The section renders the value itself: `load` unwraps the carrier's envelope, so what the
     // component sees is the state or nothing — never an `{ ok }` it would have to know about.
-    await expect(b.section.load(['design', 'verify'])).resolves.toMatchObject({ landedStages: ['design', 'verify'] })
-    await expect(b.section.load()).resolves.toMatchObject({ landedStages: undefined })
+    await expect(b.section.load('ws-1', ['design', 'verify'])).resolves.toMatchObject({ landedStages: ['design', 'verify'] })
+    await expect(b.section.load('ws-1')).resolves.toMatchObject({ landedStages: undefined })
   })
 
   it.each([
@@ -307,23 +308,23 @@ describe('the section data face', () => {
   ])('reads as unavailable when %s', async (_name, namespace) => {
     const b = await bench()
     b.setYxspec(namespace)
-    await expect(b.section.load()).resolves.toBeUndefined()
+    await expect(b.section.load('ws-1')).resolves.toBeUndefined()
   })
 
   it('reads the information items and unwraps the report', async () => {
     const b = await bench()
     const items = [{ item: '软件需求规格书', process: 'SWE.1', path: 'a.md', landed: true, findings: [] }]
-    b.setYxspec({ informationItems: () => Promise.resolve({ ok: true, value: items }) })
-    await expect(b.section.loadItems()).resolves.toEqual(items)
+    b.setYxspec({ informationItems: (_workspaceId?: string) => Promise.resolve({ ok: true, value: items }) })
+    await expect(b.section.loadItems('ws-1')).resolves.toEqual(items)
   })
 
   it.each([
     ['the namespace is absent', undefined],
-    ['the call is refused', { informationItems: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }],
+    ['the call is refused', { informationItems: (_workspaceId?: string) => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }],
   ])('reads no items when %s', async (_name, namespace) => {
     const b = await bench()
     b.setYxspec(namespace)
-    await expect(b.section.loadItems()).resolves.toEqual([])
+    await expect(b.section.loadItems('ws-1')).resolves.toEqual([])
   })
 
   it.each([
@@ -340,10 +341,10 @@ describe('the section data face', () => {
         return Promise.resolve({ ok: true, value: items })
       },
     })
-    await expect(b.section[face](item, value as string)).resolves.toEqual(items)
+    await expect(b.section[face]('ws-1', item, value as string)).resolves.toEqual(items)
     // The refusal contract depends on the arguments being the host's: the item always, and the
     // path or URL the operator named when the operation has one.
-    expect(calls).toEqual([value === undefined ? [item] : [item, value]])
+    expect(calls).toEqual([value === undefined ? ['ws-1', item] : ['ws-1', item, value]])
   })
 
   it.each([
@@ -354,7 +355,7 @@ describe('the section data face', () => {
   ])('throws the host’s own reason when a recording fails because %s', async (_name, namespace) => {
     const b = await bench()
     b.setYxspec(namespace)
-    await expect(b.section.adoptItem('软件需求规格书', 'a.md')).rejects.toThrow()
+    await expect(b.section.adoptItem('ws-1', '软件需求规格书', 'a.md')).rejects.toThrow()
   })
 
   it('carries the metadata offer and its answers', async () => {
@@ -369,14 +370,14 @@ describe('the section data face', () => {
     const items = [{ item: '软件需求规格书', process: 'SWE.1', path: 'project/legacy/srs.md', adoption: 'local', landed: true, findings: [] }]
     const asked: Record<string, string>[] = []
     b.setYxspec({
-      metadataRequest: () => Promise.resolve({ ok: true, value: request }),
-      conformMetadata: (_item: string, values: Record<string, string>) => {
+      metadataRequest: (_workspaceId: string | undefined, _item: string) => Promise.resolve({ ok: true, value: request }),
+      conformMetadata: (_workspaceId: string | undefined, _item: string, values: Record<string, string>) => {
         asked.push(values)
         return Promise.resolve({ ok: true, value: items })
       },
     })
-    await expect(b.section.loadMetadataRequest('软件需求规格书')).resolves.toEqual(request)
-    await expect(b.section.conformMetadata('软件需求规格书', { doc_id: 'SWE1-SRS-001' })).resolves.toEqual(items)
+    await expect(b.section.loadMetadataRequest('ws-1', '软件需求规格书')).resolves.toEqual(request)
+    await expect(b.section.conformMetadata('ws-1', '软件需求规格书', { doc_id: 'SWE1-SRS-001' })).resolves.toEqual(items)
     // The answers travel as the operator stated them: the host owns which fields the standard
     // wants and what values it accepts.
     expect(asked).toEqual([{ doc_id: 'SWE1-SRS-001' }])
@@ -388,7 +389,7 @@ describe('the section data face', () => {
   ])('throws the host’s own reason when the metadata offer fails because %s', async (_name, namespace) => {
     const b = await bench()
     b.setYxspec(namespace)
-    await expect(b.section.loadMetadataRequest('软件需求规格书')).rejects.toThrow()
+    await expect(b.section.loadMetadataRequest('ws-1', '软件需求规格书')).rejects.toThrow()
   })
 
   it('throws the host’s own reason when a migration is refused', async () => {
@@ -400,7 +401,7 @@ describe('the section data face', () => {
       }),
     })
     // The domain service's words name the field still missing, which is what the form shows.
-    await expect(b.section.conformMetadata('软件需求规格书', {})).rejects.toThrow('仍需填写字段')
+    await expect(b.section.conformMetadata('ws-1', '软件需求规格书', {})).rejects.toThrow('仍需填写字段')
   })
 })
 

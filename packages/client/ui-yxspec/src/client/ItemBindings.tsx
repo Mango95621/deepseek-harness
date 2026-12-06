@@ -35,6 +35,12 @@ export interface ItemBindingOperations {
 
 /** Props of the adoption surface. */
 export interface ItemBindingsProps extends ItemBindingOperations {
+  /**
+   * The project every read and write belongs to. The section resolves it from the two
+   * catalogues; `undefined` asks the deployment for the root its own configuration names,
+   * which is what a project the operator has not created yet looks like.
+   */
+  readonly project: string | undefined
   /** The bound translator of the section's namespace. */
   readonly t: YxspecSectionProps['t']
   /**
@@ -172,7 +178,7 @@ function MetadataForm({ request, busy, onCancel, onSubmit, t }: {
  * @returns the items block, or nothing while there are no items to show.
  */
 export function ItemBindings({
-  loadItems, adoptItem, collectItem, unadoptItem, loadMetadataRequest, conformMetadata, t, stageTitles,
+  project, loadItems, adoptItem, collectItem, unadoptItem, loadMetadataRequest, conformMetadata, t, stageTitles,
 }: ItemBindingsProps): ReactNode {
   const [items, setItems] = useState<readonly YxspecItemView[]>([])
   const [open, setOpen] = useState<{ item: string; entry: Entry } | undefined>()
@@ -182,14 +188,14 @@ export function ItemBindings({
 
   useEffect(() => {
     let live = true
-    void loadItems().then(
+    void loadItems(project).then(
       (value) => { if (live) setItems(value) },
       // An absent artifact ledger is not this block's failure: the panel's own unavailable notice
       // already says the process state could not be read.
       () => { if (live) setItems([]) },
     )
     return () => { live = false }
-  }, [loadItems])
+  }, [loadItems, project])
 
   /*
    * Every write answers with the refreshed report, so the block renders what the host just read
@@ -221,7 +227,7 @@ export function ItemBindings({
   const openMigration = (item: string): void => {
     setBusy(true)
     setFailure(undefined)
-    void loadMetadataRequest(item).then(
+    void loadMetadataRequest(project, item).then(
       (request) => { setMigrating(request) },
       (error: unknown) => { setFailure(messageOf(error)) },
     ).finally(() => { setBusy(false) })
@@ -297,7 +303,7 @@ export function ItemBindings({
                             <Button
                               variant="ghost"
                               disabled={busy}
-                              onClick={() => { void run(async () => await unadoptItem(entry.item)) }}
+                              onClick={() => { void run(async () => await unadoptItem(project, entry.item)) }}
                             >
                               {t('item.unbind')}
                             </Button>
@@ -314,8 +320,8 @@ export function ItemBindings({
                         onSubmit={(value) => {
                           const entryKind = open.entry
                           void run(async () => await (entryKind === 'url'
-                            ? collectItem(entry.item, value)
-                            : adoptItem(entry.item, value)))
+                            ? collectItem(project, entry.item, value)
+                            : adoptItem(project, entry.item, value)))
                         }}
                       />
                     )}
@@ -326,7 +332,7 @@ export function ItemBindings({
                         t={t}
                         onCancel={() => { setMigrating(undefined) }}
                         onSubmit={(values) => {
-                          void run(async () => await conformMetadata(entry.item, values))
+                          void run(async () => await conformMetadata(project, entry.item, values))
                         }}
                       />
                     )}

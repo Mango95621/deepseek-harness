@@ -29,7 +29,7 @@ kind: "package-reference"
 
 ### 何时选用
 
-凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts`、`declaredArtifactsOf` 与 `informationItems`，用 `adopt` 记录一次采纳、用 `collect` 按 URL 取回一次、用 `unadopt` 撤销一次采纳；引导向导在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`。没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
+凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts`、`declaredArtifactsOf` 与 `informationItems`，用 `adopt` 记录一次采纳、用 `collect` 按 URL 取回一次、用 `unadopt` 撤销一次采纳（这些调用都以它所要问的项目作为第一个参数，不传项目则读取部署自己配置的根）；引导向导在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`。没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
 
 ### 最小配置
 
@@ -42,6 +42,10 @@ kind: "package-reference"
 | （无） | — | 本包不声明任何 `Config` 字段 |
 
 本包不声明 `Config`：它投影的两条 seam 都在每次调用时经 `ctx.get` 读取，因此除控制器本身外，挂载它不带来别的开销。
+
+### 读取调用所点名的项目
+
+一个部署服务多个项目，因此每个调用都要点名它问的是哪个项目：控制器解析该工作区的第一个注册根，找到该项目存放流程的那棵树（根自身，或它旁边的文档树；见 `PROJECT_TREE_ROOTS`），并用挂在那棵树上的服务作答——首次使用时建立，之后随控制器存活。不点名项目的调用沿用部署自己的服务，这既是单项目部署想要的，也是引导向导在任何项目存在之前使用的。没有任何已声明项目携带该 id 时，以 `yxspec/project-unknown` 拒绝，而不是拿错误的树作答。
 
 ### 投影一条缺失的 seam
 

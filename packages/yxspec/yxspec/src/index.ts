@@ -25,7 +25,7 @@ import type {} from '@deepseek-ai/dsh-web'
 import {
   checkDocumentMetadata, conformanceSidecarPath, DOCUMENT_METADATA_LIST_FIELDS, DOCUMENT_STATUSES,
 } from './conformance.ts'
-import { resolveProjectConfigPath } from './project.ts'
+import { resolveProjectConfigPath, resolveProjectTree } from './project.ts'
 import { adoptionDomainSpec, adoptionKey } from './spec.ts'
 import type { AdoptionRecord } from './spec.ts'
 import {
@@ -1153,7 +1153,13 @@ export class YxspecService extends Service {
    */
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'yxspec')
-    this.workspaceRoot = resolve(config.workspaceRoot ?? process.cwd())
+    // The configured root is the project's repository; the process itself lives in the tree
+    // that carries the project's declaration, which is that root or the documentation tree
+    // beside it (§PROJECT_TREE_ROOTS). Every path this service resolves — the model, the
+    // identity, the artifacts a step declares — is relative to that tree, so a project that
+    // keeps its deliveries under `YX_Docs` is read where it wrote them.
+    const registered = resolve(config.workspaceRoot ?? process.cwd())
+    this.workspaceRoot = resolveProjectTree(registered) ?? registered
     this.trackMapPath = config.trackMapPath ?? 'project/config/swe-track-map.json'
 
     // Identity resolution order: explicit config → project's own yxspec.json → placeholder.

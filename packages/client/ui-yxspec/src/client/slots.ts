@@ -26,10 +26,11 @@ export interface YxspecSectionInjected {
    * Read the current process state. Resolves to `undefined` when the host's `yxspec`
    * namespace is not mounted, which the section renders as an unavailable-service notice
    * rather than an error.
+   * @param workspaceId - the project to read; omitted asks the deployment for its own root.
    * @param landedStages - stage ids to compute landing status for; omitted means all.
    * @returns the projected state, or `undefined` when the service is absent or refused.
    */
-  readonly load: (landedStages?: string[]) => Promise<YxspecStatusValue | undefined>
+  readonly load: (workspaceId: string | undefined, landedStages?: string[]) => Promise<YxspecStatusValue | undefined>
   /**
    * Read the build servers the section's project declared, with whatever each one's last probe
    * concluded.
@@ -58,22 +59,24 @@ export interface YxspecSectionInjected {
    * says how far the flow has run, and this says which documents satisfy the standard's items and
    * which are still unbound. The refusal half of the standard lives here — a document the project
    * adopted is reported rather than blocked.
+   * @param workspaceId - the project to read; omitted asks the deployment for its own root.
    * @returns one entry per placed item; empty when the namespace or its ledger is absent.
    */
-  readonly loadItems: () => Promise<YxspecItemView[]>
+  readonly loadItems: (workspaceId: string | undefined) => Promise<YxspecItemView[]>
   /**
    * Bind one information item to a document the workspace already holds.
    *
    * A refused binding throws: the form has to tell the operator what the host rejected — an item
    * the standard does not define, a path outside the workspace, one that names no file — and an
    * empty answer would be indistinguishable from a write that never happened.
+   * @param workspaceId - the project the adoption belongs to.
    * @param item - the information item's name.
    * @param path - the document's workspace-relative path.
    * @returns the refreshed item report, which is what the section renders next.
    */
-  readonly adoptItem: (item: string, path: string) => Promise<YxspecItemView[]>
+  readonly adoptItem: (workspaceId: string | undefined, item: string, path: string) => Promise<YxspecItemView[]>
   /** Collect an item's document from a URL, with {@link adoptItem}'s refusal contract. */
-  readonly collectItem: (item: string, url: string) => Promise<YxspecItemView[]>
+  readonly collectItem: (workspaceId: string | undefined, item: string, url: string) => Promise<YxspecItemView[]>
   /**
    * Withdraw the adoption recorded through the host for one item.
    *
@@ -82,7 +85,7 @@ export interface YxspecSectionInjected {
    * @param item - the information item's name.
    * @returns the refreshed item report.
    */
-  readonly unadoptItem: (item: string) => Promise<YxspecItemView[]>
+  readonly unadoptItem: (workspaceId: string | undefined, item: string) => Promise<YxspecItemView[]>
   /**
    * Ask what an adopted document's metadata needs to meet the standard.
    *
@@ -91,7 +94,7 @@ export interface YxspecSectionInjected {
    * @param item - the information item whose document to bring to standard.
    * @returns the derived fields and the ones the operator has to state.
    */
-  readonly loadMetadataRequest: (item: string) => Promise<YxspecMetadataRequestView>
+  readonly loadMetadataRequest: (workspaceId: string | undefined, item: string) => Promise<YxspecMetadataRequestView>
   /**
    * Write the metadata the operator answered for one adopted document.
    *
@@ -102,7 +105,7 @@ export interface YxspecSectionInjected {
    * @param values - what the operator stated, keyed by the standard's field names.
    * @returns the refreshed item report.
    */
-  readonly conformMetadata: (item: string, values: Record<string, string>) => Promise<YxspecItemView[]>
+  readonly conformMetadata: (workspaceId: string | undefined, item: string, values: Record<string, string>) => Promise<YxspecItemView[]>
   /**
    * Write one request into the Session's composer without sending it.
    *

@@ -672,7 +672,7 @@ describe('YxspecSection information items', () => {
     await vi.waitFor(() => {
       expect(row?.textContent).toContain(zh['item.adopted.local'])
     })
-    expect(adoptItem).toHaveBeenCalledWith('软件需求规格书', 'project/legacy/sw-srs.md')
+    expect(adoptItem).toHaveBeenCalledWith('ws-1', '软件需求规格书', 'project/legacy/sw-srs.md')
     // The form closes with the write: the row behind it now states the binding.
     expect(section.container.querySelector('[data-yxspec-entry]')).toBeNull()
   })
@@ -690,7 +690,7 @@ describe('YxspecSection information items', () => {
     await vi.waitFor(() => {
       expect(row?.textContent).toContain(zh['item.adopted.url'])
     })
-    expect(collectItem).toHaveBeenCalledWith('软件需求规格书', 'https://example.test/srs.md')
+    expect(collectItem).toHaveBeenCalledWith('ws-1', '软件需求规格书', 'https://example.test/srs.md')
   })
 
   it('withdraws a recorded adoption', async () => {
@@ -703,7 +703,7 @@ describe('YxspecSection information items', () => {
     fireEvent.click(screen.getByText(zh['item.unbind']))
 
     await vi.waitFor(() => { expect(row?.textContent).not.toContain(zh['item.adopted.local']) })
-    expect(unadoptItem).toHaveBeenCalledWith('软件需求规格书')
+    expect(unadoptItem).toHaveBeenCalledWith('ws-1', '软件需求规格书')
   })
 
   it('keeps the form open and reports the host’s own words when a write is refused', async () => {
@@ -842,7 +842,7 @@ describe('YxspecSection information items', () => {
     await vi.waitFor(() => { expect(row?.querySelector('[data-yxspec-findings]')).toBeNull() })
     // The status field starts from what the document holds, and the answers are what the host is
     // asked to write.
-    expect(conformMetadata).toHaveBeenCalledWith('软件需求规格书', { doc_id: 'SWE1-SRS-001', status: 'baselined' })
+    expect(conformMetadata).toHaveBeenCalledWith('ws-1', '软件需求规格书', { doc_id: 'SWE1-SRS-001', status: 'baselined' })
   })
 
   it('reports a refused metadata offer in place, with no form', async () => {

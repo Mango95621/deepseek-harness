@@ -142,7 +142,7 @@ describe('informationItems', () => {
     const root = await scratch()
     await seed(root, MAPPING)
     const { controller } = await boot(root)
-    expect(await controller.informationItems()).toEqual([
+    expect(await controller.informationItems(undefined)).toEqual([
       {
         item: '软件架构设计说明书',
         process: 'SWE.2',
@@ -158,7 +158,7 @@ describe('informationItems', () => {
     await seed(root, MAPPING)
     await seed(root, SIDECAR, sidecar({ status: 'signed', doc_id: undefined }))
     const { controller } = await boot(root)
-    const [entry] = await controller.informationItems()
+    const [entry] = await controller.informationItems(undefined)
     const rules = entry?.findings.map(finding => finding.rule) ?? []
     expect(rules).toContain('status')
     expect(rules).toContain('doc_id')
@@ -167,7 +167,7 @@ describe('informationItems', () => {
   it('reports a document as not landed without calling that a finding', async () => {
     const root = await scratch()
     const { controller } = await boot(root)
-    const [entry] = await controller.informationItems()
+    const [entry] = await controller.informationItems(undefined)
     expect(entry).toMatchObject({ landed: false, findings: [] })
   })
 
@@ -179,7 +179,7 @@ describe('informationItems', () => {
       adopted: [{ item: '软件架构设计说明书', path: MAPPING }],
     }))
     const { controller } = await boot(root)
-    expect((await controller.informationItems())[0])
+    expect((await controller.informationItems(undefined))[0])
       .toMatchObject({ adoption: 'declared', landed: true })
   })
 })
@@ -192,7 +192,7 @@ describe('recording an adoption', () => {
     const root = await scratch()
     await seed(root, HELD)
     const { controller } = await boot(root, [], { domainStorage: true })
-    expect(await controller.adopt('软件架构设计说明书', HELD)).toEqual([
+    expect(await controller.adopt(undefined, '软件架构设计说明书', HELD)).toEqual([
       {
         item: '软件架构设计说明书',
         process: 'SWE.2',
@@ -213,8 +213,8 @@ describe('recording an adoption', () => {
       adopted: [{ item: '软件架构设计说明书', path: MAPPING }],
     }))
     const { controller } = await boot(root, [], { domainStorage: true })
-    await controller.adopt('软件架构设计说明书', HELD)
-    expect((await controller.unadopt('软件架构设计说明书'))[0])
+    await controller.adopt(undefined, '软件架构设计说明书', HELD)
+    expect((await controller.unadopt(undefined, '软件架构设计说明书'))[0])
       .toMatchObject({ path: MAPPING, adoption: 'declared' })
   })
 
@@ -222,7 +222,7 @@ describe('recording an adoption', () => {
     const root = await scratch()
     const { controller } = await boot(root, [], { domainStorage: true })
     try {
-      await controller.adopt('软件架构设计说明书', 'project/legacy/absent.md')
+      await controller.adopt(undefined, '软件架构设计说明书', 'project/legacy/absent.md')
       throw new Error('expected the recording to fail')
     } catch (error) {
       expect(remoteErrorOf(error)?.code).toBe('yxspec/record-refused')
@@ -236,7 +236,7 @@ describe('recording an adoption', () => {
       domainStorage: true,
       web: fetchServing('# 软件架构设计说明书\n'),
     })
-    expect(await controller.collect('软件架构设计说明书', 'https://example.test/sad.md')).toEqual([
+    expect(await controller.collect(undefined, '软件架构设计说明书', 'https://example.test/sad.md')).toEqual([
       {
         item: '软件架构设计说明书',
         process: 'SWE.2',
@@ -254,9 +254,9 @@ describe('recording an adoption', () => {
     const root = await scratch()
     await seed(root, HELD)
     const { controller } = await boot(root, [], { domainStorage: true })
-    await controller.adopt('软件架构设计说明书', HELD)
+    await controller.adopt(undefined, '软件架构设计说明书', HELD)
 
-    const request = await controller.metadataRequest('软件架构设计说明书')
+    const request = await controller.metadataRequest(undefined, '软件架构设计说明书')
     expect(request).toMatchObject({
       item: '软件架构设计说明书',
       path: HELD,
@@ -271,7 +271,7 @@ describe('recording an adoption', () => {
     expect(request.fields.map(field => field.name)).toContain('doc_id')
 
     const values = Object.fromEntries(request.fields.map(field => [field.name, 'x']))
-    const report = await controller.conformMetadata('软件架构设计说明书', {
+    const report = await controller.conformMetadata(undefined, '软件架构设计说明书', {
       ...values,
       // The closed sets are the standard's: a status outside them is refused by the host.
       status: 'baselined',
@@ -290,8 +290,8 @@ describe('recording an adoption', () => {
     await seed(root, HELD)
     const { controller } = await boot(root, [], { domainStorage: true })
     try {
-      if (method === 'metadataRequest') await controller.metadataRequest(item)
-      else await controller.conformMetadata(item, { doc_id: 'x' })
+      if (method === 'metadataRequest') await controller.metadataRequest(undefined, item)
+      else await controller.conformMetadata(undefined, item, { doc_id: 'x' })
       throw new Error('expected the call to fail')
     } catch (error) {
       expect(remoteErrorOf(error)?.code).toBe('yxspec/record-refused')
@@ -303,9 +303,9 @@ describe('recording an adoption', () => {
     await seed(root, HELD)
     const { controller } = await boot(root)
     for (const call of [
-      async () => await controller.adopt('软件架构设计说明书', HELD),
-      async () => await controller.collect('软件架构设计说明书', 'https://example.test/sad.md'),
-      async () => await controller.unadopt('软件架构设计说明书'),
+      async () => await controller.adopt(undefined, '软件架构设计说明书', HELD),
+      async () => await controller.collect(undefined, '软件架构设计说明书', 'https://example.test/sad.md'),
+      async () => await controller.unadopt(undefined, '软件架构设计说明书'),
     ]) {
       try {
         await call()
@@ -355,7 +355,7 @@ describe('the yxspec Remote namespace', () => {
     }))
     const { controller } = await boot(root)
 
-    const value = await controller.status()
+    const value = await controller.status(undefined)
     expect(value.identity).toEqual({
       specId: 'YX-IVI-1',
       projectName: '车载座舱',
@@ -370,11 +370,52 @@ describe('the yxspec Remote namespace', () => {
     ])
   })
 
+  it('reads the project a call names, in the tree that project keeps its process in', async () => {
+    // One deployment, two projects. The first keeps its deliveries under the documentation
+    // tree beside the code, the second at its own root — both are ordinary layouts, and a
+    // client asking about one must not be answered with the other.
+    const deployment = await scratch()
+    const nested = await scratch()
+    await seed(nested, 'YX_Docs/yxspec.json', JSON.stringify({ spec_id: 'nested-1', project_name: '嵌套树' }))
+    await seed(nested, 'YX_Docs/project/inputs/manifest.json')
+    const flat = await scratch()
+    await seed(flat, 'yxspec.json', JSON.stringify({ spec_id: 'flat-1', project_name: '平铺树' }))
+    const { ctx, controller } = await boot(deployment)
+    ctx.provide('workspaceRegistry', {
+      list: () => [{ id: 'p1', roots: [nested] }, { id: 'p2', roots: [flat] }],
+    } as never)
+
+    // The identity, the model's paths, and the filesystem all come from the named project.
+    const first = await controller.status('p1')
+    expect(first.identity.specId).toBe('nested-1')
+    expect(first.root).toBe(join(nested, 'YX_Docs'))
+    // The one artifact seeded under `YX_Docs` counts; the six the project has not produced yet
+    // are still listed, which is the count the panel draws.
+    expect(first.stages[0]?.landed).toBe(false)
+    expect(first.stages[0]?.missing).toHaveLength(6)
+    expect(first.stages[0]?.missing).not.toContain('project/inputs/manifest.json')
+
+    const second = await controller.status('p2')
+    expect(second.identity.specId).toBe('flat-1')
+    expect(second.root).toBe(flat)
+    expect(second.stages[0]).toMatchObject({ id: 'init', landed: false })
+
+    // The deployment's own services are untouched by either: they still read the root their
+    // configuration named, which is what a single-project deployment relies on.
+    expect((await controller.status(undefined)).identity.specId).toBe('unspecified')
+  })
+
+  it('refuses a project the deployment does not declare', async () => {
+    const { ctx, controller } = await boot(await scratch())
+    ctx.provide('workspaceRegistry', { list: () => [] } as never)
+    await expect(controller.status('ghost')).rejects.toMatchObject({ code: 'yxspec/project-unknown' })
+  })
+
   it('reports each stage with its declared inputs still missing', async () => {
     const root = await scratch()
     const { controller } = await boot(root)
 
-    const unlanded = await controller.status()
+    const unlanded = await controller.status(undefined)
     // `status` names its parameter as the *stages* to compute landing for, not
     // the artifacts. Landing is read from what the stage's steps produce, which is
     // also what the step views report, so nothing landed means both are missing.
@@ -400,27 +441,27 @@ describe('the yxspec Remote namespace', () => {
     const root = await scratch()
     const { controller } = await boot(root)
     // Nothing landed: the stage stands before its first step.
-    expect((await controller.status()).stages[0]).toMatchObject({ completedSteps: 0 })
+    expect((await controller.status(undefined)).stages[0]).toMatchObject({ completedSteps: 0 })
 
     // The first step produces the mapping the second one freezes, so the stage has moved one step
     // and not two — the count is a position, not a tally of what happens to be on disk.
     await seed(root, MAPPING)
-    expect((await controller.status()).stages[0]).toMatchObject({ completedSteps: 1, landed: false })
+    expect((await controller.status(undefined)).stages[0]).toMatchObject({ completedSteps: 1, landed: false })
 
     await seed(root, SYMBOLS)
-    expect((await controller.status()).stages[0]).toMatchObject({ completedSteps: 2, landed: true })
+    expect((await controller.status(undefined)).stages[0]).toMatchObject({ completedSteps: 2, landed: true })
   })
 
   it('re-stats on every query, so a file landing between calls is seen', async () => {
     const root = await scratch()
     const { controller } = await boot(root)
-    expect((await controller.status()).stages[0]?.landed).toBe(false)
+    expect((await controller.status(undefined)).stages[0]?.landed).toBe(false)
 
     // The ledger holds no cache of its own answer: a second call re-stats, which
     // is what lets the client poll a stage's progress.
     await seed(root, MAPPING)
     await seed(root, SYMBOLS)
-    const landed = await controller.status()
+    const landed = await controller.status(undefined)
     expect(landed.stages[0]?.landed).toBe(true)
     expect(landed.stages[0]?.missing).toEqual([])
   })
@@ -430,12 +471,12 @@ describe('the yxspec Remote namespace', () => {
 
     // The default is every stage; naming a subset keeps the report bounded while
     // the stage model itself is still returned whole.
-    const named = await controller.status([])
+    const named = await controller.status(undefined, [])
     expect(named.stages).toHaveLength(1)
     expect(named.stages[0]).not.toHaveProperty('landed')
     expect(named.stages[0]).not.toHaveProperty('missing')
 
-    const kept = await controller.status(['swe-arch'])
+    const kept = await controller.status(undefined, ['swe-arch'])
     expect(kept.stages[0]).toHaveProperty('landed')
   })
 
@@ -444,10 +485,10 @@ describe('the yxspec Remote namespace', () => {
 
     // `SYMBOLS` is declared with backslashes in the model; the wire carries one
     // spelling so a client matching paths does not need both.
-    expect(controller.declaredArtifacts()).toEqual([MAPPING, SYMBOLS.replace(/\\/g, '/')])
-    expect(controller.declaredArtifactsOf('swe-arch'))
+    expect(await controller.declaredArtifacts(undefined)).toEqual([MAPPING, SYMBOLS.replace(/\\/g, '/')])
+    expect(await controller.declaredArtifactsOf(undefined, 'swe-arch'))
       .toEqual([MAPPING, SYMBOLS.replace(/\\/g, '/')])
-    expect(controller.declaredArtifactsOf('ghost')).toEqual([])
+    expect(await controller.declaredArtifactsOf(undefined, 'ghost')).toEqual([])
   })
 
   it('lists the specification documents a project already holds', async () => {
@@ -514,9 +555,9 @@ describe('the yxspec Remote namespace', () => {
     await svc.dispose()
     expect(ctx.get('yxspec')).toBeUndefined()
     for (const call of [
-      () => ctx.yxspecController.status(),
-      () => ctx.yxspecController.declaredArtifacts(),
-      () => ctx.yxspecController.declaredArtifactsOf('swe-arch'),
+      () => ctx.yxspecController.status(undefined),
+      () => ctx.yxspecController.declaredArtifacts(undefined),
+      () => ctx.yxspecController.declaredArtifactsOf(undefined, 'swe-arch'),
     ]) {
       try {
         await call()
@@ -530,7 +571,7 @@ describe('the yxspec Remote namespace', () => {
     await ledger.dispose()
     await ctx.plugin(YxspecService, { workspaceRoot: root, stages: STAGES })
     try {
-      await ctx.yxspecController.status()
+      await ctx.yxspecController.status(undefined)
       throw new Error('expected the call to fail')
     } catch (error) {
       expect(remoteErrorOf(error)?.code).toBe('yxspec/ledger-unavailable')
@@ -549,9 +590,9 @@ describe('the yxspec Remote namespace', () => {
     // only the stage model, and `status` reports the absent seam by name instead
     // of the whole section vanishing.
     expect(ctx.get('yxspecController')).toBeDefined()
-    expect(ctx.yxspecController.declaredArtifacts()).toHaveLength(2)
+    expect(await ctx.yxspecController.declaredArtifacts(undefined)).toHaveLength(2)
     try {
-      await ctx.yxspecController.status()
+      await ctx.yxspecController.status(undefined)
       throw new Error('expected the call to fail')
     } catch (error) {
       expect(remoteErrorOf(error)?.code).toBe('yxspec/ledger-unavailable')
