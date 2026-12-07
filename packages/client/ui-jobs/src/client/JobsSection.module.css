@@ -12,7 +12,7 @@
   white-space: nowrap;
 }
 
-/* Rows sit inside the Session panel section body, which supplies the inset and
+/* Rows sit inside the Environment page section body, which supplies the inset and
    scrolling. They share the panel's columns: the status glyph's center 14px
    from the row start, text at 30px, and the chevron's center 14px from the row
    end. */

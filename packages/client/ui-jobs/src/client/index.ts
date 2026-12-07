@@ -1,5 +1,5 @@
 /**
- * Background-job plugin, browser half: contributes the Session panel's
+ * Background-job plugin, browser half: contributes the Environment page's
  * background-jobs section. Job rows, per-row observation streams, and the
  * human kill all go through the `jobs` client service; this plugin holds no
  * transport state of its own.
@@ -30,7 +30,7 @@ export type { JobsRunningIndicatorInjected, JobsRunningIndicatorProps, JobsSecti
 export const inject = ['jobs', 'slots', 'locale']
 
 /**
- * Client plugin body: register the dictionaries, the Session panel section, and its running dot on the panel toggle.
+ * Client plugin body: register the dictionaries, the Environment page section, and its running dot on the panel toggle.
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {

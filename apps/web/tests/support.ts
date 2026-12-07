@@ -521,7 +521,9 @@ export async function openSettings(page: Page, locale: 'en' | 'zh' | 'ja'): Prom
  * the marks its occupants add, so the match is a prefix.
  */
 const VIEW_TABS = {
-  environment: /^(Environment|环境|環境|Entorno|Environnement|Umgebung|Среда|Ambiente)(?: |$)/,
+  // The Environment page's tab is named for the process it follows, in every locale.
+  environment: /^ASPICE4\.0(?: |$)/,
+  subagents: /^(Subagents|子智能体|サブエージェント|Subagentes|Sous-agents|Subagenten|Субагенты)(?: |$)/,
   chat: /^(Chat|对话|チャット|Discussion|Чат)(?: |$)/,
 } as const
 
@@ -530,16 +532,35 @@ export function environmentTab(page: Page): Locator {
   return page.getByRole('tab', { name: VIEW_TABS.environment })
 }
 
+/** The Subagents page's tab in the Session header's View row. */
+export function subagentsTab(page: Page): Locator {
+  return page.getByRole('tab', { name: VIEW_TABS.subagents })
+}
+
 /**
- * Select the Environment View and wait for its sections to mount. The View is
+ * Select the Environment page and wait for its sections to mount. The page is
  * a page beside the transcript rather than a panel over it, so selecting the
  * tab is the whole gesture.
  * @param page - the page under test.
- * @returns the Environment View.
+ * @returns the Environment page.
  */
 export async function showEnvironmentView(page: Page): Promise<Locator> {
   const tab = environmentTab(page)
   const view = page.locator('[data-environment-view]')
+  await tab.waitFor({ timeout: 20_000 })
+  if (await tab.getAttribute('aria-selected') !== 'true') await tab.click()
+  await view.waitFor({ timeout: 20_000 })
+  return view
+}
+
+/**
+ * Select the Subagents page and wait for its section to mount.
+ * @param page - the page under test.
+ * @returns the Subagents page.
+ */
+export async function showSubagentsView(page: Page): Promise<Locator> {
+  const tab = subagentsTab(page)
+  const view = page.locator('[data-subagents-view]')
   await tab.waitFor({ timeout: 20_000 })
   if (await tab.getAttribute('aria-selected') !== 'true') await tab.click()
   await view.waitFor({ timeout: 20_000 })
@@ -557,7 +578,7 @@ export async function showChatView(page: Page): Promise<void> {
 }
 
 /**
- * Measure an Environment View fold control against a data row of its list: both
+ * Measure a section page's fold control against a data row of its list: both
  * heights, how far the control's chevron sits from the row's state mark and
  * its text from the row's name, in px, and the control's type size and state.
  * @param control - the fold control row (`[data-session-panel-row="fold"]`).

@@ -18,7 +18,7 @@ import type { JobsRunningIndicatorInjected, JobsSectionInjected } from '../src/c
 import { apply as applyNode } from '../src/index.ts'
 import { en, NS, zh } from '../src/client/locales.ts'
 
-/** Slot ledger reader: entry ids currently registered in the Session panel section list. */
+/** Slot ledger reader: entry ids currently registered in the Environment page section list. */
 function sectionEntryIds(ctx: Context): (string | undefined)[] {
   return ctx.slots
     .entries('conversation.environment.section')
@@ -105,7 +105,7 @@ describe('ui-jobs browser half', () => {
     expect(kills).toEqual([['sess-live', 'bash-3'], ['sess-live', 'bash-4']])
   })
 
-  it('registers the Session panel section, and fiber teardown removes it (HMR safety)', async () => {
+  it('registers the Environment page section, and fiber teardown removes it (HMR safety)', async () => {
     const { ctx, fiber } = await bench()
     expect(sectionEntryIds(ctx)).toContain('background-jobs')
     const entry = ctx.slots.entries('conversation.environment.section').find(candidate => candidate.options.id === 'background-jobs')

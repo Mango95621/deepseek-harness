@@ -1,4 +1,4 @@
-/** Mark over the Session panel toggle while a bound change request needs attention. */
+/** Mark over the Environment page toggle while a bound change request needs attention. */
 
 import type { ReactNode } from 'react'
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'

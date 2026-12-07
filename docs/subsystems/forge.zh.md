@@ -1360,7 +1360,7 @@ interface ForgeChangedFile {
 ```
 
 ```ts type-equiv
-/** Size of the `branch` scope, which the Environment View's local changes row shows. */
+/** Size of the `branch` scope, which the Environment page's local changes row shows. */
 interface ForgeLocalChanges {
   /** Ref or abbreviated commit the scope compares with. */
   readonly base: string

@@ -430,7 +430,7 @@ describe('web e2e: agent-preset selection', () => {
 
     await compareOrRefreshGolden(HEADER_EXPECTED, snapshot, MODE)
     expect(snapshot).toContain('Minimal mode')
-    // The Session's subagents live in the Environment View, which adds no header control.
+    // The Session's subagents live on the Subagents page, which adds no header control.
     expect(snapshot).not.toContain('button "1 subagent"')
     expect(snapshot).not.toContain('Session panel')
     expect(snapshot.indexOf('Minimal mode')).toBeLessThan(snapshot.indexOf('button "More actions"'))

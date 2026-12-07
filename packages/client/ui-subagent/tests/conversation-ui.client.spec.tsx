@@ -179,7 +179,7 @@ function enableTooltips(): void {
 }
 
 /**
- * Rest the pointer on a Session panel row past the hover card's 500ms dwell and
+ * Rest the pointer on a Subagents page row past the hover card's 500ms dwell and
  * read the card's parts in order, then leave it.
  * @param row - the row's treeitem.
  * @returns the card's lines, or null while no card shows.
@@ -198,7 +198,7 @@ async function hoverDetailsOf(row: HTMLElement): Promise<string[] | null> {
 
 /**
  * The two surfaces as the real page composes them: the breadcrumb switcher
- * (child sessions, lineage slot) and the Session panel section listing the
+ * (child sessions, lineage slot) and the Subagents page section listing the
  * Session's own subagents. The section sees the same Session the lineage renders.
  */
 function HeaderCatalog({ store, ...props }: HeaderCatalogProps) {
@@ -211,11 +211,11 @@ function HeaderCatalog({ store, ...props }: HeaderCatalogProps) {
 }
 
 /**
- * The Session panel's Factories as these suites render them: the fold control as a button with its state, name, and
+ * The Subagents page's Factories as these suites render them: the fold control as a button with its state, name, and
  * label, and a row's details as one element per part in order. ui-session-panel's own suite owns their markup.
  */
 function renderPanelFactory(name: string, input: object) {
-  if (name === 'conversation.environment.details') {
+  if (name === 'conversation.section.details') {
     const { title, lines = [], status, facts = [] } = input as PanelDetailsProps
     return (
       <div data-session-panel-details="">

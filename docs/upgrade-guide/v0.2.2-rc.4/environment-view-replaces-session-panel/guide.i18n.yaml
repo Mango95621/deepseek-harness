@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write docs/upgrade-guide/v0.2.2-rc.4/environment-view-replaces-session-panel/guide.md
 /:
-  en: 98322afd361ead9c
-  zh: 066d1bc974757c3f
-/the-environment-view-replaces-the-session-panel:
-  en: 89ad7c5451cb1bdd
-  zh: 9b7f5ec050a6fdde
-/the-environment-view-replaces-the-session-panel/change:
-  en: d30f2c95029a7b7a
-  zh: c0f5c492c8fc9ad3
-/the-environment-view-replaces-the-session-panel/migration:
-  en: 266e65d6486367a1
-  zh: fa51a7d3199ace8e
+  en: f940d50369c7c44e
+  zh: 27353dd232fb1b90
+/the-section-pages-replace-the-session-panel:
+  en: 70c245b0be394509
+  zh: 438309c96cb6c160
+/the-section-pages-replace-the-session-panel/change:
+  en: b5080d23f2389a6a
+  zh: 8354be6257602b66
+/the-section-pages-replace-the-session-panel/migration:
+  en: 3a391aec432e380d
+  zh: 7803b3bdda3dc6b3

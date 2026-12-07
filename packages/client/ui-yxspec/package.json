@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-yxspec",
-  "description": "YXSpec process panel: renders the ASPICE stage model and each stage's artifact landing status from the `yxspec` Remote namespace",
+  "description": "YXSpec process surfaces: the Environment page renders the ASPICE stage model with each stage's artifact landing status, and the Config page the project's build servers, from the `yxspec` and `yxspecRemote` Remote namespaces",
   "version": "0.2.2-rc.4",
   "publishConfig": {
     "access": "public"

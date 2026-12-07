@@ -1,5 +1,5 @@
 /**
- * Host stream sources (per-Session panel states and the change request states
+ * Host stream sources (per-Environment page states and the change request states
  * of the Session list) and the store behind action notices.
  */
 

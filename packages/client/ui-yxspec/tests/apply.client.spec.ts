@@ -1,7 +1,7 @@
 /**
  * The YXSpec plugin's two halves: the browser entry's registrations against the real
- * SlotRegistry (dictionaries, the session-panel section, and the onboarding gate) and the inert
- * node entry.
+ * SlotRegistry (dictionaries, the process section, the build-server section, and the onboarding
+ * gate) and the inert node entry.
  *
  * The registrations are the contract these specs own. The gate's own decision is covered by the
  * wizard's suite; what is proven here is that the layer is *installed* on
@@ -27,14 +27,15 @@ import type {
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { apply, inject } from '../src/client/index.ts'
 import type { OnboardingWizardInjected } from '../src/client/OnboardingWizard.tsx'
-import type { YxspecSectionInjected } from '../src/client/slots.ts'
+import type { ServersSectionInjected, YxspecSectionInjected } from '../src/client/slots.ts'
 import { completeStep, EMPTY_PROGRESS, EMPTY_REQUEST, ONBOARDING_STEPS, type OnboardingProgress } from '../src/client/onboarding.ts'
 import { en, NS, zh } from '../src/client/locales.ts'
 import { apply as applyNode } from '../src/index.ts'
 
-/** The two clips the gate rides; the root declaration supplies both. */
+/** The clips the registrations ride; the root declaration supplies all three. */
 const HERO_FRAME = 'conversation.hero.frame'
 const PANEL_SECTION = 'conversation.environment.section'
+const CONFIG_SECTION = 'conversation.config.section'
 
 /** A project id, branded the way the registry hands one back. */
 const wid = (id: string): WorkspaceId => id as WorkspaceId
@@ -156,6 +157,7 @@ async function bench() {
     children: {
       [HERO_FRAME]: { kind: 'hoc', scope: 'root' },
       [PANEL_SECTION]: { kind: 'list', scope: 'session' },
+      [CONFIG_SECTION]: { kind: 'list', scope: 'session' },
     },
   } as never, () => null)
 
@@ -230,13 +232,16 @@ async function bench() {
 
   const sectionFace = ctx.slots.entries(PANEL_SECTION)
     .find(entry => entry.options.id === 'yxspec')?.inject as ((sessionId: string) => YxspecSectionInjected) | undefined
+  const serversFace = ctx.slots.entries(CONFIG_SECTION)
+    .find(entry => entry.options.id === 'servers')?.inject as (() => ServersSectionInjected) | undefined
   const wizardFace = ctx.slots.entries(HERO_FRAME)[0]?.inject as (() => OnboardingWizardInjected) | undefined
-  if (sectionFace === undefined || wizardFace === undefined) {
-    throw new Error('expected both halves to register an inject face')
+  if (sectionFace === undefined || serversFace === undefined || wizardFace === undefined) {
+    throw new Error('expected every surface to register an inject face')
   }
   return {
     ctx, fiber, remote, creates, workspaces, uiWorkspace, drafts,
     section: sectionFace('session-1' as never),
+    servers: serversFace(),
     wizard: wizardFace(),
     setYxspec: (next: unknown): void => { Object.assign(remote, { yxspec: next }) },
     setYxspecRemote: (next: unknown): void => { Object.assign(remote, { yxspecRemote: next }) },
@@ -252,7 +257,7 @@ describe('ui-yxspec browser half', () => {
     ])
   })
 
-  it('registers the panel section, keyed so its label follows the locale', async () => {
+  it('registers the process section on the Environment page, keyed so its label follows the locale', async () => {
     const b = await bench()
     const entry = b.ctx.slots.entries(PANEL_SECTION).find(candidate => candidate.options.id === 'yxspec')
     expect(entry?.options).toMatchObject({ id: 'yxspec', order: 20 })
@@ -260,6 +265,14 @@ describe('ui-yxspec browser half', () => {
     // locale-following thunk, so an owner resolves it at read time rather than at registration.
     expect(entry?.locale).toBe(NS)
     expect(resolveSlotLabel(entry?.options.label)).toBe(zh['section.title'])
+  })
+
+  it('registers the build-server section on the Config page, keyed so its label follows the locale', async () => {
+    const b = await bench()
+    const entry = b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === 'servers')
+    expect(entry?.options).toMatchObject({ id: 'servers', order: 0 })
+    expect(entry?.locale).toBe(NS)
+    expect(resolveSlotLabel(entry?.options.label)).toBe(zh['section.servers'])
   })
 
   it('installs the gate as the outermost hero-frame layer, under the locale seat it renders with', async () => {
@@ -272,7 +285,7 @@ describe('ui-yxspec browser half', () => {
     expect(hero[0]?.locale).toBe(NS)
   })
 
-  it('drops both registrations and the dictionaries when the fiber unloads', async () => {
+  it('drops every registration and the dictionaries when the fiber unloads', async () => {
     const b = await bench()
     const translate = b.ctx.locale.bind(NS)
     expect(translate('wizard.title')).toBe(zh['wizard.title'])
@@ -282,6 +295,7 @@ describe('ui-yxspec browser half', () => {
     await b.fiber.dispose()
     expect(b.ctx.slots.entries(HERO_FRAME)).toHaveLength(0)
     expect(b.ctx.slots.entries(PANEL_SECTION)).toHaveLength(0)
+    expect(b.ctx.slots.entries(CONFIG_SECTION)).toHaveLength(0)
     // Withdrawn dictionaries leave the key unresolved rather than translated.
     expect(translate('wizard.title')).not.toBe(en['wizard.title'])
   })
@@ -402,6 +416,41 @@ describe('the section data face', () => {
     })
     // The domain service's words name the field still missing, which is what the form shows.
     await expect(b.section.conformMetadata('ws-1', '软件需求规格书', {})).rejects.toThrow('仍需填写字段')
+  })
+})
+
+describe('the build-server section data face', () => {
+  it.each([
+    ['the namespace is absent', undefined, []],
+    ['the call is refused', { servers: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }, []],
+    ['the call answers nothing', { servers: () => Promise.resolve({ ok: true, value: undefined }) }, []],
+  ])('shows no server when %s', async (_name, namespace, expected) => {
+    const b = await bench()
+    b.setYxspecRemote(namespace)
+    // A missing build-server plugin is not a failure of the Config page: the project simply has
+    // no servers to show, exactly as the wizard's step reads it.
+    await expect(b.servers.loadServers('solo')).resolves.toEqual(expected)
+  })
+
+  it('reads the project’s declarations and probes one of them through the namespace', async () => {
+    const b = await bench()
+    await expect(b.servers.loadServers('solo')).resolves.toEqual([{ ...SERVER, serverId: 'solo' }])
+    await expect(b.servers.probeServer('solo', 'build-1')).resolves.toEqual({
+      serverId: 'build-1', reachable: true, platform: 'Linux', outputPresent: true,
+    })
+  })
+
+  it.each([
+    ['the namespace is absent', undefined, 'the build-server namespace is not mounted'],
+    [
+      'the call is refused',
+      { probeServer: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no such server', {}) }) },
+      'no such server',
+    ],
+  ])('reports a test that could not be made when %s', async (_name, namespace, message) => {
+    const b = await bench()
+    b.setYxspecRemote(namespace)
+    await expect(b.servers.probeServer('solo', 'build-1')).rejects.toThrow(message)
   })
 })
 

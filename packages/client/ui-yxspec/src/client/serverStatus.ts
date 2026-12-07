@@ -2,7 +2,7 @@
  * How a declared build server's connection state reads, wherever it is shown.
  *
  * Three surfaces show it — the onboarding wizard's server step and the blank home's strip, and the
- * Session panel's section — and they must say the same thing about the same declaration. The state
+ * Config page's section — and they must say the same thing about the same declaration. The state
  * itself is the host's, stored on the declaration by the last probe; this module only turns it into
  * a dot and the operator's own words for it, so no surface owns a second opinion about what "tested
  * and reachable" means.

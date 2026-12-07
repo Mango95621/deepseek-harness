@@ -3,20 +3,20 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-jobs/README.md
 /:
-  en: ee6ba7faaa030a05
-  zh: c74dcdb3f5d7d0b7
+  en: 93bae0b6e2d7cc48
+  zh: 3d1d14d6a6ea5c76
 /deepseek-ai-dsh-client-ui-jobs:
   en: faa1eecdc7f06930
   zh: c6e7b06ccb434f0b
 /deepseek-ai-dsh-client-ui-jobs/summary:
-  en: 4181e6f8df4dc4e9
-  zh: 7a8f25a775bd854a
+  en: ed0c36ce8cec3965
+  zh: b897eb5158018b8a
 /deepseek-ai-dsh-client-ui-jobs/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-jobs/use-this-package:
-  en: 23e11874be7aabd3
-  zh: 810a4320f1bce3ed
+  en: 0cd67db6e84bd1c0
+  zh: 30e482efc4c4995f
 /deepseek-ai-dsh-client-ui-jobs/use-this-package/one-row-per-job:
   en: 67eec41471ccdf6b
   zh: 2ffe602ad5575643
@@ -24,11 +24,11 @@
   en: c34dad62fee63306
   zh: 167d9da7928a9488
 /deepseek-ai-dsh-client-ui-jobs/understand-the-implementation:
-  en: 7d730635b2f97bfb
-  zh: eb9c9754b0c294db
+  en: 765886f128ae4b64
+  zh: 45eedf0ad0c0d66f
 /deepseek-ai-dsh-client-ui-jobs/further-exploration:
-  en: e9370f09a7b49495
-  zh: 6b297e9dbf7a6aa6
+  en: ab4cf06d43a4d16a
+  zh: 7dae38c733dddff4
 /deepseek-ai-dsh-client-ui-jobs/model-experience:
   en: 84ad94ba940f17af
   zh: 0199b09d360df0d8

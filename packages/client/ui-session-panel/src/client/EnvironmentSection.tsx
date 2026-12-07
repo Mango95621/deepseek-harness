@@ -4,7 +4,7 @@ import type { EnvironmentSectionProps } from './slots.ts'
 
 /**
  * Render the Environment rows straight into the section body, so a section
- * without rows renders nothing and the view hides its card.
+ * without rows renders nothing and the page hides its card.
  * @param props - the child renderer.
  * @returns the row outlet.
  */

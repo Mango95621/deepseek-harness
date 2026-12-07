@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Sitzungsbereich",
-    "description": "Ein schwebender Bereich, der sich über die Sitzungskopfzeile öffnet und Informationen zur aktuellen Sitzung bündelt, etwa ihren Arbeitsordner."
+    "title": "Abschnittsseiten",
+    "description": "Konversationsseiten, die die Angaben einer Sitzung als Karten sammeln: Umgebung, Subagenten und Konfiguration."
   }
 }

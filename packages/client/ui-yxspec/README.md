@@ -1,5 +1,5 @@
 ---
-description: "The YXSpec process panel for the browser: a session section listing the ASPICE stages and each stage's artifact landing state, plus the onboarding wizard that withholds a blank Conversation until the project, its repositories, a specification, and a build server are settled."
+description: "The YXSpec process surfaces for the browser: an Environment page section listing the ASPICE stages with each stage's artifact landing state, a Config page section listing the project's build servers with their last test, and the onboarding wizard that withholds a blank Conversation until the project, its repositories, a specification, and a build server are settled."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-client-ui-yxspec` to put the process in front of the operator: a session-panel section listing every declared ASPICE stage — its step count, ❄ markers, and whether its inputs have landed — the information items with the document behind each and the controls that bind one, and the project's build servers with their last test; plus an onboarding wizard that keeps a blank Conversation closed until the project, its roots, a specification, and a server are settled. The section cannot advance a step, which stays a tool call through the host gate; its controls are adoptions and a server's test.
+Use `dsh-client-ui-yxspec` to put the process in front of the operator: an Environment page section listing every declared ASPICE stage — its step count, ❄ markers, and whether its inputs have landed — with the information items whose documents it binds, and a Config page section listing the project's build servers with what each one's last test concluded, plus an onboarding wizard that keeps a blank Conversation closed until the project, its roots, a specification, and a server are settled. The process section cannot advance a step, which stays a tool call through the host gate.
 
 ## Table of Contents
 
@@ -25,7 +25,7 @@ Use `dsh-client-ui-yxspec` to put the process in front of the operator: a sessio
 <a id="use-this-package"></a>
 ## Use this package
 
-Mount it where the browser should show the process; the section and the wizard both install.
+Mount it where the browser should show the process; both sections and the wizard install.
 
 ### When to choose it
 
@@ -45,7 +45,7 @@ The package declares no `Config`: which project it gates and which namespaces it
 
 ### The five onboarding prerequisites
 
-The panel section resolves its project the same way the wizard does — from the workspace and session catalogues, by the session the operator is looking at — because the panel's owner share carries no project and threading one through every other section's props would be a cost this package imposes on its neighbours. Its server list is a second read against the `yxspecRemote` namespace, so a deployment without that plugin still shows the process; a connection test is offered per server, because a status that only the wizard could refresh would go stale exactly when a session is the surface asking.
+The process section resolves its project the same way the wizard does — from the workspace and session catalogues, by the session the operator is looking at — because the page's owner share carries no project and threading one through every other section's props would be a cost this package imposes on its neighbours. The build-server section reads its project the same way and is a second read against the `yxspecRemote` namespace, so a deployment without that plugin still shows the process, and one whose process service is missing still shows what the project declared; a connection test is offered per server, because a status that only the wizard could refresh would go stale exactly when a session is the surface asking.
 
 The wizard walks a closed list in order — `project`, `repositories`, `specification`, `server`, `ready` — and the order is forced by the data, because the specification candidates are files inside the project's own roots and there is nothing to enumerate before the roots are declared. Completion is recorded per project in browser storage rather than globally, so a second project in the same browser is not gated on the first one's answers.
 
@@ -79,7 +79,7 @@ Every write goes through the host's own operation and answers with the refreshed
 
 The package is a two-half plugin: `src/index.ts` is an empty `apply` that keeps it on the host loader roster, and the browser half ships through `exports["./client"]`, discovered from the package's `dsh.client` declaration. The client entry declares `inject` for the Remote carrier plus the two namespace keys as services in their own right — `remote.yxspec` and `remote.yxspecRemote` are installed by the Gateway as separate `remote.<namespace>` services, and Cordis only lets a plugin read a service it named. The comment in source records why naming them matters: omitting one does not fail loudly at load, because the read throws `cannot get property without inject`, which inside the surface's own loader collapses into the same unavailable branch as a genuinely unmounted host.
 
-The section registers on `conversation.environment.section` and loads once on mount. It deliberately owns no subscription: a stale read is corrected by the next mount, because a live subscription would add host-to-client traffic for a table that changes only when an agent advances a step. The items block reads the same way, and each of its writes re-renders from the report the host answered with rather than from an optimistic edit — which is also what makes a refusal a no-op the operator can retry. The wizard registers on `conversation.hero.frame` at `order: -100`, making it the outermost layer, and while the project is not onboarded it replaces the frame's children rather than wrapping them — those children are the scroll body holding the composer seat, so declining to render them is the gate, with no disabled input box and no second code path that could disagree.
+The process section registers on `conversation.environment.section` and loads once on mount. It deliberately owns no subscription: a stale read is corrected by the next mount, because a live subscription would add host-to-client traffic for a table that changes only when an agent advances a step. The items block reads the same way, and each of its writes re-renders from the report the host answered with rather than from an optimistic edit — which is also what makes a refusal a no-op the operator can retry. The build-server section registers on `conversation.config.section` and reads its list the same way: a test is a write on the declaration, so the cards re-read what the host recorded instead of holding an answer of their own. The wizard registers on `conversation.hero.frame` at `order: -100`, making it the outermost layer, and while the project is not onboarded it replaces the frame's children rather than wrapping them — those children are the scroll body holding the composer seat, so declining to render them is the gate, with no disabled input box and no second code path that could disagree.
 
 Progress persists through `createSnapshotStore` keyed by project inside one record, and the whole record is rewritten on save because the stored shape is read-only and the identifier is only resolved at the call site. Naming the project is one injected call rather than a create followed by a save: the project's id does not exist until the create answers and the record is keyed by that id, so doing it in the component would mean writing under an identifier its own render never saw. The seam receives the project the host answered with, writes both the target slot and the step's record under it, and renames the project instead of creating a second one when step one is reached again from a recorded walk. Step two's list is read straight off the resolved project row rather than kept as a draft, so a root edited from any other project surface is visible here too.
 
@@ -90,8 +90,9 @@ The specification step keeps its own additions in local state mirrored from the 
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | The host half: an empty `apply` that keeps the plugin on the loader roster |
-| [`src/client/index.ts`](src/client/index.ts) | The browser half: the section and wizard registrations, their injections, and the defensive Remote reads |
-| [`src/client/YxspecPanel.tsx`](src/client/YxspecPanel.tsx) | The session-panel section, its stage rows, and the items block it composes |
+| [`src/client/index.ts`](src/client/index.ts) | The browser half: the two section and wizard registrations, their injections, and the defensive Remote reads |
+| [`src/client/YxspecPanel.tsx`](src/client/YxspecPanel.tsx) | The Environment page's process section: its stage rows and the items block it composes |
+| [`src/client/ServersSection.tsx`](src/client/ServersSection.tsx) | The Config page's build-server section: one card per declaration, with its state and its test |
 | [`src/client/ItemBindings.tsx`](src/client/ItemBindings.tsx) | The adoption surface: one row per information item, its document, and the controls that bind it |
 | [`src/client/OnboardingWizard.tsx`](src/client/OnboardingWizard.tsx) | The gate over the hero frame and the five-step wizard |
 | [`src/client/onboarding.ts`](src/client/onboarding.ts) | The pure wizard state transitions, the answers shape, and the walk's target record |

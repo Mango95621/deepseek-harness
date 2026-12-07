@@ -1,5 +1,5 @@
 /**
- * Whether the user unfolded the subagents list of the Session panel. The
+ * Whether the user unfolded the subagents list of the Subagents page. The
  * registration declares it as an exclusive store, so each Session keeps its
  * own while its scope is retained, across hiding and showing the panel.
  */

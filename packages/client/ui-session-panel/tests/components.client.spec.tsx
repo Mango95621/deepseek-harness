@@ -6,12 +6,13 @@ import { contextMenuHook, makeTranslate } from '@deepseek-ai/dsh-client-test-run
 import type { FactoryComponentPropsOf } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { EnvironmentSection } from '../src/client/EnvironmentSection.tsx'
-import { EnvironmentView } from '../src/client/EnvironmentView.tsx'
 import { PanelDetails } from '../src/client/PanelDetails.tsx'
 import { PanelFold } from '../src/client/PanelFold.tsx'
 import { ProjectRow } from '../src/client/ProjectRow.tsx'
+import { ConfigView, EnvironmentView, SubagentsView } from '../src/client/SectionPages.tsx'
 import type {
-  EnvironmentSectionProps, EnvironmentViewProps, PanelDetailsProps, ProjectRowProps, SessionPanelSectionEntry,
+  ConfigViewProps, EnvironmentSectionProps, EnvironmentViewProps, PanelDetailsProps, ProjectRowProps,
+  SectionPageEntry, SubagentsViewProps,
 } from '../src/client/slots.ts'
 import { en, zh } from '../src/client/locales.ts'
 
@@ -37,6 +38,12 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+/** The lines of the page's empty-state placeholder: its statement and the guidance under it. */
+function pageLines(view: { readonly container: HTMLElement }): string[] {
+  const empty = view.container.querySelector('[data-section-page-empty]')
+  return [...(empty?.querySelectorAll('p') ?? [])].map(line => line.textContent ?? '')
+}
+
 /** Whether a hovered anchor's tooltip shows before and at 500ms of hover. */
 function tooltipAfterHover(anchor: Element): { readonly early: boolean; readonly at500: boolean } {
   vi.useFakeTimers()
@@ -48,13 +55,13 @@ function tooltipAfterHover(anchor: Element): { readonly early: boolean; readonly
 }
 
 describe('EnvironmentView', () => {
-  const SECTIONS: readonly SessionPanelSectionEntry[] = [
+  const SECTIONS: readonly SectionPageEntry[] = [
     { id: 'environment', label: '环境' },
     { id: 'change-requests', label: '变更请求' },
   ]
 
   /** View props whose section bodies render one paragraph each, and whose actions render for one section only. */
-  function viewProps(sections: readonly SessionPanelSectionEntry[] = SECTIONS) {
+  function viewProps(sections: readonly SectionPageEntry[] = SECTIONS) {
     interface Rendered {
       readonly slot: string
       readonly opts: { only?: string; entryKey?: string } | undefined
@@ -90,7 +97,7 @@ describe('EnvironmentView', () => {
     const { props } = viewProps()
     const view = render(<EnvironmentView {...props} />)
     const page = view.container.querySelector('[data-environment-view]') as HTMLElement
-    expect(page.getAttribute('aria-label')).toBe('环境')
+    expect(page.getAttribute('aria-label')).toBe('ASPICE4.0')
     const cards = [...page.querySelectorAll('[data-session-panel-section]')]
     expect(cards.map(card => card.getAttribute('data-session-panel-section'))).toEqual(['environment', 'change-requests'])
     expect([...page.querySelectorAll('h2')].map(heading => heading.textContent)).toEqual(['环境', '变更请求'])
@@ -111,10 +118,105 @@ describe('EnvironmentView', () => {
     expect(screen.getByRole('button', { name: '刷新' })).toBeTruthy()
   })
 
-  it('renders no card while no section is registered', () => {
+  it('renders no card while no section is registered, and says the page has nothing to show', () => {
     const { props } = viewProps([])
     const view = render(<EnvironmentView {...props} />)
     expect(view.container.querySelectorAll('[data-session-panel-section]')).toHaveLength(0)
+    expect(pageLines(view)).toEqual(['暂无内容', '与当前会话相关的信息会出现在这里。'])
+  })
+
+  it('says the page has nothing to show until a section renders something, then stops saying it', async () => {
+    // The section decides its own emptiness at render time, so the page follows the rendered
+    // bodies: an empty one hides its card, and a filled one makes the page a page again.
+    let body: ReactNode = null
+    const renderSlot = ((key: string, _owner: object, _opts?: { only?: string }): ReactNode =>
+      key.endsWith('.actions') ? null : body) as EnvironmentViewProps['renderSlot']
+    const props = {
+      sessionId: SID, useSections: selectorOf([{ id: 'environment', label: '环境' }]), renderSlot,
+      openSessionView: vi.fn<() => void>(), t,
+    } as EnvironmentViewProps
+    const view = render(<EnvironmentView {...props} />)
+    expect(view.container.querySelector('[data-section-page-empty]')).not.toBeNull()
+    body = <p>rows</p>
+    view.rerender(<EnvironmentView {...props} />)
+    await vi.waitFor(() => { expect(view.container.querySelector('[data-section-page-empty]')).toBeNull() })
+    expect(screen.getByText('rows')).toBeTruthy()
+  })
+})
+
+describe('SubagentsView', () => {
+  it('draws its own section list on its own page, with the actions of each section under its own key', () => {
+    const rendered: { slot: string; opts: { only?: string; entryKey?: string } | undefined }[] = []
+    const renderSlot = ((key: string, _owner: object, opts?: { only?: string; entryKey?: string }): ReactNode => {
+      rendered.push({ slot: key, opts })
+      return key.endsWith('.actions') ? <button type="button">1 进行中</button> : <p>{`${opts?.only ?? ''} body`}</p>
+    }) as SubagentsViewProps['renderSlot']
+    const sections: readonly SectionPageEntry[] = [{ id: 'subagents', label: '子智能体' }]
+    const props = {
+      sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView: vi.fn(), t,
+    } as SubagentsViewProps
+    const view = render(<SubagentsView {...props} />)
+    const page = view.container.querySelector('[data-subagents-view]') as HTMLElement
+    expect(page.getAttribute('aria-label')).toBe('子智能体')
+    expect([...page.querySelectorAll('h2')].map(heading => heading.textContent)).toEqual(['子智能体'])
+    expect(rendered.map(({ slot, opts }) => ({ slot, opts })).slice(0, 2)).toEqual([
+      { slot: 'conversation.subagents.section.actions', opts: { entryKey: 'subagents' } },
+      { slot: 'conversation.subagents.section', opts: { only: 'subagents' } },
+    ])
+    // The progress control reads in the head, at the title's end, and the list below it.
+    expect(screen.getByRole('button', { name: '1 进行中' })).toBeTruthy()
+    expect(screen.getByText('subagents body')).toBeTruthy()
+    expect(page.querySelector('[data-section-page-empty]')).toBeNull()
+  })
+
+  it('says no subagents yet while the section that lists them shows nothing', () => {
+    const renderSlot = ((): ReactNode => null) as SubagentsViewProps['renderSlot']
+    const sections: readonly SectionPageEntry[] = [{ id: 'subagents', label: '子智能体' }]
+    const props = {
+      sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView: vi.fn(), t,
+    } as SubagentsViewProps
+    const view = render(<SubagentsView {...props} />)
+    // The statement and the line under it: an empty page says what it is waiting for.
+    expect(pageLines(view)).toEqual(['暂无子智能体', '智能体委派工作时，子智能体会出现在这里。'])
+  })
+})
+
+describe('ConfigView', () => {
+  it('draws its own section list and renders no trailing-actions container, since that list declares none', () => {
+    interface Rendered {
+      readonly slot: string
+      readonly owner: object
+      readonly opts: { only?: string } | undefined
+    }
+    const rendered: Rendered[] = []
+    const renderSlot = ((key: string, owner: object, opts?: { only?: string }): ReactNode => {
+      rendered.push({ slot: key, owner, opts })
+      return <p>{`${opts?.only ?? ''} body`}</p>
+    }) as ConfigViewProps['renderSlot']
+    const sections: readonly SectionPageEntry[] = [{ id: 'servers', label: '编译服务器' }]
+    const openSessionView = vi.fn<() => void>()
+    const props = {
+      sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView, t,
+    } as ConfigViewProps
+    const view = render(<ConfigView {...props} />)
+    const page = view.container.querySelector('[data-config-view]') as HTMLElement
+    expect(page.getAttribute('aria-label')).toBe('配置')
+    expect(rendered).toEqual([
+      { slot: 'conversation.config.section', owner: { showChat: openSessionView }, opts: { only: 'servers' } },
+    ])
+    expect(screen.getByText('servers body')).toBeTruthy()
+    const card = page.querySelector('[data-session-panel-section]') as HTMLElement
+    expect([...(card.firstElementChild as HTMLElement).children].map(child => child.tagName)).toEqual(['H2'])
+  })
+
+  it('says nothing is configured yet while the section that lists the settings shows nothing', () => {
+    const renderSlot = ((): ReactNode => null) as ConfigViewProps['renderSlot']
+    const sections: readonly SectionPageEntry[] = [{ id: 'servers', label: '编译服务器' }]
+    const props = {
+      sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView: vi.fn(), t,
+    } as ConfigViewProps
+    const view = render(<ConfigView {...props} />)
+    expect(pageLines(view)).toEqual(['暂无配置项', '项目声明的编译服务器会出现在这里。'])
   })
 })
 
@@ -216,7 +318,7 @@ describe('ProjectRow', () => {
 })
 
 describe('PanelFold', () => {
-  type FoldProps = FactoryComponentPropsOf<'conversation.environment.fold'>
+  type FoldProps = FactoryComponentPropsOf<'conversation.section.fold'>
 
   /** Render the control with the props a list passes; the renderer's standard seats are left out, as the control reads none. */
   function fold(expanded: boolean) {
@@ -256,7 +358,7 @@ describe('PanelFold', () => {
 describe('PanelDetails', () => {
   /** Render the details with the props a row passes; the renderer's standard seats are left out, as the details read none. */
   function details(input: PanelDetailsProps): HTMLElement {
-    const view = render(<PanelDetails {...input as FactoryComponentPropsOf<'conversation.environment.details'>} />)
+    const view = render(<PanelDetails {...input as FactoryComponentPropsOf<'conversation.section.details'>} />)
     return view.container.querySelector('[data-session-panel-details]') as HTMLElement
   }
 

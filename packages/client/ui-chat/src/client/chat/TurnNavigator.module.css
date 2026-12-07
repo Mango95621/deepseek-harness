@@ -30,7 +30,7 @@
 
   position: absolute;
   top: calc(var(--turn-rail-band) / 2);
-  /* The start edge: the end gutter belongs to the Session panel. */
+  /* The start edge: the end gutter belongs to the section page. */
   left: 12px;
   width: 28px;
   /* Fixed-pitch marks never compress: a ladder taller than the band scrolls

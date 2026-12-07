@@ -1,4 +1,4 @@
-/** Session panel section listing the current Session's subagents. */
+/** Subagents page section listing the current Session's subagents. */
 import { useCallback, useMemo } from 'react'
 import { HoverCardGroup } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRenderFactories, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
@@ -12,7 +12,7 @@ import css from './SubagentCatalog.module.css'
 
 /** Full props of the subagents section. */
 export type SubagentsSectionProps =
-  PropsRuntime<'conversation.environment.section'>
+  PropsRuntime<'conversation.subagents.section'>
   & PropsRenderFactories
   & InjectFace<SubagentCatalogInjected>
   & PropsStore<ReturnType<typeof createSubagentsSectionStore>>
@@ -25,9 +25,9 @@ const NO_ENTRIES: SubagentCatalogSnapshot['entries'] = []
 
 /** Full props of the section's progress title control. */
 export type SubagentsProgressProps =
-  PropsRuntime<'conversation.environment.section.actions'> & PropsLocale<typeof NS>
+  PropsRuntime<'conversation.subagents.section.actions'> & PropsLocale<typeof NS>
 
-/** Full props of the running dot on the Environment View's tab. */
+/** Full props of the running dot on the Subagents page's tab. */
 export type SubagentsRunningIndicatorProps =
   PropsRuntime<'conversation.view.indicator'> & PropsLocale<typeof NS>
 
@@ -100,7 +100,7 @@ export function SubagentsSection({
   const unfolded = useStore(state => state.unfolded)
   const prepareLevel = useMemo(() => levelPreparer(prepareCatalog), [prepareCatalog])
   const panelDetails = useCallback(
-    (details: PanelDetailsProps) => renderFactorySlot('conversation.environment.details', details), [renderFactorySlot],
+    (details: PanelDetailsProps) => renderFactorySlot('conversation.section.details', details), [renderFactorySlot],
   )
   const ordered = useMemo(() => catalog === undefined ? NO_ENTRIES : sectionOrder(catalog.entries, summaries), [catalog, summaries])
   // Folding holds back two rows or more, since the fold control takes a row itself.
@@ -127,7 +127,7 @@ export function SubagentsSection({
           t={t}
         />
       </HoverCardGroup>
-      {foldable && renderFactorySlot('conversation.environment.fold', {
+      {foldable && renderFactorySlot('conversation.section.fold', {
         expanded: unfolded,
         label,
         name: t('list.foldName', { label }),
@@ -151,7 +151,7 @@ export function SubagentsProgress({ sessionId, useSessions, useSessionStatus, t 
 }
 
 /**
- * Show on the Environment View's tab that direct subagents run while the View
+ * Show on the Subagents page's tab that direct subagents run while the page
  * does not show them. External tasks do not count, as in the section's progress.
  * @param props - Session hooks, whether the View shows, and copy.
  * @returns the dot with its name for assistive technology, or null with nothing to report.

@@ -1,4 +1,4 @@
-/* Change request cards in the Session panel section, at the panel's 13px row size. */
+/* Change request cards in the Environment page section, at the panel's 13px row size. */
 .cards {
   display: flex;
   flex-direction: column;
@@ -380,14 +380,14 @@
   white-space: nowrap;
 }
 
-/* Change request count beside the Session panel section title. */
+/* Change request count beside the Environment page section title. */
 .count {
   color: var(--dsw-alias-label-tertiary);
   font: var(--dsw-font-xxs-12);
   font-variant-numeric: tabular-nums;
 }
 
-/* Environment rows: the kind or size trails the name; the Session panel's row rules reveal the More button. */
+/* Environment rows: the kind or size trails the name; the Environment page's row rules reveal the More button. */
 .envName {
   display: block;
   overflow: hidden;
@@ -458,7 +458,7 @@
   }
 }
 
-/* Attention mark over the Session panel toggle; the toggle sizes and places it. */
+/* Attention mark over the Environment page toggle; the toggle sizes and places it. */
 .attention {
   background: var(--dsw-alias-state-warn-primary);
 }

@@ -62,11 +62,11 @@ function outputJob(over: Partial<JobView> = {}): JobView {
 type SectionStore = ReturnType<ReturnType<typeof createJobsSectionStore>['create']>
 
 /**
- * The Session panel's Factories as this suite renders them: the fold control as a button with its state, name, and
+ * The Environment page's Factories as this suite renders them: the fold control as a button with its state, name, and
  * label, and a row's details as one element per part in order. ui-session-panel's own suite owns their markup.
  */
 function renderPanelFactory(name: string, input: object) {
-  if (name === 'conversation.environment.details') {
+  if (name === 'conversation.section.details') {
     const { title, lines = [], status, facts = [] } = input as PanelDetailsProps
     return (
       <div data-session-panel-details="">
@@ -117,14 +117,14 @@ describe('JobsRunningIndicator', () => {
     return render(<JobsRunningIndicator {...dotProps} />)
   }
 
-  it('shows a named dot while jobs run and the Environment View does not show them, counting stopping jobs', () => {
+  it('shows a named dot while jobs run and the Environment page does not show them, counting stopping jobs', () => {
     const view = indicator([
       job(), job({ id: 'bash-2' as JobView['id'], status: 'stopping' }), job({ id: 'bash-3' as JobView['id'], status: 'completed' }),
     ], false)
     expect(view.container.querySelector('[data-jobs-running]')?.textContent).toBe(zh['indicator.running'].replace('{count}', '2'))
   })
 
-  it('renders nothing while the Environment View shows, without jobs, and after they settle', () => {
+  it('renders nothing while the Environment page shows, without jobs, and after they settle', () => {
     expect(indicator([job()], true).container.innerHTML).toBe('')
     cleanup()
     expect(indicator([], false).container.innerHTML).toBe('')
@@ -132,7 +132,7 @@ describe('JobsRunningIndicator', () => {
     expect(indicator([job({ status: 'completed' })], false).container.innerHTML).toBe('')
   })
 
-  it('keeps the roster stream open while the toggle is mounted, even while the Environment View shows', () => {
+  it('keeps the roster stream open while the toggle is mounted, even while the Environment page shows', () => {
     const stop = vi.fn()
     const watchRows = vi.fn(() => stop)
     const view = indicator([], true, watchRows)

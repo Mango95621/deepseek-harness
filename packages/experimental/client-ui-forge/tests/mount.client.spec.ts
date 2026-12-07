@@ -382,7 +382,7 @@ describe('mountForgePanel registration', () => {
     expect(inject).toEqual(['remote', 'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'configForms'])
   })
 
-  it('registers the Session panel entries, the changes tab, the worktree option and card, and the toast', async () => {
+  it('registers the Environment page entries, the changes tab, the worktree option and card, and the toast', async () => {
     const f = await fixture()
     expect(f.sidebarRightTabs.register).toHaveBeenCalledOnce()
     expect(f.sidebarRightTabs.register.mock.calls[0]?.[0]).toMatchObject({ id: CHANGES_ID, kind: CHANGES_KIND })
@@ -402,7 +402,7 @@ describe('mountForgePanel registration', () => {
     expect(f.entry('sidebar.right.pane.tab', ChangesTab)).toMatchObject({ options: { key: CHANGES_ID }, locale: NS })
     expect(f.entry('sidebar.right.pane.tab', ChangesTab)?.store).toBeDefined()
     expect(f.entry('sidebar.right.pane.tab.title', ChangesTabTitle)).toMatchObject({ options: { key: CHANGES_ID }, locale: NS })
-    // The Session panel replaces the header button, and the branch is named in the panel and the Session list.
+    // The Environment page replaces the header button, and the branch is named in the panel and the Session list.
     expect(f.ctx.slots.entries('conversation.session.header.utilities')).toEqual([])
     expect(f.ctx.slots.entries('conversation.session.header.actions')).toEqual([])
     expect(f.entry('conversation.hero.options', WorktreeToggle)).toMatchObject({ options: { id: 'forge-panel.worktree' }, locale: NS })
@@ -542,7 +542,7 @@ describe('mountForgePanel Session list', () => {
 })
 
 describe('mountForgePanel Session stores', () => {
-  it('shares one panel stream per Session between the Session panel entries, the worktree option, and the worktree card', async () => {
+  it('shares one panel stream per Session between the Environment page entries, the worktree option, and the worktree card', async () => {
     const f = await fixture()
     const tab = f.section(S1)
     const faces = [f.actions(S1), f.checkout(S1), f.local(S1), f.connection(S1), f.attention(S1), f.worktree(S1), f.progress(S1)]
@@ -623,7 +623,7 @@ describe('mountForgePanel Session stores', () => {
   })
 })
 
-describe('mountForgePanel Session panel actions', () => {
+describe('mountForgePanel Environment page actions', () => {
   it('opens links outside the app', async () => {
     const f = await fixture()
     const open = vi.spyOn(window, 'open').mockReturnValue(null)

@@ -22,7 +22,7 @@ import {
 } from './scaffold.ts'
 import {
   connectFreshWorkspace, showChatView, foldControlLayout, newEnglishPage, pinBrowserClock, pinHostClock, saveFailureShot,
-  environmentTab, showEnvironmentView, writeComposerDraft,
+  showEnvironmentView, showSubagentsView, subagentsTab, writeComposerDraft,
 } from './support.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
@@ -85,12 +85,12 @@ function childFixture(source: string, fixtureId: string, withContinuation: boole
 }
 
 /**
- * Select the Environment View and return its Subagents section.
+ * Select the Subagents page and return its subagents section.
  * @param page - the page under test.
  * @returns the section.
  */
 async function showSubagentsSection(page: Page): Promise<Locator> {
-  return (await showEnvironmentView(page)).locator(SUBAGENTS_SECTION)
+  return (await showSubagentsView(page)).locator(SUBAGENTS_SECTION)
 }
 
 /** Whether a response answers the projection read of one Session. */
@@ -839,16 +839,16 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
     expect(await nestedDisclosure.count()).toBe(0)
     const clickArea = nestedRow.locator(':scope > div')
     expect(await clickArea.count()).toBe(1)
-    const [panelBox, clickAreaBox] = await Promise.all([
-      page.locator('[data-environment-view]').boundingBox(),
+    const [pageBox, clickAreaBox] = await Promise.all([
+      page.locator('[data-subagents-view]').boundingBox(),
       clickArea.boundingBox(),
     ])
-    expect(panelBox).not.toBeNull()
+    expect(pageBox).not.toBeNull()
     expect(clickAreaBox).not.toBeNull()
     expect([
-      Math.round(clickAreaBox!.x - panelBox!.x),
-      Math.round(panelBox!.x + panelBox!.width - clickAreaBox!.x - clickAreaBox!.width),
-    // The panel's padding on both sides: the row spans the section body.
+      Math.round(clickAreaBox!.x - pageBox!.x),
+      Math.round(pageBox!.x + pageBox!.width - clickAreaBox!.x - clickAreaBox!.width),
+    // The page's padding on both sides: the row spans the section body.
     ]).toEqual([8, 8])
     await compareOrRefreshGolden(
       BRANCHLESS_EXPECTED,
@@ -932,7 +932,7 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
     await expect.poll(() => scaffold.ctx.agents.get(forkId)).not.toBeUndefined()
 
     await sessions.getByRole('treeitem', { name: /Ask a research subagent to/ }).click()
-    await environmentTab(page).press('Enter')
+    await subagentsTab(page).press('Enter')
     await page.locator(SUBAGENTS_SECTION).getByRole('treeitem', { name: new RegExp(LABEL) })
       .getByText(LABEL, { exact: true }).click()
     const input = page.locator('[data-composer-input][contenteditable="true"]').first()
@@ -970,9 +970,11 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
     })
     await page.getByRole('tree', { name: 'Sessions' })
       .getByRole('treeitem', { name: /Ask a research subagent to/ }).click()
-    const rootSection = await showSubagentsSection(page)
-    await page.locator('[data-session-panel-section="shared-tasks"] [data-team-panel]')
+    // The task board is the Environment page's section and the member tree is the Subagents
+    // page's, so each is read on its own page.
+    await (await showEnvironmentView(page)).locator('[data-session-panel-section="shared-tasks"] [data-team-panel]')
       .getByText('Root-only shared task', { exact: true }).waitFor()
+    const rootSection = await showSubagentsSection(page)
     const rootHeader = rootSection.getByRole('heading', { level: 2 }).locator('..')
     expect(await rootHeader.textContent()).toBe('Subagents1 completed\u2002·\u20021 not running')
     expect(await rootHeader.getByRole('button').count()).toBe(0)
@@ -1146,7 +1148,7 @@ describe('web e2e: migration-required subagent catalog', () => {
       const workspaceRow = page.getByRole('tree', { name: 'Sessions' }).getByRole('treeitem').first()
       await workspaceRow.click()
       await page.locator(`[data-row-key="session:${parentId}"]`).click()
-      await showEnvironmentView(page)
+      await showSubagentsView(page)
       const tree = page.locator(SUBAGENTS_SECTION).getByRole('tree', { name: 'Subagent sessions' })
       const childRow = tree.getByRole('treeitem', { name: new RegExp(childLabel) })
       await childRow.waitFor()
@@ -1167,7 +1169,7 @@ describe('web e2e: migration-required subagent catalog', () => {
 
       await childRow.getByText(childLabel, { exact: true }).click()
       await page.getByRole('button', { name: `Switch subagent: ${childLabel}`, exact: true }).waitFor()
-      await showEnvironmentView(page)
+      await showSubagentsView(page)
       const grandchildRow = tree.getByRole('treeitem', { name: new RegExp(grandchildLabel) })
       await grandchildRow.waitFor()
       expect(await grandchildRow.textContent()).not.toContain('Migration required')

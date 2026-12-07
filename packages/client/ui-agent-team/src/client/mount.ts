@@ -28,7 +28,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 export const inject = ['slots', 'locale']
 
 /**
- * Register the task-board dictionaries and the Session panel's shared tasks section.
+ * Register the task-board dictionaries and the Environment page's shared tasks section.
  * The section reads the root Session’s `agentTeam` projection through standard Session hooks.
  * @param ctx - Client Context carrying the injected locale and slot services.
  */

@@ -1,5 +1,5 @@
 /**
- * The Environment View's stylesheet as CSS text. jsdom has no layout, so the
+ * The section pages' stylesheet as CSS text. jsdom has no layout, so the
  * component suite cannot show that a card holds its rows in one geometry or
  * that a section without rows hides its card; this reads the declarations.
  */
@@ -7,14 +7,14 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync(fileURLToPath(new URL('../src/client/EnvironmentView.module.css', import.meta.url)), 'utf8')
+const css = readFileSync(fileURLToPath(new URL('../src/client/SectionPages.module.css', import.meta.url)), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, ' ')
 
 /** Declarations of the rule with exactly this selector list, with whitespace collapsed. */
 function declarationsOf(selector: string): Record<string, string> {
   const pattern = selector.split(',').map(part => part.trim().replace(/[.[\]():*+^$\\'=]/g, '\\$&')).join('\\s*,\\s*')
   const rule = new RegExp(`(?:^|[{}])\\s*${pattern}\\s*\\{([^{}]*)\\}`).exec(css)
-  if (rule === null) throw new Error(`EnvironmentView.module.css has no \`${selector}\` rule`)
+  if (rule === null) throw new Error(`SectionPages.module.css has no \`${selector}\` rule`)
   const entries = (rule[1] ?? '').split(';').map(part => part.trim()).filter(Boolean).map((part): [string, string] => {
     const colon = part.indexOf(':')
     return [part.slice(0, colon).trim(), part.slice(colon + 1).replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')').trim()]
@@ -22,7 +22,7 @@ function declarationsOf(selector: string): Record<string, string> {
   return Object.fromEntries(entries)
 }
 
-describe('EnvironmentView.module.css page geometry', () => {
+describe('SectionPages.module.css page geometry', () => {
   it('centers one readable column and spaces the section cards', () => {
     expect(declarationsOf('.page')).toMatchObject({ 'width': '100%', 'max-width': '880px', 'margin': '0 auto' })
     expect(declarationsOf('.card')).toMatchObject({
@@ -40,6 +40,18 @@ describe('EnvironmentView.module.css page geometry', () => {
       .toEqual({ display: 'none' })
   })
 
+  it('centers the placeholder a page with nothing to show draws, as the sidebar lists read', () => {
+    expect(declarationsOf('.empty')).toMatchObject({
+      display: 'flex', 'flex-direction': 'column', 'align-items': 'center', color: 'var(--dsw-alias-label-tertiary)',
+    })
+    expect(declarationsOf('.emptyIcon')).toEqual({ 'margin-bottom': '4px', color: 'var(--dsw-alias-label-caption)' })
+    expect(declarationsOf('.emptyIcon svg')).toEqual({ width: '24px', height: '24px' })
+    // The line under the statement is quieter and wraps instead of spanning the column.
+    expect(declarationsOf('.emptyDetail')).toMatchObject({
+      'max-width': '360px', color: 'var(--dsw-alias-label-caption)', 'text-align': 'center',
+    })
+  })
+
   it('lets the trailing actions take what the title leaves, and renders nothing without them', () => {
     expect(declarationsOf('.actions')).toMatchObject({ 'display': 'inline-flex', 'justify-content': 'flex-end' })
     expect(declarationsOf('.title')).toMatchObject({ 'overflow': 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' })
@@ -47,7 +59,7 @@ describe('EnvironmentView.module.css page geometry', () => {
   })
 })
 
-describe('EnvironmentView.module.css row rules', () => {
+describe('SectionPages.module.css row rules', () => {
   /** A rule for marked row markup: `.page :where(<row selector>)<tail>`. */
   const row = (inner: string, tail = ''): Record<string, string> => declarationsOf(`.page :where(${inner})${tail}`)
 

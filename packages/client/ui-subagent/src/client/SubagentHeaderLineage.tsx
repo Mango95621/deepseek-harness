@@ -208,7 +208,7 @@ function Switcher({
 
 /**
  * Render one breadcrumb title together with its sibling switcher. The
- * Session's own subagents are listed by the Session panel section.
+ * Session's own subagents are listed by the Subagents page section.
  * @param props - Breadcrumb title, session standard props, and catalog actions.
  * @returns A title-and-chevron sibling switcher, or nothing on a root session.
  */

@@ -16,7 +16,7 @@ The root-scoped lists `sidebar.panellist.actions`, `conversation.session.header.
 
 [ui-settings](../../packages/client/ui-settings/README.md#filling-the-settings-slots) documents the settings page and navigation-icon extension points.
 
-[ui-session-panel](../../packages/client/ui-session-panel/README.md#contribute-a-section) documents the Environment View's section, title-control, and row extension positions, and the marks a View's tab shows.
+[ui-session-panel](../../packages/client/ui-session-panel/README.md#contribute-a-section) documents the section pages' section-list, title-control, and row extension positions, and the marks a page's tab shows.
 
 ## Declaration and lifecycle
 
@@ -166,6 +166,11 @@ Factory: conversation.content [ConversationContent]
 │     │  │  │  └─ id=environment [EnvironmentSection]
 │     │  │  │     └─ conversation.environment.row [list]
 │     │  │  └─ conversation.environment.section.actions [keyed]
+│     │  ├─ id=subagents [SubagentsView]
+│     │  │  ├─ conversation.subagents.section [list]
+│     │  │  └─ conversation.subagents.section.actions [keyed]
+│     │  ├─ id=config [ConfigView]
+│     │  │  └─ conversation.config.section [list]
 │     │  └─ conversation.chat.flow [ChatFlow]
 │     │     └─ conversation.chat.node [ChatNodeSeat dispatch]
 │     │        ├─ key=user [UserMessageNodeView]

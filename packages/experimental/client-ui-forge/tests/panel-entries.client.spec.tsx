@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Forge entries in the Session panel: the change requests section and its
+ * Forge entries in the Environment page: the change requests section and its
  * title control, the checkout and local changes rows of the Environment
  * section, and the card actions they wire.
  */
@@ -36,7 +36,7 @@ function panelStore(state: ForgePanelState | null, disconnected = false) {
 }
 
 /**
- * The parts a row marks for the Session panel's row rules, nested as in its
+ * The parts a row marks for the Environment page's row rules, nested as in its
  * markup, with `button:` before a part that is a button.
  * @param row - the row element.
  * @returns the parts, or null when the element is not marked as a panel row.
@@ -72,7 +72,7 @@ function section(state: ForgePanelState | null, options: { disconnected?: boolea
     renderSlot: vi.fn((_name: string, owner: { url: string }) => <span data-plugin-action={owner.url} />),
     // The panel's Component Factories: the fold control as a button, and a row's hover details as a marker.
     renderFactorySlot: vi.fn((name: string, input: object) => {
-      if (name !== 'conversation.environment.fold') return <span data-panel-details="" />
+      if (name !== 'conversation.section.fold') return <span data-panel-details="" />
       const fold = input as PanelFoldProps
       return <button type="button" data-fold="" aria-expanded={fold.expanded} aria-label={fold.name} onClick={fold.onToggle}>{fold.label}</button>
     }),
@@ -202,10 +202,10 @@ describe('ChangeRequestsSection', () => {
 
   it('draws each card\'s hover details through the panel\'s details Factory', () => {
     const b = section(ready({ changeRequests: [entry(7, snapshot(7)), entry(8, null)] }))
-    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.environment.details', {
+    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.section.details', {
       title: 'Change 7', lines: ['#7 · feat → main'], status: { state: 'done', label: en['change.ci.passed'] },
     })
-    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.environment.details', { title: 'github.com/octo/demo/pull/8', lines: ['#8'] })
+    expect(b.renderFactorySlot).toHaveBeenCalledWith('conversation.section.details', { title: 'github.com/octo/demo/pull/8', lines: ['#8'] })
   })
 
   it('opens the changes of a card from its line', () => {

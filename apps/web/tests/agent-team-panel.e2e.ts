@@ -18,7 +18,7 @@ import {
 } from './scaffold.ts'
 import {
   assertWarningDialogLayout, connectFreshWorkspace, connectFreshWorkspaceZh, showChatView, foldControlLayout, newEnglishPage,
-  saveFailureShot, environmentTab, showEnvironmentView, writeComposerDraft,
+  saveFailureShot, environmentTab, showEnvironmentView, showSubagentsView, writeComposerDraft,
 } from './support.ts'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./snapshots/agent-team-panel', import.meta.url))
@@ -48,18 +48,18 @@ const RECEIPT_LOCALES = [
 type ReceiptLocale = typeof RECEIPT_LOCALES[number]
 
 /**
- * Select the Environment View and return its Subagents section once the View's
+ * Select the Subagents page and return its subagents section once the page's
  * entrance animation has ended, so geometry reads see its resting position.
  * @param page - the page under test.
  * @returns the section, hidden while it has nothing to show.
  */
 async function showSubagentsSection(page: Page): Promise<Locator> {
-  return (await showEnvironmentView(page)).locator(SUBAGENTS_SECTION)
+  return (await showSubagentsView(page)).locator(SUBAGENTS_SECTION)
 }
 
 /**
- * Select the Environment View and return its Shared tasks section once the View's
- * entrance animation has ended.
+ * Select the Environment page and return its Shared tasks section once the
+ * page's entrance animation has ended.
  * @param page - the page under test.
  * @returns the section, hidden while it has nothing to show.
  */
@@ -280,7 +280,14 @@ describe('web e2e: agent teamwork panel', () => {
   it('defaults off and saves a Session selection in the model menu', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-team-mode'))
     const assertNoSubagentsSection = async (): Promise<void> => {
-      expect(await (await showSubagentsSection(page)).locator('[data-subagents-section]').count()).toBe(0)
+      await showSubagentsSection(page)
+      expect(await page.locator('[data-subagents-section]').count()).toBe(0)
+      // With no section to show, the page says so — and what it is waiting for — rather than
+      // presenting an empty column.
+      const empty = page.locator('[data-subagents-view] [data-section-page-empty]')
+      expect(await empty.locator('p').allTextContents()).toEqual([
+        'No subagents yet.', 'They appear here when an agent delegates work.',
+      ])
       await showChatView(page)
     }
     await assertNoSubagentsSection()
@@ -352,7 +359,8 @@ describe('web e2e: agent teamwork panel', () => {
     })
     const board = section.locator('[data-team-panel]')
     await board.getByText(task.subject, { exact: true }).waitFor()
-    expect(await page.locator(SUBAGENTS_SECTION).isVisible()).toBe(false)
+    // The Subagents page is not mounted at all: a task may exist with nothing delegated.
+    expect(await page.locator('[data-subagents-view]').count()).toBe(0)
     expect(await section.getByRole('heading', { level: 2 }).locator('..').textContent()).toBe('Shared tasks1 pending')
     expect(await section.locator('h2 button, h3 button').count()).toBe(0)
     expect(await board.locator('[data-team-task-details]').count()).toBe(0)
@@ -376,13 +384,15 @@ describe('web e2e: agent teamwork panel', () => {
       version: 2, childId: memberId, childCreatedAt: Date.now(), mode: 'external',
       label: RESEARCHER_DESCRIPTION,
     })
-    // Leaving the View and returning to it keeps the tab row working as the View's only control.
+    // Leaving the page and returning to it keeps the tab row working as the page's only control.
     await showChatView(page)
     expect(await environmentTab(page).getAttribute('aria-selected')).toBe('false')
     const action = await showSubagentsSection(page)
     await action.getByRole('treeitem', { name: /Researcher/u }).waitFor()
+    // The two sections are pages apart now: the member tree is what this page holds, and the
+    // Environment page is not mounted beside it.
+    expect(await page.locator('[data-environment-view]').count()).toBe(0)
     expect(await page.locator('[data-team-panel]').count()).toBe(0)
-    expect(await page.getByText('No shared tasks yet. Create them through the conversation.').count()).toBe(0)
     expect(await action.locator('h2 button, h3 button').count()).toBe(0)
     expect(await action.getByRole('heading', { name: 'Members', exact: true }).count()).toBe(0)
     expect(projectionReads).not.toHaveBeenCalled()
@@ -390,42 +400,23 @@ describe('web e2e: agent teamwork panel', () => {
     expect(await action.getByRole('button', { name: 'New task' }).count()).toBe(0)
     expect(await action.getByRole('button', { name: /Refresh/u }).count()).toBe(0)
 
-    await action.getByRole('treeitem', { name: /Researcher/u }).waitFor()
     expect(await page.locator('[data-subagents-section]').count()).toBe(1)
     expect(await page.getByRole('button', { name: 'Task board', exact: true }).count()).toBe(0)
-    const task = await scaffold.ctx.agentTeams.createTask(agent, {
-      subject: 'Agent task', description: 'Created by the root agent', writeScopes: ['src/web'],
-    })
-    const tasks = page.locator(SHARED_TASKS_SECTION)
-    const row = tasks.locator(`[data-team-task="${task.id}"]`)
-    await row.getByRole('button', { name: 'Pending Agent task', exact: true, expanded: false }).waitFor()
     const head = action.getByRole('heading', { level: 2 }).locator('..')
     expect(await head.textContent()).toBe('Subagents1 external')
     expect(await action.locator('h2 button, h3 button').count()).toBe(0)
-    expect(await action.evaluate((element, selector) => Boolean(
-      element.compareDocumentPosition(document.querySelector(selector)!) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ), SHARED_TASKS_SECTION)).toBe(true)
-    expect(await row.evaluate(element => ({ tag: element.tagName, parent: element.parentElement?.tagName })))
-      .toEqual({ tag: 'LI', parent: 'UL' })
-    expect(await tasks.locator('[data-team-task-details], article').count()).toBe(0)
-    const tasksHead = tasks.getByRole('heading', { level: 2 }).locator('..')
-    expect(await tasksHead.textContent()).toBe('Shared tasks1 pending')
-    expect(await tasks.getByRole('heading', { level: 2 }).evaluate(element => getComputedStyle(element).font))
-      .toBe(await action.getByRole('heading', { level: 2 }).evaluate(element => getComputedStyle(element).font))
+    // Everything the two sections have in common is read here, because the task rows are on
+    // another page: the comparison below is made against these measurements, taken while this
+    // page still holds its rows.
+    const headFont = await action.getByRole('heading', { level: 2 })
+      .evaluate(element => getComputedStyle(element).font)
     const member = action.getByRole('treeitem', { name: /Researcher/u })
     const memberTitle = member.getByText(RESEARCHER_DESCRIPTION, { exact: true })
-    const taskTitle = row.getByText('Agent task', { exact: true })
-    const titleLefts = await Promise.all([
-      memberTitle,
-      taskTitle,
-    ].map(locator => locator.evaluate(element => element.getBoundingClientRect().left)))
-    expect(Math.max(...titleLefts) - Math.min(...titleLefts)).toBeLessThanOrEqual(1)
-    const primaryStyles = await Promise.all([memberTitle, taskTitle].map(locator => locator.evaluate((element) => {
+    const memberTitleLeft = await memberTitle.evaluate(element => element.getBoundingClientRect().left)
+    const memberTitleStyle = await memberTitle.evaluate((element) => {
       const style = getComputedStyle(element)
       return { fontSize: style.fontSize, color: style.color }
-    })))
-    expect(primaryStyles.map(style => style.fontSize)).toEqual(['13px', '13px'])
-    expect(primaryStyles[1]).toEqual(primaryStyles[0])
+    })
     // The member's name moves from the row to its hover card.
     expect(await member.getByText('team-panel-researcher', { exact: true }).count()).toBe(0)
     const memberHover = member.locator(':scope > div')
@@ -444,6 +435,40 @@ describe('web e2e: agent teamwork panel', () => {
       const style = getComputedStyle(element)
       return { left: style.paddingLeft, right: style.paddingRight, gap: style.gap, margin: style.margin }
     })).toEqual({ left: '6px', right: '6px', gap: '8px', margin: '-4px -6px' })
+    const memberColumn = await member.locator('[data-state]').first().evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      return bounds.left + bounds.width / 2
+    })
+    await memberHover.hover()
+    const memberHighlight = await memberHover.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return { left: bounds.left, right: bounds.right, radius: style.borderRadius, background: style.backgroundColor }
+    })
+
+    const task = await scaffold.ctx.agentTeams.createTask(agent, {
+      subject: 'Agent task', description: 'Created by the root agent', writeScopes: ['src/web'],
+    })
+    const tasks = await showSharedTasksSection(page)
+    const row = tasks.locator(`[data-team-task="${task.id}"]`)
+    await row.getByRole('button', { name: 'Pending Agent task', exact: true, expanded: false }).waitFor()
+    expect(await row.evaluate(element => ({ tag: element.tagName, parent: element.parentElement?.tagName })))
+      .toEqual({ tag: 'LI', parent: 'UL' })
+    expect(await tasks.locator('[data-team-task-details], article').count()).toBe(0)
+    const tasksHead = tasks.getByRole('heading', { level: 2 }).locator('..')
+    expect(await tasksHead.textContent()).toBe('Shared tasks1 pending')
+    expect(await tasks.getByRole('heading', { level: 2 }).evaluate(element => getComputedStyle(element).font))
+      .toBe(headFont)
+    const taskTitle = row.getByText('Agent task', { exact: true })
+    // Rows share their columns and type across packages: a task row lines up with the member row
+    // measured above, on a page whose own card and column are the same.
+    expect(Math.abs(await taskTitle.evaluate(element => element.getBoundingClientRect().left) - memberTitleLeft))
+      .toBeLessThanOrEqual(1)
+    expect(await taskTitle.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { fontSize: style.fontSize, color: style.color }
+    })).toEqual(memberTitleStyle)
+    expect(memberTitleStyle.fontSize).toBe('13px')
     const taskHover = row.getByRole('button')
     expect(await taskHover.evaluate((element) => {
       const style = getComputedStyle(element)
@@ -455,27 +480,22 @@ describe('web e2e: agent teamwork panel', () => {
       return { left: style.paddingLeft, right: style.paddingRight, gap: style.gap, margin: style.margin }
     })).toEqual({ left: '6px', right: '6px', gap: '8px', margin: '0px' })
     // Status glyphs and trailing chevrons of both rows share their columns.
-    const columns = await Promise.all([
-      member.locator('[data-state]').first(), row.locator('[data-state]').first(),
-    ].map(locator => locator.evaluate((element) => {
+    const taskColumn = await row.locator('[data-state]').first().evaluate((element) => {
       const bounds = element.getBoundingClientRect()
       return bounds.left + bounds.width / 2
-    })))
-    expect(Math.abs(columns[0]! - columns[1]!)).toBeLessThanOrEqual(0.5)
-    const hoverStyles = []
-    for (const target of [memberHover, taskHover]) {
-      await target.hover()
-      hoverStyles.push(await target.evaluate((element) => {
-        const bounds = element.getBoundingClientRect()
-        const style = getComputedStyle(element)
-        return { left: bounds.left, right: bounds.right, radius: style.borderRadius, background: style.backgroundColor }
-      }))
-    }
-    expect(Math.abs(hoverStyles[0]!.left - hoverStyles[1]!.left)).toBeLessThanOrEqual(1)
-    expect(Math.abs(hoverStyles[0]!.right - hoverStyles[1]!.right)).toBeLessThanOrEqual(1)
-    expect(hoverStyles[1]!.radius).toBe(hoverStyles[0]!.radius)
-    expect(hoverStyles[1]!.background).toBe(hoverStyles[0]!.background)
-    expect(hoverStyles[1]!.background).not.toBe('rgba(0, 0, 0, 0)')
+    })
+    expect(Math.abs(memberColumn - taskColumn)).toBeLessThanOrEqual(0.5)
+    await taskHover.hover()
+    const taskHighlight = await taskHover.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      const style = getComputedStyle(element)
+      return { left: bounds.left, right: bounds.right, radius: style.borderRadius, background: style.backgroundColor }
+    })
+    expect(Math.abs(memberHighlight.left - taskHighlight.left)).toBeLessThanOrEqual(1)
+    expect(Math.abs(memberHighlight.right - taskHighlight.right)).toBeLessThanOrEqual(1)
+    expect(taskHighlight.radius).toBe(memberHighlight.radius)
+    expect(taskHighlight.background).toBe(memberHighlight.background)
+    expect(taskHighlight.background).not.toBe('rgba(0, 0, 0, 0)')
     await row.getByRole('button').click()
     await row.locator('[data-team-task-owner]').filter({ hasText: 'Unowned' }).waitFor()
     await row.getByText('Created by the root agent', { exact: true }).waitFor()
@@ -733,7 +753,9 @@ describe('web e2e: agent teamwork panel', () => {
     await tasks.locator('[data-team-panel]').waitFor({ state: 'detached' })
     await tasks.waitFor({ state: 'hidden' })
     expect(await page.getByText('No shared tasks yet. Create them through the conversation.').count()).toBe(0)
-    expect(await page.locator(SUBAGENTS_SECTION).getByRole('treeitem', { name: /Researcher/u }).count()).toBe(1)
+    // The shared tasks are gone; the delegated member is another page's, and stays listed.
+    const subagents = await showSubagentsSection(page)
+    expect(await subagents.getByRole('treeitem', { name: /Researcher/u }).count()).toBe(1)
     await showChatView(page)
   })
 
@@ -879,7 +901,7 @@ it('shows the Chinese Shared tasks section without subagents', async () => {
     expect(await section.getByRole('heading', { level: 2 }).locator('..').textContent()).toBe('共享任务1 待处理')
     expect(await section.locator('h2 button, h3 button').count()).toBe(0)
     expect(await section.locator('[data-team-task-details]').count()).toBe(0)
-    expect(await page.locator(SUBAGENTS_SECTION).isVisible()).toBe(false)
+    expect(await page.locator('[data-subagents-view]').count()).toBe(0)
   })
 })
 

@@ -1,0 +1,215 @@
+/**
+ * The section pages: one card per registered section over the conversation's
+ * scrollport. Each page is a Conversation View that draws the sections one
+ * package registers into its own list, so a section keeps its title, its
+ * actions, and its body wherever the page puts it and gains the width the
+ * whole transcript column offers. A page with nothing to show — no section
+ * registered, or every section rendering nothing — says so rather than
+ * presenting an empty column.
+ */
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { IconQueueOutlineRegular, IconSlidersTwoOutlineRegular, IconLayersOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { ConfigViewProps, EnvironmentViewProps, SubagentsViewProps } from './slots.ts'
+import css from './SectionPages.module.css'
+
+/**
+ * One section card: the title the page gives it, the trailing controls of that
+ * section's actions slot, and the section's own body. A section whose body
+ * renders nothing hides its card, title included, through the stylesheet's
+ * `:has()` rules.
+ */
+function SectionCard({ id, label, actions, body }: {
+  readonly id: string
+  readonly label: string
+  /** Trailing controls; a page whose section list declares no actions slot passes none. */
+  readonly actions?: ReactNode
+  readonly body: ReactNode
+}): ReactNode {
+  const titleId = `dsh-section-${id}`
+  return (
+    <section className={css.card} aria-labelledby={titleId} data-session-panel-section={id}>
+      <div className={css.head}>
+        <h2 id={titleId} className={css.title}>{label}</h2>
+        {actions === undefined ? null : <div className={css.actions}>{actions}</div>}
+      </div>
+      <div className={css.body}>{body}</div>
+    </section>
+  )
+}
+
+/**
+ * Whether one card is hidden, reading the same conditions the stylesheet's
+ * `:has()` rules hide it by: the body renders into a slot outlet, so a card is
+ * empty when that outlet holds nothing, or when its only child is an outlet
+ * that holds nothing — the section's own body rendered an empty row list.
+ * @param card - one rendered section card.
+ * @returns true when the card shows no content.
+ */
+function cardIsEmpty(card: Element): boolean {
+  const body = card.querySelector(`:scope > .${css.body}`)
+  /* v8 ignore next -- the page always draws the body it just measured. */
+  if (body === null) return true
+  const outlets = [...body.querySelectorAll('[data-slot]')]
+  // A slot renderer that wraps nothing leaves the body itself as the outlet.
+  if (outlets.length === 0) return body.childNodes.length === 0
+  return outlets.every((outlet) => {
+    if (outlet.childNodes.length === 0) return true
+    const only = outlet.childNodes.length === 1 ? outlet.firstElementChild : null
+    return only !== null && only.matches('[data-slot]') && only.childNodes.length === 0
+  })
+}
+
+/**
+ * Whether a page shows nothing: it drew no card, or every card it drew is
+ * empty. The measurement follows the rendered cards, because a section decides
+ * its own emptiness at render time and the page cannot know it otherwise.
+ * @param page - the page element.
+ * @returns true when the page has nothing to show.
+ */
+function pageIsEmpty(page: Element): boolean {
+  const cards = [...page.querySelectorAll('[data-session-panel-section]')]
+  return cards.every(cardIsEmpty)
+}
+
+/**
+ * Follow whether the page shows nothing, and re-measure when the cards'
+ * contents change — a section that gains or loses its rows is the page gaining
+ * or losing its content, and only the DOM records that.
+ * @param page - the page element to measure.
+ * @returns true while the page has nothing to show.
+ */
+function usePageEmpty(page: RefObject<HTMLElement | null>): boolean {
+  const [empty, setEmpty] = useState(false)
+  useLayoutEffect(() => {
+    const element = page.current
+    /* v8 ignore next -- the ref is attached before layout effects run. */
+    if (element === null) return
+    const measure = (): void => { setEmpty(pageIsEmpty(element)) }
+    measure()
+    if (typeof MutationObserver === 'undefined') return
+    const observer = new MutationObserver(measure)
+    observer.observe(element, { childList: true, subtree: true })
+    return () => { observer.disconnect() }
+  }, [page])
+  return empty
+}
+
+/**
+ * The placeholder a page with nothing to show draws: a glyph over the line
+ * that states the page is empty, and under it the line that says what will
+ * appear here, so an empty page tells the operator what it is waiting for.
+ */
+function PageEmpty({ icon, text, detail }: {
+  readonly icon: ReactNode
+  readonly text: string
+  /** What the page shows once it has content; omitted for a page with no such fact to state. */
+  readonly detail?: string
+}): ReactNode {
+  return (
+    <div className={css.empty} data-section-page-empty="">
+      <span className={css.emptyIcon} aria-hidden="true">{icon}</span>
+      <p className={css.emptyText}>{text}</p>
+      {detail === undefined ? null : <p className={css.emptyDetail}>{detail}</p>}
+    </div>
+  )
+}
+
+/**
+ * Render every section of the Environment page as a card, in the order the
+ * section roster gives.
+ * @param props - the section roster, the child renderer, the View selection, and copy.
+ * @returns the Environment page.
+ */
+export function EnvironmentView({ useSections, renderSlot, openSessionView, t }: EnvironmentViewProps): ReactNode {
+  const sections = useSections(entries => entries)
+  const page = useRef<HTMLDivElement | null>(null)
+  const empty = usePageEmpty(page)
+  // One owner value for every section: the way back to the composer, which
+  // only the Chat View holds.
+  const owner = { showChat: openSessionView }
+  return (
+    <div ref={page} className={css.page} data-environment-view="" aria-label={t('view.environment')}>
+      {empty ? (
+        <PageEmpty
+          icon={<IconLayersOutlineRegular size={24} />}
+          text={t('empty.environment')}
+          detail={t('empty.environmentDetail')}
+        />
+      ) : null}
+      {sections.map(section => (
+        <SectionCard
+          key={section.id}
+          id={section.id}
+          label={section.label}
+          actions={renderSlot('conversation.environment.section.actions', {}, { entryKey: section.id })}
+          body={renderSlot('conversation.environment.section', owner, { only: section.id })}
+        />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Render every section of the Subagents page as a card, in the order the
+ * section roster gives.
+ * @param props - the section roster, the child renderer, the View selection, and copy.
+ * @returns the Subagents page.
+ */
+export function SubagentsView({ useSections, renderSlot, openSessionView, t }: SubagentsViewProps): ReactNode {
+  const sections = useSections(entries => entries)
+  const page = useRef<HTMLDivElement | null>(null)
+  const empty = usePageEmpty(page)
+  const owner = { showChat: openSessionView }
+  return (
+    <div ref={page} className={css.page} data-subagents-view="" aria-label={t('view.subagents')}>
+      {empty ? (
+        <PageEmpty
+          icon={<IconQueueOutlineRegular size={24} />}
+          text={t('empty.subagents')}
+          detail={t('empty.subagentsDetail')}
+        />
+      ) : null}
+      {sections.map(section => (
+        <SectionCard
+          key={section.id}
+          id={section.id}
+          label={section.label}
+          actions={renderSlot('conversation.subagents.section.actions', {}, { entryKey: section.id })}
+          body={renderSlot('conversation.subagents.section', owner, { only: section.id })}
+        />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Render every section of the Config page as a card, in the order the section
+ * roster gives.
+ * @param props - the section roster, the child renderer, the View selection, and copy.
+ * @returns the Config page.
+ */
+export function ConfigView({ useSections, renderSlot, openSessionView, t }: ConfigViewProps): ReactNode {
+  const sections = useSections(entries => entries)
+  const page = useRef<HTMLDivElement | null>(null)
+  const empty = usePageEmpty(page)
+  const owner = { showChat: openSessionView }
+  return (
+    <div ref={page} className={css.page} data-config-view="" aria-label={t('view.config')}>
+      {empty ? (
+        <PageEmpty
+          icon={<IconSlidersTwoOutlineRegular size={24} />}
+          text={t('empty.config')}
+          detail={t('empty.configDetail')}
+        />
+      ) : null}
+      {sections.map(section => (
+        <SectionCard
+          key={section.id}
+          id={section.id}
+          label={section.label}
+          body={renderSlot('conversation.config.section', owner, { only: section.id })}
+        />
+      ))}
+    </div>
+  )
+}

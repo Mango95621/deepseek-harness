@@ -39,7 +39,7 @@ export interface JobsSectionInjected {
   killJob: (sessionId: SessionId, jobId: string) => Promise<boolean>
 }
 
-/** Full props for the Session panel's background-jobs section. */
+/** Full props for the Environment page's background-jobs section. */
 export type JobsSectionProps =
   PropsRuntime<'conversation.environment.section'>
   & PropsRenderFactories
@@ -47,10 +47,10 @@ export type JobsSectionProps =
   & InjectFace<JobsSectionInjected>
   & PropsStore<ReturnType<typeof createJobsSectionStore>>
 
-/** Business face of the running dot on the Environment View tab. */
+/** Business face of the running dot on the Environment page's tab. */
 export type JobsRunningIndicatorInjected = Pick<JobsSectionInjected, 'hooks' | 'watchRows'>
 
-/** Full props of the running dot on the Environment View tab. */
+/** Full props of the running dot on the Environment page's tab. */
 export type JobsRunningIndicatorProps =
   PropsRuntime<'conversation.view.indicator'>
   & PropsLocale<typeof NS>
@@ -234,7 +234,7 @@ function JobItem({ job, view, expanded, now, onToggle, kill, renderFactorySlot, 
       <HoverCard
         grouped
         disabled={onStop && kill !== undefined}
-        content={renderFactorySlot('conversation.environment.details', {
+        content={renderFactorySlot('conversation.section.details', {
           lines: [job.kind],
           status: { state: dotState(job), label: state },
           facts: [{ kind: 'duration', label: duration }],
@@ -319,7 +319,7 @@ function JobItem({ job, view, expanded, now, onToggle, kill, renderFactorySlot, 
 }
 
 /**
- * Session panel section for this session's background jobs. Mounting it keeps
+ * Environment page section for this session's background jobs. Mounting it keeps
  * the session's roster stream open; it renders nothing until the session can
  * see at least one job, so the panel hides the section with its title. Live
  * rows come first; settled rows fold under a count that expands and clears
@@ -465,7 +465,7 @@ export function JobsSection({
     const label = unfolded[group] ? t('fold.less') : t(`${group}.more`, { count: hidden })
     return (
       <li key={`fold-${group}`} className={css.item}>
-        {renderFactorySlot('conversation.environment.fold', {
+        {renderFactorySlot('conversation.section.fold', {
           expanded: unfolded[group],
           label,
           name: t(`${group}.foldName`, { label }),
@@ -508,7 +508,7 @@ export function JobsSection({
 }
 
 /**
- * Show on the Environment View's tab that the Session's background jobs run
+ * Show on the Environment page's tab that the Session's background jobs run
  * while the View does not show them. The tab stays mounted while the section
  * does not, so this keeps the Session's roster stream open itself; the client
  * service counts its watchers.

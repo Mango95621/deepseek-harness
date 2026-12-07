@@ -1,5 +1,5 @@
 ---
-description: "「环境」视图：一个对话视图，每页就是其他插件注册的分栏，并内置「环境」分栏。"
+description: "分栏页面：以其他插件注册的分栏为卡片的对话视图，并内置「环境」分栏。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-session-panel` 在对话中新增**环境**视图：操作者在视图标签行里选择的一个页面，与「对话」并列，开启开发者工具后还有「轨迹」。页面为每个已注册的分栏画一张卡片，分栏内容交给注册分栏的插件；本包内置「环境」分栏及其工作目录行。视图关闭时也必须可见的信息（例如正在运行的任务）标记在视图的标签上。
+`dsh-client-ui-session-panel` 在对话中新增**环境**、**子智能体**与**配置**三个视图：操作者在视图标签行里选择的页面，与「对话」并列，开启开发者工具后还有「轨迹」。每个页面为注册进它自己的分栏列表的每个分栏画一张卡片，分栏内容交给注册分栏的插件；「环境」页内置「环境」分栏及其工作目录行。页面关闭时也必须可见的信息（例如正在运行的任务或子智能体）标记在该页面的标签上。
 
 ## 目录
 
@@ -25,18 +25,28 @@ kind: "package-reference"
 <a id="use-this-package"></a>
 ## 使用本包
 
-`@deepseek-ai/dsh-web-app` 套件默认加载本包。该视图是正文列里的一页：选中它的标签，对话就被卡片替换；选回「对话」即返回。它是滚动容器里的一页，而不是浮在正文上的面板，因此不遮挡任何内容，除了它自己的标签，没有别的控件显示或隐藏它。
+`@deepseek-ai/dsh-web-app` 套件默认加载本包。一个页面是正文列里的一页：选中它的标签，对话就被卡片替换；选回「对话」即返回。它是滚动容器里的一页，而不是浮在正文上的面板，因此不遮挡任何内容，除了它自己的标签，没有别的控件显示或隐藏它。「环境」页在本部署中就是 ASPICE 界面，因此它的标签在每种语言下都读作 `ASPICE4.0`；该视图的 id 仍是 `environment`，已存的视图选择、角标与分栏注册都以它为名。
 
 <a id="contribute-a-section"></a>
 ### 贡献分栏
 
-一个分栏是 `conversation.environment.section` 列表里的一次注册：`id` 用于寻址，`order` 升序排列，必填的 `label` 是标题，视图按当前语言画在分栏卡片上。分栏组件负责渲染正文，没有内容时什么都不渲染，卡片与标题随之隐藏。每个分栏收到一个 owner 值：`showChat()` 选中会话打开时所在的那个视图，也就是持有输入框的那个——把工作交还给会话 Agent 的分栏会把请求写进那里，并用它把操作者带到请求所在的位置。视图本身不点名别的视图 id：这个选择归 shell 所有。标题尾部的控件（例如计数或刷新按钮）注册到以分栏 `id` 为键的 keyed slot `conversation.environment.section.actions`。缺少 label 的分栏会报告到控制台，并且不显示。内置的分栏依次是「环境」（`order: 0`）、[forge 套件](../../experimental/client-ui-forge/README.zh.md)的「变更请求」（`100`）、[「子智能体」](../ui-subagent/README.zh.md)（`200`）、[「共享任务」](../ui-agent-team/README.zh.md)（`250`）和[「后台任务」](../ui-jobs/README.zh.md)（`300`）。
+页面画的是它自己注册所声明的那个列表，一个分栏就是该列表里的一次注册：`id` 用于寻址，`order` 升序排列，必填的 `label` 是标题，页面按当前语言画在分栏卡片上。分栏组件负责渲染正文，没有内容时什么都不渲染，卡片与标题随之隐藏。每个分栏收到一个 owner 值：`showChat()` 选中会话打开时所在的那个视图，也就是持有输入框的那个——把工作交还给会话 Agent 的分栏会把请求写进那里，并用它把操作者带到请求所在的位置。页面本身不点名别的视图 id：这个选择归 shell 所有。标题尾部的控件（例如计数或刷新按钮）注册到紧跟分栏列表、以分栏 `id` 为键的 actions slot。
+
+| 页面（`conversation.view` 的 id） | 分栏注册进 | 标题尾部控件 |
+|---|---|---|
+| `environment` | `conversation.environment.section` | `conversation.environment.section.actions` |
+| `subagents` | `conversation.subagents.section` | `conversation.subagents.section.actions` |
+| `config` | `conversation.config.section` | （该页面未声明） |
+
+缺少 label 的分栏会报告到控制台，并且不显示。内置的分栏依次是「环境」页上的「环境」（`order: 0`）、[forge 套件](../../experimental/client-ui-forge/README.zh.md)的「变更请求」（`100`）、[「共享任务」](../ui-agent-team/README.zh.md)（`250`）与[「后台任务」](../ui-jobs/README.zh.md)（`300`），同页还有 [YXSpec 流程](../ui-yxspec/README.zh.md)（`20`）；「子智能体」页上是[「子智能体」](../ui-subagent/README.zh.md)（`0`）；「配置」页上是[编译服务器](../ui-yxspec/README.zh.md)（`0`）。
+
+页面没有内容可显示时会画一个占位，而不是一列空白：该页类型的图标压在三级文字色的一行说明上，其下是更安静的一行、说明这里会出现什么，由分栏页面的样式表居中。有没有内容由页面自己测量——分栏在渲染时决定自己是否为空，也就是什么都不渲染——因此页面读它画出的正文，在没有一份正文含有内容时显示占位：一张卡片都没有、卡片的正文出口为空，或正文里只有一个空的行出口。卡片内容变化时页面会重新测量，因此分栏一旦有了行，占位就会消失。「环境」页说明暂无内容、本会话的信息会出现在这里；「子智能体」页说明暂无子智能体、智能体委派工作时它们会出现在这里；「配置」页说明暂无配置项、项目声明的编译服务器会出现在这里。无论哪种情况标签都在：页面由命名它的插件注册，而不是由填充它的插件注册。
 
 多个插件共用一个标题时，把行注册到分栏拥有者的行 slot 中。内置「环境」分栏（`id: 'environment'`，`order: 0`）声明 `conversation.environment.row`，其中的 `project` 行（`order: 0`）显示会话的工作目录：`workingDirectory` 投影记录的当前目录；投影尚未送达或没有记录时，依次取会话创建时所在的目录、列出本会话的工作区目录。该行先显示目录名，再以三级文字色显示父目录，放不下时以省略号截断；悬停 500ms 后出现的提示写明工作目录并给出完整路径。两处都把宿主家目录缩写为 `~`。右键该行或点其「更多」按钮会打开共享的 `directory` 上下文菜单。forge 套件在 order 20 与 30 处添加检出行与本地变更行。拥有共享分栏的插件用同样方式声明自己的行 slot。
 
-视图关闭时也要可见的标记（例如提醒需要处理的圆点）放进以被标记视图 `id`（对上述分栏即 `environment`）为键的 keyed slot `conversation.view.indicator`。每个占位是一个元素：标签把它排在文字末端，占位负责设置 `background`，并带有说明自身的文字，这些文字会成为标签无障碍名称的一部分。占位会重叠，`priority` 高的画在低的上方。owner 属性 `viewShown` 让只是重复视图内容的标记在视图打开时不渲染。「子智能体」与「后台任务」在任务运行且视图关闭时显示蓝点（`priority` 10 和 20）；forge 套件的红色提醒点（`priority` 100）画在它们上方，视图打开时也保留。
+页面关闭时也要可见的标记（例如提醒需要处理的圆点）放进以被标记页面 `id` 为键的 keyed slot `conversation.view.indicator`：该页持有的分栏用 `environment`，子智能体分栏的运行圆点用 `subagents`。每个占位是一个元素：标签把它排在文字末端，占位负责设置 `background`，并带有说明自身的文字，这些文字会成为标签无障碍名称的一部分。占位会重叠，`priority` 高的画在低的上方。owner 属性 `viewShown` 让只是重复页面内容的标记在页面打开时不渲染。「子智能体」与「后台任务」在任务运行且各自页面关闭时显示蓝点（`priority` 10 和 20）；forge 套件的红色提醒点（`priority` 100）画在它们上方，「环境」页打开时也保留。
 
-各行共享同一外观，但不共享组件。分栏的组件或「环境」分栏的行条目自己写行的标记并标出各个部分，由视图的样式表统一排版，因此不同包的图标、文字与尾部区域对齐，而行里放什么由各包自己决定。
+各行共享同一外观，但不共享组件。分栏的组件或「环境」分栏的行条目自己写行的标记并标出各个部分，由页面的样式表统一排版，因此不同包的图标、文字与尾部区域对齐，而行里放什么由各包自己决定。
 
 | 标记 | 部分 |
 |---|---|
@@ -51,9 +61,9 @@ kind: "package-reference"
 
 行没有的部分就不要写：有 `<button>` body 或菜单部分的行才会高亮。没有渲染任何内容的菜单部分（例如目标没有菜单项时的共享菜单按钮）视同不存在：不占位置，行也不会因它高亮。每条针对某个部分的规则只有一个类的优先级，因此行自己的类可以调整它。
 
-列表可能很长的分栏会把它收起：只显示列表（或列表里每个分组）的前五行，然后以收起控件作为最后一行，用来显示其余的行或再次收起。只有这样做能收起两行及以上时才收起，因为控件自己也占一行；列表按顺序排列，使被收起的是最不需要看的行。插件把这个控件作为 Component Factory `conversation.environment.fold` 提供：`renderFactorySlot('conversation.environment.fold', { expanded, label, name, onToggle })` 渲染一个标记为 `data-session-panel-row="fold"` 的行，body 就是按钮，使用分栏计数的 12px 三级文字，图标列里是 14px 的箭头，还有行被收起时朝下，全部显示后朝上。`label` 是当前状态的可见文字，例如「显示其余 14 个」或「收起」；`name` 是无障碍名称，以 `label` 开头并说明列表里是什么。收起状态由分栏保存，显示哪些行也由分栏决定；在注册上声明 store 可以让这个选择在打开别的视图期间保留。
+列表可能很长的分栏会把它收起：只显示列表（或列表里每个分组）的前五行，然后以收起控件作为最后一行，用来显示其余的行或再次收起。只有这样做能收起两行及以上时才收起，因为控件自己也占一行；列表按顺序排列，使被收起的是最不需要看的行。插件把这个控件作为 Component Factory `conversation.section.fold` 提供：`renderFactorySlot('conversation.section.fold', { expanded, label, name, onToggle })` 渲染一个标记为 `data-session-panel-row="fold"` 的行，body 就是按钮，使用分栏计数的 12px 三级文字，图标列里是 14px 的箭头，还有行被收起时朝下，全部显示后朝上。`label` 是当前状态的可见文字，例如「显示其余 14 个」或「收起」；`name` 是无障碍名称，以 `label` 开头并说明列表里是什么。收起状态由分栏保存，显示哪些行也由分栏决定；在注册上声明 store 可以让这个选择在打开别的页面期间保留。
 
-单行显示会截断名称，或放不下负责人、状态、度量的行，把这些内容放进悬停卡片。插件把卡片内容作为 Component Factory `conversation.environment.details` 提供：用 `HoverCard` 包住行，并把 `renderFactorySlot('conversation.environment.details', { title, lines, status, facts })` 作为它的 `content`。所有属性都是可选的数据。`title` 是行的完整名称，可以换行；名称可能很长（例如命令）而行自己的视图会完整显示它时，不要传。`lines` 是负责人等次要文字行，每行最多显示六行。`status` 是 `StateDot` 的状态及其文字。`facts` 是排在一行里的度量，每种 `kind` 最多一个：`tokens` 前面是数据库图标，`duration` 前面是时钟图标，各带自己的 `label`。卡片内容在两种主题下都使用卡片的深色底面。
+单行显示会截断名称，或放不下负责人、状态、度量的行，把这些内容放进悬停卡片。插件把卡片内容作为 Component Factory `conversation.section.details` 提供：用 `HoverCard` 包住行，并把 `renderFactorySlot('conversation.section.details', { title, lines, status, facts })` 作为它的 `content`。所有属性都是可选的数据。`title` 是行的完整名称，可以换行；名称可能很长（例如命令）而行自己的视图会完整显示它时，不要传。`lines` 是负责人等次要文字行，每行最多显示六行。`status` 是 `StateDot` 的状态及其文字。`facts` 是排在一行里的度量，每种 `kind` 最多一个：`tokens` 前面是数据库图标，`duration` 前面是时钟图标，各带自己的 `label`。卡片内容在两种主题下都使用卡片的深色底面。
 
 -----
 
@@ -63,17 +73,17 @@ kind: "package-reference"
 <details>
 <summary>实现内幕——点击展开</summary>
 
-该视图是 [`dsh-client-ui-conversation`](../ui-conversation/README.zh.md) 中 `conversation.view` 的一次注册，与「对话」「轨迹」同属一个列表，因此由会话标题栏的标签行选中，并在常驻滚动容器里一次渲染一页。`conversation.view` 的注册把子 slot 声明在注册自身，本注册声明了分栏列表，因此分栏名单归该视图所有，`dsh-client-ui-conversation` 无需了解它。选中标签就是全部操作：除了会话的视图选择（由 `dsh-client-ui-conversation` 按会话持久化）之外，不保存其他状态。
+每个页面都是 [`dsh-client-ui-conversation`](../ui-conversation/README.zh.md) 中 `conversation.view` 的一次注册，与「对话」「轨迹」同属一个列表，因此由会话标题栏的标签行选中，并在常驻滚动容器里一次渲染一页。`conversation.view` 的注册把子 slot 声明在注册自身，这三个注册各自声明一个分栏列表，因此名单归该页面所有，`dsh-client-ui-conversation` 无需了解它。选中标签就是全部操作：除了会话的视图选择（由 `dsh-client-ui-conversation` 按会话持久化）之外，不保存其他状态。
 
-视图把分栏列表的实时注册（`entriesOfSlot`，因此同 `id` 且优先级更高的注册会替换已发布的分栏）投影为 `{ id, label }` 行，只在台账版本或语言版本变化时重新计算。它在各分栏自己的卡片里用 `renderSlot(..., { only: id })` 渲染内容；CSS `:has()` 规则隐藏正文出口为空的卡片，也包括行出口为空的共享分栏。
+页面把它自己那份分栏列表的实时注册（`entriesOfSlot`，因此同 `id` 且优先级更高的注册会替换已发布的分栏）投影为 `{ id, label }` 行，只在该台账版本或语言版本变化时重新计算。它在各分栏自己的卡片里用 `renderSlot(..., { only: id })` 渲染内容；CSS `:has()` 规则隐藏正文出口为空的卡片，也包括行出口为空的共享分栏。三个页面共用一个卡片组件和一份样式表，因此分栏在两个页面之间移动时标记无需改动。
 
 | 文件 | 作用 |
 |---|---|
-| [`src/client/index.ts`](src/client/index.ts) | 字典、视图注册、「环境」分栏与项目行 |
+| [`src/client/index.ts`](src/client/index.ts) | 字典、三个页面注册、「环境」分栏与项目行 |
 | [`src/client/slots.ts`](src/client/slots.ts) | Slot 声明与组件 props |
-| [`src/client/sections.ts`](src/client/sections.ts) | 分栏名单投影 |
-| [`src/client/EnvironmentView.tsx`](src/client/EnvironmentView.tsx) | 每个分栏一张卡片，含标题、标题尾部操作与正文 |
-| [`src/client/EnvironmentView.module.css`](src/client/EnvironmentView.module.css) | 页面、卡片，以及带标记的行的样式规则 |
+| [`src/client/sections.ts`](src/client/sections.ts) | 单个分栏列表的分栏名单投影 |
+| [`src/client/SectionPages.tsx`](src/client/SectionPages.tsx) | 每个分栏一张卡片，含标题、标题尾部操作与正文 |
+| [`src/client/SectionPages.module.css`](src/client/SectionPages.module.css) | 页面、卡片，以及带标记的行的样式规则 |
 | [`src/client/ProjectRow.tsx`](src/client/ProjectRow.tsx) | 工作目录行 |
 | [`src/client/PanelFold.tsx`](src/client/PanelFold.tsx) | 被收起列表的收起控件，以 Component Factory 提供 |
 | [`src/client/PanelDetails.tsx`](src/client/PanelDetails.tsx) | 行的悬停卡片里的详情，以 Component Factory 提供 |
@@ -107,7 +117,8 @@ kind: "package-reference"
 以下限制定义的是当前包的约束，而非任务待办清单。
 
 - **没有运行环境行**——客户端没有区分本机、SSH 主机或沙箱模式的会话级信息，因此「环境」分栏只显示工作目录。
-- **不能自定义分栏**——所有有内容的分栏都会显示；视图不提供隐藏或重新排序分栏的功能。
+- **不能自定义分栏**——所有有内容的分栏都会显示；页面不提供隐藏或重新排序分栏的功能。
+- **页面标签始终存在**——页面由本包注册，而不是由填充它的插件注册，因此没有挂载对应分栏的部署会得到一个标签及其空状态占位，而不是没有标签。
 - **标记只出现在标签行上**——宽度预算把某个视图折进「更多」菜单时，那里不显示标记，因为该菜单由另一个包渲染。
 
 <a id="dev-note"></a>

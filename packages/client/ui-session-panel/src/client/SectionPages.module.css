@@ -1,4 +1,4 @@
-/* The Environment View is a page in the conversation's scrollport: a centered
+/* Every section page is a page in the conversation's scrollport: a centered
    column of section cards, each holding the rows its registrant draws. Rows of
    every section share one look through the `data-session-panel-row` and
    `data-row-part` hooks the panel's rows already used; the rules that lay them
@@ -30,6 +30,47 @@
 
 .card + .card {
   margin-top: 12px;
+}
+
+/* A page with nothing to show: a glyph over one line, the way the sidebar's
+   empty lists read, so an empty page is a statement rather than a blank
+   column. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 80px;
+  padding: 0 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.emptyIcon {
+  margin-bottom: 4px;
+  color: var(--dsw-alias-label-caption);
+}
+
+.emptyIcon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.emptyText {
+  margin: 0;
+  font: var(--dsw-font-xs-13);
+  line-height: 20px;
+  text-align: center;
+}
+
+/* What the page shows once it has content: quieter than the line above it, and
+   narrow enough to wrap rather than stretch a sentence across the column. */
+.emptyDetail {
+  max-width: 360px;
+  margin: -4px 0 0;
+  color: var(--dsw-alias-label-caption);
+  font: var(--dsw-font-xxs-12);
+  line-height: 18px;
+  text-align: center;
 }
 
 .head {

@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-client-ui-session-panel",
-  "description": "Conversation View whose cards are the sections plugins register, with the built-in Environment section",
+  "description": "The section pages: Conversation Views whose cards are the sections plugins register, with the built-in Environment section",
   "version": "0.2.2-rc.4",
   "type": "module",
   "main": "lib/index.js",

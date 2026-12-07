@@ -1,4 +1,4 @@
-/** Shared tasks section of the Session panel: the task rows and the progress beside the section title. */
+/** Shared tasks section of the Environment page: the task rows and the progress beside the section title. */
 import { useMemo, useState } from 'react'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TeamProjection, TeamTaskView, TeamTaskId } from '@deepseek-ai/dsh-agent-team/client'
@@ -103,7 +103,7 @@ function TaskRow({ task, rootId, expanded, onToggle, renderFactorySlot, t }: Pic
             <span className={css.chevron} aria-hidden><IconChevronDownOutlineRegular size={14} /></span>
           </button>
         )}
-        content={renderFactorySlot('conversation.environment.details', {
+        content={renderFactorySlot('conversation.section.details', {
           title: task.subject,
           lines: [t('hover.owner', { name: owner }), ...task.description ? [task.description] : []],
           status: { state, label: status },
@@ -128,7 +128,7 @@ function TaskRow({ task, rootId, expanded, onToggle, renderFactorySlot, t }: Pic
  * Render read-only tasks: the ones in progress first, then the pending ones,
  * then the completed ones. The list shows five tasks and then a fold control
  * that shows the rest, once that holds back two tasks or more; the choice is
- * kept per Session. The Session panel owns the title and scrolling, and hides
+ * kept per Session. The Environment page owns the title and scrolling, and hides
  * the section while this renders nothing.
  * @param props - Session values, the `agentTeam` projection, the fold store, and copy.
  * @returns the task list with any board failure, or null with neither.
@@ -165,7 +165,7 @@ export function TeamBoard({ sessionId, useProjection, useStore, actions, renderF
           </ul>
         </HoverCardGroup>
       )}
-      {foldable && renderFactorySlot('conversation.environment.fold', {
+      {foldable && renderFactorySlot('conversation.section.fold', {
         expanded: unfolded,
         label,
         name: t('list.foldName', { label }),

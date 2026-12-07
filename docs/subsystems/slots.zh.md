@@ -16,7 +16,7 @@ root 作用域的 list `sidebar.panellist.actions`、`conversation.session.heade
 
 [ui-settings](../../packages/client/ui-settings/README.zh.md#filling-the-settings-slots) 记录设置页面与导航图标扩展点。
 
-[ui-session-panel](../../packages/client/ui-session-panel/README.zh.md#contribute-a-section) 记录环境视图的分栏、标题控件与行扩展位置，以及视图标签上的角标。
+[ui-session-panel](../../packages/client/ui-session-panel/README.zh.md#contribute-a-section) 记录分栏页面的分栏、标题控件与行扩展位置，以及页面标签上的角标。
 
 ## 声明与生命周期
 
@@ -168,6 +168,11 @@ Factory: conversation.content [ConversationContent]
 │     │  │  │  └─ id=environment [EnvironmentSection]
 │     │  │  │     └─ conversation.environment.row [list]
 │     │  │  └─ conversation.environment.section.actions [keyed]
+│     │  ├─ id=subagents [SubagentsView]
+│     │  │  ├─ conversation.subagents.section [list]
+│     │  │  └─ conversation.subagents.section.actions [keyed]
+│     │  ├─ id=config [ConfigView]
+│     │  │  └─ conversation.config.section [list]
 │     │  └─ conversation.chat.flow [ChatFlow]
 │     │     └─ conversation.chat.node [ChatNodeSeat dispatch]
 │     │        ├─ key=user [UserMessageNodeView]

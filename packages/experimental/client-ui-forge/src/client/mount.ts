@@ -72,7 +72,7 @@ function openLink(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-/** Per-Session stores shared by the Session panel entries, the New Session option, and the worktree card. */
+/** Per-Session stores shared by the Environment page entries, the New Session option, and the worktree card. */
 interface SessionStores {
   readonly panel: PanelSource
   readonly reviews: WeakMap<AbortSignal, ReviewQueue>
@@ -86,7 +86,7 @@ interface SessionStores {
 
 /**
  * Least time between automatic refreshes of one Session, which run when the
- * Session panel opens and when the window regains focus; repeated focus
+ * Environment page opens and when the window regains focus; repeated focus
  * changes then cost one checkout inspection and code host poll.
  */
 const AUTO_REFRESH_MIN_MS = 10_000

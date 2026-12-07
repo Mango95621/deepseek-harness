@@ -1,9 +1,9 @@
 /**
  * ui-session-panel plugin halves: the browser entry's dictionaries, fold
- * control Factory, Environment View, Environment section, and project row
- * against the real SlotRegistry, the inject faces those entries receive, the
- * section roster projection, fiber teardown removing every contribution (HMR
- * safety), and the inert node entry.
+ * control Factory, the three section pages, the Environment section, and the
+ * project row against the real SlotRegistry, the inject faces those entries
+ * receive, the section roster projection, fiber teardown removing every
+ * contribution (HMR safety), and the inert node entry.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
@@ -14,7 +14,7 @@ import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import { apply as applyLocale, inject as localeInject } from '@deepseek-ai/dsh-client-locale/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { apply, inject } from '../src/client/index.ts'
-import type { EnvironmentViewInjected, ProjectRowInjected } from '../src/client/slots.ts'
+import type { ProjectRowInjected, SectionPageInjected } from '../src/client/slots.ts'
 import { apply as applyNode } from '../src/index.ts'
 
 const SID = 'session-1' as SessionId
@@ -57,21 +57,37 @@ describe('ui-session-panel browser half', () => {
     expect(inject).toEqual(['slots', 'locale', 'remote'])
   })
 
-  it('registers the fold control and row details Factories, the Environment View, the Environment section, and the project row', async () => {
+  it('registers the fold control and row details Factories, the three section pages, the Environment section, and the project row', async () => {
     const { ctx } = await bench()
-    expect(ctx.slots.snapshot('factory:conversation.environment.fold')).toHaveLength(1)
-    expect(ctx.slots.snapshot('factory:conversation.environment.details')).toHaveLength(1)
-    const view = ctx.slots.entries('conversation.view').find(entry => entry.options.id === 'environment')
-    expect(view?.options.order).toBe(20)
-    expect(resolveSlotLabel(view?.options.label)).toBe('环境')
+    expect(ctx.slots.snapshot('factory:conversation.section.fold')).toHaveLength(1)
+    expect(ctx.slots.snapshot('factory:conversation.section.details')).toHaveLength(1)
+    const pages = [
+      // The Environment page's tab is named for the process this deployment follows.
+      { id: 'environment', order: 20, label: 'ASPICE4.0' },
+      { id: 'subagents', order: 30, label: '子智能体' },
+      { id: 'config', order: 40, label: '配置' },
+    ]
+    for (const page of pages) {
+      const view = ctx.slots.entries('conversation.view').find(entry => entry.options.id === page.id)
+      expect(view?.options.order).toBe(page.order)
+      expect(resolveSlotLabel(view?.options.label)).toBe(page.label)
+    }
+    // Each page owns the section list it draws, and the Environment page owns
+    // the rows of its built-in section.
+    expect(ctx.slots.spec('conversation.environment.section')).toBeDefined()
+    expect(ctx.slots.spec('conversation.environment.section.actions')).toBeDefined()
+    expect(ctx.slots.spec('conversation.subagents.section')).toBeDefined()
+    expect(ctx.slots.spec('conversation.subagents.section.actions')).toBeDefined()
+    expect(ctx.slots.spec('conversation.config.section')).toBeDefined()
+    expect(ctx.slots.spec('conversation.environment.row')).toBeDefined()
     const section = ctx.slots.entries('conversation.environment.section').find(entry => entry.options.id === 'environment')
     expect(section?.options.order).toBe(0)
     expect(ctx.slots.entries('conversation.environment.row').map(entry => entry.options.id)).toEqual(['project'])
   })
 
-  it('projects the section roster in the active locale and keeps it stable between changes', async () => {
+  it('projects each page\'s own section roster in the active locale and keeps it stable between changes', async () => {
     const { ctx } = await bench()
-    const view = faceOf(ctx, 'conversation.view', 'environment') as EnvironmentViewInjected
+    const view = faceOf(ctx, 'conversation.view', 'environment') as SectionPageInjected
     const roster = view.hooks.sections
     const first = roster.getSnapshot()
     expect(first).toEqual([{ id: 'environment', label: '环境' }])
@@ -94,6 +110,17 @@ describe('ui-session-panel browser half', () => {
     off()
   })
 
+  it('gives each page the roster of its own section list, not of another page\'s', async () => {
+    const { ctx } = await bench()
+    const dispose = ctx.slots.register({ name: 'conversation.subagents.section', id: 'subagents', order: 0, label: '子智能体' }, () => null)
+    const subagents = (faceOf(ctx, 'conversation.view', 'subagents') as SectionPageInjected).hooks.sections
+    const config = (faceOf(ctx, 'conversation.view', 'config') as SectionPageInjected).hooks.sections
+    expect(subagents.getSnapshot()).toEqual([{ id: 'subagents', label: '子智能体' }])
+    expect(config.getSnapshot()).toEqual([])
+    dispose()
+    expect(subagents.getSnapshot()).toEqual([])
+  })
+
   it('gives the project row the Host facts and follows connection resets', async () => {
     const { ctx, host } = await bench()
     const row = faceOf(ctx, 'conversation.environment.row', 'project') as ProjectRowInjected
@@ -108,8 +135,8 @@ describe('ui-session-panel browser half', () => {
   it('removes every contribution with the fiber (HMR safety)', async () => {
     const { ctx, fiber } = await bench()
     await fiber.dispose()
-    expect(ctx.slots.snapshot('factory:conversation.environment.fold')).toHaveLength(0)
-    expect(ctx.slots.snapshot('factory:conversation.environment.details')).toHaveLength(0)
+    expect(ctx.slots.snapshot('factory:conversation.section.fold')).toHaveLength(0)
+    expect(ctx.slots.snapshot('factory:conversation.section.details')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.view')).toHaveLength(0)
     expect(ctx.slots.entries('conversation.environment.section')).toHaveLength(0)
   })

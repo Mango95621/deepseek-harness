@@ -1,12 +1,13 @@
 /**
- * YXSpec process panel, browser half: the session panel's ASPICE stage section, and the
- * onboarding gate that stands in front of a blank Conversation.
+ * YXSpec process surfaces, browser half: the Environment page's ASPICE stage section, the
+ * Config page's build-server section, and the onboarding gate that stands in front of a
+ * blank Conversation.
  *
- * The section reads `ctx.remote.yxspec`, the Remote namespace `yxspec-api` owns. It renders
- * the stage list but offers no control to advance a step: advancing is a tool call, which
- * must travel through the host gate — a UI control that moved the pointer directly would be
- * a second, unguarded path through the process, which is exactly what this migration exists
- * to remove.
+ * The stage section reads `ctx.remote.yxspec`, the Remote namespace `yxspec-api` owns. It
+ * renders the stage list but offers no control to advance a step: advancing is a tool call,
+ * which must travel through the host gate — a UI control that moved the pointer directly
+ * would be a second, unguarded path through the process, which is exactly what this
+ * migration exists to remove.
  *
  * The gate is the same principle applied to the step before any of that: the process only
  * means something against a chosen specification, a named project, its repositories, and (when
@@ -53,15 +54,16 @@ import type {
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { YxspecSection } from './YxspecPanel.tsx'
+import { ServersSection } from './ServersSection.tsx'
 import { OnboardingWizard, type OnboardingWizardInjected } from './OnboardingWizard.tsx'
-import type { YxspecSectionInjected } from './slots.ts'
+import type { ServersSectionInjected, YxspecSectionInjected } from './slots.ts'
 import {
   completeStep, EMPTY_LISTING, EMPTY_REQUEST, EMPTY_TARGET,
   type OnboardingProgress, type OnboardingRequest, type OnboardingState, type OnboardingTarget,
 } from './onboarding.ts'
 import { provideProjectOnboarding } from './guide.ts'
 import { de, en, es, fr, ja, pt, ru, zh, type YxspecKey } from './locales.ts'
-export type { YxspecSectionInjected, YxspecSectionProps } from './slots.ts'
+export type { ServersSectionInjected, ServersSectionProps, YxspecSectionInjected, YxspecSectionProps } from './slots.ts'
 export type { OnboardingWizardInjected, OnboardingWizardProps } from './OnboardingWizard.tsx'
 export { resolveProjectId } from './project.ts'
 
@@ -124,17 +126,17 @@ interface RemoteOutcome<T> {
 }
 
 /**
- * Install the section's copy, its session-panel section, and the onboarding gate.
+ * Install the sections' copy, the process and build-server sections, and the onboarding gate.
  *
- * The two registrations are independent: a deployment that mounts this package always gets
- * both, because the gate is what makes the section's process model meaningful.
+ * The registrations are independent: a deployment that mounts this package always gets all
+ * of them, because the gate is what makes the sections' process model meaningful.
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-yxspec: dictionaries')
 
-  // Bound once and handed to both surfaces: the panel section shows a server's state and the wizard
-  // declares and tests one, and two copies of these two calls could drift apart at the wire.
+  // Bound once and handed to both surfaces: the Config page's section shows a server's state and the
+  // wizard declares and tests one, and two copies of these two calls could drift apart at the wire.
   const loadServers = loadServersFor(ctx)
   const probeServer = probeServerFor(ctx)
 
@@ -168,8 +170,6 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
     inject: (sessionId: SessionId): YxspecSectionInjected => ({
       load,
-      loadServers,
-      probeServer,
       proposeStep: proposeStepFor(sessionId),
       loadItems: loadItemsFor(ctx),
       adoptItem: itemWriteFor(ctx, 'adopt'),
@@ -196,13 +196,26 @@ export function apply(ctx: ClientContext): void {
     }),
   }, YxspecSection))
 
+  // The project's build servers are watched, not declared, from here: the wizard's server step is
+  // where a declaration is made, and this page is where the operator asks whether the machine that
+  // compiles the work is reachable while the project runs.
+  ctx.slots.inject('conversation.config.section', () => ctx.slots.register({
+    name: 'conversation.config.section',
+    id: 'servers',
+    // The Config page's first section: the page holds the project's own settings.
+    order: 0,
+    label: () => ctx.locale.bind(NS)('section.servers'),
+    locale: NS,
+    inject: (): ServersSectionInjected => ({ loadServers, probeServer }),
+  }, ServersSection))
+
   registerOnboarding(ctx)
 }
 
 /**
  * Read the build servers one project declared.
  *
- * Both surfaces that show a server — the Session panel's section and the wizard's server step —
+ * Both surfaces that show a server — the Config page's section and the wizard's server step —
  * read through this, so a deployment without the `yxspecRemote` namespace shows no servers in
  * either place rather than one place disagreeing with the other.
  * @param workspaceId - the project whose declarations to read.

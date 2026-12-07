@@ -2,7 +2,7 @@
  * YXSpec process section: the stage list, the information items, and the build servers.
  *
  * Every figure is a card on the section's own background, and the section is drawn in a narrow
- * column — the Session panel docks at about 300px — so a card's head carries one line that wraps
+ * column — the page is one column of the transcript — so a card's head carries one line that wraps
  * rather than a table: the process code and title on the left, the verdict on the right, and the
  * counts under them. Colors come from the alias variables the rest of the client uses, so both
  * themes are covered without a second declaration.

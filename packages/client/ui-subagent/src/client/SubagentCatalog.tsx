@@ -1,4 +1,4 @@
-/** Subagent catalog tree shared by the Session panel section and the breadcrumb switcher. */
+/** Subagent catalog tree shared by the Subagents page section and the breadcrumb switcher. */
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import type {
   SessionListState, SessionProjectionMap, SessionProjectionSnapshot, SessionSummary,
@@ -523,8 +523,8 @@ export interface CatalogTreeProps {
   /** Focus the first row on mount, as a keyboard-opened popover does. */
   focusFirst?: boolean
   /**
-   * Renders the Session panel's row details. With it the tree lists one-line
-   * rows, as the Session panel does, and each row shows its name, owner,
+   * Renders the Subagents page's row details. With it the tree lists one-line
+   * rows, as the Subagents page does, and each row shows its name, owner,
    * state, and measures in a hover card.
    */
   panelDetails?: ((details: PanelDetailsProps) => ReactNode) | undefined

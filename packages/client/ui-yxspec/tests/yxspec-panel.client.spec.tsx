@@ -7,20 +7,20 @@
  * by the next mount — so these specs drive it through its `load` seat rather than through a
  * subscription, and they pin the three things the section decides: which of the three shapes
  * it renders, how a stage's landing status becomes its tone, and how a frozen-step count is
- * appended to the step count.
+ * appended to the step count. The project's build servers are another section's view, with
+ * their own suite.
  */
 
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   YxspecItemView,
   YxspecMetadataRequestView,
-  YxspecRemoteProbe,
-  YxspecRemoteServerView,
   YxspecStatusValue,
   YxspecStageView,
 } from '@deepseek-ai/dsh-yxspec-api/types'
@@ -57,38 +57,45 @@ function step(id: string, frozen = false): YxspecStageView['steps'][number] {
   return { id, cell: `${id}.md`, title: id, frozen, consumes: [], produces: [], hasGateScript: false }
 }
 
-/** One declared server, with whatever its last probe concluded. */
-function server(overrides: Partial<YxspecRemoteServerView> = {}): YxspecRemoteServerView {
+const sid = (id: string): SessionId => id as SessionId
+
+/**
+ * One Session row, complete so a new required field breaks this fixture at compile time.
+ * @param id - the Session identity.
+ * @param updatedAt - the row's update stamp, which the section follows to re-read.
+ * @returns the row the catalogue holds.
+ */
+function summary(id: string, updatedAt: number): SessionSummary {
   return {
-    serverId: 'build-1',
-    title: 'Build farm',
-    destination: 'ci@farm',
-    projectDirectory: '/srv/aosp',
-    transport: 'ssh',
-    recipeIds: ['ninja-full'],
-    declaredAt: '2026-01-01T00:00:00.000Z',
-    ...overrides,
+    id: sid(id), displayTitle: id, running: false, blank: false, updatedAt, retainedBy: { mainView: 1 },
   }
 }
 
-/** A ready catalogue naming one session, which is the project the section resolves. */
-const SESSIONS = { ids: ['s1'], byId: { s1: { retainedBy: { mainView: 1 } } } } as unknown as SessionListState
-const WORKSPACES = {
+/** A ready catalogue naming one main-view session, which is the project the section resolves. */
+function sessions(updatedAt: number): SessionListState {
+  return { ids: [sid('s1')], byId: { [sid('s1')]: summary('s1', updatedAt) }, phase: 'ready', projectionsBySession: {} }
+}
+
+const SESSIONS: SessionListState = sessions(0)
+const WORKSPACES: WorkspaceSnapshot = {
+  items: [{
+    workspaceId: 'ws-1' as WorkspaceView['workspaceId'], roots: ['/work'], path: '/work', title: 'ivi',
+    sessionIds: [sid('s1')], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+  }],
+  archivedSessionIds: [],
+  pinnedSessionIds: [],
+  state: 'idle',
   phase: 'ready',
-  items: [{ workspaceId: 'ws-1', roots: ['/work'], path: '/work', title: 'ivi', sessionIds: ['s1'] }],
-} as unknown as WorkspaceSnapshot
+  error: null,
+}
 
 /**
- * Render the section with one loader outcome and one build-server answer.
+ * Render the section with one loader outcome and one information-item answer.
  *
  * The catalogues are supplied because the section resolves the project for itself, the way the
  * skeleton's global and session standard props deliver them.
  */
 function view(load: YxspecSectionProps['load'], options: {
-  servers?: readonly YxspecRemoteServerView[]
-  loadServers?: YxspecSectionProps['loadServers']
-  probeServer?: YxspecSectionProps['probeServer']
-  probing?: (workspaceId: string, serverId: string) => void
   items?: readonly YxspecItemView[]
   loadItems?: YxspecSectionProps['loadItems']
   adoptItem?: YxspecSectionProps['adoptItem']
@@ -100,15 +107,10 @@ function view(load: YxspecSectionProps['load'], options: {
   showChat?: YxspecSectionProps['showChat']
   useSessions?: YxspecSectionProps['useSessions']
 } = {}) {
-  const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
-  const probeServer = options.probeServer ?? (async (workspaceId: string, serverId: string) => {
-    options.probing?.(workspaceId, serverId)
-    return { serverId, reachable: true, platform: 'Linux' } satisfies YxspecRemoteProbe
-  })
   const loadItems = options.loadItems ?? (() => Promise.resolve([...(options.items ?? [])]))
   const write = (next: readonly YxspecItemView[]) => async () => [...next]
   const props = {
-    sessionId: 's1', load, loadServers, probeServer, loadItems, t,
+    sessionId: 's1', load, loadItems, t,
     // The writes default to answering with the report they were handed, so a spec asserting on a
     // refreshed render says which report it expects rather than waiting for a second read.
     adoptItem: options.adoptItem ?? write(options.items ?? []),
@@ -120,7 +122,7 @@ function view(load: YxspecSectionProps['load'], options: {
     showChat: options.showChat ?? (() => {}),
     useWorkspaces: <S,>(select: (value: WorkspaceSnapshot) => S): S => select(WORKSPACES),
     useSessions: options.useSessions ?? (<S,>(select: (value: SessionListState) => S): S => select(SESSIONS)),
-  } as unknown as YxspecSectionProps
+  } as YxspecSectionProps
   return render(<YxspecSection {...props} />)
 }
 
@@ -130,150 +132,6 @@ function resolving(value: YxspecStatusValue | undefined): YxspecSectionProps['lo
 }
 
 describe('YxspecSection', () => {
-  it('lists the declared servers with what their last probe concluded', async () => {
-    const section = view(resolving(status([])), {
-      servers: [
-        server({ lastProbeAt: '2026-02-03T04:05:06.000Z', lastPlatform: 'Linux' }),
-        server({ serverId: 'build-2', title: 'Spare', lastProbeAt: '2026-02-03T04:05:06.000Z', lastProbeError: 'Connection refused' }),
-        server({ serverId: 'build-3', title: 'Untested' }),
-      ],
-    })
-
-    // The three states, in the order an operator reads them: reachable, failed with the host's own
-    // words, and never tried. Each is a dot — green, red, grey — and the failure is the one that
-    // also shows the line behind it.
-    await vi.waitFor(() => { expect(screen.getByText(zh['section.servers'])).toBeTruthy() })
-    const rows = [...section.container.querySelectorAll('[data-yxspec-server]')]
-    expect(rows.map(row => row.querySelector('[data-state]')?.getAttribute('data-state')))
-      .toEqual(['done', 'error', 'idle'])
-    expect(screen.getByText(zh['server.reachableOn'].replace('{platform}', 'Linux'))).toBeTruthy()
-    expect(screen.getByText(zh['server.unreachable'].replace('{error}', 'Connection refused'))).toBeTruthy()
-    expect(screen.getByText(zh['server.neverProbed'])).toBeTruthy()
-    expect(rows).toHaveLength(3)
-  })
-
-  it('keeps a failed test\\u2019s reason out of the card and behind a question mark', async () => {
-    const reason = 'subprocess-local: Windows Job runner exited with exit code 3221225794 before proving its managed range empty'
-    const section = view(resolving(status([])), {
-      servers: [server({ lastProbeError: reason, lastProbeAt: '2026-02-03T04:05:06.000Z' })],
-    })
-    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-server]')).toBeTruthy() })
-    // The card shows a control, not the message: a host failure the size of a
-    // paragraph would otherwise decide the card's shape. The words stay for
-    // assistive technology, which reads them from the dot's hidden label.
-    const card = section.container.querySelector('[data-yxspec-server]')!
-    const carriers = [...card.querySelectorAll('*')]
-      .filter(node => node.children.length === 0 && node.textContent?.includes(reason))
-    expect(carriers).not.toHaveLength(0)
-    expect(carriers.every(node => [...node.classList].some(name => name.includes('visuallyHidden')))).toBe(true)
-    expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(card.querySelector('[data-yxspec-server-detail]')!)
-    const dialog = await screen.findByRole('dialog', { name: zh['server.detailTitle'] })
-    expect(dialog.textContent).toContain(reason)
-    fireEvent.click(within(dialog).getByRole('button', { name: zh['server.detailClose'] }))
-    await vi.waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
-  })
-
-  it('offers no failure control while a test concluded or was never run', async () => {
-    const section = view(resolving(status([])), {
-      servers: [server({ lastProbeAt: '2026-02-03T04:05:06.000Z', lastPlatform: 'Linux' }), server({ serverId: 'build-3' })],
-    })
-    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-server]')).toBeTruthy() })
-    expect(section.container.querySelectorAll('[data-yxspec-server-detail]')).toHaveLength(0)
-  })
-
-  it('draws each declared server as one card of the servers block, with its destination and its test control', async () => {
-    const section = view(resolving(status([])), {
-      servers: [server({ title: 'Build farm' })],
-    })
-    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-server]')).toBeTruthy() })
-    const block = section.container.querySelector('[data-yxspec-servers]')
-    // The block follows the flow's shape: a title over a row of cards.
-    expect(block?.querySelector('h3')?.textContent).toBe(zh['section.servers'])
-    expect(block?.firstElementChild?.tagName).toBe('H3')
-    const card = section.container.querySelector('[data-yxspec-server]')!
-    expect(card.tagName).toBe('LI')
-    expect([...card.classList].some(name => name.includes('flowCard'))).toBe(true)
-    expect(card.querySelector('[data-state]')).not.toBeNull()
-    // The destination is the card's own line, not a tooltip only.
-    expect(card.textContent).toContain('ci@farm')
-    // The state shares the first line with the name — it is that line's end — and
-    // the test control is the card's last element, in the action row.
-    const head = card.querySelector('[data-state]')!.parentElement!.parentElement
-    expect(head?.textContent).toContain('Build farm')
-    expect(head?.textContent).toContain(zh['server.neverProbed'])
-    const actions = card.lastElementChild
-    expect([...actions!.querySelectorAll('button')].map(button => button.textContent)).toEqual([zh['server.probe']])
-  })
-
-  it('reports a connection whose probe named no platform as connected all the same', async () => {
-    // The platform is a detail of a success rather than a state of its own: a host that answered
-    // without one is reachable, and the row must not read as untested for the missing detail.
-    const section = view(resolving(status([])), {
-      servers: [server({ lastProbeAt: '2026-02-03T04:05:06.000Z' })],
-    })
-
-    await vi.waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
-    expect(section.container.querySelector('[data-yxspec-server] [data-state]')?.getAttribute('data-state')).toBe('done')
-    expect(screen.getByText(zh['server.reachable'])).toBeTruthy()
-  })
-
-  it('shows nothing about servers for a project that declared none', async () => {
-    view(resolving(status([])))
-    await vi.waitFor(() => { expect(screen.queryByText(zh['section.servers'])).toBeNull() })
-  })
-
-  it('keeps the server block when the process service itself is missing', async () => {
-    // Two independent readings: a deployment without the process service still has to say whether
-    // the machine that compiles is reachable, and vice versa.
-    const section = view(resolving(undefined), { servers: [server({ lastProbeError: 'Connection refused' })] })
-
-    await vi.waitFor(() => { expect(screen.getByText(zh.empty)).toBeTruthy() })
-    expect(section.container.querySelectorAll('[data-yxspec-server]')).toHaveLength(1)
-    expect(screen.getByText(zh['server.unreachable'].replace('{error}', 'Connection refused'))).toBeTruthy()
-  })
-
-  it('reads a refusal to list servers as having none, not as a broken panel', async () => {
-    // The build-server namespace is optional: a deployment without it still shows the process.
-    const section = view(resolving(status([stage()])), { loadServers: () => Promise.reject(new Error('no namespace')) })
-    await vi.waitFor(() => { expect(screen.getByText('SYS.2')).toBeTruthy() })
-    expect(screen.queryByText(zh['section.servers'])).toBeNull()
-    expect(section.container.querySelector('[data-yxspec-empty]')).toBeNull()
-  })
-
-  it('tests one server on demand and re-reads the list afterwards', async () => {
-    const asked: { workspaceId: string; serverId: string }[] = []
-    let reads = 0
-    view(resolving(status([])), {
-      servers: [server()],
-      loadServers: () => { reads += 1; return Promise.resolve([server()]) },
-      probing: (workspaceId, serverId) => { asked.push({ workspaceId, serverId }) },
-    })
-    await vi.waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
-
-    fireEvent.click(screen.getByRole('button', { name: zh['server.probe'] }))
-
-    // The write lives on the declaration, so the answer is read back rather than held: two reads,
-    // one the mount and one after the probe.
-    await vi.waitFor(() => { expect(asked).toEqual([{ workspaceId: 'ws-1', serverId: 'build-1' }]) })
-    expect(reads).toBe(2)
-  })
-
-  it('keeps the last recorded state when the test itself is refused', async () => {
-    const section = view(resolving(status([])), {
-      servers: [server({ lastProbeAt: '2026-02-03T04:05:06.000Z', lastPlatform: 'Linux' })],
-      probeServer: () => Promise.reject(new Error('the build-server namespace is not mounted')),
-    })
-    await vi.waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
-
-    fireEvent.click(screen.getByRole('button', { name: zh['server.probe'] }))
-
-    // A refused call is not a verdict about the host, and this section owns no notice surface.
-    await vi.waitFor(() => {
-      expect(section.container.querySelectorAll('[data-yxspec-server]')).toHaveLength(1)
-    })
-    expect(screen.getByText(zh['server.reachableOn'].replace('{platform}', 'Linux'))).toBeTruthy()
-  })
   it('shows the loading placeholder until the first read answers', () => {
     const pending = view(resolving(undefined))
     expect(pending.container.querySelector('[data-yxspec-loading]')).toBeTruthy()
@@ -481,21 +339,19 @@ describe('YxspecSection process flow', () => {
   it('reads the process state again when the Session appends, so the cards follow the work', async () => {
     // A step the agent finishes moves nothing on screen until the host is asked again;
     // the Session's update stamp is what says it is worth asking.
-    const sessions = createSnapshotStore<SessionListState>({
-      ids: ['s1'], byId: { s1: { sessionId: 's1', updatedAt: 1, retainedBy: { mainView: 1 } } },
-    } as unknown as SessionListState)
+    const catalogue = createSnapshotStore<SessionListState>(sessions(1))
     const reads: number[] = []
     const section = view(
       async () => {
         reads.push(1)
         return status([stage({ id: 'prd', landed: false, missing: ['a.md'] })])
       },
-      { useSessions: bindSnapshotSelector(sessions) },
+      { useSessions: bindSnapshotSelector(catalogue) },
     )
     await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
     expect(reads).toHaveLength(1)
     await act(async () => {
-      sessions.set({ ids: ['s1'], byId: { s1: { sessionId: 's1', updatedAt: 2, retainedBy: { mainView: 1 } } } } as unknown as SessionListState)
+      catalogue.set(sessions(2))
     })
     await vi.waitFor(() => { expect(reads).toHaveLength(2) })
   })
@@ -553,7 +409,7 @@ function item(overrides: Partial<YxspecItemView> = {}): YxspecItemView {
 }
 
 /** What the host answers when a spec asks what an adopted document's metadata needs. */
-const METADATA_REQUEST = {
+const METADATA_REQUEST: YxspecMetadataRequestView = {
   item: '软件需求规格书',
   path: 'project/legacy/sw-srs.md',
   sidecar: 'project/legacy/sw-srs.meta.json',
@@ -565,7 +421,7 @@ const METADATA_REQUEST = {
     { name: 'doc_id', detail: '缺少必填字段 doc_id。' },
     { name: 'status', detail: '状态「signed」不在 draft / in_review 之内。', value: 'signed', choices: ['draft', 'baselined'] },
   ],
-} as unknown as YxspecMetadataRequestView
+}
 
 /**
  * Wait for the items block to draw and hand back its rows.

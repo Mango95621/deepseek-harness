@@ -1,5 +1,5 @@
 /**
- * One change request as a compact card of the Session panel: one line with
+ * One change request as a compact card of the Environment page: one line with
  * the state glyph, the title, the number, and the checks outcome, which opens
  * the changes view, and, while expanded, one row per fact (checks, review,
  * merge state, the changed lines, which open its changes too, and the linked
@@ -56,7 +56,7 @@ export interface ChangeRequestActions extends OverviewActions {
   /** Draw the icon buttons plugins add to the card's head through `forge.change-request.card.actions`. */
   readonly renderActions?: ((owner: ForgeChangeRequestCardActionsProps) => ReactNode) | undefined
   /**
-   * Draw the content of the card's hover card, as the Session panel's rows do. A surface without it shows none.
+   * Draw the content of the card's hover card, as the Environment page's rows do. A surface without it shows none.
    */
   readonly renderDetails?: ((details: PanelDetailsProps) => ReactNode) | undefined
 }

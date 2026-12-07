@@ -1,5 +1,5 @@
 /**
- * Browser entry of the forge panel: the Session panel's change requests
+ * Browser entry of the forge panel: the Environment page's change requests
  * section, Environment rows, and attention indicator, the changes view, the
  * worktree option and creation card, and their Remote.
  */

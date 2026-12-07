@@ -1,5 +1,5 @@
 /**
- * Whether the user unfolded the shared tasks list of the Session panel. The
+ * Whether the user unfolded the shared tasks list of the Environment page. The
  * registration declares it as an exclusive store, so each Session keeps its
  * own while its scope is retained, across hiding and showing the panel.
  */

@@ -118,7 +118,7 @@ describe.skipIf(MODE === 'record')('web e2e: background job list', () => {
     await list.waitFor({ state: 'detached' })
     const dot = page.locator('[data-jobs-running]')
     await dot.waitFor()
-    await page.getByRole('tab', { name: 'Environment Background jobs running: 1', exact: true }).waitFor()
+    await page.getByRole('tab', { name: 'ASPICE4.0 Background jobs running: 1', exact: true }).waitFor()
     expect(await dot.evaluate(element => getComputedStyle(element).width)).toBe('6px')
     // Showing it again lists the live job, and the dot goes away.
     await showEnvironmentView(page)

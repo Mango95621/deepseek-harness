@@ -52,11 +52,11 @@ function summary(id: SessionId, title?: string): SessionSummary {
 type BoardStore = ReturnType<ReturnType<typeof createTeamBoardStore>['create']>
 
 /**
- * The Session panel's Factories as this suite renders them: the fold control as a button with its state, name, and
+ * The Environment page's Factories as this suite renders them: the fold control as a button with its state, name, and
  * label, and a row's details as one element per part in order. ui-session-panel's own suite owns their markup.
  */
 function renderPanelFactory(name: string, input: object) {
-  if (name === 'conversation.environment.details') {
+  if (name === 'conversation.section.details') {
     const { title, lines = [], status, facts = [] } = input as PanelDetailsProps
     return (
       <div data-session-panel-details="">

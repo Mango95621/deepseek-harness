@@ -19,7 +19,10 @@ import {
   webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
-import { connectFreshWorkspace, environmentTab, newEnglishPage, saveFailureShot, showChatView, showEnvironmentView } from './support.ts'
+import {
+  connectFreshWorkspace, environmentTab, newEnglishPage, saveFailureShot, showChatView, showEnvironmentView,
+  showSubagentsView,
+} from './support.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 const SNAPSHOT_DIR = fileURLToPath(new URL('./expected/sidebar-subagent-activity', import.meta.url))
@@ -146,7 +149,7 @@ describe('web e2e: sidebar subagent activity', () => {
     )
     expect(await ownerRow.locator('[data-state="ongoing"]').count()).toBe(1)
     await ownerRow.click()
-    const subagents = (await showEnvironmentView(page)).locator('[data-session-panel-section="subagents"]')
+    const subagents = (await showSubagentsView(page)).locator('[data-session-panel-section="subagents"]')
     await subagents.getByRole('treeitem').locator('[data-state="ongoing"]').waitFor({ timeout: 10_000 })
     expect(await subagents.getByText('1 in progress', { exact: true }).isVisible()).toBe(true)
     // This directly created owner has no tool preset; the fixture collects its own job.
@@ -161,15 +164,18 @@ describe('web e2e: sidebar subagent activity', () => {
       },
     })
     const viewport = page.viewportSize()!
-    const panel = page.locator('[data-environment-view]')
+    const environment = page.locator('[data-environment-view]')
+    const subagentsPage = page.locator('[data-subagents-view]')
+    // The running sections are pages apart, so each is read on its own page; both leave the
+    // document when Chat is selected.
     const assertRunningSections = async (): Promise<void> => {
-      await showEnvironmentView(page)
-      for (const section of ['subagents', 'background-jobs']) {
-        await panel.locator(`[data-session-panel-section="${section}"]`).locator('[data-state="ongoing"]').first()
-          .waitFor({ timeout: 10_000 })
-      }
+      await (await showSubagentsView(page)).locator('[data-session-panel-section="subagents"]')
+        .locator('[data-state="ongoing"]').first().waitFor({ timeout: 10_000 })
+      await (await showEnvironmentView(page)).locator('[data-session-panel-section="background-jobs"]')
+        .locator('[data-state="ongoing"]').first().waitFor({ timeout: 10_000 })
       await showChatView(page)
-      await panel.waitFor({ state: 'detached' })
+      await subagentsPage.waitFor({ state: 'detached' })
+      await environment.waitFor({ state: 'detached' })
     }
     try {
       await assertRunningSections()

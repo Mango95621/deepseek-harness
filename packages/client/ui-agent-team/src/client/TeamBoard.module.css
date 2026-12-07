@@ -1,4 +1,4 @@
-/* Rows share the Session panel's columns: the glyph's center 14px from the row
+/* Rows share the Environment page's columns: the glyph's center 14px from the row
    start, text at 30px, and the chevron's center 14px from the row end. */
 .board {
   min-width: 0;

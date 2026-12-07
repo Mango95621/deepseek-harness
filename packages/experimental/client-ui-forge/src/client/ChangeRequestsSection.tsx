@@ -1,4 +1,4 @@
-/** Session panel section listing the Session's change requests, and its title control. */
+/** Environment page section listing the Session's change requests, and its title control. */
 
 import { useCallback, useRef, type ReactNode } from 'react'
 import {
@@ -167,7 +167,7 @@ export function ChangeRequestsSection({
   const chosen = useStore(current => current.expanded)
   const unfolded = useStore(current => current.unfolded)
   const renderDetails = useCallback(
-    (details: PanelDetailsProps) => renderFactorySlot('conversation.environment.details', details), [renderFactorySlot],
+    (details: PanelDetailsProps) => renderFactorySlot('conversation.section.details', details), [renderFactorySlot],
   )
   const state = snapshot.state
   if (state === null) return null
@@ -209,7 +209,7 @@ export function ChangeRequestsSection({
           </ul>
         </HoverCardGroup>
       )}
-      {foldable && renderFactorySlot('conversation.environment.fold', {
+      {foldable && renderFactorySlot('conversation.section.fold', {
         expanded: unfolded,
         label,
         name: t('fold.name', { label }),

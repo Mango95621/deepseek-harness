@@ -37,7 +37,7 @@ export type {
 
 /**
  * Required services for subagent presentation and navigation. `uiSession.sessionStatus` provides the
- * `useSessionStatus` hook the lineage header and the Session panel entries render with, so the plugin unloads and
+ * `useSessionStatus` hook the lineage header and the Subagents page entries render with, so the plugin unloads and
  * reloads with it.
  */
 export const inject = ['sessions', 'uiWorkspace', 'slots', 'locale', 'sidebarRight', 'uiSession.sessionStatus']
@@ -52,8 +52,8 @@ function selectReadOnlySubagent(owner: ComposerChainProps): SubagentReadOnlyMatc
 }
 
 /**
- * Client plugin body: register the breadcrumb switcher, the Session panel
- * subagents section, and the read-only composer.
+ * Client plugin body: register the breadcrumb switcher, the Subagents page's
+ * section, and the read-only composer.
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
@@ -97,26 +97,27 @@ export function apply(ctx: ClientContext): void {
       inject: catalogActions,
     }, SubagentHeaderLineage),
   )
-  ctx.slots.inject('conversation.environment.section', function* () {
+  ctx.slots.inject('conversation.subagents.section', function* () {
     yield ctx.slots.register({
-      name: 'conversation.environment.section',
+      name: 'conversation.subagents.section',
       id: 'subagents',
-      // After change requests (100), before shared tasks (250).
-      order: 200,
+      // The Subagents page's only section: the page exists to show this
+      // Session's delegation.
+      order: 0,
       label: () => t('section.title'),
       locale: NS,
       store: createSubagentsSectionStore(),
       inject: catalogActions,
     }, SubagentsSection)
     yield ctx.slots.register({
-      name: 'conversation.environment.section.actions',
+      name: 'conversation.subagents.section.actions',
       key: 'subagents',
       locale: NS,
     }, SubagentsProgress)
   })
   ctx.slots.inject('conversation.view.indicator', () => ctx.slots.register({
     name: 'conversation.view.indicator',
-    key: 'environment',
+    key: 'subagents',
     // Below an attention mark, which paints above running dots.
     priority: 10,
     locale: NS,

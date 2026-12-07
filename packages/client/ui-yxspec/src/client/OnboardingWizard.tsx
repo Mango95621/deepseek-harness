@@ -65,7 +65,7 @@ import type {
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import type { NS } from './locales.ts'
 import { onboardingTargetLost, resolveOnboardingProject } from './project.ts'
-// The status wording is shared with the Session panel's section, so the two surfaces cannot
+// The status wording is shared with the Config page's section, so the two surfaces cannot
 // describe one declaration differently.
 import { ServerStateDot } from './ServerStateDot.tsx'
 import {
