@@ -76,6 +76,9 @@ const WORKSPACES: WorkspaceSnapshot = {
 const useSessions = bindSnapshotSelector({ getSnapshot: () => SESSIONS, subscribe: () => () => {} })
 const useWorkspaces = bindSnapshotSelector({ getSnapshot: () => WORKSPACES, subscribe: () => () => {} })
 
+/** The working-directory projection seat; this project's Session is one the project lists. */
+const useProjection = (key: string): string | null | undefined => key === 'workingDirectory' ? '/projects/ws-1' : undefined
+
 /**
  * Render the section with one list answer and one probe answer.
  *
@@ -94,7 +97,7 @@ function view(options: {
     return { serverId, reachable: true, platform: 'Linux' } satisfies YxspecRemoteProbe
   })
   const props = {
-    sessionId: 's1', loadServers, probeServer, t, useSessions, useWorkspaces, showChat: () => {},
+    sessionId: 's1', loadServers, probeServer, t, useSessions, useWorkspaces, useProjection, showChat: () => {},
   } as ServersSectionProps
   return render(<ServersSection {...props} />)
 }

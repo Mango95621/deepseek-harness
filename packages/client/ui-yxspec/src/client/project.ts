@@ -28,6 +28,7 @@
  */
 
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { WorkspaceId, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 
 /**
@@ -57,6 +58,82 @@ export function resolveProjectId(
     if (owning !== undefined) return owning.workspaceId
   }
   return workspaces.items.length === 1 ? workspaces.items[0]?.workspaceId : undefined
+}
+
+/**
+ * Whether a directory is a project root or lies below it.
+ *
+ * Both separators count: a path the Host reports on one platform is compared
+ * with the paths a project's records hold, and a trailing separator names the
+ * same directory as its absence.
+ * @param root - the registered project root.
+ * @param directory - the directory to place.
+ * @returns whether the directory belongs to that root's tree.
+ */
+function covers(root: string, directory: string): boolean {
+  const normalize = (path: string): string => path.replaceAll('\\', '/').replace(/\/+$/u, '')
+  const normalizedRoot = normalize(root)
+  const normalizedDirectory = normalize(directory)
+  return normalizedDirectory === normalizedRoot || normalizedDirectory.startsWith(`${normalizedRoot}/`)
+}
+
+/**
+ * Resolve the project a conversation belongs to, whichever of its Sessions is current.
+ *
+ * The pages that read a project's own state — its processes, its declared servers,
+ * its repositories — read it on every Session of that project, so a child
+ * conversation opened from a member's row shows its parent's project rather than
+ * nothing. Which project that is is decided in this order, because each answer is
+ * weaker than the one before it:
+ *
+ * 1. the Session's own membership in a project's listed sessions;
+ * 2. the nearest ancestor Session that is a member, which is what places a child
+ *    conversation whose own row the projects do not list;
+ * 3. the project whose root contains the Session's working directory, which is the
+ *    same rule the Host applies when a tool call names a directory: a Session works
+ *    inside its project's tree, so the tree it works in names the project;
+ * 4. the single registered project, through {@link resolveProjectId}, since one
+ *    project leaves nothing to disambiguate.
+ *
+ * A directory that lies under several roots resolves to the longest of them: a
+ * project may be declared inside another's tree, and the inner one is the project
+ * the work belongs to.
+ * @param workspaces - the Workspace Controller snapshot.
+ * @param sessions - the Session list snapshot.
+ * @param sessionId - the Session whose project to resolve.
+ * @param workingDirectory - the Session's current directory, when one is known.
+ * @returns the project id, or undefined while it cannot be determined.
+ */
+export function resolveConversationProjectId(
+  workspaces: WorkspaceSnapshot,
+  sessions: SessionListState,
+  sessionId: SessionId,
+  workingDirectory: string | null | undefined,
+): WorkspaceId | undefined {
+  if (workspaces.phase !== 'ready') return undefined
+  const owning = (id: SessionId): WorkspaceId | undefined =>
+    workspaces.items.find(workspace => workspace.sessionIds.includes(id))?.workspaceId
+  const own = owning(sessionId)
+  if (own !== undefined) return own
+  // A cycle cannot come from the Host's lineage, and the walk is cheap insurance
+  // against one arriving through a stale or hand-written row.
+  const visited = new Set<SessionId>([sessionId])
+  let cursor = sessions.byId[sessionId]?.parentId
+  while (cursor !== undefined && !visited.has(cursor)) {
+    visited.add(cursor)
+    const ancestor = owning(cursor)
+    if (ancestor !== undefined) return ancestor
+    cursor = sessions.byId[cursor]?.parentId
+  }
+  const directory = workingDirectory ?? sessions.byId[sessionId]?.cwd
+  if (directory !== undefined && directory !== null) {
+    const roots = workspaces.items
+      .flatMap(workspace => workspace.roots.map(root => ({ workspaceId: workspace.workspaceId, root })))
+      .filter(candidate => covers(candidate.root, directory))
+      .sort((left, right) => right.root.length - left.root.length)
+    if (roots[0] !== undefined) return roots[0].workspaceId
+  }
+  return resolveProjectId(workspaces, sessions)
 }
 
 /**

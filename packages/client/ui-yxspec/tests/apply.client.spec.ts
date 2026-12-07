@@ -27,7 +27,7 @@ import type {
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { apply, inject } from '../src/client/index.ts'
 import type { OnboardingWizardInjected } from '../src/client/OnboardingWizard.tsx'
-import type { ServersSectionInjected, YxspecSectionInjected } from '../src/client/slots.ts'
+import type { RepositoriesSectionInjected, ServersSectionInjected, YxspecSectionInjected } from '../src/client/slots.ts'
 import { completeStep, EMPTY_PROGRESS, EMPTY_REQUEST, ONBOARDING_STEPS, type OnboardingProgress } from '../src/client/onboarding.ts'
 import { en, NS, zh } from '../src/client/locales.ts'
 import { apply as applyNode } from '../src/index.ts'
@@ -234,14 +234,17 @@ async function bench() {
     .find(entry => entry.options.id === 'yxspec')?.inject as ((sessionId: string) => YxspecSectionInjected) | undefined
   const serversFace = ctx.slots.entries(CONFIG_SECTION)
     .find(entry => entry.options.id === 'servers')?.inject as (() => ServersSectionInjected) | undefined
+  const repositoriesFace = ctx.slots.entries(CONFIG_SECTION)
+    .find(entry => entry.options.id === 'repositories')?.inject as (() => RepositoriesSectionInjected) | undefined
   const wizardFace = ctx.slots.entries(HERO_FRAME)[0]?.inject as (() => OnboardingWizardInjected) | undefined
-  if (sectionFace === undefined || serversFace === undefined || wizardFace === undefined) {
+  if (sectionFace === undefined || serversFace === undefined || repositoriesFace === undefined || wizardFace === undefined) {
     throw new Error('expected every surface to register an inject face')
   }
   return {
     ctx, fiber, remote, creates, workspaces, uiWorkspace, drafts,
     section: sectionFace('session-1' as never),
     servers: serversFace(),
+    repositories: repositoriesFace(),
     wizard: wizardFace(),
     setYxspec: (next: unknown): void => { Object.assign(remote, { yxspec: next }) },
     setYxspecRemote: (next: unknown): void => { Object.assign(remote, { yxspecRemote: next }) },
@@ -267,12 +270,17 @@ describe('ui-yxspec browser half', () => {
     expect(resolveSlotLabel(entry?.options.label)).toBe(zh['section.title'])
   })
 
-  it('registers the build-server section on the Config page, keyed so its label follows the locale', async () => {
+  it('registers the project\'s settings sections on the Config page, keyed so their labels follow the locale', async () => {
     const b = await bench()
-    const entry = b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === 'servers')
-    expect(entry?.options).toMatchObject({ id: 'servers', order: 0 })
-    expect(entry?.locale).toBe(NS)
-    expect(resolveSlotLabel(entry?.options.label)).toBe(zh['section.servers'])
+    // The repositories come first: where the project's code lives is what the operator settles
+    // before the machines it builds on.
+    for (const [id, label] of [['repositories', zh['section.repositories']], ['servers', zh['section.servers']]] as const) {
+      const entry = b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === id)
+      expect(entry?.locale).toBe(NS)
+      expect(resolveSlotLabel(entry?.options.label)).toBe(label)
+    }
+    expect(b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === 'repositories')?.options.order).toBe(0)
+    expect(b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === 'servers')?.options.order).toBe(10)
   })
 
   it('installs the gate as the outermost hero-frame layer, under the locale seat it renders with', async () => {

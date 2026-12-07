@@ -122,6 +122,7 @@ function view(load: YxspecSectionProps['load'], options: {
     showChat: options.showChat ?? (() => {}),
     useWorkspaces: <S,>(select: (value: WorkspaceSnapshot) => S): S => select(WORKSPACES),
     useSessions: options.useSessions ?? (<S,>(select: (value: SessionListState) => S): S => select(SESSIONS)),
+    useProjection: () => null,
   } as YxspecSectionProps
   return render(<YxspecSection {...props} />)
 }

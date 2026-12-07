@@ -1,13 +1,16 @@
 /**
  * YXSpec process surfaces, browser half: the Environment page's ASPICE stage section, the
- * Config page's build-server section, and the onboarding gate that stands in front of a
- * blank Conversation.
+ * Config page's repositories and build-server sections, and the onboarding gate that stands
+ * in front of a blank Conversation.
  *
  * The stage section reads `ctx.remote.yxspec`, the Remote namespace `yxspec-api` owns. It
  * renders the stage list but offers no control to advance a step: advancing is a tool call,
  * which must travel through the host gate — a UI control that moved the pointer directly
  * would be a second, unguarded path through the process, which is exactly what this
- * migration exists to remove.
+ * migration exists to remove. The two Config sections write what a project is made of: its
+ * repository directories through the Workspace Controller, and its build servers through the
+ * `yxspecRemote` namespace, each resolving the project the Conversation belongs to rather
+ * than the Session it is rendered in.
  *
  * The gate is the same principle applied to the step before any of that: the process only
  * means something against a chosen specification, a named project, its repositories, and (when
@@ -54,18 +57,22 @@ import type {
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { YxspecSection } from './YxspecPanel.tsx'
+import { RepositoriesSection } from './RepositoriesSection.tsx'
 import { ServersSection } from './ServersSection.tsx'
 import { OnboardingWizard, type OnboardingWizardInjected } from './OnboardingWizard.tsx'
-import type { ServersSectionInjected, YxspecSectionInjected } from './slots.ts'
+import type { RepositoriesSectionInjected, ServersSectionInjected, YxspecSectionInjected } from './slots.ts'
 import {
   completeStep, EMPTY_LISTING, EMPTY_REQUEST, EMPTY_TARGET,
   type OnboardingProgress, type OnboardingRequest, type OnboardingState, type OnboardingTarget,
 } from './onboarding.ts'
 import { provideProjectOnboarding } from './guide.ts'
 import { de, en, es, fr, ja, pt, ru, zh, type YxspecKey } from './locales.ts'
-export type { ServersSectionInjected, ServersSectionProps, YxspecSectionInjected, YxspecSectionProps } from './slots.ts'
+export type {
+  RepositoriesSectionInjected, RepositoriesSectionProps, ServersSectionInjected, ServersSectionProps,
+  YxspecSectionInjected, YxspecSectionProps,
+} from './slots.ts'
 export type { OnboardingWizardInjected, OnboardingWizardProps } from './OnboardingWizard.tsx'
-export { resolveProjectId } from './project.ts'
+export { resolveConversationProjectId, resolveProjectId } from './project.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -196,14 +203,37 @@ export function apply(ctx: ClientContext): void {
     }),
   }, YxspecSection))
 
-  // The project's build servers are watched, not declared, from here: the wizard's server step is
-  // where a declaration is made, and this page is where the operator asks whether the machine that
+  // What a project is made of, on the page that holds its own settings: the directories it
+  // spans — the ones the wizard chose, and the ones an operator adds or drops here — and the
+  // machines it builds on. Both write to the project rather than to the Conversation, so every
+  // Session of one project reads the same rows.
+  ctx.slots.inject('conversation.config.section', () => ctx.slots.register({
+    name: 'conversation.config.section',
+    id: 'repositories',
+    // First: where the project's code lives is what the operator settles before where it builds.
+    order: 0,
+    label: () => ctx.locale.bind(NS)('section.repositories'),
+    locale: NS,
+    inject: (): RepositoriesSectionInjected => ({
+      addRepository: async (workspaceId, path) => { await ctx.workspaces.addRoot(workspaceId, path) },
+      removeRepository: async (workspaceId, path) => { await ctx.workspaces.removeRoot(workspaceId, path) },
+      pickDirectory: async () => {
+        const picked = await ctx.remote.directoryPicker.pick()
+        if (!picked.ok) throw new Error(picked.error.message)
+        return picked.value ?? undefined
+      },
+    }),
+  }, RepositoriesSection))
+
+  // The build servers are watched, not declared, from here: the wizard's server step is where a
+  // declaration is made, and this page is where the operator asks whether the machine that
   // compiles the work is reachable while the project runs.
   ctx.slots.inject('conversation.config.section', () => ctx.slots.register({
     name: 'conversation.config.section',
     id: 'servers',
-    // The Config page's first section: the page holds the project's own settings.
-    order: 0,
+    // After the repositories: the directories a project spans come first, the machines it
+    // builds on after them.
+    order: 10,
     label: () => ctx.locale.bind(NS)('section.servers'),
     locale: NS,
     inject: (): ServersSectionInjected => ({ loadServers, probeServer }),

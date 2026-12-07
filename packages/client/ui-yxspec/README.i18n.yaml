@@ -3,20 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-yxspec/README.md
 /:
-  en: a37ddcc3f8edbd14
-  zh: 4b919cfdd1e27f5f
+  en: 9c62bb96b9d184a6
+  zh: 7091bc4e2bc4597c
 /deepseek-ai-dsh-client-ui-yxspec:
   en: b539f89fd512a9e8
   zh: e63c2656a0b31bd9
 /deepseek-ai-dsh-client-ui-yxspec/summary:
-  en: 8d8db976def4e4f3
-  zh: 0bd0f3404dfe4ed7
+  en: fcc55c84cb4a8f49
+  zh: fe07cb46883ac030
 /deepseek-ai-dsh-client-ui-yxspec/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package:
   en: 713767a1254da629
   zh: 10f47571a2966e9c
+/deepseek-ai-dsh-client-ui-yxspec/use-this-package/which-project-the-pages-read:
+  en: d5f4d4bb3edca2f5
+  zh: a2cf7432d378eeaf
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/when-to-choose-it:
   en: 342a6bb520a4a0cc
   zh: 2df221bc90ef843b
@@ -36,8 +39,8 @@
   en: ba5328cf64c4300d
   zh: adb453a63876d743
 /deepseek-ai-dsh-client-ui-yxspec/understand-the-implementation/source-map:
-  en: f2fee6d441a49bbb
-  zh: e5814ab60eadfecd
+  en: 749ee2d4010c524b
+  zh: 98256715c0651805
 /deepseek-ai-dsh-client-ui-yxspec/further-exploration:
   en: 747b8af84343281c
   zh: f41999f4702ce339

@@ -10,7 +10,8 @@ import type { YxspecStageView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec
 import { ItemBindings } from './ItemBindings.tsx'
 import { StageMissing } from './StageMissing.tsx'
 import css from './YxspecSection.module.css'
-import { resolveProjectId } from './project.ts'
+import { resolveConversationProjectId } from './project.ts'
+import type {} from '@deepseek-ai/dsh-working-directory/types'
 import type { YxspecSectionProps } from './slots.ts'
 import type { YxspecKey } from './locales.ts'
 
@@ -167,12 +168,15 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const { load, loadItems, adoptItem, collectItem, unadoptItem } = props
   const { sessionId } = props
   const { loadMetadataRequest, conformMetadata, proposeStep, showChat } = props
-  const { useWorkspaces, useSessions } = props
-  // The project comes from the same two catalogues the wizard resolves it from, rather than from a
-  // prop the page owner would have to thread through every other section.
+  const { useWorkspaces, useSessions, useProjection } = props
+  // The project comes from the same catalogues the wizard resolves it from, rather than from a
+  // prop the page owner would have to thread through every other section. It is the project the
+  // Conversation belongs to, not the one this Session happens to be: a child conversation reads
+  // its parent's process, and a Session working inside the project's tree resolves to it.
   const workspaces = useWorkspaces(whole => whole)
   const sessions = useSessions(whole => whole)
-  const projectId = resolveProjectId(workspaces, sessions)
+  const workingDirectory = useProjection('workingDirectory')
+  const projectId = resolveConversationProjectId(workspaces, sessions, sessionId, workingDirectory)
 
   /*
    * The process state is read from the host, which answers from the filesystem — so the

@@ -13,17 +13,23 @@ import { describe, expect, it } from 'vitest'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { resolveOnboardingProject, resolveProjectId } from '../src/client/project.ts'
+import { resolveConversationProjectId, resolveOnboardingProject, resolveProjectId } from '../src/client/project.ts'
 
 const sid = (id: string): SessionId => id as SessionId
 const wid = (id: string): WorkspaceId => id as WorkspaceId
 
-/** One project row; only the identity and its accounted sessions matter to the resolver. */
-function project(id: string, sessionIds: readonly string[] = []): WorkspaceView {
+/**
+ * One project row; the identity, its accounted sessions, and its roots matter to the resolvers.
+ * @param id - the project identity.
+ * @param sessionIds - the Sessions the project lists.
+ * @param roots - the directories the project spans; defaults to a directory named after it.
+ * @returns the row.
+ */
+function project(id: string, sessionIds: readonly string[] = [], roots?: readonly string[]): WorkspaceView {
   return {
     workspaceId: wid(id),
-    roots: [`/${id}`],
-    path: `/${id}`,
+    roots: roots ?? [`/${id}`],
+    path: (roots ?? [`/${id}`])[0] ?? null,
     title: id,
     sessionIds: sessionIds.map(sid),
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -45,9 +51,12 @@ function workspaces(
   }
 }
 
-/** One session row; `mainView` is the count the resolver reads to find the visible session. */
+/**
+ * One session row; `mainView` is the count the resolver reads to find the visible session,
+ * while `parentId` and `cwd` are the lineage and directory a conversation resolver reads.
+ */
 function sessions(
-  rows: readonly { readonly id: string; readonly mainView?: number }[],
+  rows: readonly { readonly id: string; readonly mainView?: number; readonly parentId?: string; readonly cwd?: string }[],
 ): SessionListState {
   const byId: Record<string, SessionSummary> = {}
   for (const row of rows) {
@@ -58,6 +67,8 @@ function sessions(
       blank: true,
       updatedAt: 1,
       retainedBy: { mainView: row.mainView ?? 0 },
+      ...(row.parentId === undefined ? {} : { parentId: sid(row.parentId) }),
+      ...(row.cwd === undefined ? {} : { cwd: row.cwd }),
     }
   }
   return { ids: rows.map(row => sid(row.id)), byId, phase: 'ready', projectionsBySession: {} }
@@ -136,6 +147,116 @@ describe('resolveProjectId', () => {
       sessions([{ id: 's1', mainView: 0 }, { id: 's2', mainView: 1 }]),
     )
     expect(resolved).toBe('beta')
+  })
+})
+
+describe('resolveConversationProjectId', () => {
+  it('names the project that lists the Session the operator is in', () => {
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', ['s1']), project('beta', ['s2'])]),
+      sessions([{ id: 's1' }, { id: 's2' }]),
+      sid('s1'),
+      undefined,
+    )).toBe('alpha')
+  })
+
+  it('follows a child conversation to its parent project, which lists no child row', () => {
+    // The shape this exists for: the operator opened a delegated child, and the projects list
+    // the root Session rather than the child. Reading the current Session alone would say
+    // "not known" and leave the project's own pages empty in a project that has content.
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', ['root']), project('beta', ['other'])]),
+      sessions([{ id: 'root' }, { id: 'child', parentId: 'root' }, { id: 'other' }]),
+      sid('child'),
+      undefined,
+    )).toBe('alpha')
+  })
+
+  it('walks the whole lineage, not just one step', () => {
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', ['root'])]),
+      sessions([
+        { id: 'root' }, { id: 'child', parentId: 'root' }, { id: 'grandchild', parentId: 'child' },
+      ]),
+      sid('grandchild'),
+      undefined,
+    )).toBe('alpha')
+  })
+
+  it('places a Session no project lists by the tree its working directory is in', () => {
+    // The Host's own rule for a tool call that names a directory: a Session works inside its
+    // project's tree, so the tree it works in names the project.
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', [], ['/work/alpha']), project('beta', [], ['/work/beta'])]),
+      sessions([{ id: 'free' }]),
+      sid('free'),
+      '/work/beta/src',
+    )).toBe('beta')
+  })
+
+  it('reads the Session row’s own directory when no projection has arrived', () => {
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', [], ['/work/alpha']), project('beta', [], ['/work/beta'])]),
+      sessions([{ id: 'free', cwd: '/work/alpha/src' }]),
+      sid('free'),
+      undefined,
+    )).toBe('alpha')
+  })
+
+  it('resolves a directory under several roots to the innermost project', () => {
+    // A project may be declared inside another's tree; the work belongs to the inner one.
+    expect(resolveConversationProjectId(
+      workspaces([project('outer', [], ['/work']), project('inner', [], ['/work/inner'])]),
+      sessions([{ id: 'free' }]),
+      sid('free'),
+      '/work/inner/src',
+    )).toBe('inner')
+  })
+
+  it('does not match a directory that merely shares a prefix', () => {
+    // Two projects, so the single-project rung cannot answer for a directory neither root
+    // covers: `/work/alphabet` is not inside `/work/alpha`.
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', [], ['/work/alpha']), project('beta', [], ['/work/beta'])]),
+      sessions([{ id: 'free' }]),
+      sid('free'),
+      '/work/alphabet',
+    )).toBeUndefined()
+  })
+
+  it('falls back to the only project, and answers nothing while two are registered', () => {
+    expect(resolveConversationProjectId(
+      workspaces([project('solo', ['s1'])]),
+      sessions([{ id: 'free' }]),
+      sid('free'),
+      '/elsewhere',
+    )).toBe('solo')
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', ['s1']), project('beta', ['s2'])]),
+      sessions([{ id: 'free' }]),
+      sid('free'),
+      '/elsewhere',
+    )).toBeUndefined()
+  })
+
+  it('terminates on a lineage that points back at itself', () => {
+    // The Host's lineage cannot cycle; a hand-written or stale row could, and the walk is what
+    // would then never come back.
+    expect(resolveConversationProjectId(
+      workspaces([project('alpha', ['other'])]),
+      sessions([{ id: 'a', parentId: 'b' }, { id: 'b', parentId: 'a' }]),
+      sid('a'),
+      undefined,
+    )).toBe('alpha')
+  })
+
+  it('answers nothing while the project list is still arriving', () => {
+    expect(resolveConversationProjectId(
+      workspaces([project('solo', [])], 'pending'),
+      sessions([{ id: 's1' }]),
+      sid('s1'),
+      '/solo',
+    )).toBeUndefined()
   })
 })
 

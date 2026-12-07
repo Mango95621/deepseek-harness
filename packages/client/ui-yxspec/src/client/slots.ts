@@ -1,8 +1,8 @@
 /**
- * Slot-owner contract for the YXSpec process section, the build-server section, and the
- * onboarding wizard frame.
+ * Slot-owner contract for the YXSpec process section, the project-settings sections
+ * (repositories and build servers), and the onboarding wizard frame.
  *
- * The two sections reuse the section pages' own `conversation.environment.section` and
+ * The sections reuse the section pages' own `conversation.environment.section` and
  * `conversation.config.section` slots, so their owner values are the pages'; this module
  * only names the sections' own registration values. The wizard layer rides
  * `conversation.hero.frame`, whose owner share is the conversation package's — nothing is
@@ -11,7 +11,8 @@
  * @module @deepseek-ai/dsh-client-ui-yxspec/slots
  */
 
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/types'
 import type {
   YxspecItemView,
   YxspecMetadataRequestView,
@@ -124,6 +125,43 @@ export interface ServersSectionInjected {
    */
   readonly probeServer: (workspaceId: string, serverId: string) => Promise<YxspecRemoteProbe>
 }
+
+/** The values the repositories section's registration injects. */
+export interface RepositoriesSectionInjected {
+  /**
+   * Append one directory to a project's repositories.
+   *
+   * A refused write throws with the host's own words, which the section reports in place: a
+   * directory the operator cannot add has to be answered where they asked for it, and an
+   * empty answer would be indistinguishable from a write that never happened.
+   * @param workspaceId - the project the directory is added to.
+   * @param path - the absolute directory to append.
+   * @returns when the project holds the new root.
+   */
+  readonly addRepository: (workspaceId: WorkspaceId, path: string) => Promise<void>
+  /**
+   * Drop one directory from a project's repositories.
+   *
+   * Removing the first root moves the session working directory to the next one, because the
+   * first root is that directory; the section does not hide that from the operator, and the
+   * project's own rows show where the work now runs.
+   * @param workspaceId - the project the directory is dropped from.
+   * @param path - the absolute directory to drop.
+   * @returns when the project no longer holds that root.
+   */
+  readonly removeRepository: (workspaceId: WorkspaceId, path: string) => Promise<void>
+  /**
+   * Ask the operator for a directory, through the picker this deployment mounts.
+   * @returns the chosen absolute directory, or undefined when the operator cancelled.
+   */
+  readonly pickDirectory: () => Promise<string | undefined>
+}
+
+/** Full props of the repositories section. */
+export type RepositoriesSectionProps =
+  PropsRuntime<'conversation.config.section'>
+  & PropsLocale<typeof NS>
+  & InjectFace<RepositoriesSectionInjected>
 
 /** Full props of the build-server section. */
 export type ServersSectionProps =

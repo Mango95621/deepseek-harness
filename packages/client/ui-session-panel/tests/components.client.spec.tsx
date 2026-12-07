@@ -216,7 +216,7 @@ describe('ConfigView', () => {
       sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView: vi.fn(), t,
     } as ConfigViewProps
     const view = render(<ConfigView {...props} />)
-    expect(pageLines(view)).toEqual(['暂无配置项', '项目声明的编译服务器会出现在这里。'])
+    expect(pageLines(view)).toEqual(['暂无配置项', '项目跨越的代码库目录与它声明的编译服务器会出现在这里。'])
   })
 })
 

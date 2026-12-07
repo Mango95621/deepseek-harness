@@ -1,0 +1,32 @@
+/* The project's repository directories, as rows of the section page's own row system: the
+   page's stylesheet lays the marked row parts out, and this file supplies only the list
+   reset, the words around the rows, and the add control's place. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-xxs-12);
+}
+
+.failure {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font: var(--dsw-font-xxs-12);
+}
+
+.add {
+  display: flex;
+  padding: 0 6px;
+}

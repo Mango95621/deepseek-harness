@@ -1,5 +1,5 @@
 ---
-description: "浏览器中的 YXSpec 流程界面：环境页面分栏列出 ASPICE 各阶段及其产物落盘状态，配置页面分栏列出项目的构建服务器与其最近一次测试，引导向导则在项目、代码库、规格与构建服务器都确定之前不放行空白会话。"
+description: "浏览器中的 YXSpec 流程界面：环境页面分栏列出 ASPICE 各阶段及其产物落盘状态，配置页面的分栏给出项目的代码库路径与构建服务器，引导向导则在项目、代码库、规格与构建服务器都确定之前不放行空白会话。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-用 `dsh-client-ui-yxspec` 把流程摆到操作者面前：环境页面的分栏列出每个已声明 ASPICE 阶段（步骤数、❄ 标记、输入是否已落盘）及其信息项与绑定文档的控件，配置页面的分栏列出项目的构建服务器与它们最近一次测试的结论；另有引导向导，在项目、代码库、规格与服务器都确定之前保持空白会话关闭。流程分栏不能推进任何步骤——那始终是经宿主门禁的一次工具调用。
+用 `dsh-client-ui-yxspec` 把流程摆到操作者面前：环境页面的分栏列出每个已声明 ASPICE 阶段（步骤数、❄ 标记、输入是否已落盘）及其信息项与绑定文档的控件，配置页面的两个分栏说明项目由什么组成——它跨越的代码库目录，以及它声明的构建服务器与各自最近一次测试的结论；另有引导向导，在项目、代码库、规格与服务器都确定之前保持空白会话关闭。
 
 ## 目录
 
@@ -26,6 +26,12 @@ kind: "package-reference"
 ## 使用本包
 
 在浏览器需要展示流程的地方挂载它；两个分栏与向导会一并装载。
+
+### 页面读的是哪个项目
+
+页面陈述的是项目自己的事实，而不是某次对话的。流程、代码库与构建服务器三个分栏都解析该对话所属的项目——先是该 Session 自己所属的项目行，其次是项目列出的最近祖先 Session，再次是根目录包含该 Session 工作目录的项目——因此根会话及其每个子会话读到同一套阶段、同一批目录与同一批服务器。「子智能体」页面属于该 Session 自己，因为委派出去的工作属于做出委派的那个会话。
+
+代码库分栏经 Workspace Controller 写入——`addRoot` 与 `removeRoot`，选择目录走目录选择器——因此它的行是项目自己的 `roots` 而不是草稿，其中第一个就是会话工作目录。还没有任何目录的项目仍会显示该分栏，带添加控件以及说明这一点的文字：添加第一个目录正是该分栏的用途。
 
 ### 何时选用
 
@@ -92,6 +98,7 @@ kind: "package-reference"
 | [`src/index.ts`](src/index.ts) | 宿主半边：一个空 `apply`，让插件留在加载器名册上 |
 | [`src/client/index.ts`](src/client/index.ts) | 浏览器半边：两个分栏与向导的注册、其注入，以及防御式 Remote 读取 |
 | [`src/client/YxspecPanel.tsx`](src/client/YxspecPanel.tsx) | 环境页面的流程分栏：其阶段行，以及它组合进来的信息项区块 |
+| [`src/client/RepositoriesSection.tsx`](src/client/RepositoriesSection.tsx) | 配置页面的代码库分栏：每个目录一行，并提供添加与移除控件 |
 | [`src/client/ServersSection.tsx`](src/client/ServersSection.tsx) | 配置页面的构建服务器分栏：每份声明一张卡片，含其状态与测试控件 |
 | [`src/client/ItemBindings.tsx`](src/client/ItemBindings.tsx) | 采纳界面：每个信息项一行，给出其文档与绑定控件 |
 | [`src/client/OnboardingWizard.tsx`](src/client/OnboardingWizard.tsx) | hero frame 上的门与五步向导 |

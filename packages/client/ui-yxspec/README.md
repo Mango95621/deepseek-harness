@@ -1,5 +1,5 @@
 ---
-description: "The YXSpec process surfaces for the browser: an Environment page section listing the ASPICE stages with each stage's artifact landing state, a Config page section listing the project's build servers with their last test, and the onboarding wizard that withholds a blank Conversation until the project, its repositories, a specification, and a build server are settled."
+description: "The YXSpec process surfaces for the browser: an Environment page section listing the ASPICE stages with each stage's artifact landing state, Config page sections for the project's repository directories and build servers, and the onboarding wizard that withholds a blank Conversation until the project, its repositories, a specification, and a build server are settled."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-client-ui-yxspec` to put the process in front of the operator: an Environment page section listing every declared ASPICE stage — its step count, ❄ markers, and whether its inputs have landed — with the information items whose documents it binds, and a Config page section listing the project's build servers with what each one's last test concluded, plus an onboarding wizard that keeps a blank Conversation closed until the project, its roots, a specification, and a server are settled. The process section cannot advance a step, which stays a tool call through the host gate.
+Use `dsh-client-ui-yxspec` to put the process in front of the operator: an Environment page section listing every declared ASPICE stage — its step count, ❄ markers, and whether its inputs have landed — with the information items whose documents it binds, and two Config page sections stating what the project is made of — the directories it spans, and the build servers it declared with what each one's last test concluded — plus an onboarding wizard that keeps a blank Conversation closed until the project, its roots, a specification, and a server are settled.
 
 ## Table of Contents
 
@@ -26,6 +26,12 @@ Use `dsh-client-ui-yxspec` to put the process in front of the operator: an Envir
 ## Use this package
 
 Mount it where the browser should show the process; both sections and the wizard install.
+
+### Which project the pages read
+
+The pages state a project's own facts, not the conversation's. The process, repository, and build-server sections all resolve the project the Conversation belongs to — the Session's own project row, else the nearest ancestor Session a project lists, else the project whose root contains the Session's working directory — so a root conversation and every child of it read the same stages, the same directories, and the same servers. The Subagents page is the Session's own, because delegated work belongs to the Session that delegated it.
+
+The repositories section writes through the Workspace Controller — `addRoot` and `removeRoot`, with the directory picker for the choice — so its rows are the project's own `roots` rather than a draft, and the first of them is the session working directory. A project that spans no directory yet still shows the section, with the add control and the line that says so: adding the first directory is what that section is for.
 
 ### When to choose it
 
@@ -92,6 +98,7 @@ The specification step keeps its own additions in local state mirrored from the 
 | [`src/index.ts`](src/index.ts) | The host half: an empty `apply` that keeps the plugin on the loader roster |
 | [`src/client/index.ts`](src/client/index.ts) | The browser half: the two section and wizard registrations, their injections, and the defensive Remote reads |
 | [`src/client/YxspecPanel.tsx`](src/client/YxspecPanel.tsx) | The Environment page's process section: its stage rows and the items block it composes |
+| [`src/client/RepositoriesSection.tsx`](src/client/RepositoriesSection.tsx) | The Config page's repositories section: one row per directory, with the controls that add and drop one |
 | [`src/client/ServersSection.tsx`](src/client/ServersSection.tsx) | The Config page's build-server section: one card per declaration, with its state and its test |
 | [`src/client/ItemBindings.tsx`](src/client/ItemBindings.tsx) | The adoption surface: one row per information item, its document, and the controls that bind it |
 | [`src/client/OnboardingWizard.tsx`](src/client/OnboardingWizard.tsx) | The gate over the hero frame and the five-step wizard |

@@ -14,7 +14,7 @@ export const zh = {
   'empty.config': '暂无配置项',
   'empty.environmentDetail': '与当前会话相关的信息会出现在这里。',
   'empty.subagentsDetail': '智能体委派工作时，子智能体会出现在这里。',
-  'empty.configDetail': '项目声明的编译服务器会出现在这里。',
+  'empty.configDetail': '项目跨越的代码库目录与它声明的编译服务器会出现在这里。',
   'project.label': '工作目录',
   'project.actions': '工作目录操作',
 } as const
@@ -33,7 +33,7 @@ export const en: Record<SessionPanelKey, string> = {
   'empty.config': 'Nothing configured yet.',
   'empty.environmentDetail': 'Facts about this Session appear here.',
   'empty.subagentsDetail': 'They appear here when an agent delegates work.',
-  'empty.configDetail': 'The build servers a project declares appear here.',
+  'empty.configDetail': 'The directories a project spans, and the build servers it declares, appear here.',
   'project.label': 'Working folder',
   'project.actions': 'Working folder actions',
 }
@@ -49,7 +49,7 @@ export const ja = {
   'empty.config': '設定項目はまだありません。',
   'empty.environmentDetail': 'このセッションに関する情報がここに表示されます。',
   'empty.subagentsDetail': 'エージェントが作業を委任すると、ここに表示されます。',
-  'empty.configDetail': 'プロジェクトが宣言したビルドサーバーがここに表示されます。',
+  'empty.configDetail': 'プロジェクトが持つコードベースのディレクトリと、宣言したビルドサーバーがここに表示されます。',
   'project.label': '作業フォルダー',
   'project.actions': '作業フォルダーの操作',
 } satisfies Record<keyof typeof en, string>
@@ -65,7 +65,7 @@ export const es = {
   'empty.config': 'Aún no hay nada configurado.',
   'empty.environmentDetail': 'La información de esta sesión aparece aquí.',
   'empty.subagentsDetail': 'Aparecen aquí cuando un agente delega trabajo.',
-  'empty.configDetail': 'Los servidores de compilación declarados por el proyecto aparecen aquí.',
+  'empty.configDetail': 'Los directorios que abarca el proyecto y los servidores de compilación que declara aparecen aquí.',
   'project.label': 'Carpeta de trabajo',
   'project.actions': 'Acciones de la carpeta de trabajo',
 } satisfies Record<keyof typeof en, string>
@@ -81,7 +81,7 @@ export const fr = {
   'empty.config': 'Rien de configuré pour le moment.',
   'empty.environmentDetail': 'Les informations de cette session apparaissent ici.',
   'empty.subagentsDetail': 'Ils apparaissent ici quand un agent délègue du travail.',
-  'empty.configDetail': 'Les serveurs de build déclarés par le projet apparaissent ici.',
+  'empty.configDetail': 'Les répertoires du projet et ses serveurs de build déclarés apparaissent ici.',
   'project.label': 'Dossier de travail',
   'project.actions': 'Actions sur le dossier de travail',
 } satisfies Record<keyof typeof en, string>
@@ -97,7 +97,7 @@ export const de = {
   'empty.config': 'Noch nichts konfiguriert.',
   'empty.environmentDetail': 'Informationen zu dieser Sitzung erscheinen hier.',
   'empty.subagentsDetail': 'Sie erscheinen hier, wenn ein Agent Arbeit delegiert.',
-  'empty.configDetail': 'Die vom Projekt deklarierten Build-Server erscheinen hier.',
+  'empty.configDetail': 'Die Verzeichnisse des Projekts und die von ihm deklarierten Build-Server erscheinen hier.',
   'project.label': 'Arbeitsordner',
   'project.actions': 'Aktionen für den Arbeitsordner',
 } satisfies Record<keyof typeof en, string>
@@ -113,7 +113,7 @@ export const ru = {
   'empty.config': 'Пока ничего не настроено.',
   'empty.environmentDetail': 'Сведения об этом сеансе появятся здесь.',
   'empty.subagentsDetail': 'Они появятся здесь, когда агент передаст работу.',
-  'empty.configDetail': 'Объявленные проектом серверы сборки появятся здесь.',
+  'empty.configDetail': 'Каталоги, которые охватывает проект, и объявленные им серверы сборки появятся здесь.',
   'project.label': 'Рабочая папка',
   'project.actions': 'Действия с рабочей папкой',
 } satisfies Record<keyof typeof en, string>
@@ -129,7 +129,7 @@ export const pt = {
   'empty.config': 'Ainda não há nada configurado.',
   'empty.environmentDetail': 'As informações desta sessão aparecem aqui.',
   'empty.subagentsDetail': 'Eles aparecem aqui quando um agente delega trabalho.',
-  'empty.configDetail': 'Os servidores de build declarados pelo projeto aparecem aqui.',
+  'empty.configDetail': 'Os diretórios que o projeto abrange e os servidores de build que ele declara aparecem aqui.',
   'project.label': 'Pasta de trabalho',
   'project.actions': 'Ações da pasta de trabalho',
 } satisfies Record<keyof typeof en, string>

@@ -7822,6 +7822,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-workspace':
         specifier: workspace:*
         version: link:../ui-workspace
+      '@deepseek-ai/dsh-working-directory':
+        specifier: workspace:*
+        version: link:../../session/working-directory
       '@deepseek-ai/dsh-yxspec-api':
         specifier: workspace:*
         version: link:../../yxspec/yxspec-api
@@ -20144,6 +20147,15 @@ importers:
 
   packages/yxspec/yxspec-artifact:
     dependencies:
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:*
+        version: link:../../core/session
+      '@deepseek-ai/dsh-working-directory':
+        specifier: workspace:*
+        version: link:../../session/working-directory
+      '@deepseek-ai/dsh-workspace':
+        specifier: workspace:*
+        version: link:../../workspace/workspace
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -20157,6 +20169,9 @@ importers:
 
   packages/yxspec/yxspec-dispatch:
     dependencies:
+      '@deepseek-ai/dsh-yxspec-artifact':
+        specifier: workspace:*
+        version: link:../yxspec-artifact
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -20173,6 +20188,12 @@ importers:
 
   packages/yxspec/yxspec-freeze:
     dependencies:
+      '@deepseek-ai/dsh-working-directory':
+        specifier: workspace:*
+        version: link:../../session/working-directory
+      '@deepseek-ai/dsh-yxspec-artifact':
+        specifier: workspace:*
+        version: link:../yxspec-artifact
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery
@@ -20192,6 +20213,9 @@ importers:
 
   packages/yxspec/yxspec-gate:
     dependencies:
+      '@deepseek-ai/dsh-working-directory':
+        specifier: workspace:*
+        version: link:../../session/working-directory
       '@deepseek-ai/schemastery':
         specifier: link:../../../vendor/schemastery
         version: link:../../../vendor/schemastery

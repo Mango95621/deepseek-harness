@@ -14,8 +14,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, IconQuestionOutlineRegular, Modal, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView } from '@deepseek-ai/dsh-yxspec-api/types'
-import { resolveProjectId } from './project.ts'
+import { resolveConversationProjectId } from './project.ts'
 import { ServerStateDot } from './ServerStateDot.tsx'
+import type {} from '@deepseek-ai/dsh-working-directory/types'
 import type { ServersSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
 
@@ -33,13 +34,15 @@ export function ServersSection(props: ServersSectionProps): ReactNode {
   // control rather than the words, so a long host message cannot reshape it.
   const [detail, setDetail] = useState<{ readonly title: string; readonly reason: string } | undefined>(undefined)
   const [probing, setProbing] = useState<string | undefined>(undefined)
-  const { loadServers, probeServer, useWorkspaces, useSessions, t } = props
+  const { loadServers, probeServer, useWorkspaces, useSessions, useProjection, sessionId, t } = props
   // The project comes from the same two catalogues the wizard resolves it from,
   // rather than from a prop the page owner would have to thread through every
-  // other section.
+  // other section — and it is the project the Conversation belongs to, so every
+  // Session of one project reads the same declarations.
   const workspaces = useWorkspaces(whole => whole)
   const sessions = useSessions(whole => whole)
-  const projectId = resolveProjectId(workspaces, sessions)
+  const workingDirectory = useProjection('workingDirectory')
+  const projectId = resolveConversationProjectId(workspaces, sessions, sessionId, workingDirectory)
 
   const reload = useCallback((): void => {
     if (projectId === undefined) {
