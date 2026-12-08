@@ -25,7 +25,7 @@ English | [中文](README.zh.md)
 <a id="use-this-package"></a>
 ## Use this package
 
-The `@deepseek-ai/dsh-web-app` bundle loads this package by default. A page is one page of the transcript column: selecting its tab replaces the conversation with the cards, and selecting Chat returns. It is a page in the scrollport rather than a panel over the transcript, so it covers nothing and no control shows or hides it beyond its own tab. The Environment page is the ASPICE surface in this deployment, so its tab reads `ASPICE4.0` in every locale; the View's id stays `environment`, which is what a stored View selection, an indicator, and a section registration name.
+The `@deepseek-ai/dsh-web-app` bundle loads this package by default. A page is one page of the transcript column: selecting its tab replaces the conversation with the cards, and selecting Chat returns. It is a page in the scrollport rather than a panel over the transcript, so it covers nothing and no control shows or hides it beyond its own tab. That scrollport is shared with every other View, and a page keeps no reading position of its own, so selecting its tab opens it at the head however far down the View before it had scrolled. The Environment page is the ASPICE surface in this deployment, so its tab reads `ASPICE4.0` in every locale; the View's id stays `environment`, which is what a stored View selection, an indicator, and a section registration name.
 
 <a id="contribute-a-section"></a>
 ### Contribute a section

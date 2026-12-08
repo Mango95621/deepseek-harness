@@ -44,6 +44,28 @@ function pageLines(view: { readonly container: HTMLElement }): string[] {
   return [...(empty?.querySelectorAll('p') ?? [])].map(line => line.textContent ?? '')
 }
 
+/**
+ * A Conversation scrollport holding a position, for a page that renders inside it.
+ * jsdom's own `scrollTop` ignores writes, so this records them.
+ * @param top - the position the scrollport holds with the page unopened.
+ * @returns the scrollport element, its current position, and a writer for it.
+ */
+function scrollportAt(top: number): {
+  readonly element: HTMLDivElement
+  readonly position: () => number
+  readonly setPosition: (value: number) => void
+} {
+  const element = document.createElement('div')
+  element.setAttribute('data-conversation-scroll', '')
+  let position = top
+  Object.defineProperty(element, 'scrollTop', {
+    get: () => position,
+    set: (value: number) => { position = value },
+  })
+  document.body.append(element)
+  return { element, position: () => position, setPosition: (value) => { position = value } }
+}
+
 /** Whether a hovered anchor's tooltip shows before and at 500ms of hover. */
 function tooltipAfterHover(anchor: Element): { readonly early: boolean; readonly at500: boolean } {
   vi.useFakeTimers()
@@ -142,6 +164,16 @@ describe('EnvironmentView', () => {
     await vi.waitFor(() => { expect(view.container.querySelector('[data-section-page-empty]')).toBeNull() })
     expect(screen.getByText('rows')).toBeTruthy()
   })
+
+  it('opens at the head of the Conversation scrollport, and again when it shows another Session', () => {
+    const { props } = viewProps()
+    const scrollport = scrollportAt(240)
+    const view = render(<EnvironmentView {...props} />, { container: scrollport.element })
+    expect(scrollport.position()).toBe(0)
+    scrollport.setPosition(180)
+    view.rerender(<EnvironmentView {...props} sessionId={'session-2' as SessionId} />)
+    expect(scrollport.position()).toBe(0)
+  })
 })
 
 describe('SubagentsView', () => {
@@ -178,6 +210,20 @@ describe('SubagentsView', () => {
     const view = render(<SubagentsView {...props} />)
     // The statement and the line under it: an empty page says what it is waiting for.
     expect(pageLines(view)).toEqual(['暂无子智能体', '智能体委派工作时，子智能体会出现在这里。'])
+  })
+
+  it('lists the subagents from the head of the Conversation scrollport, and again when it shows another Session', () => {
+    const renderSlot = ((): ReactNode => null) as SubagentsViewProps['renderSlot']
+    const props = {
+      sessionId: SID, useSections: selectorOf([{ id: 'subagents', label: '子智能体' }]), renderSlot,
+      openSessionView: vi.fn<() => void>(), t,
+    } as SubagentsViewProps
+    const scrollport = scrollportAt(300)
+    const view = render(<SubagentsView {...props} />, { container: scrollport.element })
+    expect(scrollport.position()).toBe(0)
+    scrollport.setPosition(240)
+    view.rerender(<SubagentsView {...props} sessionId={'session-2' as SessionId} />)
+    expect(scrollport.position()).toBe(0)
   })
 })
 
@@ -217,6 +263,20 @@ describe('ConfigView', () => {
     } as ConfigViewProps
     const view = render(<ConfigView {...props} />)
     expect(pageLines(view)).toEqual(['暂无配置项', '项目跨越的代码库目录与它声明的编译服务器会出现在这里。'])
+  })
+
+  it('opens at the head of the Conversation scrollport, and again when it shows another Session', () => {
+    const renderSlot = ((): ReactNode => null) as ConfigViewProps['renderSlot']
+    const props = {
+      sessionId: SID, useSections: selectorOf([{ id: 'servers', label: '编译服务器' }]), renderSlot,
+      openSessionView: vi.fn<() => void>(), t,
+    } as ConfigViewProps
+    const scrollport = scrollportAt(120)
+    const view = render(<ConfigView {...props} />, { container: scrollport.element })
+    expect(scrollport.position()).toBe(0)
+    scrollport.setPosition(90)
+    view.rerender(<ConfigView {...props} sessionId={'session-2' as SessionId} />)
+    expect(scrollport.position()).toBe(0)
   })
 })
 

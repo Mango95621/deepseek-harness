@@ -9,6 +9,7 @@
  */
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { IconQueueOutlineRegular, IconSlidersTwoOutlineRegular, IconLayersOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ConfigViewProps, EnvironmentViewProps, SubagentsViewProps } from './slots.ts'
 import css from './SectionPages.module.css'
 
@@ -95,6 +96,25 @@ function usePageEmpty(page: RefObject<HTMLElement | null>): boolean {
 }
 
 /**
+ * Open the page at the head of its scrollport. Every View renders into the one
+ * Conversation scrollport, so it still holds the position the View before this
+ * one left — the transcript's floor, most often. A page keeps no reading
+ * position of its own, so it starts at its head whenever it is activated.
+ * @param page - the page element, which renders inside the scrollport.
+ * @param sessionId - the Session the page shows; another Session's page starts at its head too.
+ */
+function usePageHead(page: RefObject<HTMLElement | null>, sessionId: SessionId): void {
+  useLayoutEffect(() => {
+    const element = page.current
+    /* v8 ignore next -- the ref is attached before layout effects run. */
+    if (element === null) return
+    const scroller = element.closest<HTMLElement>('[data-conversation-scroll]')
+    if (scroller === null) return
+    scroller.scrollTop = 0
+  }, [page, sessionId])
+}
+
+/**
  * The placeholder a page with nothing to show draws: a glyph over the line
  * that states the page is empty, and under it the line that says what will
  * appear here, so an empty page tells the operator what it is waiting for.
@@ -117,13 +137,14 @@ function PageEmpty({ icon, text, detail }: {
 /**
  * Render every section of the Environment page as a card, in the order the
  * section roster gives.
- * @param props - the section roster, the child renderer, the View selection, and copy.
+ * @param props - the Session, the section roster, the child renderer, the View selection, and copy.
  * @returns the Environment page.
  */
-export function EnvironmentView({ useSections, renderSlot, openSessionView, t }: EnvironmentViewProps): ReactNode {
+export function EnvironmentView({ sessionId, useSections, renderSlot, openSessionView, t }: EnvironmentViewProps): ReactNode {
   const sections = useSections(entries => entries)
   const page = useRef<HTMLDivElement | null>(null)
   const empty = usePageEmpty(page)
+  usePageHead(page, sessionId)
   // One owner value for every section: the way back to the composer, which
   // only the Chat View holds.
   const owner = { showChat: openSessionView }
@@ -152,13 +173,14 @@ export function EnvironmentView({ useSections, renderSlot, openSessionView, t }:
 /**
  * Render every section of the Subagents page as a card, in the order the
  * section roster gives.
- * @param props - the section roster, the child renderer, the View selection, and copy.
+ * @param props - the Session, the section roster, the child renderer, the View selection, and copy.
  * @returns the Subagents page.
  */
-export function SubagentsView({ useSections, renderSlot, openSessionView, t }: SubagentsViewProps): ReactNode {
+export function SubagentsView({ sessionId, useSections, renderSlot, openSessionView, t }: SubagentsViewProps): ReactNode {
   const sections = useSections(entries => entries)
   const page = useRef<HTMLDivElement | null>(null)
   const empty = usePageEmpty(page)
+  usePageHead(page, sessionId)
   const owner = { showChat: openSessionView }
   return (
     <div ref={page} className={css.page} data-subagents-view="" aria-label={t('view.subagents')}>
@@ -185,13 +207,14 @@ export function SubagentsView({ useSections, renderSlot, openSessionView, t }: S
 /**
  * Render every section of the Config page as a card, in the order the section
  * roster gives.
- * @param props - the section roster, the child renderer, the View selection, and copy.
+ * @param props - the Session, the section roster, the child renderer, the View selection, and copy.
  * @returns the Config page.
  */
-export function ConfigView({ useSections, renderSlot, openSessionView, t }: ConfigViewProps): ReactNode {
+export function ConfigView({ sessionId, useSections, renderSlot, openSessionView, t }: ConfigViewProps): ReactNode {
   const sections = useSections(entries => entries)
   const page = useRef<HTMLDivElement | null>(null)
   const empty = usePageEmpty(page)
+  usePageHead(page, sessionId)
   const owner = { showChat: openSessionView }
   return (
     <div ref={page} className={css.page} data-config-view="" aria-label={t('view.config')}>
