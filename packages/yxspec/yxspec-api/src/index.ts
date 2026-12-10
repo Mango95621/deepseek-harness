@@ -18,13 +18,14 @@ import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-
 import { resolveProjectConfigPath } from '@deepseek-ai/dsh-yxspec/project'
 import type { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
 import type { YxspecService } from '@deepseek-ai/dsh-yxspec'
-import { readFile } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { isAbsolute, join, resolve } from 'node:path'
 // Type-only: pulls the `ctx.workspaceRegistry` service merge.
 import type {} from '@deepseek-ai/dsh-workspace'
 import { YxspecRemoteController } from './remote.ts'
 import { readDocumentListing } from './documents.ts'
 import type {
+  YxspecAddInputRequest,
   YxspecDocumentListing,
   YxspecMetadataRequestView,
   YxspecDomainView,
@@ -32,11 +33,27 @@ import type {
   YxspecInputView,
   YxspecItemView,
   YxspecStageView,
+  YxspecRemoveInputRequest,
   YxspecStatusValue,
   YxspecStepView,
 } from './types.ts'
 
 export type * from './types.ts'
+
+/**
+ * The directories a newly created instance is given, so the process has the tree it writes into
+ * before its first step runs. The set is the model's own skeleton: intaken material, the
+ * documents a flow generates, its working tasks, its tests and their reports, and the
+ * traceability it keeps beside them.
+ */
+const INSTANCE_DIRECTORIES = [
+  'project/inputs/raw',
+  'project/specification',
+  'project/specs',
+  'project/tasks',
+  'project/tests/reports',
+  'project/traceability',
+] as const
 export { YxspecRemoteController } from './remote.ts'
 
 /**
@@ -54,6 +71,10 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'yxspec/record-refused': {}
     /** The named project is not one this deployment declared. */
     'yxspec/project-unknown': {}
+    /** An input was named without an id or a title, so there is nothing to address it by. */
+    'yxspec/input-invalid': {}
+    /** The document an input was to be read from is not in the project. */
+    'yxspec/document-missing': {}
   }
 }
 
@@ -265,6 +286,69 @@ export class YxspecController extends TypertRemoteService {
       })
     }
     return views
+  }
+
+  /**
+   * Add one input document to a project, creating the tree its process will run in.
+   *
+   * The instance is a tree, so creating one is creating files: the skeleton a process writes
+   * into, a declaration seeded from the project's own (the same caliber, bindings, and
+   * adoptions, and no inputs of its own), and the document copied in beside them, which is why
+   * an instance is self-contained rather than pointing back at a file the operator may later
+   * move. Nothing about the project's existing instance changes, so an input added later runs
+   * the whole chain without touching what an earlier one landed.
+   *
+   * Making the tree a project of its own — the workspace registration a Session is opened in —
+   * is the client's step, exactly as it is for the project the onboarding wizard creates.
+   * @param request - the project, the input's identity, and the document it is read from.
+   * @returns the project's inputs, including the new one, in the order `inputs` reports them.
+   * @throws RemoteError when the project is unknown, the document is not there, or the id is unusable.
+   */
+  @Remote
+  async addInput(request: YxspecAddInputRequest): Promise<YxspecInputView[]> {
+    const { yxspec } = await this.services(request.workspaceId)
+    const id = request.id.trim()
+    const title = request.title.trim()
+    if (id === '' || title === '') {
+      throw new RemoteError('yxspec/input-invalid', 'an input needs a non-empty id and title', {})
+    }
+    const source = join(yxspec.root, ...request.document.split('/'))
+    const staged = await readFile(source).catch(() => undefined)
+    if (staged === undefined) {
+      throw new RemoteError('yxspec/document-missing', `no document at ${request.document}`, {})
+    }
+    const tree = resolve(yxspec.root, request.tree ?? `specs/${id}`)
+    const declaration = resolveProjectConfigPath(yxspec.root)
+    const seed = declaration === undefined
+      ? { schema: 'yxspec-config/v1' }
+      : await readFile(declaration, 'utf8').then(text => JSON.parse(text) as Record<string, unknown>).catch(() => ({ schema: 'yxspec-config/v1' }))
+    // An instance performs the process; it owns no inputs of its own.
+    seed.inputs = []
+    for (const directory of INSTANCE_DIRECTORIES) {
+      await mkdir(join(tree, ...directory.split('/')), { recursive: true })
+    }
+    await writeFile(join(tree, 'yxspec.json'), `${JSON.stringify(seed, null, 2)}\n`, 'utf8')
+    const relative = `project/specification/${request.document.split('/').at(-1) ?? `${id}.doc`}`
+    await writeFile(join(tree, ...relative.split('/')), staged)
+    await yxspec.recordInput({ id, title, document: relative, tree })
+    return await this.inputs(request.workspaceId)
+  }
+
+  /**
+   * Drop one input from a project.
+   *
+   * Only the statement goes: the instance's tree, its declaration, and every product in it stay
+   * where they are, because an input that was run is evidence and unlisting it is not a reason
+   * to destroy it.
+   * @param request - the project and the input's identity.
+   * @returns the project's remaining inputs.
+   * @throws RemoteError when the project is unknown.
+   */
+  @Remote
+  async removeInput(request: YxspecRemoveInputRequest): Promise<YxspecInputView[]> {
+    const { yxspec } = await this.services(request.workspaceId)
+    await yxspec.forgetInput(request.id)
+    return await this.inputs(request.workspaceId)
   }
 
   /**

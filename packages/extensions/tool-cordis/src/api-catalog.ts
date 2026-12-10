@@ -5414,9 +5414,23 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'inputs(): readonly YxspecInput[]',
-        description: 'The input documents this project runs a process for.',
+        description: 'The input documents this project runs a process for.\n\nThe file\'s declarations come first and a record of the same id replaces one: recording is the later act, exactly as a recorded adoption outranks a declared one.',
         parameters: [],
-        returns: 'the declared inputs, in declaration order.',
+        returns: 'the declared and recorded inputs, one entry per id.',
+      },
+      {
+        signature: 'async recordInput(input: YxspecInput): Promise<YxspecInput>',
+        description: 'Record one input document an operator added through the host.\n\nWhat is stored is the statement, never the instance: the tree, its declaration, and its products are the operator\'s files, and the host only remembers that this project runs an input there. Recording an id the project\'s file also declares replaces that declaration for every reader, which is how an operator retitles or relocates an input without editing a hand-maintained file.',
+        parameters: [{ name: 'input', description: 'the input to record.' }],
+        returns: 'the recorded input.',
+        throws: ['Error when an entry is incomplete or the deployment mounts no domain storage.'],
+      },
+      {
+        signature: 'async forgetInput(id: string): Promise<boolean>',
+        description: 'Drop one recorded input.\n\nOnly what the host recorded is removed, and only the statement: the instance\'s tree and every product in it are left exactly as they are, because an input that was run is evidence and forgetting it here is not a reason to destroy it. A declaration in the project\'s own file is not affected either — that statement belongs to the project.',
+        parameters: [{ name: 'id', description: 'the input\'s identity within this project.' }],
+        returns: 'true when a record was there to remove.',
+        throws: ['Error when the deployment mounts no domain storage.'],
       },
       {
         signature: 'async domains(): Promise<readonly YxspecDomainTarget[]>',
@@ -5517,6 +5531,20 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'workspaceId', description: 'the declared project to read; omitted reads the deployment\'s own root.' }],
         returns: 'one view per declared input, in declaration order.',
         throws: ['RemoteError when the project is not declared or its own services are not mounted.'],
+      },
+      {
+        signature: '@Remote async addInput(request: YxspecAddInputRequest): Promise<YxspecInputView[]>',
+        description: 'Add one input document to a project, creating the tree its process will run in.\n\nThe instance is a tree, so creating one is creating files: the skeleton a process writes into, a declaration seeded from the project\'s own (the same caliber, bindings, and adoptions, and no inputs of its own), and the document copied in beside them, which is why an instance is self-contained rather than pointing back at a file the operator may later move. Nothing about the project\'s existing instance changes, so an input added later runs the whole chain without touching what an earlier one landed.\n\nMaking the tree a project of its own — the workspace registration a Session is opened in — is the client\'s step, exactly as it is for the project the onboarding wizard creates.',
+        parameters: [{ name: 'request', description: 'the project, the input\'s identity, and the document it is read from.' }],
+        returns: 'the project\'s inputs, including the new one, in the order `inputs` reports them.',
+        throws: ['RemoteError when the project is unknown, the document is not there, or the id is unusable.'],
+      },
+      {
+        signature: '@Remote async removeInput(request: YxspecRemoveInputRequest): Promise<YxspecInputView[]>',
+        description: 'Drop one input from a project.\n\nOnly the statement goes: the instance\'s tree, its declaration, and every product in it stay where they are, because an input that was run is evidence and unlisting it is not a reason to destroy it.',
+        parameters: [{ name: 'request', description: 'the project and the input\'s identity.' }],
+        returns: 'the project\'s remaining inputs.',
+        throws: ['RemoteError when the project is unknown.'],
       },
       {
         signature: '@Remote async declaredArtifacts(workspaceId?: string): Promise<string[]>',
@@ -12088,6 +12116,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface WorktreeCleanup {\n    readonly revision: number;\n    readonly status: \'scheduled\' | \'retained\' | \'removed\' | \'failed\';\n}',
   },
   {
+    name: 'YxspecAddInputRequest',
+    declaration: 'export interface YxspecAddInputRequest {\n    readonly workspaceId?: string;\n    readonly id: string;\n    readonly title: string;\n    readonly document: string;\n    readonly tree?: string;\n}',
+  },
+  {
     name: 'YxspecAdoption',
     declaration: 'export interface YxspecAdoption {\n    readonly item: string;\n    readonly path: string;\n    readonly source: YxspecAdoptionSource;\n}',
   },
@@ -12208,8 +12240,12 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type YxspecRemoteTransport = \'ssh\';',
   },
   {
+    name: 'YxspecRemoveInputRequest',
+    declaration: 'export interface YxspecRemoveInputRequest {\n    readonly workspaceId?: string;\n    readonly id: string;\n}',
+  },
+  {
     name: 'YxspecService',
-    declaration: 'export class YxspecService extends Service {\n    static Config;\n    constructor(ctx: Context, config: Config = {});\n    get root(): string;\n    isAdopted(item: string): boolean;\n    adoptionOf(item: string): YxspecAdoption | undefined;\n    async recordAdoption(item: string, path: string): Promise<YxspecAdoption>;\n    async collectAdoption(item: string, url: string): Promise<YxspecAdoption>;\n    async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>;\n    async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>;\n    async forgetAdoption(item: string): Promise<boolean>;\n    get spec(): YxspecSpecIdentity;\n    stages(): readonly YxspecStage[];\n    stage(id: string): YxspecStage | undefined;\n    step(stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    stageStep(stageId: string, stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    isFrozenStep(stageId: string, stepId: string): boolean;\n    activeStep(agent: object): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    setActiveStep(agent: object, stageId: string, stepId: string): boolean;\n    clearActiveStep(agent: object): void;\n    async snapshot(): Promise<YxspecSnapshot>;\n    inputs(): readonly YxspecInput[];\n    async domains(): Promise<readonly YxspecDomainTarget[]>;\n    async trackOf(domain: string): Promise<YxspecTrack>;\n    async status(stageI /* …truncated — full shape in source */',
+    declaration: 'export class YxspecService extends Service {\n    static Config;\n    constructor(ctx: Context, config: Config = {});\n    get root(): string;\n    isAdopted(item: string): boolean;\n    adoptionOf(item: string): YxspecAdoption | undefined;\n    async recordAdoption(item: string, path: string): Promise<YxspecAdoption>;\n    async collectAdoption(item: string, url: string): Promise<YxspecAdoption>;\n    async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>;\n    async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>;\n    async forgetAdoption(item: string): Promise<boolean>;\n    get spec(): YxspecSpecIdentity;\n    stages(): readonly YxspecStage[];\n    stage(id: string): YxspecStage | undefined;\n    step(stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    stageStep(stageId: string, stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    isFrozenStep(stageId: string, stepId: string): boolean;\n    activeStep(agent: object): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    setActiveStep(agent: object, stageId: string, stepId: string): boolean;\n    clearActiveStep(agent: object): void;\n    async snapshot(): Promise<YxspecSnapshot>;\n    inputs(): readonly YxspecInput[];\n    async recordInput(input: YxspecInput): Promise<YxspecInput>;\n    async forgetInput(id: string): Promise<boolean>;\n    async domains(): Pr /* …truncated — full shape in source */',
   },
   {
     name: 'YxspecSnapshot',

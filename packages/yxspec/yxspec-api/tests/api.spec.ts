@@ -170,6 +170,52 @@ describe('inputs', () => {
     const { controller } = await boot(root)
     expect(await controller.inputs()).toEqual([])
   })
+
+  it('creates an input\'s tree, seeds its declaration, copies the document in, and lists it', async () => {
+    const root = await scratch()
+    await seed(root, 'yxspec.json', JSON.stringify({ caliber: 'kotlin' }))
+    await seed(root, 'project/specification/hicar.doc', 'the specification')
+    const { controller } = await boot(root, [], { domainStorage: true })
+
+    const views = await controller.addInput({
+      id: 'hicar',
+      title: 'HiCar 规范',
+      document: 'project/specification/hicar.doc',
+    })
+
+    const [view] = views
+    expect(view).toMatchObject({ id: 'hicar', title: 'HiCar 规范', treeReady: true, stages: 1, complete: false })
+    expect(view?.tree).toBe(join(root, 'specs', 'hicar'))
+    // The instance is self-contained: the document is copied in where its own declaration says
+    // specifications live, and the declaration carries the project's settings with no inputs of
+    // its own — an instance performs the process rather than owning further inputs.
+    expect(await readFile(join(root, 'specs', 'hicar', 'project', 'specification', 'hicar.doc'), 'utf8')).toBe('the specification')
+    const seeded = JSON.parse(await readFile(join(root, 'specs', 'hicar', 'yxspec.json'), 'utf8')) as Record<string, unknown>
+    expect(seeded).toMatchObject({ caliber: 'kotlin', inputs: [] })
+    expect(view?.document).toBe('project/specification/hicar.doc')
+  })
+
+  it('refuses a document the project does not hold, and never leaves a half-created instance', async () => {
+    const root = await scratch()
+    const { controller } = await boot(root, [], { domainStorage: true })
+    await expect(controller.addInput({ id: 'ghost', title: '无', document: 'project/specification/ghost.doc' }))
+      .rejects.toThrow(/project\/specification\/ghost.doc/)
+    expect(await controller.inputs()).toEqual([])
+  })
+
+  it('drops only the statement on remove, leaving the instance and its products alone', async () => {
+    const root = await scratch()
+    await seed(root, 'project/specification/hicar.doc', 'the specification')
+    const { controller } = await boot(root, [], { domainStorage: true })
+    await controller.addInput({ id: 'hicar', title: 'HiCar 规范', document: 'project/specification/hicar.doc' })
+    await seed(root, 'specs/hicar/project/specs/landed.md', '# a product')
+
+    expect(await controller.removeInput({ id: 'hicar' })).toEqual([])
+    // The evidence stays: an input that was run is not destroyed by unlisting it.
+    expect(await readFile(join(root, 'specs', 'hicar', 'project', 'specs', 'landed.md'), 'utf8')).toBe('# a product')
+    const declaration = JSON.parse(await readFile(join(root, 'specs', 'hicar', 'yxspec.json'), 'utf8')) as Record<string, unknown>
+    expect(declaration.inputs).toEqual([])
+  })
 })
 
 describe('informationItems', () => {
@@ -375,6 +421,8 @@ describe('the yxspec Remote namespace', () => {
       'status',
       'documents',
       'inputs',
+      'addInput',
+      'removeInput',
       'declaredArtifacts',
       'declaredArtifactsOf',
       'informationItems',

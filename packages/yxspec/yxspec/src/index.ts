@@ -26,8 +26,8 @@ import {
   checkDocumentMetadata, conformanceSidecarPath, DOCUMENT_METADATA_LIST_FIELDS, DOCUMENT_STATUSES,
 } from './conformance.ts'
 import { resolveProjectConfigPath, resolveProjectTree } from './project.ts'
-import { adoptionDomainSpec, adoptionKey } from './spec.ts'
-import type { AdoptionRecord } from './spec.ts'
+import { adoptionDomainSpec, adoptionKey, inputDomainSpec, inputKey } from './spec.ts'
+import type { AdoptionRecord, InputRecord } from './spec.ts'
 import {
   ASPICE_PROCESSES,
   informationItemByName,
@@ -1336,6 +1336,10 @@ export class YxspecService extends Service {
   private readonly bindings: readonly YxspecBinding[]
   /** The input documents this project runs its own process for. */
   private readonly declaredInputs: readonly YxspecInput[]
+  /** The inputs an operator added through the host; merged over the file's own declarations. */
+  private recordedInputs: readonly YxspecInput[] = []
+  /** The input records this host holds; absent on a deployment that mounts no domain storage. */
+  private inputsTable?: KvTable<string, InputRecord>
   /** The toolchain caliber the project works in, or `undefined` for a model that names none. */
   private readonly caliber: string | undefined
   /** The stage model as declared, before any adoption rebinds an artifact path. */
@@ -1407,6 +1411,18 @@ export class YxspecService extends Service {
         this.rebind(table)
         return () => domain.close()
       }, 'yxspec.adoptionStore')
+    })
+
+    // The inputs an operator adds through the host live the same way the recorded adoptions do:
+    // the project's file is hand-maintained, so adding an input must not rewrite it.
+    ctx.inject(['storageDomain'], (scope) => {
+      scope.effect(async () => {
+        const domain = await scope.storageDomain.open(inputDomainSpec)
+        const table: KvTable<string, InputRecord> = domain.table('inputs')
+        this.inputsTable = table
+        this.refreshInputs(table)
+        return () => domain.close()
+      }, 'yxspec.inputStore')
     })
 
     const fromFile = projectPath === undefined ? undefined : readProjectIdentity(projectPath)
@@ -1845,6 +1861,31 @@ export class YxspecService extends Service {
     return this.adoptionsTable
   }
 
+  /**
+   * Rebuild the recorded inputs this project's readers see, from the records this host holds.
+   *
+   * Rows are ordered by id rather than left in the store's own order, so what the snapshot
+   * reports does not depend on the sequence a backend happens to hand rows back in.
+   * @param table - the input records this host holds.
+   */
+  private refreshInputs(table: KvTable<string, InputRecord>): void {
+    const recorded: YxspecInput[] = []
+    for (const [, record] of table.entries()) {
+      if (record.workspaceRoot !== this.workspaceRoot) continue
+      recorded.push({ id: record.id, title: record.title, document: record.document, tree: record.tree })
+    }
+    recorded.sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+    this.recordedInputs = recorded
+  }
+
+  /** The input records this host holds, or a failure naming what the deployment omitted. */
+  private requireInputsTable(): KvTable<string, InputRecord> {
+    if (this.inputsTable === undefined) {
+      throw new Error('yxspec: 本部署未挂载领域存储（storageDomain），输入物记录无处存放。')
+    }
+    return this.inputsTable
+  }
+
   /** The declared spec identity. */
   get spec(): YxspecSpecIdentity {
     return this.identity
@@ -1970,7 +2011,7 @@ export class YxspecService extends Service {
       identity: this.identity,
       mode: this.mode,
       adoptions: this.adoptions,
-      inputs: this.declaredInputs,
+      inputs: this.inputs(),
       stages: this.stageModel,
       domains: await this.domains(),
       tracks: await this.declaredTracks(),
@@ -1979,10 +2020,67 @@ export class YxspecService extends Service {
 
   /**
    * The input documents this project runs a process for.
-   * @returns the declared inputs, in declaration order.
+   *
+   * The file's declarations come first and a record of the same id replaces one: recording is
+   * the later act, exactly as a recorded adoption outranks a declared one.
+   * @returns the declared and recorded inputs, one entry per id.
    */
   inputs(): readonly YxspecInput[] {
-    return this.declaredInputs
+    const byId = new Map<string, YxspecInput>()
+    for (const input of this.declaredInputs) byId.set(input.id, input)
+    for (const input of this.recordedInputs) byId.set(input.id, input)
+    return [...byId.values()]
+  }
+
+  /**
+   * Record one input document an operator added through the host.
+   *
+   * What is stored is the statement, never the instance: the tree, its declaration, and its
+   * products are the operator's files, and the host only remembers that this project runs an
+   * input there. Recording an id the project's file also declares replaces that declaration for
+   * every reader, which is how an operator retitles or relocates an input without editing a
+   * hand-maintained file.
+   * @param input - the input to record.
+   * @returns the recorded input.
+   * @throws Error when an entry is incomplete or the deployment mounts no domain storage.
+   */
+  async recordInput(input: YxspecInput): Promise<YxspecInput> {
+    const table = this.requireInputsTable()
+    const id = asText(input.id)
+    const title = asText(input.title)
+    const document = asText(input.document)
+    const tree = asText(input.tree)
+    if (id === undefined || title === undefined || document === undefined || tree === undefined) {
+      throw new Error('yxspec: 记录输入物必须同时给出 id、title、document 与 tree。')
+    }
+    await table.put(inputKey(this.workspaceRoot, id), {
+      workspaceRoot: this.workspaceRoot,
+      id,
+      title,
+      document,
+      tree,
+      recordedAt: new Date().toISOString(),
+    })
+    this.refreshInputs(table)
+    return { id, title, document, tree }
+  }
+
+  /**
+   * Drop one recorded input.
+   *
+   * Only what the host recorded is removed, and only the statement: the instance's tree and
+   * every product in it are left exactly as they are, because an input that was run is evidence
+   * and forgetting it here is not a reason to destroy it. A declaration in the project's own
+   * file is not affected either — that statement belongs to the project.
+   * @param id - the input's identity within this project.
+   * @returns true when a record was there to remove.
+   * @throws Error when the deployment mounts no domain storage.
+   */
+  async forgetInput(id: string): Promise<boolean> {
+    const table = this.requireInputsTable()
+    const removed = await table.delete(inputKey(this.workspaceRoot, id))
+    if (removed) this.refreshInputs(table)
+    return removed
   }
 
   /**

@@ -150,6 +150,28 @@ export interface YxspecInputView {
   readonly missing: readonly string[]
 }
 
+/** What an operator names when adding one input document to a project. */
+export interface YxspecAddInputRequest {
+  /** The declared project the input is added to; omitted is the deployment's own root. */
+  readonly workspaceId?: string
+  /** Stable identity the input will carry; a repeated id replaces that input's record. */
+  readonly id: string
+  /** Display name the operator reads. */
+  readonly title: string
+  /** Project-relative path of the document the input is read from. */
+  readonly document: string
+  /** Where the input's own tree goes, relative to the project's tree; omitted means `specs/<id>`. */
+  readonly tree?: string
+}
+
+/** What an operator names when dropping one input from a project. */
+export interface YxspecRemoveInputRequest {
+  /** The declared project the input belongs to. */
+  readonly workspaceId?: string
+  /** The input's identity within that project. */
+  readonly id: string
+}
+
 /** One stage, as the client renders it. */
 export interface YxspecStageView {
   /** Stage id. */

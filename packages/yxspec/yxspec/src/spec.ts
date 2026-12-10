@@ -57,6 +57,51 @@ export const adoptionDomainSpec = defineDomain({
 })
 
 /**
+ * Durable shape of one input document recorded through the host.
+ *
+ * The tree is stored as the operator's own path (absolute, or relative to the project root the
+ * record belongs to), because an input's instance is a directory the operator may put wherever
+ * their delivery keeps it, and the parent's root is what makes it findable again.
+ */
+export const inputRecord = z.object({
+  /** Absolute workspace root of the project the input belongs to. */
+  workspaceRoot: z.string(),
+  /** Stable identity of the input within that project. */
+  id: z.string(),
+  /** Display name the operator reads. */
+  title: z.string(),
+  /** Workspace-relative path of the document the input was read from. */
+  document: z.string(),
+  /** Path of the tree this input's process runs in. */
+  tree: z.string(),
+  /** ISO-8601 instant the input was recorded. */
+  recordedAt: z.string(),
+})
+
+/** One stored input, inferred from {@link inputRecord}. */
+export type InputRecord = z.infer<typeof inputRecord>
+
+/** Durable domain state for recorded inputs. */
+export const inputDomainSpec = defineDomain({
+  name: 'yxspec_input',
+  version: 1,
+  tables: { inputs: domainTable<string, InputRecord>(inputRecord) },
+})
+
+/**
+ * Key of one input row.
+ *
+ * Inputs belong to exactly one project, and two projects may name their input the same way, so
+ * the key carries the root as the adoption rows do.
+ * @param workspaceRoot - the absolute workspace root the input belongs to.
+ * @param id - the input's stable identity within that project.
+ * @returns the row key.
+ */
+export function inputKey(workspaceRoot: string, id: string): string {
+  return `${workspaceRoot}:${id}`
+}
+
+/**
  * Key of one adoption row.
  *
  * An adoption belongs to exactly one workspace, and two projects may adopt an item the

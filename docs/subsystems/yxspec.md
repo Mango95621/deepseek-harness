@@ -228,9 +228,39 @@ async snapshot(): Promise<YxspecSnapshot>
 
 /**
  * The input documents this project runs a process for.
- * @returns the declared inputs, in declaration order.
+ *
+ * The file's declarations come first and a record of the same id replaces one: recording is
+ * the later act, exactly as a recorded adoption outranks a declared one.
+ * @returns the declared and recorded inputs, one entry per id.
  */
 inputs(): readonly YxspecInput[]
+
+/**
+ * Record one input document an operator added through the host.
+ *
+ * What is stored is the statement, never the instance: the tree, its declaration, and its
+ * products are the operator's files, and the host only remembers that this project runs an
+ * input there. Recording an id the project's file also declares replaces that declaration for
+ * every reader, which is how an operator retitles or relocates an input without editing a
+ * hand-maintained file.
+ * @param input - the input to record.
+ * @returns the recorded input.
+ * @throws Error when an entry is incomplete or the deployment mounts no domain storage.
+ */
+async recordInput(input: YxspecInput): Promise<YxspecInput>
+
+/**
+ * Drop one recorded input.
+ *
+ * Only what the host recorded is removed, and only the statement: the instance's tree and
+ * every product in it are left exactly as they are, because an input that was run is evidence
+ * and forgetting it here is not a reason to destroy it. A declaration in the project's own
+ * file is not affected either — that statement belongs to the project.
+ * @param id - the input's identity within this project.
+ * @returns true when a record was there to remove.
+ * @throws Error when the deployment mounts no domain storage.
+ */
+async forgetInput(id: string): Promise<boolean>
 
 /**
  * The functional-domain → track map, read from the workspace's track-map file. Results are
@@ -418,6 +448,36 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * @throws RemoteError when the project is not declared or its own services are not mounted.
  */
 @Remote async inputs(workspaceId?: string): Promise<YxspecInputView[]>
+
+/**
+ * Add one input document to a project, creating the tree its process will run in.
+ *
+ * The instance is a tree, so creating one is creating files: the skeleton a process writes
+ * into, a declaration seeded from the project's own (the same caliber, bindings, and
+ * adoptions, and no inputs of its own), and the document copied in beside them, which is why
+ * an instance is self-contained rather than pointing back at a file the operator may later
+ * move. Nothing about the project's existing instance changes, so an input added later runs
+ * the whole chain without touching what an earlier one landed.
+ *
+ * Making the tree a project of its own — the workspace registration a Session is opened in —
+ * is the client's step, exactly as it is for the project the onboarding wizard creates.
+ * @param request - the project, the input's identity, and the document it is read from.
+ * @returns the project's inputs, including the new one, in the order `inputs` reports them.
+ * @throws RemoteError when the project is unknown, the document is not there, or the id is unusable.
+ */
+@Remote async addInput(request: YxspecAddInputRequest): Promise<YxspecInputView[]>
+
+/**
+ * Drop one input from a project.
+ *
+ * Only the statement goes: the instance's tree, its declaration, and every product in it stay
+ * where they are, because an input that was run is evidence and unlisting it is not a reason
+ * to destroy it.
+ * @param request - the project and the input's identity.
+ * @returns the project's remaining inputs.
+ * @throws RemoteError when the project is unknown.
+ */
+@Remote async removeInput(request: YxspecRemoveInputRequest): Promise<YxspecInputView[]>
 
 /**
  * Every workspace-relative path the domain model declares, so a client can render the
