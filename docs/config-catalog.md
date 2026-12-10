@@ -5408,6 +5408,17 @@ export interface YxspecArtifact {
    */
   readonly item?: string
   /**
+   * The toolchain caliber this path belongs to, e.g. `c` for the C template's `app_src`
+   * tree or its CMake and coverage files. Absent means every caliber owes the artifact, so
+   * a model that names no calibers is enforced exactly as before.
+   *
+   * A project declares its own caliber, and the artifacts of another one are dropped from
+   * the model it reads: a project whose verification never runs a C toolchain does not owe
+   * `project/source/app_src/app/app_main.c`, and a gate that asked for it would stop a flow
+   * that has nothing to put there.
+   */
+  readonly caliber?: string
+  /**
    * Workspace-relative path. A `*` matches any run of characters within one path segment,
    * so a step that emits one file per module declares `project/…/dep-mod-*.json` rather
    * than a path it cannot know before the modules are known.

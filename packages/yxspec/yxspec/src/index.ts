@@ -767,7 +767,7 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
           { path: 'project/tasks' },
           { path: 'project/specs/sw-arch' },
           { path: 'project/specs/sw-arch/sw-if' },
-          { path: 'project/source/app_src' },
+          { caliber: 'c', path: 'project/source/app_src' },
         ],
         produces: [
           { path: 'project/inputs/extracted/swe-ut/dep-mod-*.json' },
@@ -800,7 +800,7 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
           { path: 'project/inputs/extracted/swe-ut' },
         ],
         produces: [
-          { path: 'project/tests/unit/test_*.c' },
+          { caliber: 'c', path: 'project/tests/unit/test_*.c' },
           { path: 'project/tests/reports/traceability/mod-*_trace.yml' },
         ],
       },
@@ -812,7 +812,7 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
           { path: 'project/tests/unit' },
         ],
         produces: [
-          { item: '覆盖率报告', path: 'project/tests/reports/coverage/*.info' },
+          { caliber: 'c', item: '覆盖率报告', path: 'project/tests/reports/coverage/*.info' },
         ],
       },
       {
@@ -840,8 +840,8 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
       {
         id: 'sandbox-prepare', cell: '01-sandbox-prepare.md', title: '❄ 沙盒准备确认', frozen: true,
         consumes: [
-          { path: 'project/source/app_src' },
-          { path: 'project/source/app_src/app/app_main.c' },
+          { caliber: 'c', path: 'project/source/app_src' },
+          { caliber: 'c', path: 'project/source/app_src/app/app_main.c' },
         ],
         produces: [
           { path: 'project/tasks/.it-sandbox-meta.json' },
@@ -852,10 +852,10 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         consumes: [
           { path: 'project/specs/sw-arch' },
           { path: 'project/specs/sw-arch/sw-if' },
-          { path: 'project/tests/CMakeLists.txt' },
-          { path: 'project/tests/integration/CMakeLists.txt' },
-          { path: 'project/tests/reports/generate_it_report.py' },
-          { path: 'project/source/app_src/al/linux' },
+          { caliber: 'c', path: 'project/tests/CMakeLists.txt' },
+          { caliber: 'c', path: 'project/tests/integration/CMakeLists.txt' },
+          { caliber: 'c', path: 'project/tests/reports/generate_it_report.py' },
+          { caliber: 'c', path: 'project/source/app_src/al/linux' },
         ],
         produces: [
           { path: 'project/traceability/invocations/swe-integration-verify/gate.json' },
@@ -866,7 +866,7 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         consumes: [
           { path: 'project/specs/sw-arch' },
           { path: 'project/specs/sw-arch/sw-if' },
-          { path: 'project/source/app_src/app/app_main.c' },
+          { caliber: 'c', path: 'project/source/app_src/app/app_main.c' },
           { path: 'project/tasks/.it-sandbox-meta.json' },
         ],
         produces: [
@@ -891,11 +891,11 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         consumes: [
           { path: 'project/inputs/extracted/swe-it' },
           { path: 'project/tasks/.it-sandbox-meta.json' },
-          { path: 'project/tests/integration/CMakeLists.txt' },
+          { caliber: 'c', path: 'project/tests/integration/CMakeLists.txt' },
         ],
         produces: [
           { path: 'project/tasks/task_sw_it.json' },
-          { path: 'project/tests/integration/test_it_*.c' },
+          { caliber: 'c', path: 'project/tests/integration/test_it_*.c' },
         ],
       },
       {
@@ -912,7 +912,7 @@ const DEFAULT_STAGES: readonly YxspecStage[] = [
         id: 'report', cell: '07-report.md', title: '集成报告汇总', frozen: false,
         consumes: [
           { path: 'project/tasks/task_sw_it.json' },
-          { path: 'project/tests/reports/generate_it_report.py' },
+          { caliber: 'c', path: 'project/tests/reports/generate_it_report.py' },
           { path: 'project/tests/reports/traceability' },
         ],
         produces: [
@@ -1012,6 +1012,7 @@ interface ProjectConfigFile {
   product_type?: unknown
   mode?: unknown
   adopted?: unknown
+  caliber?: unknown
 }
 
 /** Coerce a config value to a non-empty string, or `undefined`. */
@@ -1123,6 +1124,61 @@ function bindArtifact(artifact: YxspecArtifact, bound: ReadonlyMap<string, strin
   return to === undefined ? artifact : { ...artifact, path: to }
 }
 
+/**
+ * The toolchain caliber a project declares for itself.
+ *
+ * The vocabulary is open — a deployment tags its own model, and this service never validates a
+ * caliber against a catalog — so only the declaration's kind is checked. A value that is not
+ * text is a malformed statement rather than a caliber no artifact carries, and reading it as
+ * "none declared" would silently enforce paths the project meant to exclude.
+ * @param declared - the `caliber` value the file carried.
+ * @returns the caliber, or `undefined` when the file declares none.
+ * @throws Error when the file states one that is not a non-empty string.
+ */
+function asCaliber(declared: unknown): string | undefined {
+  if (declared === undefined) return undefined
+  const text = asText(declared)
+  if (text === undefined) {
+    throw new Error(`yxspec: yxspec.json 的 caliber 必须是非空字符串，收到「${String(declared)}」。`)
+  }
+  return text
+}
+
+/**
+ * Drop the artifacts of a toolchain caliber the project does not work in.
+ *
+ * The shipped stage model carries one template's paths beside the caliber-neutral ones, and a
+ * project declares the caliber its sources, tests, and verification tooling belong to. An
+ * artifact tagged with another caliber leaves the model the project reads, so no step
+ * declares it and no gate asks for it: a project that will never hold
+ * `project/source/app_src/app/app_main.c` is not stopped by a step that wanted it.
+ *
+ * An adopted item stays whatever its caliber, because an adoption answers exactly the
+ * question the caliber was raised for — the project holds that document already.
+ * @param stages - the resolved stage model.
+ * @param caliber - the caliber the project declared, or `undefined` to keep every artifact.
+ * @param adopted - the information items the project satisfies with a document it holds.
+ * @returns the stage model without the artifacts of another caliber.
+ */
+function applyCaliber(
+  stages: readonly YxspecStage[],
+  caliber: string | undefined,
+  adopted: ReadonlySet<string>,
+): readonly YxspecStage[] {
+  if (caliber === undefined) return stages
+  const kept = (artifact: YxspecArtifact): boolean =>
+    artifact.caliber === undefined || artifact.caliber === caliber
+    || (artifact.item !== undefined && adopted.has(artifact.item))
+  return stages.map(stage => ({
+    ...stage,
+    steps: stage.steps.map(step => ({
+      ...step,
+      consumes: step.consumes.filter(kept),
+      produces: step.produces.filter(kept),
+    })),
+  }))
+}
+
 function readProjectIdentity(path: string): Partial<YxspecSpecIdentity> | undefined {
   const parsed = readProjectDeclaration(path)
   if (parsed === undefined) return undefined
@@ -1151,6 +1207,8 @@ export class YxspecService extends Service {
   private readonly mode: YxspecMode
   /** The adoptions the project's own file declares; recorded ones are merged over them. */
   private readonly declaredAdoptions: readonly YxspecAdoption[]
+  /** The toolchain caliber the project works in, or `undefined` for a model that names none. */
+  private readonly caliber: string | undefined
   /** The stage model as declared, before any adoption rebinds an artifact path. */
   private readonly declaredStages: readonly YxspecStage[]
   private adoptions: readonly YxspecAdoption[]
@@ -1192,16 +1250,18 @@ export class YxspecService extends Service {
       ? resolve(this.workspaceRoot, config.projectConfigPath)
       : resolveProjectConfigPath(this.workspaceRoot)
     const declaration = projectPath === undefined ? undefined : readProjectDeclaration(projectPath)
-    // The project's own mode and adoptions are read before the stage model is bound, because
-    // an adoption decides where the model's artifacts are looked for.
+    // The project's own mode, adoptions, and caliber are read before the stage model is
+    // bound: an adoption decides where the model's artifacts are looked for, and the caliber
+    // decides which of them the project owes at all.
     this.mode = asMode(declaration?.mode)
     this.declaredAdoptions = asAdoptions(declaration?.adopted)
+    this.caliber = asCaliber(declaration?.caliber)
 
     const stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
     assertDeclaredItems(stageModel)
     this.declaredStages = stageModel
     this.adoptions = this.declaredAdoptions
-    this.stageModel = applyAdoptions(stageModel, this.adoptions)
+    this.stageModel = this.resolveStageModel(this.adoptions)
 
     // The adoptions an operator records through the host live in domain storage. A child fiber
     // registered on the facility rather than a property read, so a deployment that mounts no
@@ -1603,7 +1663,20 @@ export class YxspecService extends Service {
     // Recorded adoptions come last so that, for one item the file also declares, the record
     // decides where the artifact is looked for.
     this.adoptions = [...this.declaredAdoptions, ...recorded]
-    this.stageModel = applyAdoptions(this.declaredStages, this.adoptions)
+    this.stageModel = this.resolveStageModel(this.adoptions)
+  }
+
+  /**
+   * The stage model one set of adoptions and the declared caliber produce.
+   * @param adoptions - the project's adoptions, declared and recorded.
+   * @returns the model every reader of the domain service sees.
+   */
+  private resolveStageModel(adoptions: readonly YxspecAdoption[]): readonly YxspecStage[] {
+    return applyCaliber(
+      applyAdoptions(this.declaredStages, adoptions),
+      this.caliber,
+      new Set(adoptions.map(adoption => adoption.item)),
+    )
   }
 
   /**

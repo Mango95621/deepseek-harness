@@ -347,6 +347,8 @@ flowchart LR
   pkg_yxspec_gate["yxspec-gate"]
   pkg_yxspec_api["yxspec-api"]
   svc_yxspecArtifacts["ctx.yxspecArtifacts<br/>YXSpec artifact ledger"]
+  svc_yxspecProjects["ctx.yxspecProjects<br/>YXSpec per-project process services"]
+  pkg_yxspec_step["yxspec-step"]
   svc_yxspecDispatch["ctx.yxspecDispatch<br/>YXSpec blind step dispatch"]
   svc_yxspecController["ctx.yxspecController<br/>YXSpec process Remote"]
   pkg_client_ui_yxspec["client-ui-yxspec"]
@@ -537,6 +539,7 @@ flowchart LR
   pkg_yxspec_api --> svc_yxspecController
   pkg_yxspec_api --> svc_yxspecRemote
   pkg_yxspec_artifact --> svc_yxspecArtifacts
+  pkg_yxspec_artifact --> svc_yxspecProjects
   pkg_yxspec_dispatch --> svc_yxspecDispatch
   pkg_yxspec_remote --> svc_yxspecRemoteController
   svc_actionCards --> pkg_client_ui_action_cards
@@ -719,6 +722,11 @@ flowchart LR
   svc_yxspecArtifacts --> pkg_yxspec_api
   svc_yxspecArtifacts --> pkg_yxspec_gate
   svc_yxspecController --> pkg_client_ui_yxspec
+  svc_yxspecProjects --> pkg_yxspec_api
+  svc_yxspecProjects --> pkg_yxspec_dispatch
+  svc_yxspecProjects --> pkg_yxspec_freeze
+  svc_yxspecProjects --> pkg_yxspec_gate
+  svc_yxspecProjects --> pkg_yxspec_step
   svc_yxspecRemoteController --> pkg_yxspec_api
   svc_fs -. event gate .-> pkg_fs_observation_policy
 ```
@@ -847,6 +855,7 @@ flowchart LR
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | 以单个 Typert Remote 命名空间发布 owner 分享管理操作，供 owner 客户端面调用；每个方法都委托给同源路由原先使用的同一组操作。 |
 | `ctx.yxspec` | `core` | [`yxspec`](../packages/yxspec/yxspec) | - | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact), [`yxspec-dispatch`](../packages/yxspec/yxspec-dispatch), [`yxspec-freeze`](../packages/yxspec/yxspec-freeze), [`yxspec-gate`](../packages/yxspec/yxspec-gate), [`yxspec-api`](../packages/yxspec/yxspec-api) | - | 持有从 skill 树读出的阶段/步骤模型，以及每个步骤所声明输入是否齐备的判定。其他 YXSpec 插件都通过它来定位流程，而不是各自重读声明。 |
 | `ctx.yxspecArtifacts` | `core` | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact) | - | [`yxspec-gate`](../packages/yxspec/yxspec-gate), [`yxspec-api`](../packages/yxspec/yxspec-api) | - | 判定某一步骤所声明的产物是否已落盘，这正是门控在放行步骤前所依据的判断。 |
+| `ctx.yxspecProjects` | `core` | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact) | - | [`yxspec-api`](../packages/yxspec/yxspec-api), [`yxspec-dispatch`](../packages/yxspec/yxspec-dispatch), [`yxspec-freeze`](../packages/yxspec/yxspec-freeze), [`yxspec-gate`](../packages/yxspec/yxspec-gate), [`yxspec-step`](../packages/yxspec/yxspec-step) | - | 解析发起调用的会话处在哪个项目，并返回该项目的领域服务与台账，因此服务多项目的部署按各项目自己声明的路径执行，而不是按部署根目录执行。 |
 | `ctx.yxspecDispatch` | `core` | [`yxspec-dispatch`](../packages/yxspec/yxspec-dispatch) | - | - | - | 实现 LD-027 盲派发：仅依据已声明的模型为步骤挑选智能体与技能，不向派发方暴露该步骤的内容。 |
 | `ctx.yxspecController` | `service` | [`yxspec-api`](../packages/yxspec/yxspec-api) | - | [`client-ui-yxspec`](../packages/client/ui-yxspec) | - | 以 `yxspec` Typert Remote 命名空间发布阶段模型与阶段状态，供浏览器面板读取。它所依赖的每个宿主服务都按调用解析，因此未挂载的账本会作为有类型的 Remote 失败暴露，而不会让插件一直处于 pending。 |
 | `ctx.yxspecRemote` | `service` | [`yxspec-api`](../packages/yxspec/yxspec-api) | - | - | - | 指出客户端读取构建服务器声明所用的 `yxspecRemote` Typert Remote 命名空间；描述符来自 Remote owner，而此键是 Carrier 面向它的服务面。 |

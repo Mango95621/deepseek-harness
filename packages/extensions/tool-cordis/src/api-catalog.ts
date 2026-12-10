@@ -12074,7 +12074,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecArtifact',
-    declaration: 'export interface YxspecArtifact {\n    readonly item?: string;\n    readonly path: string;\n}',
+    declaration: 'export interface YxspecArtifact {\n    readonly item?: string;\n    readonly caliber?: string;\n    readonly path: string;\n}',
   },
   {
     name: 'YxspecArtifactLedger',
