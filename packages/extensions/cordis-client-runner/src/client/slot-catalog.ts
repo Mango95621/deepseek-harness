@@ -1216,7 +1216,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-agent-team TeamBoard id \'shared-tasks\'',
       'client-ui-jobs JobsSection id \'background-jobs\'',
       'client-ui-session-panel EnvironmentSection id \'environment\'',
-      'client-ui-yxspec YxspecSection id \'yxspec\'',
+      'client-ui-yxspec ProcessList id \'inputs\'',
       'experimental-client-ui-forge ChangeRequestsSection id \'change-requests\'',
     ],
     replaceRisk: 'none',

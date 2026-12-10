@@ -231,7 +231,7 @@ async function bench() {
   onTestFinished(() => ctx.fiber.dispose())
 
   const sectionFace = ctx.slots.entries(PANEL_SECTION)
-    .find(entry => entry.options.id === 'yxspec')?.inject as ((sessionId: string) => YxspecSectionInjected) | undefined
+    .find(entry => entry.options.id === 'inputs')?.inject as ((sessionId: string) => YxspecSectionInjected) | undefined
   const serversFace = ctx.slots.entries(CONFIG_SECTION)
     .find(entry => entry.options.id === 'servers')?.inject as (() => ServersSectionInjected) | undefined
   const repositoriesFace = ctx.slots.entries(CONFIG_SECTION)
@@ -260,14 +260,14 @@ describe('ui-yxspec browser half', () => {
     ])
   })
 
-  it('registers the process section on the Environment page, keyed so its label follows the locale', async () => {
+  it('registers the inputs roster on the Environment page, keyed so its label follows the locale', async () => {
     const b = await bench()
-    const entry = b.ctx.slots.entries(PANEL_SECTION).find(candidate => candidate.options.id === 'yxspec')
-    expect(entry?.options).toMatchObject({ id: 'yxspec', order: 20 })
+    const entry = b.ctx.slots.entries(PANEL_SECTION).find(candidate => candidate.options.id === 'inputs')
+    expect(entry?.options).toMatchObject({ id: 'inputs', order: 10 })
     // Declaring the namespace is what puts the `t` seat on the composed props; the nav label is a
     // locale-following thunk, so an owner resolves it at read time rather than at registration.
     expect(entry?.locale).toBe(NS)
-    expect(resolveSlotLabel(entry?.options.label)).toBe(zh['section.title'])
+    expect(resolveSlotLabel(entry?.options.label)).toBe(zh['section.inputs'])
   })
 
   it('registers the project\'s settings sections on the Config page, keyed so their labels follow the locale', async () => {

@@ -586,3 +586,35 @@
 .inputsFailure {
   color: var(--dsw-alias-state-error-primary);
 }
+
+/* A roster row: the whole row is the control that opens that input's process,
+   so it is a button that keeps the row's look rather than a link inside one. */
+.processRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .processRow:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* The dialog the process moved into: as wide as the stage cards need, never
+   past the frame, scrolling inside itself for a long model. */
+.processDialog {
+  width: min(880px, 100%);
+  max-height: min(720px, 100%);
+}

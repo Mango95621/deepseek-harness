@@ -49,6 +49,30 @@ export interface YxspecSectionInjected {
    */
   readonly loadItems: (workspaceId: string | undefined) => Promise<YxspecItemView[]>
   /**
+   * Read the input documents this project performs its process against.
+   *
+   * The Environment page's roster: one row per input, each opening the process of the tree that
+   * document runs in.
+   * @param workspaceId - the project whose roster to read.
+   * @returns one entry per declared or recorded input; empty when the project declared none.
+   */
+  readonly loadInputs: (workspaceId: string) => Promise<readonly YxspecInputView[]>
+  /**
+   * Read one input's own process state, in the shape the panel renders.
+   *
+   * The panel is handed this instead of {@link load} when it opens inside a row's dialog, so the
+   * stage detail belongs to that input's tree rather than to the project's own root.
+   * @param workspaceId - the project the input belongs to.
+   * @param id - the input's identity within that project.
+   * @param landedStages - stage ids to compute landing for; omitted means every stage.
+   * @returns the projected state, or `undefined` when the service is absent or refused.
+   */
+  readonly loadInputStatus: (
+    workspaceId: string | undefined,
+    id: string,
+    landedStages?: string[],
+  ) => Promise<YxspecStatusValue | undefined>
+  /**
    * Bind one information item to a document the workspace already holds.
    *
    * A refused binding throws: the form has to tell the operator what the host rejected — an item
@@ -227,6 +251,11 @@ export type InputsSectionProps =
   PropsRuntime<'conversation.config.section'>
   & PropsLocale<typeof NS>
   & InjectFace<InputsSectionInjected>
+
+/** Full props of the Environment page's inputs roster, whose rows open the process panel. */
+export type ProcessListProps =
+  YxspecSectionProps
+  & Pick<YxspecSectionInjected, 'loadInputs' | 'loadInputStatus'>
 
 /** Full props of the YXSpec process section. */
 export type YxspecSectionProps =

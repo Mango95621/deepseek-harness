@@ -57,10 +57,10 @@ import type {
   YxspecStatusValue,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { YxspecSection } from './YxspecPanel.tsx'
 import { RepositoriesSection } from './RepositoriesSection.tsx'
 import { ServersSection } from './ServersSection.tsx'
 import { InputsSection } from './InputsSection.tsx'
+import { ProcessList } from './ProcessList.tsx'
 import { OnboardingWizard, type OnboardingWizardInjected } from './OnboardingWizard.tsx'
 import type {
   InputsSectionInjected, RepositoriesSectionInjected, ServersSectionInjected, YxspecSectionInjected,
@@ -175,12 +175,29 @@ export function apply(ctx: ClientContext): void {
 
   ctx.slots.inject('conversation.environment.section', () => ctx.slots.register({
     name: 'conversation.environment.section',
-    id: 'yxspec',
-    order: 20,
-    label: () => ctx.locale.bind(NS)('section.title'),
+    id: 'inputs',
+    order: 10,
+    label: () => ctx.locale.bind(NS)('section.inputs'),
     locale: NS,
     inject: (sessionId: SessionId): YxspecSectionInjected => ({
       load,
+      loadInputs: async (workspaceId: string) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) throw new Error('the process namespace is not mounted')
+        const result = await namespace.inputs(workspaceId) as RemoteOutcome<YxspecInputView[]>
+        if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the roster was refused')
+        return result.value
+      },
+      loadInputStatus: async (workspaceId: string | undefined, id: string, landedStages?: string[]) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) return undefined
+        const result = await namespace.inputStatus({
+          ...workspaceId === undefined ? {} : { workspaceId },
+          id,
+          ...landedStages === undefined ? {} : { landedStages },
+        }) as RemoteOutcome<YxspecStatusValue>
+        return result.ok ? result.value : undefined
+      },
       proposeStep: proposeStepFor(sessionId),
       loadItems: loadItemsFor(ctx),
       adoptItem: itemWriteFor(ctx, 'adopt'),
@@ -205,7 +222,8 @@ export function apply(ctx: ClientContext): void {
         return result.value
       },
     }),
-  }, YxspecSection))
+  }, ProcessList))
+
 
   // What a project is made of, on the page that holds its own settings: the directories it
   // spans — the ones the wizard chose, and the ones an operator adds or drops here — and the
