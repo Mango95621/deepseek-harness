@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
+import ToolRuntime, { defineTool, RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import YxspecService, { YXSPEC_FLOW_TOOLS } from '@deepseek-ai/dsh-yxspec'
@@ -598,6 +598,14 @@ describe('repair stop', () => {
     // The step's grant covers its later commands, which is what the operator authorized.
     expect((await call(ctx, 'bash', { command: 'cmake -S project/tests -B build' }, agent)).isError).toBe(false)
     expect(seen).toHaveLength(1)
+  })
+
+  it('counts the PTC program transport among the command tools by default', async () => {
+    // A Session whose calls are programs has no path-naming call at all, so the reserved
+    // transport name has to be in the built-in family or that Session has no route to the
+    // operator's decision. The name is read from the tools seam rather than restated here.
+    const resolved = yxspecGate.Config({}) as { commandTools?: string[] }
+    expect(resolved.commandTools).toContain(RUN_CODE_NAME)
   })
 
   it('denies a command when the operator refuses, and honours a deployment-supplied command list', async () => {

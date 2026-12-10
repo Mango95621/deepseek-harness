@@ -30,6 +30,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
 import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
 import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import { spawn } from 'node:child_process'
@@ -60,9 +61,10 @@ export interface Config {
    */
   flowTools?: string[]
   /**
-   * Tools that run commands and may therefore complete an input no argument names: `mkdir`
-   * for a missing tree, a generator, a build. Defaults to the shell; a deployment with its
-   * own executor adds its name.
+   * Tools that run a program and may therefore complete an input no argument names: `mkdir`
+   * for a missing tree, a generator, a build. Defaults to the shell and the PTC program
+   * transport, because a Session whose calls are programs has no path-naming call at all
+   * (see {@link DEFAULT_COMMAND_TOOLS}); a deployment with its own executor adds its name.
    */
   commandTools?: string[]
   /**
@@ -78,8 +80,15 @@ export interface Config {
 /** The built-in write-tool family the frozen check applies to. */
 const DEFAULT_WRITE_TOOLS = ['write', 'edit', 'multi_edit', 'apply_patch', 'str_replace']
 
-/** The built-in command-tool family whose calls may complete an input no argument names. */
-const DEFAULT_COMMAND_TOOLS = ['bash']
+/**
+ * The built-in command-tool family whose calls may complete an input no argument names.
+ *
+ * The PTC program transport belongs here with the shell and for the same reason: a program is
+ * handed no path the gate can read, yet it is how a Session that runs programs does its work —
+ * creating a tree, generating a file, building. Leaving it out left those Sessions with no
+ * route to the operator's decision at all.
+ */
+const DEFAULT_COMMAND_TOOLS = ['bash', RUN_CODE_NAME]
 
 /** Schemastery configuration for the stage gate. */
 export const Config: z<Config> = z.object({

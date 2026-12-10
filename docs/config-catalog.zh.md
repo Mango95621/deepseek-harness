@@ -5498,7 +5498,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-yxspec-gate`
 
 - `inject`: `tools` · `yxspec` · `yxspecArtifacts` · `workingDirectory`
-- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:50`](../packages/yxspec/yxspec-gate/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:51`](../packages/yxspec/yxspec-gate/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -5515,9 +5515,10 @@ export interface Config {
    */
   flowTools?: string[]
   /**
-   * Tools that run commands and may therefore complete an input no argument names: `mkdir`
-   * for a missing tree, a generator, a build. Defaults to the shell; a deployment with its
-   * own executor adds its name.
+   * Tools that run a program and may therefore complete an input no argument names: `mkdir`
+   * for a missing tree, a generator, a build. Defaults to the shell and the PTC program
+   * transport, because a Session whose calls are programs has no path-naming call at all
+   * (see {@link DEFAULT_COMMAND_TOOLS}); a deployment with its own executor adds its name.
    */
   commandTools?: string[]
   /**
