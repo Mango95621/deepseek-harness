@@ -309,6 +309,29 @@ describe('yxspec_next', () => {
     expect(contract).toContain('门脚本：scripts/freeze-user-confirm.py')
   })
 
+  it('refuses a jump that would carry the agent over a ❄ point, and carries it once the operator allows', async () => {
+    // A frozen step is a human's sign-off, and the cells say it may not be skipped; an ordinary
+    // step is not, because the ledger keeps its products missing and the skip stays visible.
+    const stages: YxspecStage[] = [{
+      id: 'swe-arch', title: '软件架构设计', aspice: 'SWE.2', group: 'design',
+      steps: [
+        { id: 'mapping', cell: '01.md', title: '映射', frozen: false, consumes: [], produces: [{ path: MAPPING }] },
+        // Both later steps declare a product that is not on disk, so the flow stands at
+        // rather than calling the whole stage complete.
+        { id: 'freeze', cell: '02.md', title: '❄ 冻结', frozen: true, consumes: [{ path: MAPPING }], produces: [{ path: 'project/specs/frozen.json' }] },
+        { id: 'docgen', cell: '03.md', title: '文档生成', frozen: false, consumes: [], produces: [{ path: 'project/specs/doc.md' }] },
+      ],
+    }]
+    const refused = await harness({}, [MAPPING], stages)
+    const blocked = await invoke(refused.ctx, 'yxspec_next', { step: 'docgen' })
+    expect(blocked).toMatchObject({ ok: false, stage: 'swe-arch' })
+    expect(String(blocked.error)).toContain('越过冻结点')
+
+    const allowed = await harness({}, [MAPPING], stages)
+    allowed.ctx.provide('approval', { request: async () => 'allowed-once' } as never)
+    expect(await invoke(allowed.ctx, 'yxspec_next', { step: 'docgen' })).toMatchObject({ ok: true, step: 'docgen' })
+  })
+
   it('jumps to a named step, because the gate still applies to what is skipped', async () => {
     const { ctx } = await harness({}, [MAPPING])
     const value = await invoke(ctx, 'yxspec_next', { step: 'freeze' })

@@ -229,6 +229,42 @@ export function apply(ctx: Context, config: Config = {}): void {
       }
       /* v8 ignore stop */
 
+      // Skipping is visible rather than silent — the ledger keeps the skipped step's products
+      // missing — so an explicit jump stays the sanctioned way past a step the flow cannot run.
+      // What it must not carry the agent over is a ❄ point: a frozen step is a human's sign-off,
+      // and the cells say in as many words that it may not be skipped. That one asks the operator.
+      const targetAt = stage.steps.findIndex(candidate => candidate.id === target.id)
+      const standingAt = status.currentStep === undefined
+        ? -1
+        : stage.steps.findIndex(candidate => candidate.id === status.currentStep)
+      const skippedFrozen = targetAt > standingAt + 1
+        ? stage.steps.slice(standingAt + 1, targetAt).filter(step => step.frozen)
+        : []
+      if (skippedFrozen.length > 0) {
+        const ids = skippedFrozen.map(step => step.id).join('、')
+        const approval = ctx.get('approval')
+        const outcome = approval === undefined || exec.agent === undefined
+          ? undefined
+          : await approval.request({
+            agent: exec.agent,
+            toolName: YXSPEC_FLOW_TOOLS.next,
+            callId: exec.callId,
+            reason: `阶段 ${stage.id} 的跳步会越过冻结点：${ids} → ${target.id}`,
+            displayReason: {
+              en: `Step ${stage.id} would jump over the frozen ❄ step(s) ${ids} to ${target.id}. Allow it?`,
+              zh: `阶段 ${stage.id} 的跳步会越过冻结点 ${ids} 直接到 ${target.id}。是否允许？`,
+            },
+            signal: exec.signal,
+          })
+        if (outcome !== 'allowed-once') {
+          return {
+            ok: false,
+            stage: stage.id,
+            error: `越过冻结点未获人工确认（${String(outcome ?? 'unavailable')}）：${stage.id} → ${ids}`,
+          } as never
+        }
+      }
+
       if (exec.agent !== undefined) domain.setActiveStep(exec.agent, stage.id, target.id)
       return {
         ok: true,
