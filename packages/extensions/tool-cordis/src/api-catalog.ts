@@ -5457,9 +5457,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     methods: [
       {
         signature: 'async landed(rel: string): Promise<boolean>',
-        description: 'Whether a workspace-relative path has landed. Re-reads on every call; a path that vanished since an earlier call reads as absent.\n\nA path with no `*` is one entry, and counts whether it is a file or a directory: a cell that emits a tree declares the tree. A path containing `*` matches any entry the pattern fits, which is how a step that writes one file per module declares its product — see PATTERN_ENTRY_BUDGET for the bound on that search.',
-        parameters: [{ name: 'rel', description: 'the workspace-relative path (POSIX separators).' }],
-        returns: 'true when the path exists, or when some entry matches the pattern.',
+        description: 'Whether a project-relative path has landed. Re-reads on every call; a path that vanished since an earlier call reads as absent.\n\nA path with no `*` is one entry, and counts whether it is a file or a directory: a cell that emits a tree declares the tree. A path containing `*` matches any entry the pattern fits, which is how a step that writes one file per module declares its product — see PATTERN_ENTRY_BUDGET for the bound on that search.\n\nThe path is looked for under every tree the project may keep it in — see PROJECT_TREE_ROOTS — because a stage declares its artifacts against the tree the process works in, and a project that keeps that tree under `YX_Docs` writes the same relative path the project root would otherwise hold. A session that produced an artifact there and a card that still reports it missing is the failure this avoids.\n\nWhat counts as landed is landedAt\'s question: a file that holds bytes, or a tree that exists. A file written empty is reported as missing however recently it was created, so no caller can satisfy the flow with a placeholder.',
+        parameters: [{ name: 'rel', description: 'the project-relative path (POSIX separators).' }],
+        returns: 'true when the path counts as landed under one of the project\'s trees, or when some entry matches the pattern the same way.',
       },
       {
         signature: 'async landedOf(rels: readonly string[]): Promise<readonly string[]>',
@@ -5493,11 +5493,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Host service backing the generated `ctx.remote.yxspec` namespace. The client renders process state; it does not advance it. Advancing a step is a tool call, which travels through the gate — the same path an agent takes. Recording an adoption is the one write here, and it is not a step: it says which document satisfies an item, and the gate then holds the flow to that document.',
     methods: [
       {
-        signature: '@Remote async status(landedStages?: string[]): Promise<YxspecStatusValue>',
+        signature: '@Remote async status(workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue>',
         description: 'The declared identity, stage model, and dual-track map in one call, plus each named stage\'s landing status.',
-        parameters: [{ name: 'landedStages', description: 'stage ids to compute status for; omitted means every stage.' }],
+        parameters: [{ name: 'workspaceId', description: 'the declared project to read; omitted reads the deployment\'s own root.' }, { name: 'landedStages', description: 'stage ids to compute status for; omitted means every stage.' }],
         returns: 'the projected process state.',
-        throws: ['RemoteError when the domain service or its ledger is not mounted.'],
+        throws: ['RemoteError when the project is not declared or the services are not mounted.'],
       },
       {
         signature: '@Remote async documents( workspaceId: string, extraDirectories?: string[], ): Promise<YxspecDocumentListing>',
@@ -5506,58 +5506,58 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'the candidates, the absolute directories searched, and whether the ceiling truncated the listing.',
       },
       {
-        signature: '@Remote declaredArtifacts(): string[]',
+        signature: '@Remote async declaredArtifacts(workspaceId?: string): Promise<string[]>',
         description: 'Every workspace-relative path the domain model declares, so a client can render the artifact tree without hardcoding the layout.',
-        parameters: [],
+        parameters: [{ name: 'workspaceId', description: 'the declared project to read; omitted reads the deployment\'s own root.' }],
         returns: 'the declared artifact paths, de-duplicated and sorted.',
-        throws: ['RemoteError when the domain service is not mounted.'],
+        throws: ['RemoteError when the project is not declared or the domain service is not mounted.'],
       },
       {
-        signature: '@Remote declaredArtifactsOf(stageId: string): string[]',
+        signature: '@Remote async declaredArtifactsOf(workspaceId: string | undefined, stageId: string): Promise<string[]>',
         description: 'The declared artifact paths belonging to one stage. A client rendering a stage detail view calls this instead of filtering declaredArtifacts.',
-        parameters: [{ name: 'stageId', description: 'the stage whose declared artifacts to return.' }],
+        parameters: [{ name: 'workspaceId', description: 'the declared project to read; omitted reads the deployment\'s own root.' }, { name: 'stageId', description: 'the stage whose declared artifacts to return.' }],
         returns: 'the stage\'s declared artifact paths, de-duplicated and sorted; empty when the stage id is unknown.',
-        throws: ['RemoteError when the domain service is not mounted.'],
+        throws: ['RemoteError when the project is not declared or the domain service is not mounted.'],
       },
       {
-        signature: '@Remote async informationItems(): Promise<YxspecItemView[]>',
+        signature: '@Remote async informationItems(workspaceId?: string): Promise<YxspecItemView[]>',
         description: 'Every information item this project\'s model covers, with the document behind it.\n\nThis is what a client cannot derive for itself: the standard\'s rules live in the host, and reading a document\'s sidecar is a filesystem walk the browser has no path to. The report is the whole of what an operator needs to decide whether to bring a document to standard, which is the answer the standard gives for one a project already held — report and offer, rather than block.',
-        parameters: [],
+        parameters: [{ name: 'workspaceId', description: 'the project to read; omitted reads the deployment\'s own root.' }],
         returns: 'one entry per item the model places, in stage order.',
-        throws: ['RemoteError when the domain service or its ledger is not mounted.'],
+        throws: ['RemoteError when the project is not declared, or the domain service or its ledger is not mounted.'],
       },
       {
-        signature: '@Remote async adopt(item: string, path: string): Promise<YxspecItemView[]>',
+        signature: '@Remote async adopt(workspaceId: string | undefined, item: string, path: string): Promise<YxspecItemView[]>',
         description: 'Record an adoption: bind one information item to a document the project already holds, so the gate and the step driver read the document the project keeps instead of the path this flow would have generated.\n\nThis is the namespace\'s one write, and it is not a step: adoption is what a project that arrives holding its documents does instead of regenerating one it maintains, and the operator — not the model — is who knows which document satisfies the item. The recording itself belongs to the domain service, which validates the item and the document and holds the record durably; this method is a front door onto that one operation, exactly as `declareServer` is for a build-server declaration.',
-        parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'path', description: 'the document\'s workspace-relative path.' }],
+        parameters: [{ name: 'workspaceId', description: 'the project the adoption belongs to; omitted reads the deployment\'s own root.' }, { name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'path', description: 'the document\'s workspace-relative path.' }],
         returns: 'the refreshed item report, so a client renders the new binding without a second round trip that could read a different filesystem state.',
         throws: ['RemoteError when the domain service is not mounted, or it refused the recording.'],
       },
       {
-        signature: '@Remote async collect(item: string, url: string): Promise<YxspecItemView[]>',
+        signature: '@Remote async collect(workspaceId: string | undefined, item: string, url: string): Promise<YxspecItemView[]>',
         description: 'Collect an item\'s document from a URL and record the adoption.\n\nThe retrieval happens on the host, not in the browser and not as a model tool call: the operator names a URL, the host fetches it, and the document lands at the path this flow declares for the item. Nothing is stored until a complete document is in place, so a URL that answers with an error page, a truncated body, or nothing at all leaves the flow exactly as it was.',
-        parameters: [{ name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'url', description: 'the URL to collect the document from.' }],
+        parameters: [{ name: 'workspaceId', description: 'the project the collection belongs to; omitted reads the deployment\'s own root.' }, { name: 'item', description: 'the information item\'s name, as the standard gives it.' }, { name: 'url', description: 'the URL to collect the document from.' }],
         returns: 'the refreshed item report.',
         throws: ['RemoteError when the domain service is not mounted, or it refused the collection.'],
       },
       {
-        signature: '@Remote async metadataRequest(item: string): Promise<YxspecMetadataRequestView>',
+        signature: '@Remote async metadataRequest(workspaceId: string | undefined, item: string): Promise<YxspecMetadataRequestView>',
         description: 'What bringing one adopted document\'s metadata to the standard needs.\n\nThe standard\'s answer for an adopted document that departs from it is to report and offer, and this is the offer\'s first half: the fields the information item determines, which the host will write, and the fields only the project can state, which the form asks for.',
-        parameters: [{ name: 'item', description: 'the information item whose document to bring to standard.' }],
+        parameters: [{ name: 'workspaceId', description: 'the project the item belongs to; omitted reads the deployment\'s own root.' }, { name: 'item', description: 'the information item whose document to bring to standard.' }],
         returns: 'the request the client renders as a form.',
         throws: ['RemoteError when the domain service is not mounted, or it refused the request.'],
       },
       {
-        signature: '@Remote async conformMetadata(item: string, values: Record<string, string>): Promise<YxspecItemView[]>',
+        signature: '@Remote async conformMetadata(workspaceId: string | undefined, item: string, values: Record<string, string>): Promise<YxspecItemView[]>',
         description: 'Write the metadata an adopted document needs to meet the standard.\n\nA migration that would leave the document short of the standard is refused with the fields still missing, so a half-conforming sidecar is never written; the refused answer carries the domain service\'s own words for the form to show.',
-        parameters: [{ name: 'item', description: 'the information item whose document to migrate.' }, { name: 'values', description: 'what the operator stated for the fields the request named.' }],
+        parameters: [{ name: 'workspaceId', description: 'the project the document belongs to; omitted reads the deployment\'s own root.' }, { name: 'item', description: 'the information item whose document to migrate.' }, { name: 'values', description: 'what the operator stated for the fields the request named.' }],
         returns: 'the refreshed item report.',
         throws: ['RemoteError when the domain service is not mounted, or it refused the migration.'],
       },
       {
-        signature: '@Remote async unadopt(item: string): Promise<YxspecItemView[]>',
+        signature: '@Remote async unadopt(workspaceId: string | undefined, item: string): Promise<YxspecItemView[]>',
         description: 'Withdraw the adoption recorded for one item.\n\nOnly what the host recorded is withdrawn. A declaration in the project\'s own file stays: that statement belongs to the project, and the operator who wants it gone edits the file.',
-        parameters: [{ name: 'item', description: 'the information item\'s name.' }],
+        parameters: [{ name: 'workspaceId', description: 'the project the withdrawal belongs to; omitted reads the deployment\'s own root.' }, { name: 'item', description: 'the information item\'s name.' }],
         returns: 'the refreshed item report.',
         throws: ['RemoteError when the domain service is not mounted, or it refused the withdrawal.'],
       },
@@ -5569,9 +5569,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'The blind dispatcher. Exposes rendering and spawning; deliberately exposes no way to read a rendered prompt back.',
     methods: [
       {
-        signature: 'async render(role: string, workerId: string, parameters: Readonly<Record<string, string>>): Promise<DispatchHandle>',
+        signature: 'async render( workingDirectory: string | undefined, role: string, workerId: string, parameters: Readonly<Record<string, string>>, ): Promise<DispatchHandle>',
         description: 'Render one worker role prompt from its template and land it under the spawn directory.\n\nTemplates use `{{name}}` anchors; every anchor present in the template must have a value in `parameters`, and every value must be used. A leftover anchor fails the render rather than dispatching a prompt with an unresolved placeholder — the same all-or-nothing rule the original renderer enforced.',
-        parameters: [{ name: 'role', description: 'the worker role (kebab-case), naming the `prompts/<role>.md` template.' }, { name: 'workerId', description: 'per-worker unique id; two concurrent same-role dispatches must differ.' }, { name: 'parameters', description: 'the authoritative run parameters filling the anchors.' }],
+        parameters: [{ name: 'workingDirectory', description: 'the directory the caller works in, which decides the project whose tree the prompt lands in; omitted reads the deployment\'s own root.' }, { name: 'role', description: 'the worker role (kebab-case), naming the `prompts/<role>.md` template.' }, { name: 'workerId', description: 'per-worker unique id; two concurrent same-role dispatches must differ.' }, { name: 'parameters', description: 'the authoritative run parameters filling the anchors.' }],
         returns: 'a handle carrying the file path and hash, never the body.',
       },
       {
@@ -5585,6 +5585,32 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Build the spawn prompt for a worker. The prompt carries the file path and hash and instructs the worker to verify the hash before acting; it never embeds the body.',
         parameters: [{ name: 'request', description: 'the dispatch request.' }],
         returns: 'the spawn prompt string.',
+      },
+    ],
+  },
+  {
+    key: 'yxspecProjects',
+    summary: 'Which project a Session works in, and the services that read it.',
+    description: 'Which project a Session works in, and the services that read it.\n\nA deployment mounts one domain service and one ledger, at the root its own configuration names — but a deployment serves many projects, and every plugin that reads the process has an agent in hand (a tool call, a gate, a step). So the resolution the wizard, the tool guards, and the Remote owner already share is here as a service: from the Session\'s working directory to the project that declares it, to the tree that project keeps its process in (§PROJECT_TREE_ROOTS), to a pair of services mounted on that tree.\n\nThe pair is built on first use and kept for the life of this service, so two calls about one project share one ledger rather than re-reading the model each time. A Session whose project declares no process resolves to nothing, and a caller with no session at all — a deployment-wide read — gets the deployment\'s own pair, which is what a single-project deployment has always used.',
+    methods: [
+      {
+        signature: 'async forWorkspace(workspaceId: string): Promise<YxspecProjectServices>',
+        description: 'The services reading one declared project.',
+        parameters: [{ name: 'workspaceId', description: 'the declared project\'s id.' }],
+        returns: 'its process services.',
+        throws: ['when no declared project carries that id.'],
+      },
+      {
+        signature: 'async forDirectory(workingDirectory: string): Promise<YxspecProjectServices | undefined>',
+        description: 'The services reading the project one working directory belongs to.',
+        parameters: [{ name: 'workingDirectory', description: 'the directory the caller is working in.' }],
+        returns: 'its process services, or `undefined` when its project declares none.',
+      },
+      {
+        signature: 'deployment(): YxspecProjectServices',
+        description: 'The services the deployment itself mounted, at the root its configuration named.',
+        parameters: [],
+        returns: 'the deployment\'s process services.',
       },
     ],
   },
@@ -12051,6 +12077,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface YxspecArtifact {\n    readonly item?: string;\n    readonly path: string;\n}',
   },
   {
+    name: 'YxspecArtifactLedger',
+    declaration: 'export class YxspecArtifactLedger extends Service {\n    static inject;\n    constructor(ctx: Context, config: Config = {});\n    get base(): string;\n    async landed(rel: string): Promise<boolean>;\n    async landedOf(rels: readonly string[]): Promise<readonly string[]>;\n    async missingOf(rels: readonly string[]): Promise<readonly string[]>;\n    async observe(rel: string): Promise<ArtifactWrite | undefined>;\n    isDeclared(rel: string): boolean;\n}',
+  },
+  {
     name: 'YxspecDocumentListing',
     declaration: 'export interface YxspecDocumentListing {\n    documents: YxspecDocumentView[];\n    searched: string[];\n    truncated: boolean;\n}',
   },
@@ -12099,6 +12129,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type YxspecMode = \'greenfield\' | \'brownfield\';',
   },
   {
+    name: 'YxspecProjectServices',
+    declaration: 'export interface YxspecProjectServices {\n    readonly root: string;\n    readonly domain: YxspecService;\n    readonly artifacts: YxspecArtifactLedger;\n}',
+  },
+  {
     name: 'YxspecRemoteBrowse',
     declaration: 'export interface YxspecRemoteBrowse {\n    readonly directory: string;\n    readonly parent?: string;\n    readonly entries: readonly string[];\n    readonly depth: number;\n    readonly truncated: boolean;\n    readonly error?: string;\n}',
   },
@@ -12145,6 +12179,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'YxspecRemoteTransport',
     declaration: 'export type YxspecRemoteTransport = \'ssh\';',
+  },
+  {
+    name: 'YxspecService',
+    declaration: 'export class YxspecService extends Service {\n    static Config;\n    constructor(ctx: Context, config: Config = {});\n    get root(): string;\n    isAdopted(item: string): boolean;\n    adoptionOf(item: string): YxspecAdoption | undefined;\n    async recordAdoption(item: string, path: string): Promise<YxspecAdoption>;\n    async collectAdoption(item: string, url: string): Promise<YxspecAdoption>;\n    async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>;\n    async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>;\n    async forgetAdoption(item: string): Promise<boolean>;\n    get spec(): YxspecSpecIdentity;\n    stages(): readonly YxspecStage[];\n    stage(id: string): YxspecStage | undefined;\n    step(stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    stageStep(stageId: string, stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    isFrozenStep(stageId: string, stepId: string): boolean;\n    activeStep(agent: object): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    setActiveStep(agent: object, stageId: string, stepId: string): boolean;\n    clearActiveStep(agent: object): void;\n    async snapshot(): Promise<YxspecSnapshot>;\n    async domains(): Promise<readonly YxspecDomainTarget[]>;\n    async trackOf(domain: string): Promise<YxspecTrack>;\n    async status(stageId: string, landed: (path: string) => P /* …truncated — full shape in source */',
   },
   {
     name: 'YxspecSnapshot',

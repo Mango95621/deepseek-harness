@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-artifact` as the one place the flow asks whether a step's work actually happened: it answers existence queries for the workspace-relative paths a stage model declares, counting a directory as landed and matching a `*` against the entries a cell emits one of per shard, and re-reading the filesystem each time. Because the answer comes from disk, not the agent's word, a step whose outputs never landed cannot advance, and deleting a file out of band sends its step back to failing that gate. It optionally emits an observation event per write.
+Use `dsh-yxspec-artifact` as the one place the flow asks whether a step's work actually happened: it answers existence queries for the workspace-relative paths a stage model declares, counting a file that holds bytes and a directory that exists as landed, matching a `*` against the entries a cell emits one of per shard, and re-reading the filesystem each time. Because the answer comes from disk, not the agent's word, a step whose outputs never landed cannot advance, and deleting a file out of band sends its step back to failing that gate. It optionally emits an observation event per write.
 
 ## Table of Contents
 
@@ -47,7 +47,7 @@ The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-a
 
 ### Asking what landed
 
-`landed(rel)` answers for one path, `landedOf(rels)` and `missingOf(rels)` answer for a batch in input order. Both batch methods call the single-path check per entry rather than issuing one filesystem walk, because the paths a stage declares are not necessarily under a common directory and a partial answer would be worse than a slower one. A path with no `*` is one entry and counts whether it is a file or a directory; a path containing `*` descends its literal segments without listing and matches the rest against directory entries, bounded by an entry budget so a pattern fitting nothing cannot read the whole tree to learn that.
+`landed(rel)` answers for one path, `landedOf(rels)` and `missingOf(rels)` answer for a batch in input order. Both batch methods call the single-path check per entry rather than issuing one filesystem walk, because the paths a stage declares are not necessarily under a common directory and a partial answer would be worse than a slower one. A path with no `*` is one entry: a file counts when it holds bytes, and a directory counts when it exists, because a cell declares a directory to work inside it over the steps that follow. A path containing `*` descends its literal segments without listing and matches the rest against directory entries the same way, bounded by an entry budget so a pattern fitting nothing cannot read the whole tree to learn that.
 
 `isDeclared(rel)` reports whether any stage step names the path as a required input, which is what lets a deployment distinguish an artifact the flow cares about from an ordinary file write. `observe(rel)` records one write and is public so an out-of-band watcher can feed the ledger; the plugin's own hook calls it for writes the harness performs.
 
@@ -71,7 +71,7 @@ A project is resolved the same way the wizard and the tool guards resolve it: to
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-`YxspecArtifactLedger` extends Cordis `Service` under the `yxspecArtifacts` key and resolves its root from `ctx.yxspec.root`, so every path it answers for is relative to the same base the gates relativize against. `landed` performs one `stat` inside a `try` and returns `false` for any failure, so "absent" and "unreadable" both read as not landed: the gate wants to know whether the artifact is there to be read.
+`YxspecArtifactLedger` extends Cordis `Service` under the `yxspecArtifacts` key and resolves its root from `ctx.yxspec.root`, so every path it answers for is relative to the same base the gates relativize against. `landed` performs one `stat` inside a `try` and returns `false` for any failure, so "absent" and "unreadable" both read as not landed: the gate wants to know whether the artifact is there to be read. A file it finds is then judged by its size, so an empty file reads as not landed too — the placeholder a `touch` leaves behind is not the artifact a step declared.
 
 `YxspecProjects` mounts each project's pair by instantiating the domain service and the ledger on a context isolated by both service names, rather than by constructing them itself: the pair then behaves exactly as the deployment-mounted one does, and the names stay unambiguous inside the isolated scope. The context isolation is what lets one process hold several instances of a service whose key is a singleton in the deployment's own scope.
 
@@ -111,7 +111,7 @@ Nothing here enters a model request, so provider cache reuse is unaffected.
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **Existence is the whole criterion** — the ledger answers whether a path is there and nothing about its content, size, or freshness. A step gated on an artifact that was written but never filled in passes, because a stale file is still a file.
+- **A file's size is the whole criterion for a file** — the ledger reads bytes, not meaning: a file that holds any content at all counts, however stale or wrong. A directory is judged by existence alone, so a tree created empty counts as landed.
 - **A batch check costs one stat per path** — `landedOf` and `missingOf` call the single-path check per entry, so a stage declaring many inputs pays that many stats on every call, and the Remote `status` route repeats it for each requested stage.
 - **The observation hook sees only harness writes** — `yxspec/artifact-write` fires for writes the harness performs, so a file created by an out-of-band process is visible to `landed` but never produces an event. Feeding the event from a watcher requires calling `observe` directly.
 - **Missing directories are indistinguishable from missing files** — a root that does not exist makes every path under it read as absent, so a misconfigured `workspaceRoot` looks exactly like a project that has produced nothing.

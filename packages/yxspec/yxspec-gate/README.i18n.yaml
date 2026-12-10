@@ -9,8 +9,8 @@
   en: 717cb3310714da56
   zh: 97f397523bf2fea4
 /deepseek-ai-dsh-yxspec-gate/summary:
-  en: 6e5b7ea3220e4586
-  zh: a7d874b7bc8f4a0c
+  en: dd16eb9349ae89ef
+  zh: 8fb31d643fb96ad8
 /deepseek-ai-dsh-yxspec-gate/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
@@ -21,17 +21,17 @@
   en: af83767646b217ff
   zh: c74cd2ce50133c58
 /deepseek-ai-dsh-yxspec-gate/use-this-package/minimal-configuration:
-  en: 98b694aa00a14db0
-  zh: 9f748db8190db760
-/deepseek-ai-dsh-yxspec-gate/use-this-package/what-the-two-checks-do:
-  en: 9f2a554bc269457c
-  zh: e30bd05f75bddf7a
+  en: ea7e51192485991b
+  zh: 6eb5b319884396c6
+/deepseek-ai-dsh-yxspec-gate/use-this-package/what-the-checks-do:
+  en: ff95b8c63ab2fad1
+  zh: 5d54637073d8bd63
 /deepseek-ai-dsh-yxspec-gate/understand-the-implementation:
   en: a0de12c6ab71dd2d
   zh: 72adc91f6704aa02
 /deepseek-ai-dsh-yxspec-gate/understand-the-implementation/source-map:
-  en: ec45f622abcea596
-  zh: 1393cbbeebe5ffaa
+  en: af20c2597ad950ce
+  zh: 4270db375eb49fb1
 /deepseek-ai-dsh-yxspec-gate/further-exploration:
   en: d168003759264145
   zh: a473a33dafc6a72b
@@ -69,8 +69,8 @@
   en: c90f8fd2713ba2ef
   zh: 684d1559ac10ec2a
 /deepseek-ai-dsh-yxspec-gate/known-limitations-and-deferred-work:
-  en: 403273d91824f386
-  zh: b0fb9e05f25ed480
+  en: d9a7c94195a2d2ec
+  zh: b3a701144f61d9da
 /deepseek-ai-dsh-yxspec-gate/known-limitations-and-deferred-work/dev-note:
   en: e67f633dc6fe7773
   zh: 3bb0c20c93f16f98

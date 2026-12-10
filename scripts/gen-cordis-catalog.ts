@@ -172,6 +172,7 @@ export const SERVICE_PAGE: Record<string, string> = {
   directoryPickerController: 'workspace.md',
   yxspec: 'yxspec.md',
   yxspecArtifacts: 'yxspec.md',
+  yxspecProjects: 'yxspec.md',
   yxspecDispatch: 'yxspec.md',
   yxspecRemote: 'yxspec.md',
   yxspecController: 'yxspec.md',
@@ -1262,6 +1263,7 @@ export const TYPE_LINK_EXEMPTIONS: Readonly<Record<string, string>> = {
   AgentTerminalRequest: 'Agent terminal allocation fields are owned by packages/api/terminal-controller/README.md',
   TerminalScreenRequest: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
   TerminalScreenPage: 'Browser terminal screen reads are owned by packages/api/terminal-controller/README.md',
+  YxspecProjectServices: 'the domain-and-ledger pair one project is read through is owned by packages/yxspec/yxspec-artifact/README.md',
 }
 
 /** Repository data policy consumed by the Cordis catalog projector. */

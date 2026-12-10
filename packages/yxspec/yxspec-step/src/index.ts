@@ -20,6 +20,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { sessionDeclaresYxspecProcess } from '@deepseek-ai/dsh-yxspec/project'
 import { JSON_TOOL_OUTPUT } from '@deepseek-ai/dsh-yxspec/tool-output'
+import { YXSPEC_FLOW_TOOLS } from '@deepseek-ai/dsh-yxspec'
 import type {} from '@deepseek-ai/dsh-yxspec'
 import { agentProject } from '@deepseek-ai/dsh-yxspec-artifact'
 import type {} from '@deepseek-ai/dsh-working-directory'
@@ -123,7 +124,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   const when = whenYxspecProject(ctx)
 
   ctx.tools.register(defineTool({
-    name: 'yxspec_status',
+    name: YXSPEC_FLOW_TOOLS.status,
     description:
       'Read the YXSpec flow status: every declared stage, the step each is on, and whether it '
       + 'has completed. Progress is derived from artifacts on disk, not from any prior claim.',
@@ -159,7 +160,7 @@ export function apply(ctx: Context, config: Config = {}): void {
   }), { when })
 
   ctx.tools.register(defineTool({
-    name: 'yxspec_next',
+    name: YXSPEC_FLOW_TOOLS.next,
     description:
       'Advance the YXSpec flow by exactly one step and return that step\'s contract. Refuses to '
       + 'advance while the current step\'s declared outputs are missing, reporting the absent '

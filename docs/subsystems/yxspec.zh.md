@@ -299,15 +299,25 @@ The artifact ledger. Answers existence queries against the workspace root the YX
 
 ```ts cordis-catalog
 /**
- * Whether a workspace-relative path has landed. Re-reads on every call; a path that
+ * Whether a project-relative path has landed. Re-reads on every call; a path that
  * vanished since an earlier call reads as absent.
  *
  * A path with no `*` is one entry, and counts whether it is a file or a directory: a
  * cell that emits a tree declares the tree. A path containing `*` matches any entry the
  * pattern fits, which is how a step that writes one file per module declares its
  * product — see {@link PATTERN_ENTRY_BUDGET} for the bound on that search.
- * @param rel - the workspace-relative path (POSIX separators).
- * @returns true when the path exists, or when some entry matches the pattern.
+ *
+ * The path is looked for under every tree the project may keep it in — see
+ * {@link PROJECT_TREE_ROOTS} — because a stage declares its artifacts against the tree
+ * the process works in, and a project that keeps that tree under `YX_Docs` writes the
+ * same relative path the project root would otherwise hold. A session that produced an
+ * artifact there and a card that still reports it missing is the failure this avoids.
+ *
+ * What counts as landed is {@link landedAt}'s question: a file that holds bytes, or a
+ * tree that exists. A file written empty is reported as missing however recently it was
+ * created, so no caller can satisfy the flow with a placeholder.
+ * @param rel - the project-relative path (POSIX separators).
+ * @returns true when the path counts as landed under one of the project's trees, or when some entry matches the pattern the same way.
  */
 async landed(rel: string): Promise<boolean>
 
@@ -353,11 +363,12 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
 /**
  * The declared identity, stage model, and dual-track map in one call, plus each named
  * stage's landing status.
+ * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
  * @param landedStages - stage ids to compute status for; omitted means every stage.
  * @returns the projected process state.
- * @throws RemoteError when the domain service or its ledger is not mounted.
+ * @throws RemoteError when the project is not declared or the services are not mounted.
  */
-@Remote async status(landedStages?: string[]): Promise<YxspecStatusValue>
+@Remote async status(workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue>
 
 /**
  * Candidate specification documents for one project, for the onboarding wizard's first
@@ -389,20 +400,22 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
 /**
  * Every workspace-relative path the domain model declares, so a client can render the
  * artifact tree without hardcoding the layout.
+ * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
  * @returns the declared artifact paths, de-duplicated and sorted.
- * @throws RemoteError when the domain service is not mounted.
+ * @throws RemoteError when the project is not declared or the domain service is not mounted.
  */
-@Remote declaredArtifacts(): string[]
+@Remote async declaredArtifacts(workspaceId?: string): Promise<string[]>
 
 /**
  * The declared artifact paths belonging to one stage. A client rendering a stage detail
  * view calls this instead of filtering {@link declaredArtifacts}.
+ * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
  * @param stageId - the stage whose declared artifacts to return.
  * @returns the stage's declared artifact paths, de-duplicated and sorted; empty when the
  *   stage id is unknown.
- * @throws RemoteError when the domain service is not mounted.
+ * @throws RemoteError when the project is not declared or the domain service is not mounted.
  */
-@Remote declaredArtifactsOf(stageId: string): string[]
+@Remote async declaredArtifactsOf(workspaceId: string | undefined, stageId: string): Promise<string[]>
 
 /**
  * Every information item this project's model covers, with the document behind it.
@@ -412,10 +425,11 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * report is the whole of what an operator needs to decide whether to bring a document to
  * standard, which is the answer the standard gives for one a project already held —
  * report and offer, rather than block.
+ * @param workspaceId - the project to read; omitted reads the deployment's own root.
  * @returns one entry per item the model places, in stage order.
- * @throws RemoteError when the domain service or its ledger is not mounted.
+ * @throws RemoteError when the project is not declared, or the domain service or its ledger is not mounted.
  */
-@Remote async informationItems(): Promise<YxspecItemView[]>
+@Remote async informationItems(workspaceId?: string): Promise<YxspecItemView[]>
 
 /**
  * Record an adoption: bind one information item to a document the project already holds,
@@ -428,13 +442,14 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * itself belongs to the domain service, which validates the item and the document and holds
  * the record durably; this method is a front door onto that one operation, exactly as
  * `declareServer` is for a build-server declaration.
+ * @param workspaceId - the project the adoption belongs to; omitted reads the deployment's own root.
  * @param item - the information item's name, as the standard gives it.
  * @param path - the document's workspace-relative path.
  * @returns the refreshed item report, so a client renders the new binding without a second
  *   round trip that could read a different filesystem state.
  * @throws RemoteError when the domain service is not mounted, or it refused the recording.
  */
-@Remote async adopt(item: string, path: string): Promise<YxspecItemView[]>
+@Remote async adopt(workspaceId: string | undefined, item: string, path: string): Promise<YxspecItemView[]>
 
 /**
  * Collect an item's document from a URL and record the adoption.
@@ -444,12 +459,13 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * declares for the item. Nothing is stored until a complete document is in place, so a URL
  * that answers with an error page, a truncated body, or nothing at all leaves the flow
  * exactly as it was.
+ * @param workspaceId - the project the collection belongs to; omitted reads the deployment's own root.
  * @param item - the information item's name, as the standard gives it.
  * @param url - the URL to collect the document from.
  * @returns the refreshed item report.
  * @throws RemoteError when the domain service is not mounted, or it refused the collection.
  */
-@Remote async collect(item: string, url: string): Promise<YxspecItemView[]>
+@Remote async collect(workspaceId: string | undefined, item: string, url: string): Promise<YxspecItemView[]>
 
 /**
  * What bringing one adopted document's metadata to the standard needs.
@@ -457,11 +473,12 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * The standard's answer for an adopted document that departs from it is to report and offer,
  * and this is the offer's first half: the fields the information item determines, which the
  * host will write, and the fields only the project can state, which the form asks for.
+ * @param workspaceId - the project the item belongs to; omitted reads the deployment's own root.
  * @param item - the information item whose document to bring to standard.
  * @returns the request the client renders as a form.
  * @throws RemoteError when the domain service is not mounted, or it refused the request.
  */
-@Remote async metadataRequest(item: string): Promise<YxspecMetadataRequestView>
+@Remote async metadataRequest(workspaceId: string | undefined, item: string): Promise<YxspecMetadataRequestView>
 
 /**
  * Write the metadata an adopted document needs to meet the standard.
@@ -469,23 +486,25 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  * A migration that would leave the document short of the standard is refused with the fields
  * still missing, so a half-conforming sidecar is never written; the refused answer carries the
  * domain service's own words for the form to show.
+ * @param workspaceId - the project the document belongs to; omitted reads the deployment's own root.
  * @param item - the information item whose document to migrate.
  * @param values - what the operator stated for the fields the request named.
  * @returns the refreshed item report.
  * @throws RemoteError when the domain service is not mounted, or it refused the migration.
  */
-@Remote async conformMetadata(item: string, values: Record<string, string>): Promise<YxspecItemView[]>
+@Remote async conformMetadata(workspaceId: string | undefined, item: string, values: Record<string, string>): Promise<YxspecItemView[]>
 
 /**
  * Withdraw the adoption recorded for one item.
  *
  * Only what the host recorded is withdrawn. A declaration in the project's own file stays:
  * that statement belongs to the project, and the operator who wants it gone edits the file.
+ * @param workspaceId - the project the withdrawal belongs to; omitted reads the deployment's own root.
  * @param item - the information item's name.
  * @returns the refreshed item report.
  * @throws RemoteError when the domain service is not mounted, or it refused the withdrawal.
  */
-@Remote async unadopt(item: string): Promise<YxspecItemView[]>
+@Remote async unadopt(workspaceId: string | undefined, item: string): Promise<YxspecItemView[]>
 ```
 
 Source: [`packages/yxspec/yxspec-api/src/index.ts`](../../packages/yxspec/yxspec-api/src/index.ts)
@@ -505,12 +524,14 @@ The blind dispatcher. Exposes rendering and spawning; deliberately exposes no wa
  * than dispatching a prompt with an unresolved placeholder — the same all-or-nothing rule
  * the original renderer enforced.
  *
+ * @param workingDirectory - the directory the caller works in, which decides the project
+ *   whose tree the prompt lands in; omitted reads the deployment's own root.
  * @param role - the worker role (kebab-case), naming the `prompts/<role>.md` template.
  * @param workerId - per-worker unique id; two concurrent same-role dispatches must differ.
  * @param parameters - the authoritative run parameters filling the anchors.
  * @returns a handle carrying the file path and hash, never the body.
  */
-async render(role: string, workerId: string, parameters: Readonly<Record<string, string>>): Promise<DispatchHandle>
+async render( workingDirectory: string | undefined, role: string, workerId: string, parameters: Readonly<Record<string, string>>, ): Promise<DispatchHandle>
 
 /**
  * The diagnostic a controller receives instead of a prompt body: counts, never content.
@@ -529,6 +550,41 @@ buildSpawnPrompt(request: DispatchRequest): string
 ```
 
 Source: [`packages/yxspec/yxspec-dispatch/src/index.ts`](../../packages/yxspec/yxspec-dispatch/src/index.ts)
+
+<a id="ctxyxspecprojects--yxspecprojects"></a>
+
+### `ctx.yxspecProjects` — `YxspecProjects`
+
+Which project a Session works in, and the services that read it.
+
+A deployment mounts one domain service and one ledger, at the root its own configuration names — but a deployment serves many projects, and every plugin that reads the process has an agent in hand (a tool call, a gate, a step). So the resolution the wizard, the tool guards, and the Remote owner already share is here as a service: from the Session's working directory to the project that declares it, to the tree that project keeps its process in (§PROJECT_TREE_ROOTS), to a pair of services mounted on that tree.
+
+The pair is built on first use and kept for the life of this service, so two calls about one project share one ledger rather than re-reading the model each time. A Session whose project declares no process resolves to nothing, and a caller with no session at all — a deployment-wide read — gets the deployment's own pair, which is what a single-project deployment has always used.
+
+```ts cordis-catalog
+/**
+ * The services reading one declared project.
+ * @param workspaceId - the declared project's id.
+ * @returns its process services.
+ * @throws when no declared project carries that id.
+ */
+async forWorkspace(workspaceId: string): Promise<YxspecProjectServices>
+
+/**
+ * The services reading the project one working directory belongs to.
+ * @param workingDirectory - the directory the caller is working in.
+ * @returns its process services, or `undefined` when its project declares none.
+ */
+async forDirectory(workingDirectory: string): Promise<YxspecProjectServices | undefined>
+
+/**
+ * The services the deployment itself mounted, at the root its configuration named.
+ * @returns the deployment's process services.
+ */
+deployment(): YxspecProjectServices
+```
+
+Source: [`packages/yxspec/yxspec-artifact/src/index.ts`](../../packages/yxspec/yxspec-artifact/src/index.ts)
 
 <a id="ctxyxspecremote--yxspecremoteservice"></a>
 

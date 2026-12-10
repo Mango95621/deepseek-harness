@@ -6,32 +6,45 @@
  * call passes through this plugin's `tools/pre-execute` hook, and a violation returns
  * `deny` — there is no path around it.
  *
- * Two checks, both mechanical:
+ * The hook decides in this order, all of it mechanical:
  * 1. **Frozen-artifact protection** — a write/edit whose target is a frozen output is
  *    denied. Frozen means "owned by a step that required human sign-off".
- * 2. **Input gate** — while a step is the active one, its declared input artifacts must
- *    exist. This is the same `[ -e "$p" ] || exit 1` the cells used to ask for, enforced
- *    by the host instead.
- *
- * The optional `gateScript` is still executed, because YXSpec's 1239 deterministic gate
- * scripts encode domain rules worth keeping. This plugin calls them and routes on `rc`;
- * it does not reimplement them.
+ * 2. **The flow's control plane** — {@link YXSPEC_FLOW_TOOLS} always runs. A gate that
+ *    denied the calls which move a step, or report where the flow stands, would hold a
+ *    blocked step with no way forward, back, or sideways.
+ * 3. **Input gate** — while a step is the active one, its declared input artifacts must
+ *    exist. This is the same `[ -e "$p" ] || exit 1` the cells used to ask for, enforced by
+ *    the host instead. A call that cannot complete one of them is denied with the routes
+ *    out named; a write onto a missing path stops on `ctx.approval` instead, and a grant
+ *    covers that step's repairs, so the operator answers once per step rather than once per
+ *    file — and a path no project of this caliber ever holds is answered by the stage
+ *    model, not by a placeholder file.
+ * 4. **Document conformance** — a document this system generates is held to the standard's
+ *    metadata before anything reads it.
+ * 5. **Gate script** — a step's `gateScript` runs and is routed on `rc`, because YXSpec's
+ *    1239 deterministic gate scripts encode domain rules worth keeping. This plugin calls
+ *    them; it does not reimplement them.
  * @module @deepseek-ai/dsh-yxspec-gate
  */
 
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
+import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { YXSPEC_FLOW_TOOLS } from '@deepseek-ai/dsh-yxspec'
 import type {} from '@deepseek-ai/dsh-yxspec'
 import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
 import type { YxspecFinding } from '@deepseek-ai/dsh-yxspec/conformance'
-import type { YxspecArtifact, YxspecService } from '@deepseek-ai/dsh-yxspec'
+import type { YxspecArtifact, YxspecService, YxspecStage, YxspecStep } from '@deepseek-ai/dsh-yxspec'
 import { agentProject } from '@deepseek-ai/dsh-yxspec-artifact'
 // Type-only: pulls the `ctx.workingDirectory` service merge.
 import type {} from '@deepseek-ai/dsh-working-directory'
+// Type-only: pulls the `ctx.approval` service merge the repair stop reads with `ctx.get`.
+import type {} from '@deepseek-ai/dsh-user-approval'
 
 /** Plugin configuration. */
 export interface Config {
@@ -40,6 +53,12 @@ export interface Config {
    * Defaults to the write/edit family; a deployment with a custom writer adds its name.
    */
   writeTools?: string[]
+  /**
+   * Tools that move the flow and therefore run whatever the active step's inputs look
+   * like. Defaults to {@link YXSPEC_FLOW_TOOLS}, the calls the shipped step driver
+   * registers; a deployment with its own driver adds its advance and status calls here.
+   */
+  flowTools?: string[]
   /**
    * Whether to execute a step's `gateScript` in addition to the structural checks.
    * Disabled by default so a workspace with no Python available still gates correctly on
@@ -59,12 +78,55 @@ export const Config: z<Config> = z.object({
   // caller's `?? DEFAULT_WRITE_TOOLS` fallback unreachable and silently disable the frozen
   // check. Defaulting here keeps the resolved config honest and inspectable.
   writeTools: z.array(z.string()).default([...DEFAULT_WRITE_TOOLS]),
+  flowTools: z.array(z.string()).default(Object.values(YXSPEC_FLOW_TOOLS)),
   runGateScripts: z.boolean().default(false),
   gateTimeoutMs: z.natural().default(30_000),
 })
 
 export const name = 'yxspec-gate'
 export const inject = ['tools', 'yxspec', 'yxspecArtifacts', 'workingDirectory']
+
+/**
+ * One step's permission to complete the inputs it was missing.
+ *
+ * The grant is scoped to the step the operator was looking at when they gave it: another
+ * step of the same agent asks again, and so does an input that only turns out to be
+ * missing later.
+ */
+interface RepairWaiver {
+  /** The granted step, as `stageId/stepId`. */
+  readonly step: string
+  /** Every declared input the step may now write. */
+  readonly paths: ReadonlySet<string>
+}
+
+/**
+ * Whether one write target completes one missing input, by writing it or by writing inside
+ * it when the missing input is a directory.
+ * @param target - workspace-relative path the call is about to write.
+ * @param path - the declared input the step is missing.
+ * @returns whether the write is a repair of that input.
+ */
+function completesInput(target: string, path: string): boolean {
+  return target === path || target.startsWith(`${path}/`)
+}
+
+/**
+ * The reason a call that cannot repair the step's inputs is denied.
+ *
+ * It names every missing path and both routes out — repairing by write, which asks the
+ * operator first, and leaving the step through the driver's own calls — because a denial
+ * that only reports the absence is what left an operator creating files by hand.
+ * @param stage - the stage the active step belongs to.
+ * @param step - the step whose inputs are missing.
+ * @param missing - the absent declared inputs.
+ * @returns the model-facing denial.
+ */
+function inputDenial(stage: YxspecStage, step: YxspecStep, missing: readonly string[]): string {
+  return `gate: 阶段 ${stage.id} 步骤 ${step.id}（${step.title}）的输入缺失 → ${missing.join(', ')}。`
+    + '补齐请用写工具落在这些路径上（会先请你确认）；要跳到别的步骤或查看进度，用 '
+    + `${YXSPEC_FLOW_TOOLS.next} / ${YXSPEC_FLOW_TOOLS.status}。`
+}
 
 /** Workspace-relative paths a tool call is about to write, if any. */
 function writeTargets(exec: ToolExecution, writeTools: readonly string[]): readonly string[] {
@@ -183,13 +245,17 @@ async function nonConforming(
  */
 export function apply(ctx: Context, config: Config = {}): void {
   const writeTools = config.writeTools ?? DEFAULT_WRITE_TOOLS
+  const flowTools = config.flowTools ?? Object.values(YXSPEC_FLOW_TOOLS)
   const runScripts = config.runGateScripts ?? false
   const gateTimeoutMs = config.gateTimeoutMs ?? 30_000
+  /** The repairs the operator has allowed, per agent, for the step it was asked about. */
+  const waivers = new WeakMap<Agent, RepairWaiver>()
 
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
+    const agent = exec.agent
     // Everything below reads the project the calling agent works in: a gate that enforced the
     // deployment's root would check paths from another project's model.
-    const directory = exec.agent === undefined ? undefined : ctx.workingDirectory.get(exec.agent.session)
+    const directory = agent === undefined ? undefined : ctx.workingDirectory.get(agent.session)
     const { root, domain, artifacts } = await agentProject(ctx, directory)
     // 1. Frozen-artifact protection: a signed-off artifact is not rewritten in place.
     const targets = writeTargets(exec, writeTools)
@@ -206,18 +272,61 @@ export function apply(ctx: Context, config: Config = {}): void {
       }
     }
 
-    // 2. Input gate: the active step's declared inputs must exist on disk.
-    const active = exec.agent === undefined ? undefined : domain.activeStep?.(exec.agent)
-    if (active !== undefined) {
+    // 2. The flow's own control plane: the calls that move a step or report where the flow
+    // stands. Nothing about a step's inputs may deny them — a gate that did would hold a
+    // blocked step with no way to leave it, which is the deadlock this exemption prevents.
+    if (flowTools.includes(exec.name)) return next()
+
+    // 3. Input gate: the active step's declared inputs must exist on disk.
+    if (agent !== undefined) {
+      const active = domain.activeStep?.(agent)
+      if (active === undefined) return next()
       const { step, stage } = active
       const missing = await artifacts.missingOf(step.consumes.map(artifact => artifact.path))
       if (missing.length > 0) {
-        return {
-          kind: 'deny',
-          reason: `gate: 阶段 ${stage.id} 步骤 ${step.id} 的输入缺失 → ${missing.join(', ')}`,
+        const stepKey = `${stage.id}/${step.id}`
+        const written = targets.map(target => relativize(root, target))
+        const repaired = missing.filter(path => written.some(target => completesInput(target, path)))
+        // A call that repairs nothing cannot change the answer, so it is denied with the
+        // routes that can: a write onto the missing paths, or one of the flow's own calls.
+        if (repaired.length === 0) {
+          return { kind: 'deny', reason: inputDenial(stage, step, missing) }
+        }
+        const held = waivers.get(agent)
+        if (held?.step !== stepKey || !repaired.every(path => held.paths.has(path))) {
+          // Read through `ctx.get`: a deployment that composes no approval service keeps the
+          // historical posture — the repair is denied, and the flow still moves through its
+          // own calls — instead of the whole gate refusing to mount.
+          const approval = ctx.get('approval')
+          if (approval === undefined) {
+            return {
+              kind: 'deny',
+              reason: `输入补齐需要人工确认，但本部署没有可用的授权通道：${stepKey} → ${missing.join(', ')}`,
+            }
+          }
+          // The operator decides, once per step: the grant covers every input the step was
+          // missing when they answered, and the next step asks again.
+          const outcome: ApprovalOutcome = await approval.request({
+            agent,
+            toolName: exec.name,
+            callId: exec.callId,
+            reason: `阶段 ${stage.id} 步骤 ${step.id}（${step.title}）的声明输入缺失：${missing.join(', ')}`,
+            displayReason: {
+              en: `Step ${stage.id}/${step.id} (${step.title}) declares inputs that are not on disk: ${missing.join(', ')}. Let the agent complete them and continue?`,
+              zh: `阶段 ${stage.id} 步骤 ${step.id}（${step.title}）的声明输入缺失：${missing.join('、')}。是否允许 agent 补齐这些输入并继续？`,
+            },
+            signal: exec.signal,
+          })
+          if (outcome !== 'allowed-once') {
+            return {
+              kind: 'deny',
+              reason: `输入补齐未获人工确认（${String(outcome)}）：${stepKey} → ${missing.join(', ')}`,
+            }
+          }
+          waivers.set(agent, { step: stepKey, paths: new Set(missing) })
         }
       }
-      // 3. Conformance of the documents the step builds on. A document this system
+      // 4. Conformance of the documents the step builds on. A document this system
       // generates is held to the standard before anything reads it; an adopted document is
       // not, because a project keeping a document that predates the standard is a migration
       // rather than a defect, and blocking it would be the regeneration the adoption exists
@@ -231,7 +340,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         }
       }
 
-      // 4. Optional deterministic gate script, routed on rc.
+      // 5. Optional deterministic gate script, routed on rc.
       if (runScripts && step.gateScript !== undefined) {
         const code = await runGateScript(resolve(root, step.gateScript), root, gateTimeoutMs)
         if (code !== 0) {

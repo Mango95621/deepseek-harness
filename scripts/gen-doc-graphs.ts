@@ -1081,6 +1081,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Decides whether one step\'s declared artifacts have landed, which is the judgement the gate consults before letting a step run.',
   },
   {
+    key: 'yxspecProjects',
+    pkg: 'yxspec-artifact',
+    title: 'YXSpec per-project process services',
+    mode: 'core',
+    consumers: ['yxspec-api', 'yxspec-dispatch', 'yxspec-freeze', 'yxspec-gate', 'yxspec-step'],
+    note: 'Resolves which project a calling Session works in and returns that project\'s domain service and ledger, so a deployment serving several projects enforces each project\'s own declared paths instead of the deployment root\'s.',
+  },
+  {
     key: 'yxspecDispatch',
     pkg: 'yxspec-dispatch',
     title: 'YXSpec blind step dispatch',

@@ -1,7 +1,8 @@
 /**
- * The YXSpec stage gate: the two structural checks that decide whether a model
- * tool call may proceed — frozen-artifact protection and the active step's input
- * gate — plus the optional deterministic gate script routed on `rc`.
+ * The YXSpec stage gate: the checks that decide whether a model tool call may
+ * proceed — frozen-artifact protection, the flow's own control plane, the active
+ * step's input gate and the stop that lets an operator complete a missing input —
+ * plus the optional deterministic gate script routed on `rc`.
  *
  * These specs drive a real tool pipeline rather than the hook in isolation: the
  * plugin's own contribution is a `tools/pre-execute` listener, so mounting it
@@ -20,7 +21,8 @@ import { brandString } from '@deepseek-ai/dsh-brand'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolCallId } from '@deepseek-ai/dsh-llm'
-import YxspecService from '@deepseek-ai/dsh-yxspec'
+import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
+import YxspecService, { YXSPEC_FLOW_TOOLS } from '@deepseek-ai/dsh-yxspec'
 import type { YxspecStage } from '@deepseek-ai/dsh-yxspec'
 import { YxspecArtifactLedger, YxspecProjects } from '@deepseek-ai/dsh-yxspec-artifact'
 import type { Agent } from '@deepseek-ai/dsh-agent'
@@ -36,6 +38,9 @@ afterEach(async () => {
 /** The frozen output the gate protects, and the input the last step needs. */
 const FROZEN = 'project/inputs/extracted/swe-arch/baseline-modules.json'
 const INPUT = 'project/inputs/extracted/swe-arch/mod-swr-mapping.json'
+
+/** A second declared input, so one repair grant can be observed covering more than one path. */
+const SECOND = 'project/inputs/extracted/swe-arch/mod-swe-interfaces.json'
 
 /**
  * A stage whose middle step is a ❄ point and whose last step gates on `INPUT`,
@@ -117,12 +122,32 @@ async function call(ctx: Context, name: string, args: Record<string, unknown>, a
   return { isError: result.isError, text: JSON.stringify(result.content), result }
 }
 
-/** Mount the domain service, the ledger, the tool pipeline, and the gate. */
+/** A registered stand-in for one of the driver's own calls, which the gate never gates. */
+function flowTool(name: string) {
+  return defineTool({
+    name,
+    description: name,
+    parameters: {},
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+    async execute() {
+      return `${name} ran`
+    },
+  })
+}
+
+/**
+ * Mount the domain service, the ledger, the tool pipeline, and the gate.
+ *
+ * `answer` scripts the approval seam the repair stop asks, and `'none'` composes no
+ * approval service at all, so the fail-closed and degraded paths are both reachable.
+ * `seen` collects the questions the hook put to the seam.
+ */
 async function harness(
   config: Parameters<typeof yxspecGate.apply>[1] = {},
   present: readonly string[] = [],
   files: Readonly<Record<string, string>> = {},
   stages: readonly YxspecStage[] = STAGES,
+  answer: ApprovalOutcome | 'none' = 'rejected',
 ) {
   const root = await mkdtemp(join(tmpdir(), 'dsh-yxspec-gate-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
@@ -139,6 +164,15 @@ async function harness(
   cleanups.push(() => ctx.fiber.dispose())
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  const seen: { reason?: string; toolName?: string; displayReason?: { en: string } }[] = []
+  if (answer !== 'none') {
+    ctx.provide('approval', {
+      request: async (request: { reason?: string; toolName?: string; displayReason?: { en: string } }) => {
+        seen.push(request)
+        return answer
+      },
+    } as never)
+  }
   // The hook reads the directory a guarded call works in; one project, one directory.
   ctx.provide('workingDirectory', { get: () => root } as never)
   await ctx.plugin(YxspecService, { workspaceRoot: root, stages: [...stages] })
@@ -146,9 +180,10 @@ async function harness(
   cleanups.push(() => ledgerFiber.dispose())
   ctx.tools.register(probe)
   ctx.tools.register(write)
+  for (const name of Object.values(YXSPEC_FLOW_TOOLS)) ctx.tools.register(flowTool(name))
   const fiber = await ctx.plugin(yxspecGate, config)
   cleanups.push(() => fiber.dispose())
-  return { ctx, root }
+  return { ctx, root, seen }
 }
 
 /** The document the conformance check reads, and the sidecar that describes it. */
@@ -441,6 +476,145 @@ describe('input gate', () => {
     const { text } = await call(ctx, 'probe', {}, agent)
     expect(text).toContain(INPUT)
     expect(text).toContain('second.json')
+  })
+
+  it('runs the flow\'s own calls whatever the step\'s inputs look like', async () => {
+    // The load-bearing exemption: a step whose inputs are missing must still be leavable.
+    // Before it, the driver's own calls were denied by the same check, so a blocked step had
+    // no advance, no jump, and no way to report where the flow stood.
+    const { ctx } = await harness()
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    for (const name of Object.values(YXSPEC_FLOW_TOOLS)) {
+      expect((await call(ctx, name, {}, agent)).isError, name).toBe(false)
+    }
+    // The exemption is the driver's calls alone: another tool is still denied.
+    expect((await call(ctx, 'probe', {}, agent)).isError).toBe(true)
+  })
+
+  it('honours a deployment-supplied flow-tool list', async () => {
+    const { ctx } = await harness({ flowTools: ['probe'] })
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    expect((await call(ctx, 'probe', {}, agent)).isError).toBe(false)
+    // The built-in list is replaced, not extended.
+    expect((await call(ctx, YXSPEC_FLOW_TOOLS.next, {}, agent)).isError).toBe(true)
+  })
+
+  it('reports an empty file as a missing input rather than as a completed one', async () => {
+    // The placeholder the flow must never accept: a `touch` on a declared input.
+    const { ctx } = await harness({}, [], { [INPUT]: '' })
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    const { isError, text } = await call(ctx, 'probe', {}, agent)
+    expect(isError).toBe(true)
+    expect(text).toContain(INPUT)
+  })
+})
+
+describe('repair stop', () => {
+  /** Two declared inputs, so one grant can be observed covering both. */
+  const TWO_INPUTS: YxspecStage[] = [{
+    id: 'swe-arch',
+    title: '软件架构设计',
+    aspice: 'SWE.2',
+    group: 'design',
+    steps: [
+      {
+        id: 'docgen', cell: '05.md', title: '架构文档生成', frozen: false,
+        consumes: [{ path: INPUT }, { path: SECOND }],
+        produces: [],
+      },
+      {
+        id: 'report', cell: '06.md', title: '架构报告汇总', frozen: false,
+        consumes: [{ path: INPUT }],
+        produces: [],
+      },
+    ],
+  }]
+
+  it('denies a call that cannot complete the missing inputs, naming the routes out', async () => {
+    const { ctx, seen } = await harness()
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    const { isError, text } = await call(ctx, 'probe', {}, agent)
+    expect(isError).toBe(true)
+    expect(text).toContain(INPUT)
+    // The routes: repairing by write, which asks first, and the driver's own calls.
+    expect(text).toContain(YXSPEC_FLOW_TOOLS.next)
+    expect(text).toContain(YXSPEC_FLOW_TOOLS.status)
+    // Nothing was asked of the operator: a call that changes nothing never interrupts them.
+    expect(seen).toHaveLength(0)
+  })
+
+  it('asks the operator before a write completes a missing input, and denies when they refuse', async () => {
+    const { ctx, seen } = await harness({}, [], {}, STAGES, 'rejected')
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    const { isError, text } = await call(ctx, 'write', { file_path: INPUT }, agent)
+    expect(isError).toBe(true)
+    expect(text).toContain('输入补齐未获人工确认')
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.toolName).toBe('write')
+    expect(seen[0]?.reason).toContain('架构文档生成')
+    expect(seen[0]?.reason).toContain(INPUT)
+    expect(seen[0]?.displayReason?.en).toContain(INPUT)
+  })
+
+  it('runs the repairs on a grant, covering every input the step was missing', async () => {
+    const { ctx, seen } = await harness({}, [], {}, TWO_INPUTS, 'allowed-once')
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    expect((await call(ctx, 'write', { file_path: INPUT }, agent)).isError).toBe(false)
+    // The second declared input of the same step needs no second question.
+    expect((await call(ctx, 'write', { file_path: SECOND }, agent)).isError).toBe(false)
+    expect(seen).toHaveLength(1)
+    // A write under a missing directory is the same repair.
+    expect((await call(ctx, 'write', { file_path: `${INPUT}/part.json` }, agent)).isError).toBe(false)
+    expect(seen).toHaveLength(1)
+  })
+
+  it('asks again on another step, because the grant is scoped to the step that asked', async () => {
+    const { ctx, seen } = await harness({}, [], {}, TWO_INPUTS, 'allowed-once')
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    expect((await call(ctx, 'write', { file_path: INPUT }, agent)).isError).toBe(false)
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'report')
+    expect((await call(ctx, 'write', { file_path: INPUT }, agent)).isError).toBe(false)
+    expect(seen).toHaveLength(2)
+  })
+
+  it('fails closed when no answerer claims the request', async () => {
+    const { ctx } = await harness({}, [], {}, STAGES, 'unavailable')
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    const { isError, text } = await call(ctx, 'write', { file_path: INPUT }, agent)
+    expect(isError).toBe(true)
+    expect(text).toContain('unavailable')
+  })
+
+  it('denies the repair with a reason naming the missing channel when the deployment composes none', async () => {
+    // Degrading to denial keeps the gate mountable in a deployment without the approval
+    // seam; the flow still moves through its own calls.
+    const { ctx } = await harness({}, [], {}, STAGES, 'none')
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    const { isError, text } = await call(ctx, 'write', { file_path: INPUT }, agent)
+    expect(isError).toBe(true)
+    expect(text).toContain('没有可用的授权通道')
+    expect((await call(ctx, YXSPEC_FLOW_TOOLS.status, {}, agent)).isError).toBe(false)
+  })
+
+  it('keeps the frozen check ahead of the repair, so a signed-off artifact is not completed by grant', async () => {
+    const { ctx, seen } = await harness({}, [], {}, STAGES, 'allowed-once')
+    const agent = fakeAgent()
+    // `freeze` consumes the frozen artifact, so the step under repair is the frozen one.
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'freeze')
+    const { isError, text } = await call(ctx, 'write', { file_path: FROZEN }, agent)
+    expect(isError).toBe(true)
+    expect(text).toContain('产物已冻结')
+    // The frozen rule answers before the operator is asked at all.
+    expect(seen).toHaveLength(0)
   })
 })
 

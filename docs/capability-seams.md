@@ -345,6 +345,8 @@ flowchart LR
   pkg_yxspec_gate["yxspec-gate"]
   pkg_yxspec_api["yxspec-api"]
   svc_yxspecArtifacts["ctx.yxspecArtifacts<br/>YXSpec artifact ledger"]
+  svc_yxspecProjects["ctx.yxspecProjects<br/>YXSpec per-project process services"]
+  pkg_yxspec_step["yxspec-step"]
   svc_yxspecDispatch["ctx.yxspecDispatch<br/>YXSpec blind step dispatch"]
   svc_yxspecController["ctx.yxspecController<br/>YXSpec process Remote"]
   pkg_client_ui_yxspec["client-ui-yxspec"]
@@ -535,6 +537,7 @@ flowchart LR
   pkg_yxspec_api --> svc_yxspecController
   pkg_yxspec_api --> svc_yxspecRemote
   pkg_yxspec_artifact --> svc_yxspecArtifacts
+  pkg_yxspec_artifact --> svc_yxspecProjects
   pkg_yxspec_dispatch --> svc_yxspecDispatch
   pkg_yxspec_remote --> svc_yxspecRemoteController
   svc_actionCards --> pkg_client_ui_action_cards
@@ -717,6 +720,11 @@ flowchart LR
   svc_yxspecArtifacts --> pkg_yxspec_api
   svc_yxspecArtifacts --> pkg_yxspec_gate
   svc_yxspecController --> pkg_client_ui_yxspec
+  svc_yxspecProjects --> pkg_yxspec_api
+  svc_yxspecProjects --> pkg_yxspec_dispatch
+  svc_yxspecProjects --> pkg_yxspec_freeze
+  svc_yxspecProjects --> pkg_yxspec_gate
+  svc_yxspecProjects --> pkg_yxspec_step
   svc_yxspecRemoteController --> pkg_yxspec_api
   svc_fs -. event gate .-> pkg_fs_observation_policy
 ```
@@ -845,6 +853,7 @@ flowchart LR
 | `ctx.liveshareShares` | `service` | [`experimental-liveshare`](../packages/experimental/liveshare) | - | - | - | Publishes the owner share-management operations as one Typert Remote namespace that the owner client face calls; every method delegates to the same operations the same-origin routes used. |
 | `ctx.yxspec` | `core` | [`yxspec`](../packages/yxspec/yxspec) | - | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact), [`yxspec-dispatch`](../packages/yxspec/yxspec-dispatch), [`yxspec-freeze`](../packages/yxspec/yxspec-freeze), [`yxspec-gate`](../packages/yxspec/yxspec-gate), [`yxspec-api`](../packages/yxspec/yxspec-api) | - | Owns the declared stage/step model read from the skill tree and the landed/missing verdict for each step's declared inputs. Every other YXSpec plugin addresses the process through it rather than re-reading the declarations. |
 | `ctx.yxspecArtifacts` | `core` | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact) | - | [`yxspec-gate`](../packages/yxspec/yxspec-gate), [`yxspec-api`](../packages/yxspec/yxspec-api) | - | Decides whether one step's declared artifacts have landed, which is the judgement the gate consults before letting a step run. |
+| `ctx.yxspecProjects` | `core` | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact) | - | [`yxspec-api`](../packages/yxspec/yxspec-api), [`yxspec-dispatch`](../packages/yxspec/yxspec-dispatch), [`yxspec-freeze`](../packages/yxspec/yxspec-freeze), [`yxspec-gate`](../packages/yxspec/yxspec-gate), [`yxspec-step`](../packages/yxspec/yxspec-step) | - | Resolves which project a calling Session works in and returns that project's domain service and ledger, so a deployment serving several projects enforces each project's own declared paths instead of the deployment root's. |
 | `ctx.yxspecDispatch` | `core` | [`yxspec-dispatch`](../packages/yxspec/yxspec-dispatch) | - | - | - | Implements LD-027 blind dispatch: it selects the agent and skills for a step from the declared model alone, without exposing the step's content to the dispatcher. |
 | `ctx.yxspecController` | `service` | [`yxspec-api`](../packages/yxspec/yxspec-api) | - | [`client-ui-yxspec`](../packages/client/ui-yxspec) | - | Publishes the stage model and stage status as the `yxspec` Typert Remote namespace the browser panel reads. Every Host service it consults is resolved per call, so an unmounted ledger surfaces as a typed Remote failure rather than holding the plugin pending. |
 | `ctx.yxspecRemote` | `service` | [`yxspec-api`](../packages/yxspec/yxspec-api) | - | - | - | Names the `yxspecRemote` Typert Remote namespace the client reads build-server declarations through; the descriptors come from the Remote owner and this key is the Carriers' service face for it. |

@@ -61,6 +61,28 @@ export interface Config {
   emitIntervalMs?: number
 }
 
+/**
+ * Whether one existing path counts as landed: a file that holds bytes, or a tree that
+ * exists.
+ *
+ * A file with no bytes is not an artifact — without this rule a `touch` satisfies a gate
+ * that asks for a document, and the flow records a placeholder where the operator's own
+ * repair decision belongs. A tree is judged by its existence alone: a cell declares a
+ * directory to work inside it, and the flow writes into that directory over the steps that
+ * follow, so requiring content would report one the step had just created as missing.
+ * @param path - absolute path to test.
+ * @returns true when the path exists and, being a file, holds bytes.
+ */
+async function landedAt(path: string): Promise<boolean> {
+  let info: Awaited<ReturnType<typeof stat>>
+  try {
+    info = await stat(path)
+  } catch {
+    return false
+  }
+  return info.isFile() ? info.size > 0 : true
+}
+
 /** Schemastery configuration for the artifact ledger. */
 export const Config: z<Config> = z.object({
   emitIntervalMs: z.natural().default(0),
@@ -122,19 +144,19 @@ export class YxspecArtifactLedger extends Service {
    * the process works in, and a project that keeps that tree under `YX_Docs` writes the
    * same relative path the project root would otherwise hold. A session that produced an
    * artifact there and a card that still reports it missing is the failure this avoids.
+   *
+   * What counts as landed is {@link landedAt}'s question: a file that holds bytes, or a
+   * tree that exists. A file written empty is reported as missing however recently it was
+   * created, so no caller can satisfy the flow with a placeholder.
    * @param rel - the project-relative path (POSIX separators).
-   * @returns true when the path exists under one of the project's trees, or when some entry matches the pattern.
+   * @returns true when the path counts as landed under one of the project's trees, or when some entry matches the pattern the same way.
    */
   async landed(rel: string): Promise<boolean> {
     const norm = this.normalize(rel)
     for (const base of this.treeBases()) {
       if (!norm.includes('*')) {
-        try {
-          await stat(resolve(base, norm))
-          return true
-        } catch {
-          continue
-        }
+        if (await landedAt(resolve(base, norm))) return true
+        continue
       }
       if (await this.matchesPattern(norm.split('/'), base, 0, { left: PATTERN_ENTRY_BUDGET })) return true
     }
@@ -239,14 +261,7 @@ export class YxspecArtifactLedger extends Service {
 
     if (!segment.includes('*')) {
       const next = join(dir, segment)
-      if (last) {
-        try {
-          await stat(next)
-          return true
-        } catch {
-          return false
-        }
-      }
+      if (last) return await landedAt(next)
       return await this.matchesPattern(segments, next, at + 1, budget)
     }
 
@@ -262,8 +277,12 @@ export class YxspecArtifactLedger extends Service {
       if (budget.left <= 0) return false
       budget.left--
       if (!segmentMatches(segment, entry.name)) continue
-      // Any entry that fits the last segment is the artifact, whatever kind it is.
-      if (last) return true
+      // An entry that fits the last segment is the artifact, whatever kind it is, once it
+      // holds something: a touched file is not the artifact the pattern asked for.
+      if (last) {
+        if (await landedAt(join(dir, entry.name))) return true
+        continue
+      }
       if (!entry.isDirectory()) continue
       if (await this.matchesPattern(segments, join(dir, entry.name), at + 1, budget)) return true
     }
@@ -304,7 +323,7 @@ export class YxspecArtifactLedger extends Service {
  * with no agent at all, both fall back to the deployment's own services, which is
  * what a single-project deployment has always run against.
  * @param ctx - the plugin's context.
- * @param agent - the agent the call belongs to, when it has one.
+ * @param workingDirectory - the directory the calling Session works in, or `undefined` without one.
  * @returns the services reading that agent's project.
  */
 export async function agentProject(

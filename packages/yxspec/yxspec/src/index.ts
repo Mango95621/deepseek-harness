@@ -79,6 +79,23 @@ export type {
   YxspecTrack,
 } from './types.ts'
 
+/**
+ * The calls that move the flow: the names the step driver registers and the
+ * enforcement plugins must not gate.
+ *
+ * Both halves read this one table. A gate that denied these calls would hold a
+ * step whose inputs are missing with no way to advance, no way to leave for
+ * another step, and nothing left to do but be edited by hand — the deadlock the
+ * exemption exists to prevent — so the driver's names are not a deployment's to
+ * restate.
+ */
+export const YXSPEC_FLOW_TOOLS = {
+  /** Report every stage's position and what has landed. */
+  status: 'yxspec_status',
+  /** Advance the flow by one step, or jump to a named one. */
+  next: 'yxspec_next',
+} as const
+
 /** Plugin configuration: every deployment-specific constant lives here. */
 export interface Config {
   /** Workspace root the flow operates in. Resolved against cwd when relative. */

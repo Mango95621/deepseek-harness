@@ -5300,7 +5300,7 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-yxspec`
 
-- `source`: [`packages/yxspec/yxspec/src/index.ts:83`](../packages/yxspec/yxspec/src/index.ts)
+- `source`: [`packages/yxspec/yxspec/src/index.ts:100`](../packages/yxspec/yxspec/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration: every deployment-specific constant lives here. */
@@ -5425,7 +5425,7 @@ export interface YxspecArtifact {
 ## `@deepseek-ai/dsh-yxspec-artifact`
 
 - `inject`: `yxspec`
-- `source`: [`packages/yxspec/yxspec-artifact/src/index.ts:53`](../packages/yxspec/yxspec-artifact/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-artifact/src/index.ts:56`](../packages/yxspec/yxspec-artifact/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -5445,7 +5445,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-yxspec-dispatch`
 
 - `inject`: `yxspec`
-- `source`: [`packages/yxspec/yxspec-dispatch/src/index.ts:27`](../packages/yxspec/yxspec-dispatch/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-dispatch/src/index.ts:28`](../packages/yxspec/yxspec-dispatch/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -5463,8 +5463,8 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-yxspec-freeze`
 
-- `inject`: `tools` · `yxspec` · `approval`
-- `source`: [`packages/yxspec/yxspec-freeze/src/index.ts:23`](../packages/yxspec/yxspec-freeze/src/index.ts)
+- `inject`: `tools` · `yxspec` · `approval` · `workingDirectory`
+- `source`: [`packages/yxspec/yxspec-freeze/src/index.ts:26`](../packages/yxspec/yxspec-freeze/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -5486,8 +5486,8 @@ export interface Config {
 
 ## `@deepseek-ai/dsh-yxspec-gate`
 
-- `inject`: `tools` · `yxspec` · `yxspecArtifacts`
-- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:35`](../packages/yxspec/yxspec-gate/src/index.ts)
+- `inject`: `tools` · `yxspec` · `yxspecArtifacts` · `workingDirectory`
+- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:50`](../packages/yxspec/yxspec-gate/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */
@@ -5497,6 +5497,12 @@ export interface Config {
    * Defaults to the write/edit family; a deployment with a custom writer adds its name.
    */
   writeTools?: string[]
+  /**
+   * Tools that move the flow and therefore run whatever the active step's inputs look
+   * like. Defaults to {@link YXSPEC_FLOW_TOOLS}, the calls the shipped step driver
+   * registers; a deployment with its own driver adds its advance and status calls here.
+   */
+  flowTools?: string[]
   /**
    * Whether to execute a step's `gateScript` in addition to the structural checks.
    * Disabled by default so a workspace with no Python available still gates correctly on
@@ -5562,7 +5568,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-yxspec-step`
 
 - `inject`: `tools` · `yxspec` · `yxspecArtifacts` · `workingDirectory` · `workspaceRegistry`
-- `source`: [`packages/yxspec/yxspec-step/src/index.ts:30`](../packages/yxspec/yxspec-step/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-step/src/index.ts:31`](../packages/yxspec/yxspec-step/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */

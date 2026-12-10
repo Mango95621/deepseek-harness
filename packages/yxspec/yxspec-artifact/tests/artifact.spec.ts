@@ -117,6 +117,25 @@ describe('landed', () => {
     const { ledger } = await harness()
     expect(await ledger.landed('project\\inputs\\landed.json')).toBe(true)
   })
+
+  it('reports a file that holds nothing as missing, and a tree as landed', async () => {
+    const { ledger, root } = await harness()
+    await writeFile(join(root, 'project', 'inputs', 'placeholder.json'), '', 'utf8')
+    // The placeholder a `touch` leaves behind is what the flow must not accept as an
+    // artifact; a directory a cell declares to work inside counts as soon as it exists.
+    expect(await ledger.landed('project/inputs/placeholder.json')).toBe(false)
+    expect(await ledger.landed('project/inputs/nested')).toBe(true)
+  })
+
+  it('does not count a pattern that only an empty file fits', async () => {
+    const { ledger, root } = await harness()
+    await mkdir(join(root, 'project', 'inputs', 'shards'), { recursive: true })
+    const shard = join(root, 'project', 'inputs', 'shards', 'part-1.json')
+    await writeFile(shard, '', 'utf8')
+    expect(await ledger.landed('project/inputs/shards/part-*.json')).toBe(false)
+    await writeFile(shard, '{"ok":true}', 'utf8')
+    expect(await ledger.landed('project/inputs/shards/part-*.json')).toBe(true)
+  })
 })
 
 describe('landedOf and missingOf', () => {

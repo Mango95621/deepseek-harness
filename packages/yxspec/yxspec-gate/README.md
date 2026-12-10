@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-yxspec-gate` to make the ASPICE step gates real: a write to a frozen ❄ artifact is denied, and any tool call made while the active step's declared inputs are absent is denied with the missing paths named. Mount it beside the domain service and the ledger. The rules run as a `tools/pre-execute` hook, so they catch every model tool call rather than asking each step cell to check itself. They read the project the calling Session works in, so one project's frozen set is never enforced against another project's paths. A declared gate script can also run.
+Use `dsh-yxspec-gate` to make the ASPICE step gates real: a write to a frozen ❄ artifact is denied, and a tool call made while the active step's declared inputs are absent is denied with the missing paths named — unless it is one of the flow's own calls, or a write that completes one of those inputs, which stops on `ctx.approval` so the operator can let the agent finish them. Mount it beside the domain service and the ledger. The rules run as a `tools/pre-execute` hook and read the project the calling Session works in.
 
 ## Table of Contents
 
@@ -42,16 +42,17 @@ Choose it for any deployment that runs a gated YXSpec flow and wants the gates e
 | Field | Default | Meaning |
 |---|---|---|
 | `writeTools` | `write`, `edit`, `multi_edit`, `apply_patch`, `str_replace` | Tools whose calls may write files and therefore pass the frozen-artifact check |
+| `flowTools` | `yxspec_status`, `yxspec_next` | Tools that move the flow and therefore run whatever the active step's inputs look like |
 | `runGateScripts` | `false` | Whether to execute a step's `gateScript` in addition to the structural checks |
 | `gateTimeoutMs` | `30000` | Timeout for one gate-script invocation, in milliseconds |
 
-A deployment with a custom writer adds its name to `writeTools`. `gateTimeoutMs` exists because a gate that cannot answer inside the budget is treated as a failure rather than a pass: the hook resolves exit code `124` when its timer fires.
+A deployment with a custom writer adds its name to `writeTools`, and one with its own step driver adds that driver's advance and status calls to `flowTools`. Both defaults are declared in the schema rather than left to a read-site fallback, because schemastery resolves a bare `z.array(z.string())` to `[]` and a fallback would then never run. `gateTimeoutMs` exists because a gate that cannot answer inside the budget is treated as a failure rather than a pass: the hook resolves exit code `124` when its timer fires.
 
-### What the two checks do
+### What the checks do
 
 The frozen-artifact check reads the call's target paths from `file_path`, `path`, `filePath`, and `target`, relativizes each against the workspace root, and denies the call when any lands on a path some frozen step declares as an input. The denial names the path and points at the change-request route, because rewriting a signed-off artifact in place is what a CR exists to prevent.
 
-The input gate reads `ctx.yxspec.activeStep(agent)` for the calling agent and asks the ledger which of that step's `requiredInputs` are missing. A non-empty list denies the call and names the absent paths. When `runGateScripts` is on, the step's `gateScript` runs with the workspace root as its working directory and a non-zero exit code denies the call.
+The input gate reads `ctx.yxspec.activeStep(agent)` for the calling agent and asks the ledger which of that step's `requiredInputs` are missing. A missing input is answered by one of three routes. The flow's own calls — `flowTools`, which defaults to the driver's `yxspec_status` and `yxspec_next` — always run, because a gate that denied the calls which move a step would hold a blocked step with no way forward, back, or sideways. A call that writes one of the missing paths stops on `ctx.approval` instead: the operator sees the stage, the step, and the paths, and a grant covers that step's repairs, so the agent completes the inputs under supervision rather than the operator creating placeholders by hand. Every other call is denied with the absent paths and both routes named. A deployment that composes no approval service denies the repair and keeps the rest of the gate, so the flow still moves through its own calls. When `runGateScripts` is on, the step's `gateScript` runs with the workspace root as its working directory and a non-zero exit code denies the call.
 
 -----
 
@@ -71,7 +72,7 @@ The two array defaults are materialized in the schemastery `Config` rather than 
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | The pre-execute hook, its target extraction, and the frozen-path and gate-script checks |
+| [`src/index.ts`](src/index.ts) | The pre-execute hook, its target extraction, the frozen-path check, the repair stop it puts to `ctx.approval`, and the gate-script check |
 
 </details>
 
@@ -141,6 +142,9 @@ Append-only, like any other denial.
 - **A timed-out script is a denial** — the hook resolves `124` when the timer fires rather than allowing the call, so a slow gate blocks the flow instead of silently passing it.
 - **Paths outside the workspace are only normalized** — a target that resolves outside the workspace root is compared as written rather than rejected, so the check protects declared paths and does not confine writes.
 - **The step gate needs an active step** — with no active step for the calling agent, the input gate and the gate script are both skipped, so a call made before the driver hands out a step is unconstrained.
+- **Only a write onto a missing path is a repair** — the grant covers calls whose target arguments name a missing input or a path inside it, so a shell command that would produce one is denied. Repairing by command needs the write tools, or a deployment-supplied `writeTools` entry for the writer that carries the path.
+- **A grant is scoped to one step** — the approval covers every input the step was missing when the operator answered. Another step asks again, and an input that only turns out to be missing later asks again, so a long step does not collect grants for paths the operator never saw.
+- **A repair is a grant, not a verification** — the operator authorizes the write, and the ledger then decides whether the input landed. An empty file is not a landed one, so a placeholder leaves the step exactly where it was; whether the content is the right content stays the step's own conformance and gate-script business.
 
 <a id="dev-note"></a>
 ### Dev Note
