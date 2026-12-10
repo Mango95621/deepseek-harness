@@ -60,6 +60,12 @@ export interface Config {
    */
   flowTools?: string[]
   /**
+   * Tools that run commands and may therefore complete an input no argument names: `mkdir`
+   * for a missing tree, a generator, a build. Defaults to the shell; a deployment with its
+   * own executor adds its name.
+   */
+  commandTools?: string[]
+  /**
    * Whether to execute a step's `gateScript` in addition to the structural checks.
    * Disabled by default so a workspace with no Python available still gates correctly on
    * artifact existence.
@@ -72,6 +78,9 @@ export interface Config {
 /** The built-in write-tool family the frozen check applies to. */
 const DEFAULT_WRITE_TOOLS = ['write', 'edit', 'multi_edit', 'apply_patch', 'str_replace']
 
+/** The built-in command-tool family whose calls may complete an input no argument names. */
+const DEFAULT_COMMAND_TOOLS = ['bash']
+
 /** Schemastery configuration for the stage gate. */
 export const Config: z<Config> = z.object({
   // schemastery materializes a bare `z.array(z.string())` as `[]`, which would make the
@@ -79,6 +88,7 @@ export const Config: z<Config> = z.object({
   // check. Defaulting here keeps the resolved config honest and inspectable.
   writeTools: z.array(z.string()).default([...DEFAULT_WRITE_TOOLS]),
   flowTools: z.array(z.string()).default(Object.values(YXSPEC_FLOW_TOOLS)),
+  commandTools: z.array(z.string()).default([...DEFAULT_COMMAND_TOOLS]),
   runGateScripts: z.boolean().default(false),
   gateTimeoutMs: z.natural().default(30_000),
 })
@@ -87,16 +97,17 @@ export const name = 'yxspec-gate'
 export const inject = ['tools', 'yxspec', 'yxspecArtifacts', 'workingDirectory']
 
 /**
- * One step's permission to complete the inputs it was missing.
+ * One step's permission to work while the inputs it was missing are still absent.
  *
  * The grant is scoped to the step the operator was looking at when they gave it: another
  * step of the same agent asks again, and so does an input that only turns out to be
- * missing later.
+ * missing later. It covers the step's commands, which is how an input no argument names —
+ * a tree, a generated file — is completed at all.
  */
 interface RepairWaiver {
   /** The granted step, as `stageId/stepId`. */
   readonly step: string
-  /** Every declared input the step may now write. */
+  /** Every declared input the step was missing when the operator answered. */
   readonly paths: ReadonlySet<string>
 }
 
@@ -112,11 +123,13 @@ function completesInput(target: string, path: string): boolean {
 }
 
 /**
- * The reason a call that cannot repair the step's inputs is denied.
+ * The reason a call that cannot complete the step's inputs is denied.
  *
- * It names every missing path and both routes out — repairing by write, which asks the
- * operator first, and leaving the step through the driver's own calls — because a denial
- * that only reports the absence is what left an operator creating files by hand.
+ * It names every missing path and every route out — a file written onto a missing path or
+ * inside a missing directory, a command that makes one, and the driver's own calls — because
+ * a denial that only reports the absence is what left an operator creating files by hand. The
+ * routes that complete an input ask the operator first; this reason says so, so the agent
+ * proposes the completion instead of reporting a wall.
  * @param stage - the stage the active step belongs to.
  * @param step - the step whose inputs are missing.
  * @param missing - the absent declared inputs.
@@ -124,8 +137,8 @@ function completesInput(target: string, path: string): boolean {
  */
 function inputDenial(stage: YxspecStage, step: YxspecStep, missing: readonly string[]): string {
   return `gate: 阶段 ${stage.id} 步骤 ${step.id}（${step.title}）的输入缺失 → ${missing.join(', ')}。`
-    + '补齐请用写工具落在这些路径上（会先请你确认）；要跳到别的步骤或查看进度，用 '
-    + `${YXSPEC_FLOW_TOOLS.next} / ${YXSPEC_FLOW_TOOLS.status}。`
+    + '补齐由你完成，但每次都会先请操作者确认：把文件写到这些路径上、或写在缺失目录里面（写其中的文件即建出该目录），'
+    + `或用命令建出它们；要跳到别的步骤或查看进度，用 ${YXSPEC_FLOW_TOOLS.next} / ${YXSPEC_FLOW_TOOLS.status}。`
 }
 
 /** Workspace-relative paths a tool call is about to write, if any. */
@@ -246,9 +259,10 @@ async function nonConforming(
 export function apply(ctx: Context, config: Config = {}): void {
   const writeTools = config.writeTools ?? DEFAULT_WRITE_TOOLS
   const flowTools = config.flowTools ?? Object.values(YXSPEC_FLOW_TOOLS)
+  const commandTools = config.commandTools ?? DEFAULT_COMMAND_TOOLS
   const runScripts = config.runGateScripts ?? false
   const gateTimeoutMs = config.gateTimeoutMs ?? 30_000
-  /** The repairs the operator has allowed, per agent, for the step it was asked about. */
+  /** The steps the operator has allowed to proceed despite their missing inputs, per agent. */
   const waivers = new WeakMap<Agent, RepairWaiver>()
 
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
@@ -287,16 +301,22 @@ export function apply(ctx: Context, config: Config = {}): void {
         const stepKey = `${stage.id}/${step.id}`
         const written = targets.map(target => relativize(root, target))
         const repaired = missing.filter(path => written.some(target => completesInput(target, path)))
-        // A call that repairs nothing cannot change the answer, so it is denied with the
-        // routes that can: a write onto the missing paths, or one of the flow's own calls.
-        if (repaired.length === 0) {
+        // A command completes what no argument names — `mkdir` for a missing tree, a generator,
+        // a build — so it is the second route to the same decision rather than a denial.
+        const runsCommand = commandTools.includes(exec.name)
+        // A call that completes nothing cannot change the answer, so it is denied with the
+        // routes that can: a write onto the missing paths, a command, or the flow's own calls.
+        if (repaired.length === 0 && !runsCommand) {
           return { kind: 'deny', reason: inputDenial(stage, step, missing) }
         }
         const held = waivers.get(agent)
-        if (held?.step !== stepKey || !repaired.every(path => held.paths.has(path))) {
+        // The step's own grant covers its commands; a write must still be one of the repairs
+        // the operator saw when they granted it.
+        const granted = held?.step === stepKey && (runsCommand || repaired.every(path => held.paths.has(path)))
+        if (!granted) {
           // Read through `ctx.get`: a deployment that composes no approval service keeps the
-          // historical posture — the repair is denied, and the flow still moves through its
-          // own calls — instead of the whole gate refusing to mount.
+          // historical posture — the completion is denied, and the flow still moves through
+          // its own calls — instead of the whole gate refusing to mount.
           const approval = ctx.get('approval')
           if (approval === undefined) {
             return {

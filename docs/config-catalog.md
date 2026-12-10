@@ -5513,6 +5513,12 @@ export interface Config {
    */
   flowTools?: string[]
   /**
+   * Tools that run commands and may therefore complete an input no argument names: `mkdir`
+   * for a missing tree, a generator, a build. Defaults to the shell; a deployment with its
+   * own executor adds its name.
+   */
+  commandTools?: string[]
+  /**
    * Whether to execute a step's `gateScript` in addition to the structural checks.
    * Disabled by default so a workspace with no Python available still gates correctly on
    * artifact existence.

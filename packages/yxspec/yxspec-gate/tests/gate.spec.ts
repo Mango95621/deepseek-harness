@@ -90,6 +90,17 @@ const write = defineTool({
   },
 })
 
+/** A shell-shaped tool: it carries a command string, and names no path the gate can read. */
+const command = defineTool({
+  name: 'bash',
+  description: 'bash',
+  parameters: { command: { type: 'string' } },
+  output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+  async execute() {
+    return 'ran'
+  },
+})
+
 let callSeq = 0
 /** Distinct session-backed identities, so per-agent state never collides across cases. */
 let agentSeq = 0
@@ -180,6 +191,7 @@ async function harness(
   cleanups.push(() => ledgerFiber.dispose())
   ctx.tools.register(probe)
   ctx.tools.register(write)
+  ctx.tools.register(command)
   for (const name of Object.values(YXSPEC_FLOW_TOOLS)) ctx.tools.register(flowTool(name))
   const fiber = await ctx.plugin(yxspecGate, config)
   cleanups.push(() => fiber.dispose())
@@ -572,6 +584,36 @@ describe('repair stop', () => {
     // A write under a missing directory is the same repair.
     expect((await call(ctx, 'write', { file_path: `${INPUT}/part.json` }, agent)).isError).toBe(false)
     expect(seen).toHaveLength(1)
+  })
+
+  it('stops a command on the operator, because a command is how a missing tree is completed', async () => {
+    // The case that made an operator create directories by hand: `mkdir` names no path in the
+    // call's arguments, so nothing about the tool call says which input it completes.
+    const { ctx, seen } = await harness({}, [], {}, STAGES, 'allowed-once')
+    const agent = fakeAgent()
+    ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    expect((await call(ctx, 'bash', { command: 'mkdir -p project/inputs/extracted/swe-arch' }, agent)).isError).toBe(false)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.toolName).toBe('bash')
+    // The step's grant covers its later commands, which is what the operator authorized.
+    expect((await call(ctx, 'bash', { command: 'cmake -S project/tests -B build' }, agent)).isError).toBe(false)
+    expect(seen).toHaveLength(1)
+  })
+
+  it('denies a command when the operator refuses, and honours a deployment-supplied command list', async () => {
+    const refused = await harness({}, [], {}, STAGES, 'rejected')
+    const agent = fakeAgent()
+    refused.ctx.yxspec.setActiveStep(agent, 'swe-arch', 'docgen')
+    const { isError, text } = await call(refused.ctx, 'bash', { command: 'mkdir -p project/inputs' }, agent)
+    expect(isError).toBe(true)
+    expect(text).toContain('输入补齐未获人工确认')
+
+    // The built-in family is replaced, not extended.
+    const replaced = await harness({ commandTools: ['probe'] }, [], {}, STAGES, 'allowed-once')
+    const other = fakeAgent()
+    replaced.ctx.yxspec.setActiveStep(other, 'swe-arch', 'docgen')
+    expect((await call(replaced.ctx, 'bash', { command: 'mkdir -p x' }, other)).isError).toBe(true)
+    expect((await call(replaced.ctx, 'probe', {}, other)).isError).toBe(false)
   })
 
   it('asks again on another step, because the grant is scoped to the step that asked', async () => {
