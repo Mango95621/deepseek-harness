@@ -17,7 +17,7 @@
  * with it.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, IconPlusOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecDocumentListing, YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
 import { resolveConversationProjectId } from './project.ts'
 import type { InputsSectionProps } from './slots.ts'
@@ -50,20 +50,24 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
 
   const [inputs, setInputs] = useState<readonly YxspecInputView[]>([])
   const [listing, setListing] = useState<YxspecDocumentListing | undefined>(undefined)
-  const [chosen, setChosen] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
 
   const reload = useCallback((): void => {
-    if (projectId === undefined) { setInputs([]); return }
+    if (projectId === undefined) { setInputs([]); setListing(undefined); return }
     void loadInputs(projectId).then(setInputs, () => { setInputs([]) })
-  }, [loadInputs, projectId])
+    // The enumeration is read on mount rather than only when something is added: the documents a
+    // project already holds are what an operator means by its inputs, and a page that showed only
+    // declared ones would look empty to a project whose specifications are already there.
+    void loadDocuments(projectId).then(setListing, () => { setListing(undefined) })
+  }, [loadDocuments, loadInputs, projectId])
   useEffect(() => { reload() }, [reload])
 
-  const browse = useCallback((): void => {
-    if (projectId === undefined) return
-    void loadDocuments(projectId).then(setListing, () => { setListing(undefined) })
-  }, [loadDocuments, projectId])
+  // A document that already has a process is one of the declared rows; the rest are the ones
+  // this page can give one to.
+  const available = (listing?.documents ?? []).filter(
+    candidate => !inputs.some(declared => declared.document === candidate.path),
+  )
 
   if (projectId === undefined) return null
 
@@ -78,8 +82,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
       // The instance is a project of its own, which is what a Session is opened in; the wizard
       // creates the project it is given the same way.
       if (created !== undefined) await registerInstance(created.title, created.tree)
-      setChosen(undefined)
-      setListing(undefined)
+      await loadDocuments(projectId).then(setListing, () => { setListing(undefined) })
     }, (error: unknown) => {
       setFailure(error instanceof Error ? error.message : String(error))
     }).finally(() => { setBusy(false) })
@@ -95,59 +98,44 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
 
   return (
     <div className={css.inputsBody} data-yxspec-inputs="">
-      {inputs.length === 0
-        ? <p className={css.hint} data-yxspec-inputs-empty="">{t('inputs.none')}</p>
+      {inputs.length === 0 ? null : (
+        <ul className={css.inputsList}>
+          {inputs.map(input => (
+            <li key={input.id} className={css.inputsRow} data-yxspec-input={input.id}>
+              <span className={css.inputsTitle}>{input.title}</span>
+              <PathLabel path={input.document} />
+              <span className={css.inputsProgress}>
+                {input.treeReady
+                  ? t('inputs.progress', { done: input.completedStages, total: input.stages })
+                  : t('inputs.notStarted')}
+              </span>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { drop(input.id) }}>
+                {t('inputs.remove')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {available.length === 0
+        // Nothing found and nothing declared: the project has no specification document the host
+        // can see, which is a state worth stating rather than an empty column.
+        ? (inputs.length === 0 ? <p className={css.hint} data-yxspec-inputs-empty="">{t('inputs.none')}</p> : null)
         : (
-          <ul className={css.inputsList}>
-            {inputs.map(input => (
-              <li key={input.id} className={css.inputsRow} data-yxspec-input={input.id}>
-                <span className={css.inputsTitle}>{input.title}</span>
-                <PathLabel path={input.document} />
-                <span className={css.inputsProgress}>
-                  {input.treeReady
-                    ? t('inputs.progress', { done: input.completedStages, total: input.stages })
-                    : t('inputs.notStarted')}
-                </span>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => { drop(input.id) }}>
-                  {t('inputs.remove')}
+          <div className={css.inputsCandidates} data-yxspec-input-available="">
+            <p className={css.hint}>{t('inputs.available')}</p>
+            {available.map(candidate => (
+              <div key={candidate.path} className={css.inputsRow} data-yxspec-input-available-row={candidate.path}>
+                <PathLabel path={candidate.path} />
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => { add(candidate.path) }}
+                >
+                  {t('inputs.startInstance')}
                 </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      {chosen === undefined
-        ? (
-          <div className={css.inputsActions}>
-            <Button size="sm" variant="ghost" onClick={browse}>
-              <IconPlusOutlineRegular size={14} />
-              {t('inputs.add')}
-            </Button>
-            {listing === undefined ? null : (
-              <div className={css.inputsCandidates} data-yxspec-input-candidates="">
-                {listing.documents.length === 0
-                  ? <p className={css.hint}>{t('inputs.noCandidates')}</p>
-                  : listing.documents.map(candidate => (
-                    <button
-                      key={candidate.path}
-                      type="button"
-                      className={css.inputsCandidate}
-                      data-yxspec-input-candidate={candidate.path}
-                      onClick={() => { setChosen(candidate.path) }}
-                    >
-                      <PathLabel path={candidate.path} />
-                    </button>
-                  ))}
               </div>
-            )}
-          </div>
-        )
-        : (
-          <div className={css.inputsConfirm} data-yxspec-input-confirm="">
-            <span>{t('inputs.confirm', { document: chosen })}</span>
-            <Button size="sm" disabled={busy} onClick={() => { add(chosen) }}>{t('inputs.create')}</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setChosen(undefined) }}>
-              {t('item.cancel')}
-            </Button>
+            ))}
           </div>
         )}
       {failure === undefined ? null : <p className={css.inputsFailure} role="status">{failure}</p>}

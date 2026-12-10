@@ -92,19 +92,17 @@ describe('InputsSection', () => {
     expect(section.container.querySelectorAll('[data-yxspec-input]')).toHaveLength(2)
   })
 
-  it('says the project runs no input yet, rather than showing an empty list', async () => {
-    view()
+  it('says the project holds no specification document when the host found none', async () => {
+    view({ documents: [] })
     await screen.findByText(zh['inputs.none'])
   })
 
   it('adds the chosen candidate, and registers the tree it created as a project', async () => {
     const registered: { title: string; tree: string }[] = []
     const section = view({ registerInstance: (title, tree) => { registered.push({ title, tree }); return Promise.resolve() } })
-    await screen.findByText(zh['inputs.none'])
-
-    fireEvent.click(screen.getByRole('button', { name: zh['inputs.add'] }))
-    fireEvent.click(await screen.findByText('hicar.doc'))
-    fireEvent.click(screen.getByRole('button', { name: zh['inputs.create'] }))
+    // The document the host found is its own control: there is no separate add step.
+    await screen.findByText(zh['inputs.available'])
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.startInstance'] }))
 
     await screen.findByText('hicar')
     // The row is the roster the host answered, and the instance became a project of its own —
@@ -116,10 +114,7 @@ describe('InputsSection', () => {
   it('keeps a refused addition visible instead of emptying the list', async () => {
     const addInput = vi.fn(() => Promise.reject(new Error('no document at project/specification/ghost.doc')))
     view({ addInput, documents: ['project/specification/ghost.doc'] })
-    await screen.findByText(zh['inputs.none'])
-    fireEvent.click(screen.getByRole('button', { name: zh['inputs.add'] }))
-    fireEvent.click(await screen.findByText('ghost.doc'))
-    fireEvent.click(screen.getByRole('button', { name: zh['inputs.create'] }))
+    fireEvent.click(await screen.findByRole('button', { name: zh['inputs.startInstance'] }))
     await screen.findByText(/ghost\.doc/)
     expect(screen.getByRole('status').textContent).toContain('ghost.doc')
   })
