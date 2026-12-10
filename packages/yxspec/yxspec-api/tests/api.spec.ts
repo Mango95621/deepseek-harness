@@ -171,6 +171,28 @@ describe('inputs', () => {
     expect(await controller.inputs()).toEqual([])
   })
 
+  it('reads one input\'s own stage detail, through its tree rather than a registration', async () => {
+    const root = await scratch()
+    await seed(root, 'yxspec.json', JSON.stringify({
+      inputs: [{ id: 'hicar', title: 'HiCar 规范', document: 'project/specification/hicar.doc', tree: 'instances/hicar' }],
+    }))
+    await seed(root, 'instances/hicar/yxspec.json', '{}')
+    await seed(root, `instances/hicar/${MAPPING}`)
+    const { controller } = await boot(root)
+
+    const status = await controller.inputStatus({ id: 'hicar' })
+    expect(status.root).toBe(join(root, 'instances', 'hicar'))
+    expect(status.stages).toHaveLength(1)
+    expect(status.stages[0]).toMatchObject({ id: 'swe-arch', landed: false, completedSteps: 1 })
+    expect(status.stages[0]?.missing).toEqual([SYMBOLS])
+  })
+
+  it('refuses an input the project does not declare', async () => {
+    const root = await scratch()
+    const { controller } = await boot(root)
+    await expect(controller.inputStatus({ id: 'ghost' })).rejects.toThrow(/ghost/)
+  })
+
   it('creates an input\'s tree, seeds its declaration, copies the document in, and lists it', async () => {
     const root = await scratch()
     await seed(root, 'yxspec.json', JSON.stringify({ caliber: 'kotlin' }))
@@ -419,6 +441,7 @@ describe('the yxspec Remote namespace', () => {
     expect(controller.typertRemote.namespace).toBe('yxspec')
     expect(remoteMethods(controller).map(marker => marker.method)).toEqual([
       'status',
+      'inputStatus',
       'documents',
       'inputs',
       'addInput',

@@ -5520,6 +5520,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['RemoteError when the project is not declared or the services are not mounted.'],
       },
       {
+        signature: '@Remote async inputStatus(request: YxspecInputStatusRequest): Promise<YxspecStatusValue>',
+        description: 'The stage detail of one input\'s own tree.\n\nThe list an operator picks from answers "which input, and how far along"; this answers the second question in full, reading the input\'s tree through the same per-project seam the roster uses rather than through a workspace registration, so an instance the operator has just created reads correctly before anything else knows about it.',
+        parameters: [{ name: 'request', description: 'the project, the input\'s identity, and which stages to compute landing for.' }],
+        returns: 'that input\'s process state, in the shape the page already renders.',
+        throws: ['RemoteError when the project is unknown, the input is not declared, or its tree does not mount.'],
+      },
+      {
         signature: '@Remote async documents( workspaceId: string, extraDirectories?: string[], ): Promise<YxspecDocumentListing>',
         description: 'Candidate specification documents for one project, for the onboarding wizard\'s first step, together with the directories the host enumerated to find them. A bounded enumeration of the project\'s declared input and design directories; an unknown project, an absent directory, or an unmounted registry all yield an empty listing rather than an error, because "this project has no inputs yet" is a state the wizard renders and not a failure.\n\nThe search report travels with the candidates rather than in a second call: a client that asked twice could be answered by two different filesystem states, and the report is exactly what makes the empty case legible.\n\n`extraDirectories` is how the operator widens the search beyond the project\'s own layout. It is a parameter rather than host state, and this controller stays read-only: where the operator looks is a property of one operator\'s search, not of the project, and storing it here would make an unvalidated write path into durable state to answer a question the caller already holds. The client persists its own additions per project and passes them back on each call; the host validates and walks them exactly as it walks the project\'s own directories.',
         parameters: [{ name: 'workspaceId', description: 'the project whose candidate documents to list.' }, { name: 'extraDirectories', description: 'absolute directories to search in addition to the project\'s own; omitted or empty means the project\'s layout decides the search.' }],
@@ -12158,6 +12165,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'YxspecInput',
     declaration: 'export interface YxspecInput {\n    readonly id: string;\n    readonly title: string;\n    readonly document: string;\n    readonly tree: string;\n}',
+  },
+  {
+    name: 'YxspecInputStatusRequest',
+    declaration: 'export interface YxspecInputStatusRequest {\n    readonly workspaceId?: string;\n    readonly id: string;\n    readonly landedStages?: string[];\n}',
   },
   {
     name: 'YxspecInputView',

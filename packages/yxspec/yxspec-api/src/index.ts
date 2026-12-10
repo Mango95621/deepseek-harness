@@ -30,6 +30,7 @@ import type {
   YxspecMetadataRequestView,
   YxspecDomainView,
   YxspecFindingView,
+  YxspecInputStatusRequest,
   YxspecInputView,
   YxspecItemView,
   YxspecStageView,
@@ -74,6 +75,10 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     /** An input was named without an id or a title, so there is nothing to address it by. */
     'yxspec/input-invalid': {}
     /** The document an input was to be read from is not in the project. */
+    /** No input of that id is declared in the project. */
+    'yxspec/input-unknown': {}
+    /** The input is declared but its tree carries no declaration to read yet. */
+    'yxspec/input-not-started': {}
     'yxspec/document-missing': {}
   }
 }
@@ -121,8 +126,52 @@ export class YxspecController extends TypertRemoteService {
   @Remote
   async status(workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue> {
     const services = await this.services(workspaceId)
-    const { yxspec } = services
-    const ledger = this.requireLedger(services)
+    return await this.statusOf(services.yxspec, this.requireLedger(services), landedStages)
+  }
+
+  /**
+   * The stage detail of one input's own tree.
+   *
+   * The list an operator picks from answers "which input, and how far along"; this answers the
+   * second question in full, reading the input's tree through the same per-project seam the
+   * roster uses rather than through a workspace registration, so an instance the operator has
+   * just created reads correctly before anything else knows about it.
+   * @param request - the project, the input's identity, and which stages to compute landing for.
+   * @returns that input's process state, in the shape the page already renders.
+   * @throws RemoteError when the project is unknown, the input is not declared, or its tree does not mount.
+   */
+  @Remote
+  async inputStatus(request: YxspecInputStatusRequest): Promise<YxspecStatusValue> {
+    const { yxspec } = await this.services(request.workspaceId)
+    const projects = this.ctx.get('yxspecProjects')
+    if (projects === undefined) {
+      throw new RemoteError('yxspec/service-unavailable', 'ctx.yxspecProjects is not mounted', {})
+    }
+    const input = yxspec.inputs().find(entry => entry.id === request.id)
+    if (input === undefined) {
+      throw new RemoteError('yxspec/input-unknown', `no input "${request.id}" is declared`, {})
+    }
+    const tree = isAbsolute(input.tree) ? input.tree : resolve(yxspec.root, input.tree)
+    try {
+      const mounted = await projects.forTree(tree)
+      return await this.statusOf(mounted.domain, mounted.artifacts, request.landedStages)
+    } catch (error: unknown) {
+      throw new RemoteError('yxspec/input-not-started', messageOf(error), {})
+    }
+  }
+
+  /**
+   * Project one domain service and its ledger into the page's process state.
+   * @param yxspec - the domain service to read.
+   * @param ledger - its artifact ledger.
+   * @param landedStages - stage ids to compute landing for; omitted means every stage.
+   * @returns the projected state.
+   */
+  private async statusOf(
+    yxspec: YxspecService,
+    ledger: YxspecArtifactLedger,
+    landedStages?: string[],
+  ): Promise<YxspecStatusValue> {
     const snapshot = await yxspec.snapshot()
     const wanted = landedStages ?? snapshot.stages.map(stage => stage.id)
 

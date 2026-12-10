@@ -407,6 +407,19 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
 @Remote async status(workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue>
 
 /**
+ * The stage detail of one input's own tree.
+ *
+ * The list an operator picks from answers "which input, and how far along"; this answers the
+ * second question in full, reading the input's tree through the same per-project seam the
+ * roster uses rather than through a workspace registration, so an instance the operator has
+ * just created reads correctly before anything else knows about it.
+ * @param request - the project, the input's identity, and which stages to compute landing for.
+ * @returns that input's process state, in the shape the page already renders.
+ * @throws RemoteError when the project is unknown, the input is not declared, or its tree does not mount.
+ */
+@Remote async inputStatus(request: YxspecInputStatusRequest): Promise<YxspecStatusValue>
+
+/**
  * Candidate specification documents for one project, for the onboarding wizard's first
  * step, together with the directories the host enumerated to find them. A bounded
  * enumeration of the project's declared input and design directories; an unknown project,

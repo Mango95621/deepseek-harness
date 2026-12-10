@@ -172,6 +172,16 @@ export interface YxspecRemoveInputRequest {
   readonly id: string
 }
 
+/** What a client asks for when it opens one input's process detail. */
+export interface YxspecInputStatusRequest {
+  /** The declared project the input belongs to; omitted is the deployment's own root. */
+  readonly workspaceId?: string
+  /** The input's identity within that project. */
+  readonly id: string
+  /** Stage ids to compute landing for; omitted means every stage. */
+  readonly landedStages?: string[]
+}
+
 /** One stage, as the client renders it. */
 export interface YxspecStageView {
   /** Stage id. */
