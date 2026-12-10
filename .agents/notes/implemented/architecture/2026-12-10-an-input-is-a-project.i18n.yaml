@@ -1,0 +1,22 @@
+# Bilingual-pair consistency record for 2026-12-10-an-input-is-a-project.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-10-an-input-is-a-project.md
+/agent-note-an-input-document-is-a-project-and-the-step-lives-with-the-session:
+  en: 60d09051fd3b94aa
+  zh: dba29ab1047330df
+/agent-note-an-input-document-is-a-project-and-the-step-lives-with-the-session/problem:
+  en: 206823dfe021fa61
+  zh: 4cee6f7cdc0b58ce
+/agent-note-an-input-document-is-a-project-and-the-step-lives-with-the-session/decision:
+  en: 9dbfa70742cc314b
+  zh: bc3b213f3bc20b5c
+/agent-note-an-input-document-is-a-project-and-the-step-lives-with-the-session/alternatives-considered:
+  en: 3c21570be3290188
+  zh: 41b5752c339049d6
+/agent-note-an-input-document-is-a-project-and-the-step-lives-with-the-session/consequences:
+  en: c6ae18621f4c87cb
+  zh: 03491ba978caf189
+/agent-note-an-input-document-is-a-project-and-the-step-lives-with-the-session/testing:
+  en: 534ceec7efadd4d6
+  zh: 0da3b76fcee2f780
