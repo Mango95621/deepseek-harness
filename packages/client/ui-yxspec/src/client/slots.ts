@@ -49,6 +49,16 @@ export interface YxspecSectionInjected {
    */
   readonly loadItems: (workspaceId: string | undefined) => Promise<YxspecItemView[]>
   /**
+   * Open the Session one input's process is worked in.
+   *
+   * An instance is a project of its own, so this is the surface's own "show me this project's
+   * work" action — resolved through the project the input's tree is registered as, and created
+   * on the spot when the page has not registered it yet.
+   * @param input - the input whose process is to be worked.
+   * @returns when the Session has been selected.
+   */
+  readonly startInstanceSession: (input: YxspecInputView) => Promise<void>
+  /**
    * Read the input documents this project performs its process against.
    *
    * The Environment page's roster: one row per input, each opening the process of the tree that
@@ -255,7 +265,7 @@ export type InputsSectionProps =
 /** Full props of the Environment page's inputs roster, whose rows open the process panel. */
 export type ProcessListProps =
   YxspecSectionProps
-  & Pick<YxspecSectionInjected, 'loadInputs' | 'loadInputStatus'>
+  & Pick<YxspecSectionInjected, 'loadInputs' | 'loadInputStatus' | 'startInstanceSession'>
 
 /** Full props of the YXSpec process section. */
 export type YxspecSectionProps =

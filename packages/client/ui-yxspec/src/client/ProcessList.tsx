@@ -11,7 +11,7 @@
  * not the process's presentation.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
 import { resolveConversationProjectId } from './project.ts'
 import { YxspecSection } from './YxspecPanel.tsx'
@@ -24,7 +24,7 @@ import css from './YxspecSection.module.css'
  * @returns the roster, with the opened input's process in a dialog.
  */
 export function ProcessList(props: ProcessListProps): ReactNode {
-  const { sessionId, useWorkspaces, useSessions, useProjection, loadInputs, loadInputStatus, t } = props
+  const { sessionId, useWorkspaces, useSessions, useProjection, loadInputs, loadInputStatus, startInstanceSession, t } = props
   const workspaces = useWorkspaces(whole => whole)
   const sessions = useSessions(whole => whole)
   const workingDirectory = useProjection('workingDirectory')
@@ -82,6 +82,15 @@ export function ProcessList(props: ProcessListProps): ReactNode {
           onClose={() => { setOpened(undefined) }}
         >
           <YxspecSection {...props} load={load} />
+          <div className={css.inputsActions}>
+            <Button
+              size="sm"
+              data-yxspec-process-start=""
+              onClick={() => { void startInstanceSession(opened) }}
+            >
+              {t('process.start')}
+            </Button>
+          </div>
         </Modal>
       )}
     </div>

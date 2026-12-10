@@ -144,6 +144,22 @@ interface RemoteOutcome<T> {
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
+  /**
+   * Make one tree a project of its own, which is what a Session is opened in.
+   *
+   * The onboarding wizard registers the project it creates the same way, so an instance created
+   * from a page is a project like any other rather than a second kind of thing.
+   * @param title - the display name the project is grouped under.
+   * @param tree - absolute path of the tree that becomes the project's root.
+   * @returns the created project's id.
+   */
+  async function createProject(title: string, tree: string): Promise<WorkspaceId> {
+    const created = await ctx.workspaces.create({ title })
+    const workspaceId = created.workspaceId
+    await ctx.workspaces.addRoot(workspaceId, tree)
+    return workspaceId
+  }
+
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-yxspec: dictionaries')
 
   // Bound once and handed to both surfaces: the Config page's section shows a server's state and the
@@ -197,6 +213,12 @@ export function apply(ctx: ClientContext): void {
           ...landedStages === undefined ? {} : { landedStages },
         }) as RemoteOutcome<YxspecStatusValue>
         return result.ok ? result.value : undefined
+      },
+      startInstanceSession: async (input) => {
+        const list = ctx.workspaces.list.getSnapshot()
+        const registered = list.items.find(workspace => workspace.roots.includes(input.tree) || workspace.path === input.tree)
+        const workspaceId = registered?.workspaceId ?? await createProject(input.title, input.tree)
+        ctx.uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })
       },
       proposeStep: proposeStepFor(sessionId),
       loadItems: loadItemsFor(ctx),
@@ -285,12 +307,7 @@ export function apply(ctx: ClientContext): void {
         if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the removal was refused')
         return result.value
       },
-      registerInstance: async (title, tree) => {
-        const created = await ctx.workspaces.create({ title })
-        const workspaceId = (created as { readonly id?: string }).id
-        if (workspaceId === undefined) throw new Error('the host did not report the created project')
-        await ctx.workspaces.addRoot(workspaceId as never, tree)
-      },
+      registerInstance: async (title, tree) => { await createProject(title, tree) },
     }),
   }, InputsSection))
 
@@ -602,6 +619,7 @@ function registerOnboarding(ctx: ClientContext): void {
     // the Workspace notice channel, which the caller here has no better way to do.
     ctx.uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })
   }
+
 
   const injected = (): OnboardingWizardInjected => ({
     hooks: {
