@@ -119,6 +119,37 @@ export interface YxspecMetadataRequestView {
   fields: readonly YxspecMetadataFieldView[]
 }
 
+/**
+ * One input document a project runs its process for, with the progress its own tree reached.
+ *
+ * The list the operator reads: which documents this project performs its process against,
+ * where each one's flow stands, and what it still owes. A tree that is not there yet — an
+ * input declared but never created — reports zero stages rather than failing the whole list,
+ * because "not started" is a state the list renders.
+ */
+export interface YxspecInputView {
+  /** Stable identity of the input within the project. */
+  readonly id: string
+  /** Display name the operator reads. */
+  readonly title: string
+  /** Workspace-relative path of the document this input was read from. */
+  readonly document: string
+  /** Absolute path of the tree this input's process runs in. */
+  readonly tree: string
+  /** Whether that tree carries a declaration the host could mount. */
+  readonly treeReady: boolean
+  /** Declared stages, and how many of them are complete in this tree. */
+  readonly stages: number
+  readonly completedStages: number
+  /** Whether every declared stage is complete. */
+  readonly complete: boolean
+  /** The first stage this tree has not finished, and the last step it finished there. */
+  readonly currentStage?: string
+  readonly currentStep?: string
+  /** Every declared product this tree still owes, de-duplicated. */
+  readonly missing: readonly string[]
+}
+
 /** One stage, as the client renders it. */
 export interface YxspecStageView {
   /** Stage id. */

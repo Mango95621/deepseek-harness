@@ -37,6 +37,7 @@ import type {
   YxspecAdoption,
   YxspecArtifact,
   YxspecBinding,
+  YxspecInput,
   YxspecMetadataRequest,
   YxspecDomainTarget,
   YxspecMode,
@@ -66,6 +67,7 @@ export type {
   YxspecAdoption,
   YxspecAdoptionSource,
   YxspecBinding,
+  YxspecInput,
   YxspecMetadataField,
   YxspecMetadataRequest,
   YxspecMode,
@@ -1013,6 +1015,7 @@ interface ProjectConfigFile {
   customer?: unknown
   product_type?: unknown
   mode?: unknown
+  inputs?: unknown
   adopted?: unknown
   bindings?: unknown
   caliber?: unknown
@@ -1188,6 +1191,37 @@ function asBindings(declared: unknown): readonly YxspecBinding[] {
 }
 
 /**
+ * The input documents a project runs its process for, as its file declares them.
+ *
+ * An entry that is malformed is rejected rather than ignored, and so is one whose id repeats:
+ * the id addresses an input everywhere it is read — the tree it runs in, the row an operator
+ * clicks, the instance a session works in — so a duplicate would silently make two inputs one.
+ * @param declared - the `inputs` value the file carried.
+ * @returns the declared inputs, in declaration order.
+ * @throws Error when an entry is malformed or an id repeats.
+ */
+function asInputs(declared: unknown): readonly YxspecInput[] {
+  if (declared === undefined) return []
+  if (!Array.isArray(declared)) {
+    throw new Error('yxspec: yxspec.json 的 inputs 必须是数组，每项形如 { "id": "…", "title": "…", "document": "…", "tree": "…" }。')
+  }
+  const seen = new Set<string>()
+  return declared.map((entry) => {
+    const record = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    const id = asText(record.id)
+    const title = asText(record.title)
+    const document = asText(record.document)
+    const tree = asText(record.tree)
+    if (id === undefined || title === undefined || document === undefined || tree === undefined) {
+      throw new Error('yxspec: inputs 的每一项都必须同时给出 id、title、document 与 tree。')
+    }
+    if (seen.has(id)) throw new Error(`yxspec: inputs 的 id「${id}」重复。`)
+    seen.add(id)
+    return { id, title, document, tree }
+  })
+}
+
+/**
  * Reject a binding that names a path no stage declares.
  *
  * Every declared path in the model is a path some reader gates on, so a binding whose `from`
@@ -1300,6 +1334,8 @@ export class YxspecService extends Service {
   private readonly declaredAdoptions: readonly YxspecAdoption[]
   /** The paths the project keeps under names of its own, as its file declares them. */
   private readonly bindings: readonly YxspecBinding[]
+  /** The input documents this project runs its own process for. */
+  private readonly declaredInputs: readonly YxspecInput[]
   /** The toolchain caliber the project works in, or `undefined` for a model that names none. */
   private readonly caliber: string | undefined
   /** The stage model as declared, before any adoption rebinds an artifact path. */
@@ -1349,6 +1385,7 @@ export class YxspecService extends Service {
     this.mode = asMode(declaration?.mode)
     this.declaredAdoptions = asAdoptions(declaration?.adopted)
     this.bindings = asBindings(declaration?.bindings)
+    this.declaredInputs = asInputs(declaration?.inputs)
     this.caliber = asCaliber(declaration?.caliber)
 
     const stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
@@ -1933,10 +1970,19 @@ export class YxspecService extends Service {
       identity: this.identity,
       mode: this.mode,
       adoptions: this.adoptions,
+      inputs: this.declaredInputs,
       stages: this.stageModel,
       domains: await this.domains(),
       tracks: await this.declaredTracks(),
     }
+  }
+
+  /**
+   * The input documents this project runs a process for.
+   * @returns the declared inputs, in declaration order.
+   */
+  inputs(): readonly YxspecInput[] {
+    return this.declaredInputs
   }
 
   /**

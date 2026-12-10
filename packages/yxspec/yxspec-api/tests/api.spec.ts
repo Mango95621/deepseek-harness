@@ -128,6 +128,50 @@ async function boot(
   return { ctx, controller: ctx.yxspecController }
 }
 
+describe('inputs', () => {
+  it('lists a declared input with the progress its own tree reached', async () => {
+    const root = await scratch()
+    // The project declares one input; the input's own tree carries its own declaration and its
+    // own products, which is why nothing in the model or the ledger had to learn about inputs.
+    await seed(root, 'yxspec.json', JSON.stringify({
+      inputs: [{ id: 'hicar', title: 'HiCar 规范', document: 'project/specification/hicar.doc', tree: 'instances/hicar' }],
+    }))
+    await seed(root, 'instances/hicar/yxspec.json', '{}')
+    await seed(root, `instances/hicar/${MAPPING}`)
+    const { controller } = await boot(root)
+
+    const [view] = await controller.inputs()
+    expect(view?.id).toBe('hicar')
+    expect(view?.title).toBe('HiCar 规范')
+    expect(view?.treeReady).toBe(true)
+    expect(view?.stages).toBe(1)
+    expect(view?.completedStages).toBe(0)
+    expect(view?.complete).toBe(false)
+    expect(view?.currentStage).toBe('swe-arch')
+    // `freeze` is the step the tree stands after (`mapping` landed its product) and it owes the
+    // one product only it declares.
+    expect(view?.currentStep).toBe('mapping')
+    expect(view?.missing).toEqual([SYMBOLS])
+  })
+
+  it('reports an input whose tree is not there yet as not started, without failing the list', async () => {
+    const root = await scratch()
+    await seed(root, 'yxspec.json', JSON.stringify({
+      inputs: [{ id: 'platform', title: '平台规范', document: 'project/specification/platform.pdf', tree: 'instances/platform' }],
+    }))
+    const { controller } = await boot(root)
+
+    const [view] = await controller.inputs()
+    expect(view).toMatchObject({ id: 'platform', treeReady: false, stages: 0, complete: false, missing: [] })
+  })
+
+  it('reports nothing for a project that declares no input', async () => {
+    const root = await scratch()
+    const { controller } = await boot(root)
+    expect(await controller.inputs()).toEqual([])
+  })
+})
+
 describe('informationItems', () => {
   /** The sidecar that describes the fixture's tagged document. */
   const SIDECAR = 'project/inputs/extracted/swe-arch/mod-swr-mapping.meta.json'
@@ -330,6 +374,7 @@ describe('the yxspec Remote namespace', () => {
     expect(remoteMethods(controller).map(marker => marker.method)).toEqual([
       'status',
       'documents',
+      'inputs',
       'declaredArtifacts',
       'declaredArtifactsOf',
       'informationItems',

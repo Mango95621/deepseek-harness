@@ -15,10 +15,11 @@
 import { Context } from '@deepseek-ai/cordis'
 import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
+import { resolveProjectConfigPath } from '@deepseek-ai/dsh-yxspec/project'
 import type { YxspecArtifactLedger } from '@deepseek-ai/dsh-yxspec-artifact'
 import type { YxspecService } from '@deepseek-ai/dsh-yxspec'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { isAbsolute, resolve } from 'node:path'
 // Type-only: pulls the `ctx.workspaceRegistry` service merge.
 import type {} from '@deepseek-ai/dsh-workspace'
 import { YxspecRemoteController } from './remote.ts'
@@ -28,6 +29,7 @@ import type {
   YxspecMetadataRequestView,
   YxspecDomainView,
   YxspecFindingView,
+  YxspecInputView,
   YxspecItemView,
   YxspecStageView,
   YxspecStatusValue,
@@ -199,6 +201,70 @@ export class YxspecController extends TypertRemoteService {
       workspaceId,
       extraDirectories ?? [],
     )
+  }
+
+  /**
+   * The input documents one project runs its process for, each with the progress its own tree
+   * has reached.
+   *
+   * A project performs its process against what it was given, and a delivery holds several of
+   * those, so the list is the project's roster of running processes rather than one flow: every
+   * entry reads its own tree through the same per-project seam the tool guards use, which is
+   * what makes one input's products, frozen confirmations, and progress independent of another's.
+   * An input whose tree carries no declaration yet is reported as not started instead of
+   * failing the list.
+   * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
+   * @returns one view per declared input, in declaration order.
+   * @throws RemoteError when the project is not declared or its own services are not mounted.
+   */
+  @Remote
+  async inputs(workspaceId?: string): Promise<YxspecInputView[]> {
+    const { yxspec } = await this.services(workspaceId)
+    const projects = this.ctx.get('yxspecProjects')
+    const views: YxspecInputView[] = []
+    for (const input of yxspec.inputs()) {
+      const tree = isAbsolute(input.tree) ? input.tree : resolve(yxspec.root, input.tree)
+      const base = { id: input.id, title: input.title, document: input.document, tree }
+      // A tree counts as started once it carries its own declaration; a declared-but-uncreated
+      // input is reported as not started rather than mounted over a directory that is not one.
+      if (projects === undefined || resolveProjectConfigPath(tree) === undefined) {
+        views.push({ ...base, treeReady: false, stages: 0, completedStages: 0, complete: false, missing: [] })
+        continue
+      }
+      let mounted
+      try {
+        mounted = await projects.forTree(tree)
+      } catch (error: unknown) {
+        // A tree that is not there yet is "not started", not a broken list.
+        console.error(`[yxspec] input "${input.id}" tree ${tree} did not mount:`, messageOf(error))
+        views.push({ ...base, treeReady: false, stages: 0, completedStages: 0, complete: false, missing: [] })
+        continue
+      }
+      const stages = mounted.domain.stages()
+      let completedStages = 0
+      let currentStage: string | undefined
+      let currentStep: string | undefined
+      const missing: string[] = []
+      for (const stage of stages) {
+        const status = await mounted.domain.status(stage.id, path => mounted.artifacts.landed(path))
+        const owed = await mounted.artifacts.missingOf(stage.steps.flatMap(step => step.produces.map(a => a.path)))
+        if (status.complete) { completedStages++; continue }
+        currentStage ??= stage.id
+        currentStep ??= status.currentStep
+        missing.push(...owed)
+      }
+      views.push({
+        ...base,
+        treeReady: true,
+        stages: stages.length,
+        completedStages,
+        complete: stages.length > 0 && completedStages === stages.length,
+        ...currentStage === undefined ? {} : { currentStage },
+        ...currentStep === undefined ? {} : { currentStep },
+        missing: [...new Set(missing)],
+      })
+    }
+    return views
   }
 
   /**

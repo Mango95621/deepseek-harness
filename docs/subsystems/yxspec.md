@@ -227,6 +227,12 @@ clearActiveStep(agent: object): void
 async snapshot(): Promise<YxspecSnapshot>
 
 /**
+ * The input documents this project runs a process for.
+ * @returns the declared inputs, in declaration order.
+ */
+inputs(): readonly YxspecInput[]
+
+/**
  * The functional-domain → track map, read from the workspace's track-map file. Results are
  * cached for the process lifetime; the map is deployment configuration, not live state.
  * @returns the domain assignments; empty when the file is absent or malformed.
@@ -396,6 +402,22 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
  *   truncated the listing.
  */
 @Remote async documents( workspaceId: string, extraDirectories?: string[], ): Promise<YxspecDocumentListing>
+
+/**
+ * The input documents one project runs its process for, each with the progress its own tree
+ * has reached.
+ *
+ * A project performs its process against what it was given, and a delivery holds several of
+ * those, so the list is the project's roster of running processes rather than one flow: every
+ * entry reads its own tree through the same per-project seam the tool guards use, which is
+ * what makes one input's products, frozen confirmations, and progress independent of another's.
+ * An input whose tree carries no declaration yet is reported as not started instead of
+ * failing the list.
+ * @param workspaceId - the declared project to read; omitted reads the deployment's own root.
+ * @returns one view per declared input, in declaration order.
+ * @throws RemoteError when the project is not declared or its own services are not mounted.
+ */
+@Remote async inputs(workspaceId?: string): Promise<YxspecInputView[]>
 
 /**
  * Every workspace-relative path the domain model declares, so a client can render the
@@ -569,6 +591,17 @@ The pair is built on first use and kept for the life of this service, so two cal
  * @throws when no declared project carries that id.
  */
 async forWorkspace(workspaceId: string): Promise<YxspecProjectServices>
+
+/**
+ * The services of one project tree, by the tree's own path.
+ *
+ * A caller that already holds a tree — an input document's instance, declared beside the
+ * project it belongs to — reads it directly rather than being resolved through a registered
+ * root first: the tree is the fact, and a registration is a convenience for finding it.
+ * @param tree - absolute path of the tree carrying the project's declaration.
+ * @returns that tree's process services.
+ */
+async forTree(tree: string): Promise<YxspecProjectServices>
 
 /**
  * The services reading the project one working directory belongs to.

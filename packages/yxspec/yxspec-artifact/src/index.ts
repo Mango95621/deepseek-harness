@@ -417,6 +417,19 @@ export class YxspecProjects extends Service {
   }
 
   /**
+   * The services of one project tree, by the tree's own path.
+   *
+   * A caller that already holds a tree — an input document's instance, declared beside the
+   * project it belongs to — reads it directly rather than being resolved through a registered
+   * root first: the tree is the fact, and a registration is a convenience for finding it.
+   * @param tree - absolute path of the tree carrying the project's declaration.
+   * @returns that tree's process services.
+   */
+  async forTree(tree: string): Promise<YxspecProjectServices> {
+    return await this.mount(resolve(tree))
+  }
+
+  /**
    * The services reading the project one working directory belongs to.
    * @param workingDirectory - the directory the caller is working in.
    * @returns its process services, or `undefined` when its project declares none.

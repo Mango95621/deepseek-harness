@@ -5413,6 +5413,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         returns: 'an immutable snapshot.',
       },
       {
+        signature: 'inputs(): readonly YxspecInput[]',
+        description: 'The input documents this project runs a process for.',
+        parameters: [],
+        returns: 'the declared inputs, in declaration order.',
+      },
+      {
         signature: 'async domains(): Promise<readonly YxspecDomainTarget[]>',
         description: 'The functional-domain → track map, read from the workspace\'s track-map file. Results are cached for the process lifetime; the map is deployment configuration, not live state.',
         parameters: [],
@@ -5504,6 +5510,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Candidate specification documents for one project, for the onboarding wizard\'s first step, together with the directories the host enumerated to find them. A bounded enumeration of the project\'s declared input and design directories; an unknown project, an absent directory, or an unmounted registry all yield an empty listing rather than an error, because "this project has no inputs yet" is a state the wizard renders and not a failure.\n\nThe search report travels with the candidates rather than in a second call: a client that asked twice could be answered by two different filesystem states, and the report is exactly what makes the empty case legible.\n\n`extraDirectories` is how the operator widens the search beyond the project\'s own layout. It is a parameter rather than host state, and this controller stays read-only: where the operator looks is a property of one operator\'s search, not of the project, and storing it here would make an unvalidated write path into durable state to answer a question the caller already holds. The client persists its own additions per project and passes them back on each call; the host validates and walks them exactly as it walks the project\'s own directories.',
         parameters: [{ name: 'workspaceId', description: 'the project whose candidate documents to list.' }, { name: 'extraDirectories', description: 'absolute directories to search in addition to the project\'s own; omitted or empty means the project\'s layout decides the search.' }],
         returns: 'the candidates, the absolute directories searched, and whether the ceiling truncated the listing.',
+      },
+      {
+        signature: '@Remote async inputs(workspaceId?: string): Promise<YxspecInputView[]>',
+        description: 'The input documents one project runs its process for, each with the progress its own tree has reached.\n\nA project performs its process against what it was given, and a delivery holds several of those, so the list is the project\'s roster of running processes rather than one flow: every entry reads its own tree through the same per-project seam the tool guards use, which is what makes one input\'s products, frozen confirmations, and progress independent of another\'s. An input whose tree carries no declaration yet is reported as not started instead of failing the list.',
+        parameters: [{ name: 'workspaceId', description: 'the declared project to read; omitted reads the deployment\'s own root.' }],
+        returns: 'one view per declared input, in declaration order.',
+        throws: ['RemoteError when the project is not declared or its own services are not mounted.'],
       },
       {
         signature: '@Remote async declaredArtifacts(workspaceId?: string): Promise<string[]>',
@@ -5599,6 +5612,12 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'workspaceId', description: 'the declared project\'s id.' }],
         returns: 'its process services.',
         throws: ['when no declared project carries that id.'],
+      },
+      {
+        signature: 'async forTree(tree: string): Promise<YxspecProjectServices>',
+        description: 'The services of one project tree, by the tree\'s own path.\n\nA caller that already holds a tree — an input document\'s instance, declared beside the project it belongs to — reads it directly rather than being resolved through a registered root first: the tree is the fact, and a registration is a convenience for finding it.',
+        parameters: [{ name: 'tree', description: 'absolute path of the tree carrying the project\'s declaration.' }],
+        returns: 'that tree\'s process services.',
       },
       {
         signature: 'async forDirectory(workingDirectory: string): Promise<YxspecProjectServices | undefined>',
@@ -12105,6 +12124,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface YxspecIdentityView {\n    specId: string;\n    projectName: string;\n    customer: string;\n    productType: string;\n}',
   },
   {
+    name: 'YxspecInput',
+    declaration: 'export interface YxspecInput {\n    readonly id: string;\n    readonly title: string;\n    readonly document: string;\n    readonly tree: string;\n}',
+  },
+  {
+    name: 'YxspecInputView',
+    declaration: 'export interface YxspecInputView {\n    readonly id: string;\n    readonly title: string;\n    readonly document: string;\n    readonly tree: string;\n    readonly treeReady: boolean;\n    readonly stages: number;\n    readonly completedStages: number;\n    readonly complete: boolean;\n    readonly currentStage?: string;\n    readonly currentStep?: string;\n    readonly missing: readonly string[];\n}',
+  },
+  {
     name: 'YxspecItemView',
     declaration: 'export interface YxspecItemView {\n    item: string;\n    process: string;\n    path: string;\n    adoption?: YxspecAdoptionSource;\n    landed: boolean;\n    findings: YxspecFindingView[];\n}',
   },
@@ -12182,11 +12209,11 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecService',
-    declaration: 'export class YxspecService extends Service {\n    static Config;\n    constructor(ctx: Context, config: Config = {});\n    get root(): string;\n    isAdopted(item: string): boolean;\n    adoptionOf(item: string): YxspecAdoption | undefined;\n    async recordAdoption(item: string, path: string): Promise<YxspecAdoption>;\n    async collectAdoption(item: string, url: string): Promise<YxspecAdoption>;\n    async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>;\n    async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>;\n    async forgetAdoption(item: string): Promise<boolean>;\n    get spec(): YxspecSpecIdentity;\n    stages(): readonly YxspecStage[];\n    stage(id: string): YxspecStage | undefined;\n    step(stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    stageStep(stageId: string, stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    isFrozenStep(stageId: string, stepId: string): boolean;\n    activeStep(agent: object): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    setActiveStep(agent: object, stageId: string, stepId: string): boolean;\n    clearActiveStep(agent: object): void;\n    async snapshot(): Promise<YxspecSnapshot>;\n    async domains(): Promise<readonly YxspecDomainTarget[]>;\n    async trackOf(domain: string): Promise<YxspecTrack>;\n    async status(stageId: string, landed: (path: string) => P /* …truncated — full shape in source */',
+    declaration: 'export class YxspecService extends Service {\n    static Config;\n    constructor(ctx: Context, config: Config = {});\n    get root(): string;\n    isAdopted(item: string): boolean;\n    adoptionOf(item: string): YxspecAdoption | undefined;\n    async recordAdoption(item: string, path: string): Promise<YxspecAdoption>;\n    async collectAdoption(item: string, url: string): Promise<YxspecAdoption>;\n    async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>;\n    async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>;\n    async forgetAdoption(item: string): Promise<boolean>;\n    get spec(): YxspecSpecIdentity;\n    stages(): readonly YxspecStage[];\n    stage(id: string): YxspecStage | undefined;\n    step(stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    stageStep(stageId: string, stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    isFrozenStep(stageId: string, stepId: string): boolean;\n    activeStep(agent: object): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    setActiveStep(agent: object, stageId: string, stepId: string): boolean;\n    clearActiveStep(agent: object): void;\n    async snapshot(): Promise<YxspecSnapshot>;\n    inputs(): readonly YxspecInput[];\n    async domains(): Promise<readonly YxspecDomainTarget[]>;\n    async trackOf(domain: string): Promise<YxspecTrack>;\n    async status(stageI /* …truncated — full shape in source */',
   },
   {
     name: 'YxspecSnapshot',
-    declaration: 'export interface YxspecSnapshot {\n    readonly identity: YxspecSpecIdentity;\n    readonly mode: YxspecMode;\n    readonly adoptions: readonly YxspecAdoption[];\n    readonly stages: readonly YxspecStage[];\n    readonly domains: readonly YxspecDomainTarget[];\n    readonly tracks: readonly YxspecTrack[];\n}',
+    declaration: 'export interface YxspecSnapshot {\n    readonly identity: YxspecSpecIdentity;\n    readonly mode: YxspecMode;\n    readonly adoptions: readonly YxspecAdoption[];\n    readonly inputs: readonly YxspecInput[];\n    readonly stages: readonly YxspecStage[];\n    readonly domains: readonly YxspecDomainTarget[];\n    readonly tracks: readonly YxspecTrack[];\n}',
   },
   {
     name: 'YxspecSpecIdentity',

@@ -653,12 +653,35 @@ export interface YxspecSnapshot {
   readonly mode: YxspecMode
   /** The items this project satisfies with documents it already holds. */
   readonly adoptions: readonly YxspecAdoption[]
+  /** The input documents this project runs its process for, each in its own tree. */
+  readonly inputs: readonly YxspecInput[]
   /** Every declared stage, in business order. */
   readonly stages: readonly YxspecStage[]
   /** The functional-domain track map. */
   readonly domains: readonly YxspecDomainTarget[]
   /** The tracks this deployment declares. */
   readonly tracks: readonly YxspecTrack[]
+}
+
+/**
+ * One input document a project runs its own process for.
+ *
+ * A project performs its process against what it was given, and a delivery holds several of
+ * those — a customer specification, a platform specification, a package from another team.
+ * Each one is a flow of its own: its products are its own, its frozen confirmations are its
+ * own, and adding one runs the whole chain for it without touching what an earlier one
+ * already landed. The instance is a tree, which is why nothing in the model or the ledger
+ * had to learn about instances: the tree carries its own declaration and its own products.
+ */
+export interface YxspecInput {
+  /** Stable identity of the input within the project. */
+  readonly id: string
+  /** Display name the operator reads in the list. */
+  readonly title: string
+  /** Workspace-relative path of the document this input was read from. */
+  readonly document: string
+  /** Absolute or workspace-relative path of the tree this input's process runs in. */
+  readonly tree: string
 }
 
 /** Live progress of one stage: which step is open and what has landed. */
