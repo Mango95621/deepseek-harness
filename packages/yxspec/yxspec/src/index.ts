@@ -26,8 +26,10 @@ import {
   checkDocumentMetadata, conformanceSidecarPath, DOCUMENT_METADATA_LIST_FIELDS, DOCUMENT_STATUSES,
 } from './conformance.ts'
 import { resolveProjectConfigPath, resolveProjectTree } from './project.ts'
-import { adoptionDomainSpec, adoptionKey, inputDomainSpec, inputKey } from './spec.ts'
-import type { AdoptionRecord, InputRecord } from './spec.ts'
+import {
+  activeStepDomainSpec, activeStepKey, adoptionDomainSpec, adoptionKey, inputDomainSpec, inputKey,
+} from './spec.ts'
+import type { ActiveStepRecord, AdoptionRecord, InputRecord } from './spec.ts'
 import {
   ASPICE_PROCESSES,
   informationItemByName,
@@ -1022,6 +1024,19 @@ interface ProjectConfigFile {
 }
 
 /** Coerce a config value to a non-empty string, or `undefined`. */
+/**
+ * The Session an agent is working in, when it carries one.
+ *
+ * The step record is keyed by the Session rather than by the agent, because a restart rebuilds
+ * the agent and mints it a new identity while the Session id is what survives.
+ * @param agent - the agent a call belongs to.
+ * @returns the Session id, or undefined for an agent that carries none.
+ */
+function sessionIdOf(agent: object): string | undefined {
+  const session = (agent as { readonly session?: { readonly id?: unknown } }).session?.id
+  return typeof session === 'string' ? session : undefined
+}
+
 function asText(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
@@ -1340,6 +1355,10 @@ export class YxspecService extends Service {
   private recordedInputs: readonly YxspecInput[] = []
   /** The input records this host holds; absent on a deployment that mounts no domain storage. */
   private inputsTable?: KvTable<string, InputRecord>
+  /** The step records this host holds; absent on a deployment that mounts no domain storage. */
+  private activeStepTable?: KvTable<string, ActiveStepRecord>
+  /** Steps restored from those records, by Session — what arms the gate again after a restart. */
+  private readonly restoredSteps = new Map<string, { stageId: string; stepId: string }>()
   /** The toolchain caliber the project works in, or `undefined` for a model that names none. */
   private readonly caliber: string | undefined
   /** The stage model as declared, before any adoption rebinds an artifact path. */
@@ -1423,6 +1442,19 @@ export class YxspecService extends Service {
         this.refreshInputs(table)
         return () => domain.close()
       }, 'yxspec.inputStore')
+    })
+
+    // The step a Session is working lives in domain storage for the adoptions' reason and one
+    // more: it is what arms the gate again after a restart, when the agent object that held the
+    // in-memory step is gone.
+    ctx.inject(['storageDomain'], (scope) => {
+      scope.effect(async () => {
+        const domain = await scope.storageDomain.open(activeStepDomainSpec)
+        const table: KvTable<string, ActiveStepRecord> = domain.table('steps')
+        this.activeStepTable = table
+        this.restoreActiveSteps(table)
+        return () => domain.close()
+      }, 'yxspec.activeStepStore')
     })
 
     const fromFile = projectPath === undefined ? undefined : readProjectIdentity(projectPath)
@@ -1961,7 +1993,7 @@ export class YxspecService extends Service {
    * @returns the active step and its stage, or `undefined` when the agent has none.
    */
   activeStep(agent: object): { stage: YxspecStage; step: YxspecStep } | undefined {
-    const held = this.activeSteps.get(this.agentKey(agent))
+    const held = this.activeSteps.get(this.agentKey(agent)) ?? this.restoredStep(agent)
     if (held === undefined) return undefined
     return this.stageStep(held.stageId, held.stepId)
   }
@@ -1981,6 +2013,12 @@ export class YxspecService extends Service {
   setActiveStep(agent: object, stageId: string, stepId: string): boolean {
     if (this.stageStep(stageId, stepId) === undefined) return false
     this.activeSteps.set(this.agentKey(agent), { stageId, stepId })
+    const session = sessionIdOf(agent)
+    if (session === undefined) return true
+    // The record is what arms the gate again after a restart; a deployment that mounts no domain
+    // storage keeps the in-memory step alone, which is the behaviour it had before the record.
+    this.restoredSteps.set(session, { stageId, stepId })
+    this.recordActiveStep(session, stageId, stepId)
     return true
   }
 
@@ -1990,6 +2028,56 @@ export class YxspecService extends Service {
    */
   clearActiveStep(agent: object): void {
     this.activeSteps.delete(this.agentKey(agent))
+    const session = sessionIdOf(agent)
+    if (session === undefined) return
+    this.restoredSteps.delete(session)
+    void this.activeStepTable?.delete(activeStepKey(this.workspaceRoot, session)).catch((error: unknown) => {
+      console.error('[yxspec] forgetting the active step failed:', error)
+    })
+  }
+
+  /**
+   * Write one step record behind the call that took it.
+   *
+   * The record is a durability aid, not the running process's source of truth: this process keeps
+   * governing from memory exactly as it did before, and a deployment that mounts no domain storage
+   * simply has no record to restore. A failed write is reported rather than thrown, because the
+   * step the agent just took is already in effect.
+   * @param session - the Session that took the step.
+   * @param stageId - the stage that declares it.
+   * @param stepId - the step within that stage.
+   */
+  private recordActiveStep(session: string, stageId: string, stepId: string): void {
+    void this.activeStepTable?.put(activeStepKey(this.workspaceRoot, session), {
+      workspaceRoot: this.workspaceRoot,
+      session,
+      stage: stageId,
+      step: stepId,
+      recordedAt: new Date().toISOString(),
+    }).catch((error: unknown) => {
+      console.error('[yxspec] recording the active step failed:', error)
+    })
+  }
+
+  /**
+   * Load this project's recorded steps, so the first call after a restart reads them.
+   * @param table - the active-step records this host holds.
+   */
+  private restoreActiveSteps(table: KvTable<string, ActiveStepRecord>): void {
+    for (const [, record] of table.entries()) {
+      if (record.workspaceRoot !== this.workspaceRoot) continue
+      this.restoredSteps.set(record.session, { stageId: record.stage, stepId: record.step })
+    }
+  }
+
+  /**
+   * The step this agent's Session was working when the process last recorded one.
+   * @param agent - the agent whose Session to read.
+   * @returns the recorded position, or  when the Session has none.
+   */
+  private restoredStep(agent: object): { stageId: string; stepId: string } | undefined {
+    const session = sessionIdOf(agent)
+    return session === undefined ? undefined : this.restoredSteps.get(session)
   }
 
   private agentKey(agent: object): string {

@@ -115,3 +115,44 @@ export function inputKey(workspaceRoot: string, id: string): string {
 export function adoptionKey(workspaceRoot: string, item: string): string {
   return `${workspaceRoot}:${item}`
 }
+
+/**
+ * Durable shape of the step one Session is working.
+ *
+ * The step is remembered against the Session rather than against the agent, because a restart
+ * rebuilds the agent object and mints it a new identity — the Session id is the one name that
+ * survives, and a gate that silently stopped applying after a restart would be the deadlock
+ * this record exists to prevent.
+ */
+export const activeStepRecord = z.object({
+  /** Absolute workspace root the step's project runs at. */
+  workspaceRoot: z.string(),
+  /** The Session whose work stands at that step. */
+  session: z.string(),
+  /** The stage that declares the step. */
+  stage: z.string(),
+  /** The step within that stage. */
+  step: z.string(),
+  /** ISO-8601 instant the step was taken. */
+  recordedAt: z.string(),
+})
+
+/** One stored step, inferred from {@link activeStepRecord}. */
+export type ActiveStepRecord = z.infer<typeof activeStepRecord>
+
+/** Durable domain state for the step a Session is working. */
+export const activeStepDomainSpec = defineDomain({
+  name: 'yxspec_active_step',
+  version: 1,
+  tables: { steps: domainTable<string, ActiveStepRecord>(activeStepRecord) },
+})
+
+/**
+ * Key of one active-step row.
+ * @param workspaceRoot - the absolute workspace root the step's project runs at.
+ * @param session - the Session working that step.
+ * @returns the row key.
+ */
+export function activeStepKey(workspaceRoot: string, session: string): string {
+  return `${workspaceRoot}:${session}`
+}
