@@ -46,6 +46,7 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-yxspec-api/remote'
 import type {
   YxspecDocumentListing,
+  YxspecInputView,
   YxspecItemView,
   YxspecMetadataRequestView,
   YxspecRemoteBrowse,
@@ -59,8 +60,11 @@ import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client
 import { YxspecSection } from './YxspecPanel.tsx'
 import { RepositoriesSection } from './RepositoriesSection.tsx'
 import { ServersSection } from './ServersSection.tsx'
+import { InputsSection } from './InputsSection.tsx'
 import { OnboardingWizard, type OnboardingWizardInjected } from './OnboardingWizard.tsx'
-import type { RepositoriesSectionInjected, ServersSectionInjected, YxspecSectionInjected } from './slots.ts'
+import type {
+  InputsSectionInjected, RepositoriesSectionInjected, ServersSectionInjected, YxspecSectionInjected,
+} from './slots.ts'
 import {
   completeStep, EMPTY_LISTING, EMPTY_REQUEST, EMPTY_TARGET,
   type OnboardingProgress, type OnboardingRequest, type OnboardingState, type OnboardingTarget,
@@ -224,6 +228,53 @@ export function apply(ctx: ClientContext): void {
       },
     }),
   }, RepositoriesSection))
+
+  // The input documents this project runs its process for: a delivery holds several, each owing
+  // the whole chain in a tree of its own, so adding one is a page-level act rather than a filter
+  // over one flow. Between the repositories and the servers because it is the third thing a
+  // project is made of — where its code lives, what it is performed against, where it builds.
+  ctx.slots.inject('conversation.config.section', () => ctx.slots.register({
+    name: 'conversation.config.section',
+    id: 'inputs',
+    order: 5,
+    label: () => ctx.locale.bind(NS)('section.inputs'),
+    locale: NS,
+    inject: (): InputsSectionInjected => ({
+      loadInputs: async (workspaceId) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) throw new Error('the process namespace is not mounted')
+        const result = await namespace.inputs(workspaceId) as RemoteOutcome<YxspecInputView[]>
+        if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the roster was refused')
+        return result.value
+      },
+      loadDocuments: async (workspaceId, extraDirectories) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) return undefined
+        const result = await namespace.documents(workspaceId, [...extraDirectories ?? []]) as RemoteOutcome<YxspecDocumentListing>
+        return result.ok ? result.value : undefined
+      },
+      addInput: async (request) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) throw new Error('the process namespace is not mounted')
+        const result = await namespace.addInput(request) as RemoteOutcome<YxspecInputView[]>
+        if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the addition was refused')
+        return result.value
+      },
+      removeInput: async (request) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) throw new Error('the process namespace is not mounted')
+        const result = await namespace.removeInput(request) as RemoteOutcome<YxspecInputView[]>
+        if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the removal was refused')
+        return result.value
+      },
+      registerInstance: async (title, tree) => {
+        const created = await ctx.workspaces.create({ title })
+        const workspaceId = (created as { readonly id?: string }).id
+        if (workspaceId === undefined) throw new Error('the host did not report the created project')
+        await ctx.workspaces.addRoot(workspaceId as never, tree)
+      },
+    }),
+  }, InputsSection))
 
   // The build servers are watched, not declared, from here: the wizard's server step is where a
   // declaration is made, and this page is where the operator asks whether the machine that

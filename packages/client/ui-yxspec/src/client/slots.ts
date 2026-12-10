@@ -17,6 +17,10 @@ import type {
   YxspecItemView,
   YxspecMetadataRequestView,
   YxspecRemoteProbe,
+  YxspecAddInputRequest,
+  YxspecDocumentListing,
+  YxspecInputView,
+  YxspecRemoveInputRequest,
   YxspecRemoteServerView,
   YxspecStatusValue,
 } from '@deepseek-ai/dsh-yxspec-api/types'
@@ -168,6 +172,61 @@ export type ServersSectionProps =
   PropsRuntime<'conversation.config.section'>
   & PropsLocale<typeof NS>
   & Pick<ServersSectionInjected, 'loadServers' | 'probeServer'>
+
+/** The values the inputs section's registration injects. */
+export interface InputsSectionInjected {
+  /**
+   * Read the input documents this project runs its process for, with each one's progress.
+   * @param workspaceId - the project whose roster to read.
+   * @returns one entry per declared or recorded input; empty when the project declared none.
+   */
+  readonly loadInputs: (workspaceId: string) => Promise<readonly YxspecInputView[]>
+  /**
+   * Read the specification candidates the host enumerates for one project.
+   *
+   * The operator chooses from what the host found rather than typing a path from memory, and the
+   * search report travels with the candidates so an empty listing says why it is empty.
+   * @param workspaceId - the project whose candidates to list.
+   * @param extraDirectories - absolute directories the operator attached; omitted means the
+   *   project's own layout decides the search.
+   * @returns the candidates and the directories searched, or `undefined` when the host refused.
+   */
+  readonly loadDocuments: (
+    workspaceId: string,
+    extraDirectories?: readonly string[],
+  ) => Promise<YxspecDocumentListing | undefined>
+  /**
+   * Create one input's tree, record it, and return the refreshed roster.
+   *
+   * A refused addition throws: the operator has to read which document was missing or which id
+   * was unusable, and an empty answer would be indistinguishable from a write that never happened.
+   * @param request - the project, and the input's identity and document.
+   * @returns the project's inputs, including the new one.
+   */
+  readonly addInput: (request: YxspecAddInputRequest) => Promise<readonly YxspecInputView[]>
+  /**
+   * Drop one input's statement, leaving its tree and every product in it where they are.
+   * @param request - the project and the input's identity.
+   * @returns the project's remaining inputs.
+   */
+  readonly removeInput: (request: YxspecRemoveInputRequest) => Promise<readonly YxspecInputView[]>
+  /**
+   * Make a created instance a project of its own, so a Session can be opened in it.
+   *
+   * The registration is the client's step because creating a project is: the onboarding wizard
+   * registers the project it creates the same way, and the instance's tree is the root.
+   * @param title - the display name the project is grouped under.
+   * @param tree - absolute path of the instance tree.
+   * @returns when the host has recorded the project.
+   */
+  readonly registerInstance: (title: string, tree: string) => Promise<void>
+}
+
+/** Full props of the inputs section. */
+export type InputsSectionProps =
+  PropsRuntime<'conversation.config.section'>
+  & PropsLocale<typeof NS>
+  & InjectFace<InputsSectionInjected>
 
 /** Full props of the YXSpec process section. */
 export type YxspecSectionProps =

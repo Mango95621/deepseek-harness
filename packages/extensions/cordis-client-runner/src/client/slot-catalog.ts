@@ -1087,6 +1087,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     declaredBy: 'an entry in \'conversation.view\' (client-ui-session-panel), so it exists while that entry is mounted',
     occupants: [
       'client-ui-yxspec RepositoriesSection id \'repositories\'',
+      'client-ui-yxspec InputsSection id \'inputs\'',
       'client-ui-yxspec ServersSection id \'servers\'',
     ],
     replaceRisk: 'none',

@@ -480,3 +480,109 @@
   min-height: 0;
   overflow-y: auto;
 }
+
+/* The input documents a project runs its process for. One row per document:
+   its name gives way first, then the path it was read from, and the progress
+   it has reached stays whole — the number is the reason the row exists. */
+.inputsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inputsList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inputsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+}
+
+.inputsTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inputsProgress {
+  flex: none;
+  margin-left: auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.inputsActions,
+.inputsConfirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inputsConfirm > span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-12);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Candidates sit under the control that opened them and scroll inside their own
+   box: a project's document trees can be long, and the page above them is not a
+   scroller this section owns. */
+.inputsCandidates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  max-height: 240px;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.inputsCandidate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxs-12);
+  text-align: start;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .inputsCandidate:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.hint,
+.inputsFailure {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-xxs-12);
+}
+
+.inputsFailure {
+  color: var(--dsw-alias-state-error-primary);
+}
