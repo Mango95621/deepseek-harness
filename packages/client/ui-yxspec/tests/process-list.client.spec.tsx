@@ -92,7 +92,10 @@ describe('ProcessList', () => {
     await screen.findByText('HiCar 规范')
     expect(screen.getByText(zh['inputs.progress'].replace('{done}', '1').replace('{total}', '2'))).toBeTruthy()
     expect(screen.getByText(zh['inputs.notStarted'])).toBeTruthy()
-    expect(section.container.querySelectorAll('[data-yxspec-process-row]')).toHaveLength(2)
+    // The project's own tree is the first row, always: its products are the ones an existing
+    // run landed, and a roster of declared inputs alone would hide them.
+    expect(section.container.querySelectorAll('[data-yxspec-process-row]')).toHaveLength(3)
+    expect(section.container.querySelector('[data-yxspec-process-row]')?.textContent).toContain(zh['process.own'])
   })
 
   it('says the project performs no process yet rather than showing an empty column', async () => {
