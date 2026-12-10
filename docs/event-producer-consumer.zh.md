@@ -113,7 +113,7 @@
 | `workspace/session-stop` | `parallel` | [`packages/workspace/workspace/src/index.ts:154`](../packages/workspace/workspace/src/index.ts) | [`workspace`](../packages/workspace/workspace) (`parallel`) | [`agent`](../packages/core/agent), [`jobs`](../packages/jobs/jobs), [`schedule`](../packages/schedule/schedule), [`subagent`](../packages/subagent/subagent) |
 | `workspace/session-unarchiving` | `parallel` | [`packages/workspace/workspace/src/index.ts:170`](../packages/workspace/workspace/src/index.ts) | [`workspace`](../packages/workspace/workspace) (`parallel`) | `worktree` |
 | `worktree/cleanup` | `emit` | [`packages/experimental/worktree/src/archive.ts:26`](../packages/experimental/worktree/src/archive.ts) | `worktree` (`emit`) | - |
-| `yxspec/artifact-write` | `emit` | [`packages/yxspec/yxspec-artifact/src/index.ts:492`](../packages/yxspec/yxspec-artifact/src/index.ts) | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact) (`emit`) | - |
+| `yxspec/artifact-write` | `emit` | [`packages/yxspec/yxspec-artifact/src/index.ts:505`](../packages/yxspec/yxspec-artifact/src/index.ts) | [`yxspec-artifact`](../packages/yxspec/yxspec-artifact) (`emit`) | - |
 | `yxspec/remote-run` | `emit` | [`packages/yxspec/yxspec-remote/src/index.ts:1076`](../packages/yxspec/yxspec-remote/src/index.ts) | [`yxspec-remote`](../packages/yxspec/yxspec-remote) (`emit`) | - |
 <!-- END GENERATED event-producer-consumer:events -->
 
