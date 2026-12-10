@@ -500,6 +500,22 @@ export interface YxspecArtifact {
   readonly path: string
 }
 
+/**
+ * One declared artifact path a project keeps under a name of its own.
+ *
+ * A binding is a rename and nothing else: the model goes on declaring the path, every check
+ * reads the path the project bound it to, and whether that path exists stays the ledger's
+ * question. It is what a project whose files are named its own way declares instead of
+ * restructuring the tree to match the model — including for the flow-internal products no
+ * information item covers, which an {@link YxspecAdoption} cannot address.
+ */
+export interface YxspecBinding {
+  /** The workspace-relative path a stage model declares. */
+  readonly from: string
+  /** The workspace-relative path this project keeps it at. */
+  readonly to: string
+}
+
 /** One numbered step inside a stage. */
 export interface YxspecStep {
   /** Step id within the stage (e.g. `freeze`). */

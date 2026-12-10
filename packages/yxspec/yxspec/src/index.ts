@@ -36,6 +36,7 @@ import {
 import type {
   YxspecAdoption,
   YxspecArtifact,
+  YxspecBinding,
   YxspecMetadataRequest,
   YxspecDomainTarget,
   YxspecMode,
@@ -64,6 +65,7 @@ export type {
   YxspecArtifact,
   YxspecAdoption,
   YxspecAdoptionSource,
+  YxspecBinding,
   YxspecMetadataField,
   YxspecMetadataRequest,
   YxspecMode,
@@ -1012,6 +1014,7 @@ interface ProjectConfigFile {
   product_type?: unknown
   mode?: unknown
   adopted?: unknown
+  bindings?: unknown
   caliber?: unknown
 }
 
@@ -1125,6 +1128,94 @@ function bindArtifact(artifact: YxspecArtifact, bound: ReadonlyMap<string, strin
 }
 
 /**
+ * Point every bound artifact at the path this project keeps it under.
+ *
+ * A binding addresses the paths no information item covers — the products a flow passes
+ * between its own steps — so a project that names them its own way is read where it wrote
+ * them. Like an adoption it is a rebinding at model resolution: the gate, the ledger, the
+ * step driver, and the Remote view read the resolved model and none of them learns what a
+ * binding is. Unlike an adoption it claims nothing about the artifact existing; that stays
+ * the ledger's answer for the bound path.
+ * @param stages - the resolved stage model.
+ * @param bindings - the project's declared bindings.
+ * @returns the stage model with every bound path replaced.
+ */
+function applyBindings(
+  stages: readonly YxspecStage[],
+  bindings: readonly YxspecBinding[],
+): readonly YxspecStage[] {
+  if (bindings.length === 0) return stages
+  const bound = new Map(bindings.map(binding => [binding.from, binding.to]))
+  const rebind = (artifact: YxspecArtifact): YxspecArtifact => {
+    const to = bound.get(artifact.path)
+    return to === undefined ? artifact : { ...artifact, path: to }
+  }
+  return stages.map(stage => ({
+    ...stage,
+    steps: stage.steps.map(step => ({
+      ...step,
+      consumes: step.consumes.map(rebind),
+      produces: step.produces.map(rebind),
+    })),
+  }))
+}
+
+/**
+ * The paths a project keeps under names of its own, as its file declares them.
+ *
+ * A binding is rejected rather than ignored when it is malformed, and rejected at
+ * construction when it names a path no step declares: a binding that matched nothing would
+ * leave the flow reading a path the project meant to replace, which is the misconfiguration
+ * the loud failure exists to surface.
+ * @param declared - the `bindings` value the file carried.
+ * @returns the bindings, each declared by the project.
+ * @throws Error when an entry is malformed.
+ */
+function asBindings(declared: unknown): readonly YxspecBinding[] {
+  if (declared === undefined) return []
+  if (!Array.isArray(declared)) {
+    throw new Error('yxspec: yxspec.json 的 bindings 必须是数组，每项形如 { "from": "…", "to": "…" }。')
+  }
+  return declared.map((entry) => {
+    const record = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    const from = asText(record.from)
+    const to = asText(record.to)
+    if (from === undefined || to === undefined) {
+      throw new Error('yxspec: bindings 的每一项都必须同时给出 from 与 to。')
+    }
+    return { from, to }
+  })
+}
+
+/**
+ * Reject a binding that names a path no stage declares.
+ *
+ * Every declared path in the model is a path some reader gates on, so a binding whose `from`
+ * matches nothing is a statement about nothing: the operator meant to move an artifact and
+ * would otherwise keep reading the path they meant to replace.
+ * @param stages - the declared stage model.
+ * @param bindings - the project's declared bindings.
+ * @throws Error when a binding names a path the model does not declare.
+ */
+function assertBoundPaths(stages: readonly YxspecStage[], bindings: readonly YxspecBinding[]): void {
+  if (bindings.length === 0) return
+  const declared = new Map<string, number>()
+  for (const stage of stages) {
+    for (const step of stage.steps) {
+      for (const artifact of [...step.consumes, ...step.produces]) {
+        declared.set(artifact.path, (declared.get(artifact.path) ?? 0) + 1)
+      }
+    }
+  }
+  for (const binding of bindings) {
+    if (declared.has(binding.from)) continue
+    throw new Error(
+      `yxspec: yxspec.json 的 bindings 声明了路径「${binding.from}」，但阶段模型没有声明它。`,
+    )
+  }
+}
+
+/**
  * The toolchain caliber a project declares for itself.
  *
  * The vocabulary is open — a deployment tags its own model, and this service never validates a
@@ -1207,6 +1298,8 @@ export class YxspecService extends Service {
   private readonly mode: YxspecMode
   /** The adoptions the project's own file declares; recorded ones are merged over them. */
   private readonly declaredAdoptions: readonly YxspecAdoption[]
+  /** The paths the project keeps under names of its own, as its file declares them. */
+  private readonly bindings: readonly YxspecBinding[]
   /** The toolchain caliber the project works in, or `undefined` for a model that names none. */
   private readonly caliber: string | undefined
   /** The stage model as declared, before any adoption rebinds an artifact path. */
@@ -1255,10 +1348,12 @@ export class YxspecService extends Service {
     // decides which of them the project owes at all.
     this.mode = asMode(declaration?.mode)
     this.declaredAdoptions = asAdoptions(declaration?.adopted)
+    this.bindings = asBindings(declaration?.bindings)
     this.caliber = asCaliber(declaration?.caliber)
 
     const stageModel = config.stages && config.stages.length > 0 ? config.stages : DEFAULT_STAGES
     assertDeclaredItems(stageModel)
+    assertBoundPaths(stageModel, this.bindings)
     this.declaredStages = stageModel
     this.adoptions = this.declaredAdoptions
     this.stageModel = this.resolveStageModel(this.adoptions)
@@ -1672,8 +1767,10 @@ export class YxspecService extends Service {
    * @returns the model every reader of the domain service sees.
    */
   private resolveStageModel(adoptions: readonly YxspecAdoption[]): readonly YxspecStage[] {
+    // Bindings read the model as declared; adoptions then speak for the items they bind, so an
+    // adoption still decides where an item's document is looked for.
     return applyCaliber(
-      applyAdoptions(this.declaredStages, adoptions),
+      applyAdoptions(applyBindings(this.declaredStages, this.bindings), adoptions),
       this.caliber,
       new Set(adoptions.map(adoption => adoption.item)),
     )
