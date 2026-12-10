@@ -313,6 +313,32 @@ describe('YxspecSection process flow', () => {
     expect(dialog.textContent).toContain(zh['stage.proposed'])
   })
 
+  it('states both counts when one step owes several artifacts, so one card is not a lost item', async () => {
+    // The shape the Subagents page's own SWE.4 hits: two missing artifacts, one step that
+    // declares both. The badge counts artifacts and the cards count steps, so the dialog says
+    // the artifact total and each card says its own.
+    const section = view(resolving(status([
+      stage({
+        id: 'swe4', aspice: 'SWE.4', title: '单元验证', landed: false,
+        missing: ['project/tests/u-a.json', 'project/tests/u-b.md'],
+        steps: [{ ...step('report'), title: '单测报告汇总', produces: ['project/tests/u-a.json', 'project/tests/u-b.md'] }],
+        completedSteps: 0,
+      }),
+    ])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    fireEvent.click(section.container.querySelector('[data-yxspec-stage-missing]')!)
+
+    const dialog = await screen.findByRole('dialog', { name: zh['stage.missingTitle'] })
+    expect(dialog.textContent).toContain(`SWE.4 单元验证 · ${zh['section.missing'].replace('{count}', '2')}`)
+    const steps = [...dialog.querySelectorAll('[data-yxspec-missing-step]')]
+    expect(steps).toHaveLength(1)
+    expect(steps[0]?.querySelector('h4')?.textContent)
+      .toBe(`单测报告汇总 · ${zh['section.missing'].replace('{count}', '2')}`)
+    // Both artifacts are still listed under that one card.
+    expect(steps[0]?.textContent).toContain('project/tests/u-a.json')
+    expect(steps[0]?.textContent).toContain('project/tests/u-b.md')
+  })
+
   it('says the conversation is not ready when the composer refuses the request', async () => {
     const shown: string[] = []
     const section = view(resolving(status([

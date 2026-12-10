@@ -8,6 +8,10 @@
  * declares them, the next step to run, and a control that hands the work to
  * the Session's own agent — with the request written into the composer rather
  * than sent, because the operator reads and sends it.
+ *
+ * The opening count is artifacts and the cards are steps, so both counts are
+ * stated here: a stage whose missing artifacts all belong to one step opens
+ * onto one card, and a card with no number would read as a missing item.
  */
 import { useState, type ReactNode } from 'react'
 import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -51,6 +55,9 @@ export function StageMissing({ stage, props, onClose, propose, showChat }: {
   const [confirming, setConfirming] = useState<string | undefined>(undefined)
   const [outcome, setOutcome] = useState<string | undefined>(undefined)
   const steps = pendingSteps(stage)
+  // The count that opened this dialog counts artifacts; the cards count steps. Both numbers
+  // are shown so the two readings agree on screen instead of looking like a lost item.
+  const owed = stage.missing?.length ?? 0
 
   /**
    * Hand one step to the agent: the request lands in the composer, never in a
@@ -71,7 +78,7 @@ export function StageMissing({ stage, props, onClose, propose, showChat }: {
     <Modal
       open
       title={props.t('stage.missingTitle')}
-      description={`${stage.aspice} ${stage.title}`}
+      description={`${stage.aspice} ${stage.title} · ${props.t('section.missing', { count: owed })}`}
       closeLabel={props.t('stage.close')}
       className={css.missingDialog as string}
       contentClassName={css.missingScroll as string}
@@ -83,7 +90,9 @@ export function StageMissing({ stage, props, onClose, propose, showChat }: {
         ) : (
           steps.map(step => (
             <section key={step.title} className={css.missingStep} data-yxspec-missing-step={step.title}>
-              <h4 className={css.missingStepTitle}>{step.title}</h4>
+              <h4 className={css.missingStepTitle}>
+                {`${step.title} · ${props.t('section.missing', { count: step.missing.length })}`}
+              </h4>
               <ul className={css.missingList}>
                 {step.missing.map(path => <li key={path}>{path}</li>)}
               </ul>
