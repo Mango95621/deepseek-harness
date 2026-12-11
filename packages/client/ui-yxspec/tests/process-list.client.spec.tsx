@@ -92,14 +92,13 @@ function view(options: { inputs?: readonly YxspecInputView[] } = {}) {
 
 describe('ProcessList', () => {
   it('lists the inputs with the progress each one\'s tree reached', async () => {
-    const { section } = view({ inputs: [input(), input({ id: 'platform', title: '平台规范', treeReady: false })] })
+    const { section } = view({ inputs: [input({ own: true }), input({ id: 'platform', title: '平台规范', treeReady: false })] })
     await screen.findByText('HiCar 规范')
     expect(screen.getByText(zh['inputs.progress'].replace('{done}', '1').replace('{total}', '2'))).toBeTruthy()
     expect(screen.getByText(zh['inputs.notStarted'])).toBeTruthy()
-    // The project's own tree is the first row, always: its products are the ones an existing
-    // run landed, and a roster of declared inputs alone would hide them.
-    expect(section.container.querySelectorAll('[data-yxspec-process-row]')).toHaveLength(3)
-    expect(section.container.querySelector('[data-yxspec-process-row]')?.textContent).toContain('hicar')
+    // The page draws the roster as the host reports it, with the project's own flow marked in
+    // it: no row is added beside the entries, so no input appears twice.
+    expect(section.container.querySelectorAll('[data-yxspec-process-row]')).toHaveLength(2)
   })
 
   it('says the project performs no process yet rather than showing an empty column', async () => {
