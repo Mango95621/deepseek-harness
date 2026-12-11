@@ -110,7 +110,7 @@ describe('InputsSection', () => {
   it('adds the chosen candidate, and registers the tree it created as a project', async () => {
     const registered: { title: string; tree: string }[] = []
     const section = view({ registerInstance: (title, tree) => { registered.push({ title, tree }); return Promise.resolve() } })
-    await screen.findByText(zh['inputs.own'])
+    await screen.findByText('hicar')
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.add'] }))
     fireEvent.click(await screen.findByText('hicar.doc'))
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.create'] }))

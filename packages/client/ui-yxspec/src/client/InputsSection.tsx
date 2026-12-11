@@ -23,6 +23,13 @@ import { resolveConversationProjectId } from './project.ts'
 import type { InputsSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
 
+/** The display name one document path carries: its basename without the extension. */
+function nameOf(document: string): string | undefined {
+  const base = document.split('/').at(-1)
+  if (base === undefined || base === '') return undefined
+  return base.replace(/.[^.]+$/, '')
+}
+
 /** The id and display name one chosen document is added under. */
 function namedFrom(document: string): { readonly id: string; readonly title: string } {
   const base = document.split('/').at(-1) ?? document
@@ -58,6 +65,10 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   const projectId = resolveConversationProjectId(workspaces, sessions, sessionId, workingDirectory)
 
   const [inputs, setInputs] = useState<readonly YxspecInputView[]>([])
+  // The project's own flow is named after the document it runs against, not after the project:
+  // an input is what an operator recognises a process by, and "this project's flow" beside
+  // three named ones is exactly the confusion naming exists to prevent.
+  const [ownName, setOwnName] = useState<string | undefined>(undefined)
   const [listing, setListing] = useState<YxspecDocumentListing | undefined>(undefined)
   const [chosen, setChosen] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
@@ -66,7 +77,11 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   const reload = useCallback((): void => {
     if (projectId === undefined) { setInputs([]); return }
     void loadInputs(projectId).then(setInputs, () => { setInputs([]) })
-  }, [loadInputs, projectId])
+    void loadDocuments(projectId).then(
+      (listing) => { if (listing !== undefined) setOwnName(nameOf(listing.documents.at(0)?.path ?? '')) },
+      () => { setOwnName(undefined) },
+    )
+  }, [loadDocuments, loadInputs, projectId])
   useEffect(() => { reload() }, [reload])
 
   const browse = useCallback((): void => {
@@ -108,7 +123,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
         {/* The project's own flow: the input a delivery starts with, and the one an operator
             never drops — it is what existed before any of the others. */}
         <li className={css.inputsRow} data-yxspec-own-input="">
-          <span className={css.inputsTitle}>{t('inputs.own')}</span>
+          <span className={css.inputsTitle}>{ownName ?? t('inputs.own')}</span>
           <span className={css.inputsProgress}>{t('inputs.kept')}</span>
         </li>
         {inputs.map(input => (

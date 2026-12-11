@@ -68,6 +68,15 @@ export interface YxspecSectionInjected {
    */
   readonly loadInputs: (workspaceId: string) => Promise<readonly YxspecInputView[]>
   /**
+   * Read the specification candidates the host enumerates for one project.
+   *
+   * The process page names the project's own flow after the document it runs against, and the
+   * host's own enumeration is where that document is found without asking the operator again.
+   * @param workspaceId - the project whose candidates to list.
+   * @returns the candidates, or  when the host refused.
+   */
+  readonly loadDocuments: (workspaceId: string) => Promise<YxspecDocumentListing | undefined>
+  /**
    * Read one input's own process state, in the shape the panel renders.
    *
    * The panel is handed this instead of {@link load} when it opens inside a row's dialog, so the
@@ -265,7 +274,7 @@ export type InputsSectionProps =
 /** Full props of the Environment page's inputs roster, whose rows open the process panel. */
 export type ProcessListProps =
   YxspecSectionProps
-  & Pick<YxspecSectionInjected, 'loadInputs' | 'loadInputStatus' | 'startInstanceSession'>
+  & Pick<YxspecSectionInjected, 'loadInputs' | 'loadInputStatus' | 'loadDocuments' | 'startInstanceSession'>
 
 /** Full props of the YXSpec process section. */
 export type YxspecSectionProps =

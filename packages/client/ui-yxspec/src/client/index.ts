@@ -153,6 +153,24 @@ export function apply(ctx: ClientContext): void {
    * @param tree - absolute path of the tree that becomes the project's root.
    * @returns the created project's id.
    */
+  /**
+   * Read the specification candidates the host enumerates for one project.
+   *
+   * Both pages that name an input use it: the roster to offer what can be added, and the process
+   * page to name the project's own flow after the document it runs against.
+   * @param workspaceId - the project whose candidates to list.
+   * @returns the candidates and the directories searched, or  when the host refused.
+   */
+  const loadProjectDocuments = async (
+    workspaceId: string,
+    extraDirectories?: readonly string[],
+  ): Promise<YxspecDocumentListing | undefined> => {
+    const namespace = ctx.remote.yxspec
+    if (namespace === undefined) return undefined
+    const result = await namespace.documents(workspaceId, [...extraDirectories ?? []]) as RemoteOutcome<YxspecDocumentListing>
+    return result.ok ? result.value : undefined
+  }
+
   async function createProject(title: string, tree: string): Promise<WorkspaceId> {
     const created = await ctx.workspaces.create({ title })
     const workspaceId = created.workspaceId
@@ -204,6 +222,7 @@ export function apply(ctx: ClientContext): void {
         if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the roster was refused')
         return result.value
       },
+      loadDocuments: (workspaceId: string) => loadProjectDocuments(workspaceId),
       loadInputStatus: async (workspaceId: string | undefined, id: string, landedStages?: string[]) => {
         const namespace = ctx.remote.yxspec
         if (namespace === undefined) return undefined
@@ -287,12 +306,7 @@ export function apply(ctx: ClientContext): void {
         if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the roster was refused')
         return result.value
       },
-      loadDocuments: async (workspaceId, extraDirectories) => {
-        const namespace = ctx.remote.yxspec
-        if (namespace === undefined) return undefined
-        const result = await namespace.documents(workspaceId, [...extraDirectories ?? []]) as RemoteOutcome<YxspecDocumentListing>
-        return result.ok ? result.value : undefined
-      },
+      loadDocuments: (workspaceId, extraDirectories) => loadProjectDocuments(workspaceId, extraDirectories),
       addInput: async (request) => {
         const namespace = ctx.remote.yxspec
         if (namespace === undefined) throw new Error('the process namespace is not mounted')

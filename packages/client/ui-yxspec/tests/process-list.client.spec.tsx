@@ -74,6 +74,10 @@ function view(options: { inputs?: readonly YxspecInputView[] } = {}) {
   const props = {
     sessionId: 's1',
     loadInputs: () => Promise.resolve([...(options.inputs ?? [input()])]),
+    loadDocuments: () => Promise.resolve({
+      documents: [{ path: 'project/specification/hicar.doc', title: 'hicar', size: 10 }],
+      searched: ['/projects/ws-1/project'], truncated: false,
+    }),
     loadInputStatus,
     startInstanceSession,
     load: () => Promise.resolve(status('/projects/ws-1')),
@@ -95,7 +99,7 @@ describe('ProcessList', () => {
     // The project's own tree is the first row, always: its products are the ones an existing
     // run landed, and a roster of declared inputs alone would hide them.
     expect(section.container.querySelectorAll('[data-yxspec-process-row]')).toHaveLength(3)
-    expect(section.container.querySelector('[data-yxspec-process-row]')?.textContent).toContain(zh['process.own'])
+    expect(section.container.querySelector('[data-yxspec-process-row]')?.textContent).toContain('hicar')
   })
 
   it('says the project performs no process yet rather than showing an empty column', async () => {
@@ -106,7 +110,7 @@ describe('ProcessList', () => {
   it('opens the process of the row that was clicked, read from that input\'s own tree', async () => {
     const { loadInputStatus } = view({ inputs: [input({ id: 'platform', title: '平台规范' })] })
     fireEvent.click(await screen.findByText('平台规范'))
-    const dialog = await screen.findByRole('dialog', { name: zh['process.title'].replace('{title}', '平台规范') })
+    const dialog = await screen.findByRole('dialog', { name: '平台规范' })
     expect(dialog.textContent).toContain('project/specification/hicar.doc')
     await vi.waitFor(() => { expect(loadInputStatus).toHaveBeenCalledWith('ws-1', 'platform', undefined) })
   })
@@ -114,7 +118,7 @@ describe('ProcessList', () => {
   it('starts work on the opened input, which is the Session its instance is registered as', async () => {
     const { startInstanceSession } = view()
     fireEvent.click(await screen.findByText('HiCar 规范'))
-    await screen.findByRole('dialog', { name: zh['process.title'].replace('{title}', 'HiCar 规范') })
+    await screen.findByRole('dialog', { name: 'HiCar 规范' })
     fireEvent.click(screen.getByRole('button', { name: zh['process.start'] }))
     expect(startInstanceSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'hicar', tree: '/projects/ws-1/specs/hicar' }))
   })
