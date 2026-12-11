@@ -241,7 +241,6 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
                 : (
                   <Button
                     size="sm"
-                    variant="ghost"
                     disabled={busy}
                     onClick={() => { setOwnDocument(input.document); setNaming(true) }}
                   >
