@@ -136,6 +136,11 @@ export interface YxspecInputView {
   readonly document: string
   /** Absolute path of the tree this input's process runs in. */
   readonly tree: string
+  /**
+   * Whether this is the project's own flow — the input a delivery arrives with, which no
+   * operator declares and none drops.
+   */
+  readonly own?: boolean
   /** Whether that tree carries a declaration the host could mount. */
   readonly treeReady: boolean
   /** Declared stages, and how many of them are complete in this tree. */

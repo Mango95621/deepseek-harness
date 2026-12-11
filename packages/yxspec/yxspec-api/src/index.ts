@@ -301,7 +301,10 @@ export class YxspecController extends TypertRemoteService {
     const views: YxspecInputView[] = []
     for (const input of yxspec.inputs()) {
       const tree = isAbsolute(input.tree) ? input.tree : resolve(yxspec.root, input.tree)
-      const base = { id: input.id, title: input.title, document: input.document, tree }
+      const base = {
+        id: input.id, title: input.title, document: input.document, tree,
+        ...input.id === OWN_INPUT_ID ? { own: true } : {},
+      }
       // A tree counts as started once it carries its own declaration; a declared-but-uncreated
       // input is reported as not started rather than mounted over a directory that is not one.
       if (projects === undefined || resolveProjectConfigPath(tree) === undefined) {

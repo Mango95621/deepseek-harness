@@ -21,7 +21,6 @@ import { Button, IconPlusOutlineRegular, PathLabel } from '@deepseek-ai/dsh-clie
 import type { YxspecDocumentListing, YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
 import { resolveConversationProjectId } from './project.ts'
 import type { InputsSectionProps } from './slots.ts'
-import { OWN_INPUT_ID as OWN_INPUT } from '@deepseek-ai/dsh-yxspec-api'
 import css from './YxspecSection.module.css'
 
 /** The display name one document path carries: its basename without the extension. */
@@ -74,7 +73,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   const [listing, setListing] = useState<YxspecDocumentListing | undefined>(undefined)
   const [chosen, setChosen] = useState<string | undefined>(undefined)
   const [ownTitle, setOwnTitle] = useState<string | undefined>(undefined)
-  const own = inputs.find(entry => entry.id === OWN_INPUT)
+  const own = inputs.find(entry => entry.own === true)
   const [naming, setNaming] = useState(false)
   const ownNameRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
