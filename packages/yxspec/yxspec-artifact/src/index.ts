@@ -473,6 +473,13 @@ export class YxspecProjects extends Service {
     // mode, adoptions) is read from the tree resolved above.
     const stages = mounted?.stages() ?? []
     const scoped = this.ctx.isolate('yxspec').isolate('yxspecArtifacts')
+    // The deployment's domain storage travels into the project's scope: recording an input or an
+    // adoption is the project's own act, and a scope that could not see the facility would leave
+    // every project unable to record anything while the deployment root still could.
+    const storage = this.ctx.get('storageDomain')
+    if (storage !== undefined && scoped.get('storageDomain') === undefined) {
+      scoped.provide('storageDomain', storage)
+    }
     await scoped.plugin(YxspecService, stages.length > 0
       ? { workspaceRoot: tree, stages: [...stages] }
       : { workspaceRoot: tree })
