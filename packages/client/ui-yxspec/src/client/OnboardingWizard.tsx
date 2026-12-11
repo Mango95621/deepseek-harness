@@ -62,6 +62,7 @@ import type {
   YxspecRemoteProbe,
   YxspecRemoteServerDraft,
   YxspecRemoteServerView,
+  YxspecSetOwnInputRequest,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import type { NS } from './locales.ts'
 import { onboardingTargetLost, resolveOnboardingProject } from './project.ts'
@@ -138,6 +139,16 @@ export interface OnboardingWizardInjected {
    * @returns the declarations; empty when nothing is declared or the plugin is absent.
    */
   readonly loadServers: (workspaceId: string) => Promise<YxspecRemoteServerView[]>
+  /**
+   * Record the name the operator gave this project's own flow, and the document it runs against.
+   *
+   * The specification step is where the project's own flow finds its document, so it is where that
+   * flow is named: a name derived from the file would be a guess the operator has to correct later,
+   * and the roster on every other surface shows the flow by this name alone.
+   * @param request - the project, the typed name, and the document that flow runs against.
+   * @returns when the host has recorded it; a refusal throws with the host's own reason.
+   */
+  readonly setOwnInput: (request: YxspecSetOwnInputRequest) => Promise<void>
   /**
    * Declare or replace one build server for a project.
    *
@@ -713,13 +724,24 @@ function RepositoriesStep({
  * whole answer for the whole search. The additions are recorded on the project's progress
  * record, so a reload or a return to this step keeps them, and they reach the host as an
  * argument on every listing call rather than as host-side state.
+ *
+ * Choosing a document also names the flow it belongs to, because this step is the only place the
+ * project's own flow finds its document: a project may hold many specifications, each with a
+ * process of its own, and the flow that existed before any of them is recognised by the name the
+ * operator types here rather than by a file name the host would derive. The name is written to the
+ * host with the document — one act, one record — and the step does not advance until it lands: a
+ * refused write would otherwise leave the operator on the next step with an unnamed flow and a
+ * notice they can no longer connect to the click that caused it.
  */
 function SpecificationStep({
   projectId, progress, busy, setBusy, setNotice, onComplete, saveProgress,
-  loadDocuments, pickDirectory, t,
+  loadDocuments, pickDirectory, setOwnInput, t,
 }: StepProps): ReactNode {
   const [listing, setListing] = useState<YxspecDocumentListing | undefined>(undefined)
   const [failed, setFailed] = useState(false)
+  // Blank until the operator types: the field's placeholder offers the document's own name as the
+  // fallback, so nothing here has to guess a name the roster would then show as if it were chosen.
+  const [flowName, setFlowName] = useState('')
   // The additions the operator has made so far, mirrored from the recorded answers so a return
   // to this step reopens with the search it last ran rather than the project's bare layout. A
   // local copy rather than a read-through of the prop: a picker answer has to take effect
@@ -776,6 +798,43 @@ function SpecificationStep({
     }
   }
 
+  /**
+   * Name the project's own flow after the document it runs against, and settle the step.
+   *
+   * The write comes first and the step advances only behind it, so a refusal is answered where the
+   * operator clicked. The typed name wins; the document's own name is the fallback the placeholder
+   * promises, and it is taken from the path rather than stored, because the operator who leaves the
+   * field blank has not chosen a name for the roster to show.
+   * @param document - the candidate the operator clicked.
+   * @returns when the name has been recorded and the step committed.
+   */
+  const choose = async (document: YxspecDocumentView): Promise<void> => {
+    /* v8 ignore next -- step 3 is only reachable through step 2, which is only reachable
+     * through step 1, and step 1 always leaves a project; the guard is a second line of
+     * defence so a call that somehow arrived cannot name a flow for no project. */
+    if (projectId === undefined) return
+    const typed = flowName.trim()
+    const base = document.path.slice(document.path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '')
+    setBusy(true)
+    setNotice(undefined)
+    try {
+      await setOwnInput({ workspaceId: projectId, title: typed === '' ? base : typed, document: document.path })
+      // The additions are already recorded; this commit is the document choice alone, so
+      // re-stating them here would be a second write of a value the record already holds.
+      onComplete({
+        specificationPath: document.path,
+        specificationRootIndex: document.rootIndex,
+        // Choosing and deferring answer the same question, so taking a document withdraws a
+        // deferral this record may already carry.
+        specificationDeferred: false,
+      })
+    } catch (error) {
+      setNotice(t('wizard.step.specification.nameRefused', { reason: messageOf(error) }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const documents = listing?.documents ?? []
   const searched = listing?.searched ?? []
   return (
@@ -787,6 +846,25 @@ function SpecificationStep({
           ? <p className={css.hint}>{t('wizard.step.specification.loading')}</p>
           : (
             <>
+              {/* Above the list rather than beside the click, because the name is what the operator
+               * brings to the step: the list offers documents, and this is the only place the flow
+               * that reads one gets its name. The hint sits outside the label rather than inside
+               * it, because a wrapping label takes its whole text as the field's accessible name
+               * and the explanation is not part of it. */}
+              <div className={css.field}>
+                <label className={css.label} htmlFor="yxspec-flow-name">
+                  {t('wizard.step.specification.name')}
+                </label>
+                <input
+                  id="yxspec-flow-name"
+                  className={css.text}
+                  value={flowName}
+                  placeholder={t('wizard.step.specification.namePlaceholder')}
+                  data-yxspec-flow-name=""
+                  onChange={(event) => { setFlowName(event.target.value) }}
+                />
+                <p className={css.hint}>{t('wizard.step.specification.nameHint')}</p>
+              </div>
               {documents.length === 0
                 ? <p className={css.empty}>{t('wizard.step.specification.empty')}</p>
                 : (
@@ -797,18 +875,8 @@ function SpecificationStep({
                           type="button"
                           className={css.row}
                           aria-pressed={isChosen(document, progress)}
-                          onClick={() => {
-                            // The additions are already recorded; this commit is the document
-                            // choice alone, so re-stating them here would be a second write of a
-                            // value the record already holds.
-                            onComplete({
-                              specificationPath: document.path,
-                              specificationRootIndex: document.rootIndex,
-                              // Choosing and deferring answer the same question, so taking a
-                              // document withdraws a deferral this record may already carry.
-                              specificationDeferred: false,
-                            })
-                          }}
+                          disabled={busy}
+                          onClick={() => { void choose(document) }}
                         >
                           <span className={css.rowTitle} title={document.path}>{document.path}</span>
                           {document.partition === undefined

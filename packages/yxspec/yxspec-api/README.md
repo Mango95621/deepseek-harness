@@ -29,7 +29,7 @@ Load the package where the browser should see the process, and let the Web clien
 
 ### When to choose it
 
-Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, `declaredArtifactsOf`, and `informationItems` on the `yxspec` namespace, records an adoption with `adopt`, retrieves one with `collect`, and withdraws one with `unadopt`; every one of those takes the project it is about as its first argument, and a call naming none reads the deployment’s own configured root; the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace. Without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
+Choose it for any deployment whose Web bundle mounts the [process panel](../../client/ui-yxspec/README.md). The panel calls `status`, `documents`, `declaredArtifacts`, `declaredArtifactsOf`, and `informationItems` on the `yxspec` namespace, records an adoption with `adopt`, retrieves one with `collect`, and withdraws one with `unadopt`; the inputs section reads the roster with `inputs`, reads one input's own process with `inputStatus`, adds one with `addInput`, drops one with `removeInput`, and names the project's own flow with `setOwnInput`, which is the write the wizard's specification step makes as it chooses that flow's document; every one of those takes the project it is about as its first argument, and a call naming none reads the deployment’s own configured root; the onboarding wizard calls `servers`, `declareServer`, `probeServer`, and `browseServer` on the `yxspecRemote` namespace. Without this package neither namespace exists and both surfaces render their unavailable state. A headless deployment that never shows the process needs no Remote owner.
 
 ### Minimal configuration
 
@@ -67,7 +67,7 @@ Neither controller declares an `inject` for the seam it reads, deliberately. Dec
 
 | File | Role |
 |---|---|
-| [`src/index.ts`](src/index.ts) | The `yxspec` namespace owner: its five read methods and the three adoption writes |
+| [`src/index.ts`](src/index.ts) | The `yxspec` namespace owner: its reads, the three adoption writes, and the inputs roster with its naming write |
 | [`src/remote.ts`](src/remote.ts) | The `yxspecRemote` namespace owner: its build-server projection and the wizard's declaration write |
 | [`src/documents.ts`](src/documents.ts) | The bounded candidate-document enumeration for the onboarding wizard |
 | [`src/types.ts`](src/types.ts) | The projected view and listing types the client consumes |

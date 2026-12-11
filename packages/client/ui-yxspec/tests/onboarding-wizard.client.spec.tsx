@@ -32,6 +32,7 @@ import type {
   YxspecRemoteProbe,
   YxspecRemoteServerDraft,
   YxspecRemoteServerView,
+  YxspecSetOwnInputRequest,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { OnboardingWizard, type OnboardingWizardProps } from '../src/client/OnboardingWizard.tsx'
 import {
@@ -246,6 +247,8 @@ interface Answers {
   nameThrows: unknown
   /** A refusal from a repository-root mutation, read at call time. */
   rootThrows: unknown
+  /** A refusal from the flow-naming write, read at call time so a retry can repair it. */
+  ownThrows: unknown
   documentsThrow: boolean
   serversThrow: boolean
   /**
@@ -293,6 +296,8 @@ interface BenchOptions {
   pickThrows?: string
   nameThrows?: unknown
   rootThrows?: unknown
+  /** A refusal from the specification step's flow-naming write. */
+  ownThrows?: unknown
   documentsThrow?: boolean
   serversThrow?: boolean
   declareThrows?: unknown
@@ -331,6 +336,7 @@ function bench(options: BenchOptions = {}) {
     probes: [] as { workspaceId: string; serverId: string }[],
     browses: [] as YxspecRemoteBrowseRequest[],
     names: [] as { projectId: string | undefined; title: string }[],
+    own: [] as { workspaceId: string | undefined; title: string; document: string | undefined }[],
     added: [] as { workspaceId: string; path: string }[],
     removed: [] as { workspaceId: string; path: string }[],
     picks: 0,
@@ -345,6 +351,7 @@ function bench(options: BenchOptions = {}) {
     pickThrows: options.pickThrows,
     nameThrows: options.nameThrows,
     rootThrows: options.rootThrows,
+    ownThrows: options.ownThrows,
     documentsThrow: options.documentsThrow ?? false,
     serversThrow: options.serversThrow ?? false,
     documentsImpl: undefined,
@@ -380,6 +387,10 @@ function bench(options: BenchOptions = {}) {
         searched: [...(options.searched ?? [])],
         truncated: options.truncated ?? false,
       })
+    },
+    setOwnInput: async (request: YxspecSetOwnInputRequest) => {
+      calls.own.push({ workspaceId: request.workspaceId, title: request.title, document: request.document })
+      if (answers.ownThrows !== undefined) throw answers.ownThrows
     },
     loadServers: (workspaceId: string) => {
       calls.servers.push(workspaceId)
@@ -1166,8 +1177,66 @@ describe('the specification step', () => {
     fireEvent.click(screen.getByText('docs/other.md'))
     // The same relative path can exist in two repositories, so the root index is part of the
     // answer rather than decoration.
-    expect(b.store.writes.at(-1)?.progress.answers).toMatchObject({
-      specificationPath: 'docs/other.md', specificationRootIndex: 1,
+    await waitFor(() => {
+      expect(b.store.writes.at(-1)?.progress.answers).toMatchObject({
+        specificationPath: 'docs/other.md', specificationRootIndex: 1,
+      })
+    })
+  })
+
+  it('names the flow with what the operator typed, under the document they chose', async () => {
+    const b = bench({ progress: { solo: beforeIt }, documents })
+    render(<OnboardingWizard {...b.props} />)
+    await waitFor(() => { expect(screen.getByText('docs/other.md')).toBeTruthy() })
+    fireEvent.change(screen.getByLabelText(zh['wizard.step.specification.name']), { target: { value: '音乐' } })
+    fireEvent.click(screen.getByText('docs/other.md'))
+    // One write, carrying the name and the document together: the flow this walk settles is the
+    // one the roster will show by that name, and a name recorded apart from its document could
+    // say something the step never chose.
+    await waitFor(() => {
+      expect(b.calls.own).toEqual([{ workspaceId: 'solo', title: '音乐', document: 'docs/other.md' }])
+    })
+  })
+
+  it('names the flow after the document when the operator types nothing', async () => {
+    // The placeholder's promise: a blank field is not a missing name, it is the document's own.
+    const b = bench({ progress: { solo: beforeIt }, documents })
+    render(<OnboardingWizard {...b.props} />)
+    await waitFor(() => { expect(screen.getByText('docs/spec.md')).toBeTruthy() })
+    fireEvent.click(screen.getByText('docs/spec.md'))
+    await waitFor(() => {
+      expect(b.calls.own).toEqual([{ workspaceId: 'solo', title: 'spec', document: 'docs/spec.md' }])
+    })
+  })
+
+  it('keeps the step open and reports a refused naming', async () => {
+    // The step is where the document was chosen, so it is where a write that did not land has to
+    // be answered: advancing would leave the operator on step 4 with an unnamed flow and a notice
+    // they can no longer connect to anything they did.
+    const b = bench({ progress: { solo: beforeIt }, documents, ownThrows: new Error('存储未挂载') })
+    const view = render(<OnboardingWizard {...b.props} />)
+    await waitFor(() => { expect(screen.getByText('docs/other.md')).toBeTruthy() })
+    const writes = b.store.writes.length
+    fireEvent.click(screen.getByText('docs/other.md'))
+    await waitFor(() => {
+      expect(screen.getByText(zh['wizard.step.specification.nameRefused'].replace('{reason}', '存储未挂载'))).toBeTruthy()
+    })
+    expect(shownStep(view.container)).toBe('specification')
+    expect(b.store.writes).toHaveLength(writes)
+  })
+
+  it('retries the naming after a refusal', async () => {
+    const b = bench({ progress: { solo: beforeIt }, documents, ownThrows: new Error('存储未挂载') })
+    render(<OnboardingWizard {...b.props} />)
+    await waitFor(() => { expect(screen.getByText('docs/other.md')).toBeTruthy() })
+    fireEvent.click(screen.getByText('docs/other.md'))
+    await waitFor(() => { expect(b.calls.own).toHaveLength(1) })
+    // A storage that came up, or a second attempt on the same document: the step is still here, so
+    // clicking again is the whole recovery.
+    b.answers.ownThrows = undefined
+    fireEvent.click(screen.getByText('docs/other.md'))
+    await waitFor(() => {
+      expect(b.store.writes.at(-1)?.progress.answers).toMatchObject({ specificationPath: 'docs/other.md' })
     })
   })
 
@@ -1352,10 +1421,12 @@ describe('the specification step', () => {
     render(<OnboardingWizard {...b.props} />)
     await waitFor(() => { expect(screen.getByText('docs/spec.md')).toBeTruthy() })
     fireEvent.click(screen.getByText('docs/spec.md'))
-    expect(b.store.read('solo')?.answers).toMatchObject({
-      specificationPath: 'docs/spec.md',
-      specificationRootIndex: 0,
-      searchPaths: ['/shared/spec'],
+    await waitFor(() => {
+      expect(b.store.read('solo')?.answers).toMatchObject({
+        specificationPath: 'docs/spec.md',
+        specificationRootIndex: 0,
+        searchPaths: ['/shared/spec'],
+      })
     })
     expect(b.store.read('solo')?.completed).toContain('specification')
   })
@@ -1476,9 +1547,10 @@ describe('the specification step', () => {
     fireEvent.click(screen.getByText('docs/spec.md'))
 
     // The document answers the question the deferral answered, so the record cannot keep both.
-    const written = b.store.writes.at(-1)?.progress
-    expect(written?.answers.specificationPath).toBe('docs/spec.md')
-    expect(written?.answers.specificationDeferred).toBe(false)
+    await waitFor(() => {
+      expect(b.store.writes.at(-1)?.progress.answers.specificationPath).toBe('docs/spec.md')
+    })
+    expect(b.store.writes.at(-1)?.progress.answers.specificationDeferred).toBe(false)
   })
 
   it('withdraws a chosen document when the operator defers instead', async () => {

@@ -54,6 +54,7 @@ import type {
   YxspecRemoteProbe,
   YxspecRemoteServerDraft,
   YxspecRemoteServerView,
+  YxspecSetOwnInputRequest,
   YxspecStatusValue,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
@@ -184,6 +185,9 @@ export function apply(ctx: ClientContext): void {
   // wizard declares and tests one, and two copies of these two calls could drift apart at the wire.
   const loadServers = loadServersFor(ctx)
   const probeServer = probeServerFor(ctx)
+  // One bridge for the one write both naming surfaces perform: the wizard names a project's own
+  // flow as its document is chosen, and the Config page renames it later.
+  const setOwnInput = recordOwnInputFor(ctx)
 
   const load = async (workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue | undefined> => {
     const namespace = ctx.remote.yxspec
@@ -314,13 +318,7 @@ export function apply(ctx: ClientContext): void {
         if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the addition was refused')
         return result.value
       },
-      setOwnInput: async (request) => {
-        const namespace = ctx.remote.yxspec
-        if (namespace === undefined) throw new Error('the process namespace is not mounted')
-        const result = await namespace.setOwnInput(request) as RemoteOutcome<YxspecInputView[]>
-        if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the naming was refused')
-        return result.value
-      },
+      setOwnInput,
       removeInput: async (request) => {
         const namespace = ctx.remote.yxspec
         if (namespace === undefined) throw new Error('the process namespace is not mounted')
@@ -364,6 +362,25 @@ const loadServersFor = (ctx: ClientContext) =>
     if (namespace === undefined) return []
     const result = await namespace.servers(workspaceId) as RemoteOutcome<YxspecRemoteServerView[]>
     return result.ok ? result.value ?? [] : []
+  }
+
+/**
+ * Record the name a project's own flow is listed under, and the document it runs against.
+ *
+ * Both surfaces that name a flow write through this: the wizard's specification step, where the
+ * flow is named as its document is chosen, and the Config page's inputs section, where an operator
+ * renames it afterwards. A refusal throws with the host's own words, which is what both callers
+ * report in place — an empty answer would be indistinguishable from a write that never happened.
+ * @param ctx - the client root context.
+ * @returns the naming binding both surfaces inject.
+ */
+const recordOwnInputFor = (ctx: ClientContext) =>
+  async (request: YxspecSetOwnInputRequest): Promise<YxspecInputView[]> => {
+    const namespace = ctx.remote.yxspec
+    if (namespace === undefined) throw new Error('the process namespace is not mounted')
+    const result = await namespace.setOwnInput(request) as RemoteOutcome<YxspecInputView[]>
+    if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the naming was refused')
+    return result.value
   }
 
 /**
@@ -642,6 +659,10 @@ function registerOnboarding(ctx: ClientContext): void {
   }
 
 
+  // The wizard's own binding to the write both naming surfaces perform. Built here rather than in
+  // `apply`, because this registration is what the specification step belongs to.
+  const setOwnInput = recordOwnInputFor(ctx)
+
   const injected = (): OnboardingWizardInjected => ({
     hooks: {
       // Retained as a source, not read through a closure: the renderer binds it to a selector
@@ -653,6 +674,8 @@ function registerOnboarding(ctx: ClientContext): void {
     },
     saveProgress,
     loadDocuments,
+    // The walk reads no roster back: it commits the step behind the write, or reports the refusal.
+    setOwnInput: async (request) => { await setOwnInput(request) },
     loadServers,
     declareServer,
     probeServer,
