@@ -632,3 +632,11 @@
   color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-xxs-12);
 }
+
+/* A row's text: the name over the document it runs against. */
+.inputsText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}

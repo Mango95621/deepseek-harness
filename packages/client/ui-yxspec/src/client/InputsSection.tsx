@@ -21,6 +21,7 @@ import { Button, IconPlusOutlineRegular, PathLabel } from '@deepseek-ai/dsh-clie
 import type { YxspecDocumentListing, YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
 import { resolveConversationProjectId } from './project.ts'
 import type { InputsSectionProps } from './slots.ts'
+import { OWN_INPUT_ID as OWN_INPUT } from '@deepseek-ai/dsh-yxspec-api'
 import css from './YxspecSection.module.css'
 
 /** The display name one document path carries: its basename without the extension. */
@@ -73,6 +74,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   const [listing, setListing] = useState<YxspecDocumentListing | undefined>(undefined)
   const [chosen, setChosen] = useState<string | undefined>(undefined)
   const [ownTitle, setOwnTitle] = useState<string | undefined>(undefined)
+  const own = inputs.find(entry => entry.id === OWN_INPUT)
   const [naming, setNaming] = useState(false)
   const ownNameRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
@@ -123,12 +125,16 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   }
 
   /** Record the name the operator typed for the project's own flow. */
-  const saveOwnName = (typed: string): void => {
+  const saveOwnName = (typed: string, picked: string): void => {
     const title = typed.trim()
     if (title === '') { setNaming(false); return }
     setBusy(true)
     setFailure(undefined)
-    void setOwnInput({ workspaceId: projectId, title, document: ownDocument }).then((views) => {
+    void setOwnInput({
+      workspaceId: projectId,
+      title,
+      ...(picked === '' ? {} : { document: picked }),
+    }).then((views) => {
       setInputs(views)
       setOwnTitle(title)
       setNaming(false)
@@ -151,38 +157,55 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
       <ul className={css.inputsList}>
         {/* The project's own flow: the input a delivery starts with, and the one an operator
             never drops — it is what existed before any of the others. Its name is the
-            operator's, typed once and remembered. */}
-        <li className={css.inputsRow} data-yxspec-own-input="">
-          {naming
-            ? (
-              <>
-                <input
-                  className={css.inputsName}
-                  aria-label={t('inputs.nameOwn')}
-                  defaultValue={ownTitle ?? ownName ?? ''}
-                  data-yxspec-own-name=""
-                  onKeyDown={(event) => { if (event.key === 'Enter') saveOwnName(event.currentTarget.value) }}
-                  ref={ownNameRef}
-                />
-                <Button size="sm" disabled={busy} onClick={() => { saveOwnName(ownNameRef.current?.value ?? '') }}>
-                  {t('inputs.save')}
-                </Button>
-              </>
-            )
-            : (
-              <>
-                <span className={css.inputsTitle}>{ownTitle ?? t('inputs.own')}</span>
-                <span className={css.inputsProgress}>{t('inputs.kept')}</span>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setNaming(true) }}>
-                  {t('inputs.nameOwn')}
-                </Button>
-              </>
-            )}
-        </li>
+            operator's, typed once and remembered; until it is named, this row is where they do
+            it, and once it is, the roster's own entry carries it like any other input. */}
+        {own === undefined ? (
+          <li className={css.inputsRow} data-yxspec-own-input="">
+            {naming
+              ? (
+                <>
+                  <input
+                    className={css.inputsName}
+                    aria-label={t('inputs.nameOwn')}
+                    defaultValue={ownTitle ?? ownName ?? ''}
+                    data-yxspec-own-name=""
+                    onKeyDown={(event) => { if (event.key === 'Enter') saveOwnName(event.currentTarget.value, ownDocument) }}
+                    ref={ownNameRef}
+                  />
+                  <Button size="sm" disabled={busy} onClick={() => { saveOwnName(ownNameRef.current?.value ?? '', ownDocument) }}>
+                    {t('inputs.save')}
+                  </Button>
+                  {listing === undefined ? null : listing.documents.map(candidate => (
+                    <button
+                      key={candidate.path}
+                      type="button"
+                      className={css.inputsCandidate}
+                      data-yxspec-own-document={candidate.path}
+                      onClick={() => { setOwnDocument(candidate.path) }}
+                    >
+                      <PathLabel path={candidate.path} />
+                    </button>
+                  ))}
+                  {ownDocument === '' ? null : <PathLabel path={ownDocument} />}
+                </>
+              )
+              : (
+                <>
+                  <span className={css.inputsTitle}>{ownTitle ?? t('inputs.own')}</span>
+                  <span className={css.inputsProgress}>{t('inputs.kept')}</span>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setNaming(true) }}>
+                    {t('inputs.nameOwn')}
+                  </Button>
+                </>
+              )}
+          </li>
+        ) : null}
         {inputs.map(input => (
           <li key={input.id} className={css.inputsRow} data-yxspec-input={input.id}>
-            <span className={css.inputsTitle}>{input.title}</span>
-            <PathLabel path={input.document} />
+            <span className={css.inputsText}>
+              <span className={css.inputsTitle}>{input.title}</span>
+              {input.document === '' ? null : <PathLabel path={input.document} />}
+            </span>
             <span className={css.inputsProgress}>
               {input.treeReady
                 ? t('inputs.progress', { done: input.completedStages, total: input.stages })
