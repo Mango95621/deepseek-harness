@@ -192,7 +192,12 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
                 <>
                   <span className={css.inputsTitle}>{ownTitle ?? t('inputs.own')}</span>
                   <span className={css.inputsProgress}>{t('inputs.kept')}</span>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setNaming(true) }}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => { setNaming(true) }}
+                  >
                     {t('inputs.nameOwn')}
                   </Button>
                 </>
@@ -211,13 +216,24 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
                 : t('inputs.notStarted')}
             </span>
             {/* An input whose flow has landed something is evidence, not a row to clear away. */}
-            {unrun(input)
+            {input.own === true
               ? (
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => { drop(input.id) }}>
-                  {t('inputs.remove')}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => { setOwnDocument(input.document); setNaming(true) }}
+                >
+                  {t('inputs.nameOwn')}
                 </Button>
               )
-              : <span className={css.inputsProgress}>{t('inputs.ran')}</span>}
+              : unrun(input)
+                ? (
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => { drop(input.id) }}>
+                    {t('inputs.remove')}
+                  </Button>
+                )
+                : <span className={css.inputsProgress}>{t('inputs.ran')}</span>}
           </li>
         ))}
       </ul>
