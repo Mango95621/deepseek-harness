@@ -1355,6 +1355,8 @@ export class YxspecService extends Service {
   private recordedInputs: readonly YxspecInput[] = []
   /** The input records this host holds; absent on a deployment that mounts no domain storage. */
   private inputsTable?: KvTable<string, InputRecord>
+  /** Resolves when the input store has opened, or while none is mounted. */
+  private inputStoreOpening?: Promise<void>
   /** The step records this host holds; absent on a deployment that mounts no domain storage. */
   private activeStepTable?: KvTable<string, ActiveStepRecord>
   /** Steps restored from those records, by Session — what arms the gate again after a restart. */
@@ -1435,12 +1437,22 @@ export class YxspecService extends Service {
     // The inputs an operator adds through the host live the same way the recorded adoptions do:
     // the project's file is hand-maintained, so adding an input must not rewrite it.
     ctx.inject(['storageDomain'], (scope) => {
+      let opened: () => void = () => {}
+      // The opening is what a write arriving first waits on: the store exists from this line, and
+      // reporting it absent because it is still opening is the wrong answer to give an operator.
+      this.inputStoreOpening = new Promise<void>((resolve) => { opened = resolve })
       scope.effect(async () => {
-        const domain = await scope.storageDomain.open(inputDomainSpec)
-        const table: KvTable<string, InputRecord> = domain.table('inputs')
-        this.inputsTable = table
-        this.refreshInputs(table)
-        return () => domain.close()
+        try {
+          const domain = await scope.storageDomain.open(inputDomainSpec)
+          const table: KvTable<string, InputRecord> = domain.table('inputs')
+          this.inputsTable = table
+          this.refreshInputs(table)
+          return () => { domain.close(); opened() }
+        } finally {
+          // Settled either way: a store that failed to open is reported as the missing store it
+          // is, rather than leaving the caller waiting for an answer that will not come.
+          opened()
+        }
       }, 'yxspec.inputStore')
     })
 
@@ -1910,8 +1922,16 @@ export class YxspecService extends Service {
     this.recordedInputs = recorded
   }
 
-  /** The input records this host holds, or a failure naming what the deployment omitted. */
-  private requireInputsTable(): KvTable<string, InputRecord> {
+  /**
+   * The input records this host holds, once the store that holds them is open.
+   *
+   * A write may arrive while the store is still opening, which is not the same thing as a
+   * deployment that mounts none: the first waits, the second is told so.
+   * @returns the table to write to.
+   * @throws Error when the deployment mounts no domain storage.
+   */
+  private async requireInputsTable(): Promise<KvTable<string, InputRecord>> {
+    await this.inputStoreOpening
     if (this.inputsTable === undefined) {
       throw new Error('yxspec: 本部署未挂载领域存储（storageDomain），输入物记录无处存放。')
     }
@@ -2133,7 +2153,7 @@ export class YxspecService extends Service {
    * @throws Error when an entry is incomplete or the deployment mounts no domain storage.
    */
   async recordInput(input: YxspecInput): Promise<YxspecInput> {
-    const table = this.requireInputsTable()
+    const table = await this.requireInputsTable()
     const id = asText(input.id)
     const title = asText(input.title)
     const document = asText(input.document)
@@ -2165,7 +2185,7 @@ export class YxspecService extends Service {
    * @throws Error when the deployment mounts no domain storage.
    */
   async forgetInput(id: string): Promise<boolean> {
-    const table = this.requireInputsTable()
+    const table = await this.requireInputsTable()
     const removed = await table.delete(inputKey(this.workspaceRoot, id))
     if (removed) this.refreshInputs(table)
     return removed
