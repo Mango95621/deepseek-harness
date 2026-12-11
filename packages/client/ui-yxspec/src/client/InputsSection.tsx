@@ -1,23 +1,23 @@
 /**
- * The specification documents a project runs its process for, and where an
- * operator adds one: the Config page's inputs section.
+ * The input documents a project runs its process for, and the controls that add
+ * and drop one: the Config page's inputs section.
  *
- * A delivery holds several documents a process is performed against — a
- * customer specification, a platform one, a package from another team — and each
- * owes the whole chain rather than a slice of a shared one. Adding one is
- * therefore not a filter over a single flow: it creates the tree that document's
- * process will run in, seeded from the project's own settings, and registers that
- * tree as a project of its own so a Session can be opened in it. The page shows
- * the roster the Environment page's list reads, because both answer the same
- * question about the same project.
+ * This is management, not a search. What it lists is the project's inputs — the
+ * project's own flow first, because that is the one a delivery starts with, and
+ * then the documents an operator added — and it never enumerates the files a
+ * tree happens to hold: a specification that no one has given a process is not an
+ * input yet, and offering every document the host can find would bury the roster
+ * an operator is managing.
  *
- * Candidates come from the host's own enumeration — the directories the process
- * says specifications live in, plus whatever the operator attached — rather than
- * from a path typed from memory, and the reason a search came back empty is shown
- * with it.
+ * Adding one creates the tree that document's process runs in, seeded from the
+ * project's own settings, and registers that tree as a project of its own so a
+ * Session can be opened in it. Dropping one is offered only while its flow has
+ * run nothing: an input whose first step has landed products is evidence, and
+ * unlisting it is not a reason to destroy it. The project's own flow is never
+ * droppable — it is the one that existed before any of this.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconPlusOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecDocumentListing, YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
 import { resolveConversationProjectId } from './project.ts'
 import type { InputsSectionProps } from './slots.ts'
@@ -34,9 +34,18 @@ function namedFrom(document: string): { readonly id: string; readonly title: str
 }
 
 /**
- * Render the project's inputs and the control that adds one.
- * @param props - Session hooks, the roster and document loaders, the write actions, and copy.
- * @returns the rows and the add form, or null while no project resolves.
+ * Whether one input may be dropped: only while its flow has landed nothing.
+ * @param input - the input to judge.
+ * @returns true when nothing of its process has run.
+ */
+function unrun(input: YxspecInputView): boolean {
+  return input.completedStages === 0
+}
+
+/**
+ * Render the project's inputs, with the controls that add one and drop an unrun one.
+ * @param props - Session hooks, the roster loader, the document candidates, the writes, and copy.
+ * @returns the roster and its controls, or null while no project resolves.
  */
 export function InputsSection(props: InputsSectionProps): ReactNode {
   const {
@@ -50,28 +59,24 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
 
   const [inputs, setInputs] = useState<readonly YxspecInputView[]>([])
   const [listing, setListing] = useState<YxspecDocumentListing | undefined>(undefined)
+  const [chosen, setChosen] = useState<string | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
 
   const reload = useCallback((): void => {
-    if (projectId === undefined) { setInputs([]); setListing(undefined); return }
+    if (projectId === undefined) { setInputs([]); return }
     void loadInputs(projectId).then(setInputs, () => { setInputs([]) })
-    // The enumeration is read on mount rather than only when something is added: the documents a
-    // project already holds are what an operator means by its inputs, and a page that showed only
-    // declared ones would look empty to a project whose specifications are already there.
-    void loadDocuments(projectId).then(setListing, () => { setListing(undefined) })
-  }, [loadDocuments, loadInputs, projectId])
+  }, [loadInputs, projectId])
   useEffect(() => { reload() }, [reload])
 
-  // A document that already has a process is one of the declared rows; the rest are the ones
-  // this page can give one to.
-  const available = (listing?.documents ?? []).filter(
-    candidate => !inputs.some(declared => declared.document === candidate.path),
-  )
+  const browse = useCallback((): void => {
+    if (projectId === undefined) return
+    void loadDocuments(projectId).then(setListing, () => { setListing(undefined) })
+  }, [loadDocuments, projectId])
 
   if (projectId === undefined) return null
 
-  /** Add the chosen document: create its tree, record it, and register that tree as a project. */
+  /** Give one document a process of its own: create its tree, record it, register that tree. */
   const add = (document: string): void => {
     const { id, title } = namedFrom(document)
     setBusy(true)
@@ -82,7 +87,8 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
       // The instance is a project of its own, which is what a Session is opened in; the wizard
       // creates the project it is given the same way.
       if (created !== undefined) await registerInstance(created.title, created.tree)
-      await loadDocuments(projectId).then(setListing, () => { setListing(undefined) })
+      setChosen(undefined)
+      setListing(undefined)
     }, (error: unknown) => {
       setFailure(error instanceof Error ? error.message : String(error))
     }).finally(() => { setBusy(false) })
@@ -98,44 +104,66 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
 
   return (
     <div className={css.inputsBody} data-yxspec-inputs="">
-      {inputs.length === 0 ? null : (
-        <ul className={css.inputsList}>
-          {inputs.map(input => (
-            <li key={input.id} className={css.inputsRow} data-yxspec-input={input.id}>
-              <span className={css.inputsTitle}>{input.title}</span>
-              <PathLabel path={input.document} />
-              <span className={css.inputsProgress}>
-                {input.treeReady
-                  ? t('inputs.progress', { done: input.completedStages, total: input.stages })
-                  : t('inputs.notStarted')}
-              </span>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => { drop(input.id) }}>
-                {t('inputs.remove')}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {available.length === 0
-        // Nothing found and nothing declared: the project has no specification document the host
-        // can see, which is a state worth stating rather than an empty column.
-        ? (inputs.length === 0 ? <p className={css.hint} data-yxspec-inputs-empty="">{t('inputs.none')}</p> : null)
-        : (
-          <div className={css.inputsCandidates} data-yxspec-input-available="">
-            <p className={css.hint}>{t('inputs.available')}</p>
-            {available.map(candidate => (
-              <div key={candidate.path} className={css.inputsRow} data-yxspec-input-available-row={candidate.path}>
-                <PathLabel path={candidate.path} />
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => { add(candidate.path) }}
-                >
-                  {t('inputs.startInstance')}
+      <ul className={css.inputsList}>
+        {/* The project's own flow: the input a delivery starts with, and the one an operator
+            never drops — it is what existed before any of the others. */}
+        <li className={css.inputsRow} data-yxspec-own-input="">
+          <span className={css.inputsTitle}>{t('inputs.own')}</span>
+          <span className={css.inputsProgress}>{t('inputs.kept')}</span>
+        </li>
+        {inputs.map(input => (
+          <li key={input.id} className={css.inputsRow} data-yxspec-input={input.id}>
+            <span className={css.inputsTitle}>{input.title}</span>
+            <PathLabel path={input.document} />
+            <span className={css.inputsProgress}>
+              {input.treeReady
+                ? t('inputs.progress', { done: input.completedStages, total: input.stages })
+                : t('inputs.notStarted')}
+            </span>
+            {/* An input whose flow has landed something is evidence, not a row to clear away. */}
+            {unrun(input)
+              ? (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => { drop(input.id) }}>
+                  {t('inputs.remove')}
                 </Button>
+              )
+              : <span className={css.inputsProgress}>{t('inputs.ran')}</span>}
+          </li>
+        ))}
+      </ul>
+      {chosen === undefined
+        ? (
+          <div className={css.inputsActions}>
+            <Button size="sm" variant="ghost" onClick={browse}>
+              <IconPlusOutlineRegular size={14} />
+              {t('inputs.add')}
+            </Button>
+            {listing === undefined ? null : (
+              <div className={css.inputsCandidates} data-yxspec-input-candidates="">
+                {listing.documents.length === 0
+                  ? <p className={css.hint}>{t('inputs.noCandidates')}</p>
+                  : listing.documents.map(candidate => (
+                    <button
+                      key={candidate.path}
+                      type="button"
+                      className={css.inputsCandidate}
+                      data-yxspec-input-candidate={candidate.path}
+                      onClick={() => { setChosen(candidate.path) }}
+                    >
+                      <PathLabel path={candidate.path} />
+                    </button>
+                  ))}
               </div>
-            ))}
+            )}
+          </div>
+        )
+        : (
+          <div className={css.inputsConfirm} data-yxspec-input-confirm="">
+            <span>{t('inputs.confirm', { document: chosen })}</span>
+            <Button size="sm" disabled={busy} onClick={() => { add(chosen) }}>{t('inputs.create')}</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setChosen(undefined) }}>
+              {t('item.cancel')}
+            </Button>
           </div>
         )}
       {failure === undefined ? null : <p className={css.inputsFailure} role="status">{failure}</p>}

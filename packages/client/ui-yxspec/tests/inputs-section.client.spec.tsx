@@ -92,17 +92,28 @@ describe('InputsSection', () => {
     expect(section.container.querySelectorAll('[data-yxspec-input]')).toHaveLength(2)
   })
 
-  it('says the project holds no specification document when the host found none', async () => {
-    view({ documents: [] })
-    await screen.findByText(zh['inputs.none'])
+  it('offers removal only for an input whose flow has run nothing', async () => {
+    const removed: string[] = []
+    const section = view({
+      inputs: [input(), input({ id: 'unrun', title: '未跑', completedStages: 0 })],
+      removeInput: (request) => { removed.push(request.id); return Promise.resolve([]) },
+    })
+    await screen.findByText('HiCar 规范')
+    // The one that has run is evidence, so its row says so instead of offering a control.
+    expect(section.container.querySelector('[data-yxspec-input="hicar"]')?.textContent).toContain(zh['inputs.ran'])
+    const buttons = screen.getAllByRole('button', { name: zh['inputs.remove'] })
+    expect(buttons).toHaveLength(1)
+    fireEvent.click(buttons[0]!)
+    await vi.waitFor(() => { expect(removed).toEqual(['unrun']) })
   })
 
   it('adds the chosen candidate, and registers the tree it created as a project', async () => {
     const registered: { title: string; tree: string }[] = []
     const section = view({ registerInstance: (title, tree) => { registered.push({ title, tree }); return Promise.resolve() } })
-    // The document the host found is its own control: there is no separate add step.
-    await screen.findByText(zh['inputs.available'])
-    fireEvent.click(screen.getByRole('button', { name: zh['inputs.startInstance'] }))
+    await screen.findByText(zh['inputs.own'])
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.add'] }))
+    fireEvent.click(await screen.findByText('hicar.doc'))
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.create'] }))
 
     await screen.findByText('hicar')
     // The row is the roster the host answered, and the instance became a project of its own —
@@ -114,14 +125,16 @@ describe('InputsSection', () => {
   it('keeps a refused addition visible instead of emptying the list', async () => {
     const addInput = vi.fn(() => Promise.reject(new Error('no document at project/specification/ghost.doc')))
     view({ addInput, documents: ['project/specification/ghost.doc'] })
-    fireEvent.click(await screen.findByRole('button', { name: zh['inputs.startInstance'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.add'] }))
+    fireEvent.click(await screen.findByText('ghost.doc'))
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.create'] }))
     await screen.findByText(/ghost\.doc/)
     expect(screen.getByRole('status').textContent).toContain('ghost.doc')
   })
 
-  it('drops an input from the roster when the host accepts the removal', async () => {
+  it('drops an unrun input from the roster when the host accepts the removal', async () => {
     const removeInput = vi.fn(() => Promise.resolve([] as YxspecInputView[]))
-    const section = view({ inputs: [input()], removeInput })
+    const section = view({ inputs: [input({ completedStages: 0 })], removeInput })
     await screen.findByText('HiCar 规范')
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.remove'] }))
     await vi.waitFor(() => { expect(section.container.querySelectorAll('[data-yxspec-input]')).toHaveLength(0) })
