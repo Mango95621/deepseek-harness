@@ -348,6 +348,48 @@ describe('recorded adoptions', () => {
     expect(service.isAdopted('软件需求规格书')).toBe(true)
   })
 
+  it('waits for a store that is still opening instead of reporting it missing', async () => {
+    // The first write can arrive between the facility landing and its tables being readable — the
+    // effect that opens the store is asynchronous — and an operator who adopts a document in that
+    // window must not be told the deployment has nowhere to keep it.
+    const root = await workspace()
+    await document(root, 'project/legacy/srs.md')
+    const ctx = new Context()
+    cleanups.push(() => ctx.fiber.dispose())
+    const service = await mountService(ctx, root)
+    await ctx.plugin(Storage)
+    ctx.storage.backend.register('memory', new MemoryStorageBackend(new MemoryMediaPool()))
+    const facility = new DomainFacility(ctx, { backend: 'memory', routes: {} })
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    ctx.provide('storageDomain', {
+      get: (name: string) => facility.get(name),
+      open: async (spec: unknown) => { await held; return facility.open(spec as never) },
+    } as never)
+    // Let the injection layer reach the open it is now waiting on, which is the state the write
+    // below arrives in.
+    await new Promise((resolve) => { setTimeout(resolve, 0) })
+    const writing = service.recordAdoption('软件需求规格书', 'project/legacy/srs.md')
+    release()
+    await expect(writing).resolves.toBeTruthy()
+    expect(service.isAdopted('软件需求规格书')).toBe(true)
+  })
+
+  it('reports a store that failed to open rather than one that was never mounted', async () => {
+    // Two different problems, and the operator acts on them differently: a deployment with no
+    // storage seam at all, and one whose medium holds a version this domain cannot read.
+    const root = await workspace()
+    await document(root, 'project/legacy/srs.md')
+    const ctx = new Context()
+    cleanups.push(() => ctx.fiber.dispose())
+    const service = await mountService(ctx, root)
+    const pool = new MemoryMediaPool()
+    pool.versions.set('yxspec_adoption', 7)
+    await bootStorage(ctx, pool)
+    await expect(service.recordAdoption('软件需求规格书', 'project/legacy/srs.md'))
+      .rejects.toThrow(/采纳记录存储未能打开/)
+  })
+
   it('refuses to record on a deployment that mounts no domain storage', async () => {
     const root = await workspace()
     await document(root, 'project/legacy/srs.md')

@@ -1371,6 +1371,10 @@ export class YxspecService extends Service {
   private stageModel: readonly YxspecStage[]
   /** The adoption records this host holds; absent on a deployment that mounts no domain storage. */
   private adoptionsTable?: KvTable<string, AdoptionRecord>
+  /** Resolves when the adoption store has opened, or while none is mounted. */
+  private adoptionStoreOpening?: Promise<void>
+  /** Why the adoption store did not open, when it failed; reported instead of "not mounted". */
+  private adoptionStoreError?: string
   private readonly trackMapPath: string
   private readonly identity: YxspecSpecIdentity
   private domainCache: readonly YxspecDomainTarget[] | undefined
@@ -1427,12 +1431,25 @@ export class YxspecService extends Service {
     // domain storage keeps working on the file's own declarations, and one that supplies the
     // facility after this service still gets its records.
     ctx.inject(['storageDomain'], (scope) => {
+      let opened: () => void = () => {}
+      // The opening is what a write arriving first waits on, for the inputs' reason: a domain the
+      // deployment has mounted but is still opening is not a deployment that mounts none.
+      this.adoptionStoreOpening = new Promise<void>((resolve) => { opened = resolve })
       scope.effect(async () => {
-        const domain = scope.storageDomain.get(adoptionDomainSpec.name) ?? await scope.storageDomain.open(adoptionDomainSpec)
-        const table = domain.table('adoptions') as KvTable<string, AdoptionRecord>
-        this.adoptionsTable = table
-        this.rebind(table)
-        return () => domain.close()
+        try {
+          const domain = scope.storageDomain.get(adoptionDomainSpec.name) ?? await scope.storageDomain.open(adoptionDomainSpec)
+          const table = domain.table('adoptions') as KvTable<string, AdoptionRecord>
+          this.adoptionsTable = table
+          this.rebind(table)
+          return () => { domain.close(); opened() }
+        } catch (error: unknown) {
+          this.adoptionStoreError = error instanceof Error ? error.message : String(error)
+          throw error
+        } finally {
+          // Settled either way: a store that failed to open is reported as the absent store it is,
+          // rather than leaving the caller waiting for an answer that will not come.
+          opened()
+        }
       }, 'yxspec.adoptionStore')
     })
 
@@ -1533,7 +1550,7 @@ export class YxspecService extends Service {
    *   the deployment mounts no domain storage.
    */
   async recordAdoption(item: string, path: string): Promise<YxspecAdoption> {
-    const table = this.requireAdoptionsTable()
+    const table = await this.requireAdoptionsTable()
     if (informationItemByName(item) === undefined) {
       throw new Error(`yxspec: 标准目录中没有信息项「${item}」，无法为其记录采纳。`)
     }
@@ -1577,7 +1594,7 @@ export class YxspecService extends Service {
    *   or the deployment mounts no domain storage.
    */
   async collectAdoption(item: string, url: string): Promise<YxspecAdoption> {
-    const table = this.requireAdoptionsTable()
+    const table = await this.requireAdoptionsTable()
     if (informationItemByName(item) === undefined) {
       throw new Error(`yxspec: 标准目录中没有信息项「${item}」，无法为其收集文档。`)
     }
@@ -1836,7 +1853,7 @@ export class YxspecService extends Service {
    * @throws Error when the deployment mounts no domain storage.
    */
   async forgetAdoption(item: string): Promise<boolean> {
-    const table = this.requireAdoptionsTable()
+    const table = await this.requireAdoptionsTable()
     const removed = await table.delete(adoptionKey(this.workspaceRoot, item))
     if (removed) this.rebind(table)
     return removed
@@ -1902,12 +1919,23 @@ export class YxspecService extends Service {
     return document
   }
 
-  /** Resolve the adoption records, or report that this deployment has nowhere to keep them. */
-  private requireAdoptionsTable(): KvTable<string, AdoptionRecord> {
-    if (this.adoptionsTable === undefined) {
+  /**
+   * The adoption records this host holds, once the store that holds them is open.
+   *
+   * A write may arrive while the store is still opening, which is not the same thing as a
+   * deployment that mounts none: the first waits, the second is told so.
+   * @returns the table to write to.
+   * @throws Error when the deployment mounts no domain storage.
+   */
+  private async requireAdoptionsTable(): Promise<KvTable<string, AdoptionRecord>> {
+    await this.adoptionStoreOpening
+    if (this.adoptionsTable !== undefined) return this.adoptionsTable
+    // The two cases answer differently, because they are different problems: a deployment with no
+    // storage seam at all, and one whose storage seam is there but refused or is still opening.
+    if (this.ctx.get('storageDomain') === undefined) {
       throw new Error('yxspec: 本部署未挂载领域存储（storageDomain），采纳记录无处存放。')
     }
-    return this.adoptionsTable
+    throw new Error(`yxspec: 采纳记录存储未能打开：${this.adoptionStoreError ?? '仍在打开中'}。`)
   }
 
   /**
