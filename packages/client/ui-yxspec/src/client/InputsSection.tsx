@@ -217,15 +217,37 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
             </span>
             {/* An input whose flow has landed something is evidence, not a row to clear away. */}
             {input.own === true
-              ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => { setOwnDocument(input.document); setNaming(true) }}
-                >
-                  {t('inputs.nameOwn')}
-                </Button>
+              ? (naming
+                ? (
+                  <>
+                    <input
+                      className={css.inputsName}
+                      aria-label={t('inputs.documentPath')}
+                      placeholder={t('inputs.documentPath')}
+                      value={ownDocument}
+                      onChange={(event) => { setOwnDocument(event.currentTarget.value) }}
+                    />
+                    <input
+                      className={css.inputsName}
+                      aria-label={t('inputs.nameOwn')}
+                      defaultValue={input.title}
+                      ref={ownNameRef}
+                    />
+                    <Button size="sm" disabled={busy} onClick={() => { saveOwnName(ownNameRef.current?.value ?? input.title, ownDocument) }}>
+                      {t('inputs.save')}
+                    </Button>
+                  </>
+                )
+                : (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => { setOwnDocument(input.document); setNaming(true) }}
+                  >
+                    {t('inputs.nameOwn')}
+                  </Button>
+                )
               )
               : unrun(input)
                 ? (
