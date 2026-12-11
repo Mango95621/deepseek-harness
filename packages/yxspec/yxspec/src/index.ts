@@ -1357,6 +1357,8 @@ export class YxspecService extends Service {
   private inputsTable?: KvTable<string, InputRecord>
   /** Resolves when the input store has opened, or while none is mounted. */
   private inputStoreOpening?: Promise<void>
+  /** Why the store did not open, when it failed; reported instead of "not mounted". */
+  private inputStoreError?: string
   /** The step records this host holds; absent on a deployment that mounts no domain storage. */
   private activeStepTable?: KvTable<string, ActiveStepRecord>
   /** Steps restored from those records, by Session — what arms the gate again after a restart. */
@@ -1448,6 +1450,9 @@ export class YxspecService extends Service {
           this.inputsTable = table
           this.refreshInputs(table)
           return () => { domain.close(); opened() }
+        } catch (error: unknown) {
+          this.inputStoreError = error instanceof Error ? error.message : String(error)
+          throw error
         } finally {
           // Settled either way: a store that failed to open is reported as the missing store it
           // is, rather than leaving the caller waiting for an answer that will not come.
@@ -1932,10 +1937,13 @@ export class YxspecService extends Service {
    */
   private async requireInputsTable(): Promise<KvTable<string, InputRecord>> {
     await this.inputStoreOpening
-    if (this.inputsTable === undefined) {
+    if (this.inputsTable !== undefined) return this.inputsTable
+    // The two cases answer differently, because they are different problems: a deployment with no
+    // storage seam at all, and one whose storage seam is there but refused or is still opening.
+    if (this.ctx.get('storageDomain') === undefined) {
       throw new Error('yxspec: 本部署未挂载领域存储（storageDomain），输入物记录无处存放。')
     }
-    return this.inputsTable
+    throw new Error(`yxspec: 输入物存储未能打开：${this.inputStoreError ?? '仍在打开中'}。`)
   }
 
   /** The declared spec identity. */
