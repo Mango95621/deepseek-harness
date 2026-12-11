@@ -1428,8 +1428,8 @@ export class YxspecService extends Service {
     // facility after this service still gets its records.
     ctx.inject(['storageDomain'], (scope) => {
       scope.effect(async () => {
-        const domain = await scope.storageDomain.open(adoptionDomainSpec)
-        const table: KvTable<string, AdoptionRecord> = domain.table('adoptions')
+        const domain = scope.storageDomain.get(adoptionDomainSpec.name) ?? await scope.storageDomain.open(adoptionDomainSpec)
+        const table = domain.table('adoptions') as KvTable<string, AdoptionRecord>
         this.adoptionsTable = table
         this.rebind(table)
         return () => domain.close()
@@ -1445,8 +1445,8 @@ export class YxspecService extends Service {
       this.inputStoreOpening = new Promise<void>((resolve) => { opened = resolve })
       scope.effect(async () => {
         try {
-          const domain = await scope.storageDomain.open(inputDomainSpec)
-          const table: KvTable<string, InputRecord> = domain.table('inputs')
+          const domain = scope.storageDomain.get(inputDomainSpec.name) ?? await scope.storageDomain.open(inputDomainSpec)
+          const table = domain.table('inputs') as KvTable<string, InputRecord>
           this.inputsTable = table
           this.refreshInputs(table)
           return () => { domain.close(); opened() }
@@ -1466,8 +1466,8 @@ export class YxspecService extends Service {
     // in-memory step is gone.
     ctx.inject(['storageDomain'], (scope) => {
       scope.effect(async () => {
-        const domain = await scope.storageDomain.open(activeStepDomainSpec)
-        const table: KvTable<string, ActiveStepRecord> = domain.table('steps')
+        const domain = scope.storageDomain.get(activeStepDomainSpec.name) ?? await scope.storageDomain.open(activeStepDomainSpec)
+        const table = domain.table('steps') as KvTable<string, ActiveStepRecord>
         this.activeStepTable = table
         this.restoreActiveSteps(table)
         return () => domain.close()
