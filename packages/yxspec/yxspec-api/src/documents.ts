@@ -41,6 +41,7 @@
 
 import { readdir, stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, sep } from 'node:path'
+import { resolveProjectTree } from '@deepseek-ai/dsh-yxspec/project'
 import type { YxspecDocumentListing, YxspecDocumentView } from './types.ts'
 
 /** Extensions a specification document may carry: the delivered formats, and nothing else. */
@@ -201,6 +202,7 @@ export async function readDocumentListing(
     await collect({
       tier: TIER_ADDED,
       root: absolute,
+      pathBase: absolute,
       rootIndex: project.roots.length + ordinal,
       group: ordinal,
       absolute,
@@ -223,6 +225,7 @@ export async function readDocumentListing(
       await collect({
         tier: TIER_DOCUMENTS,
         root,
+        pathBase: resolveProjectTree(root) ?? root,
         rootIndex,
         group: index,
         absolute,
@@ -276,6 +279,8 @@ export async function readDocumentCandidates(
 async function collect(input: {
   readonly tier: number
   readonly root: string
+  /** The base row paths are relative to: the tree the project keeps its process in. */
+  readonly pathBase: string
   readonly rootIndex: number
   readonly group: number
   readonly absolute: string
@@ -321,7 +326,7 @@ async function collect(input: {
         tier: input.tier,
         group: input.group,
         view: {
-          path: toPosix(relative(input.root, child)),
+          path: toPosix(relative(input.pathBase, child)),
           title: entry.name.slice(0, dot),
           ...partition === undefined ? {} : { partition },
           size,
