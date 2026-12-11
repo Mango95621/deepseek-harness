@@ -314,6 +314,13 @@ export function apply(ctx: ClientContext): void {
         if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the addition was refused')
         return result.value
       },
+      setOwnInput: async (request) => {
+        const namespace = ctx.remote.yxspec
+        if (namespace === undefined) throw new Error('the process namespace is not mounted')
+        const result = await namespace.setOwnInput(request) as RemoteOutcome<YxspecInputView[]>
+        if (!result.ok || result.value === undefined) throw new Error(result.error?.message ?? 'the naming was refused')
+        return result.value
+      },
       removeInput: async (request) => {
         const namespace = ctx.remote.yxspec
         if (namespace === undefined) throw new Error('the process namespace is not mounted')

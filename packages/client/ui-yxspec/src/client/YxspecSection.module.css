@@ -618,3 +618,17 @@
   width: min(880px, 100%);
   max-height: min(720px, 100%);
 }
+
+/* The name an operator types for an input: wide enough to read a document title in. */
+.inputsName {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxs-12);
+}

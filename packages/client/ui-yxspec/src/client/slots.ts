@@ -21,6 +21,7 @@ import type {
   YxspecDocumentListing,
   YxspecInputView,
   YxspecRemoveInputRequest,
+  YxspecSetOwnInputRequest,
   YxspecRemoteServerView,
   YxspecStatusValue,
 } from '@deepseek-ai/dsh-yxspec-api/types'
@@ -253,6 +254,17 @@ export interface InputsSectionInjected {
    * @returns the project's remaining inputs.
    */
   readonly removeInput: (request: YxspecRemoveInputRequest) => Promise<readonly YxspecInputView[]>
+  /**
+   * Name the project's own flow, and the document it runs against when one is named.
+   *
+   * A flow is recognised by the name its operator gave it: deriving one from a file name is a
+   * guess the operator would have to correct, so the name is typed once and remembered.
+   * @param request - the project, the typed name, and the document it runs against.
+   * @returns the project's inputs, with the own entry carrying the name.
+   */
+  readonly setOwnInput: (request: YxspecSetOwnInputRequest) => Promise<readonly YxspecInputView[]>
+  /**
+   * Read the specification candidates the host enumerates for one project.
   /**
    * Make a created instance a project of its own, so a Session can be opened in it.
    *

@@ -16,7 +16,7 @@
  * unlisting it is not a reason to destroy it. The project's own flow is never
  * droppable — it is the one that existed before any of this.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, IconPlusOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecDocumentListing, YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
 import { resolveConversationProjectId } from './project.ts'
@@ -57,7 +57,7 @@ function unrun(input: YxspecInputView): boolean {
 export function InputsSection(props: InputsSectionProps): ReactNode {
   const {
     sessionId, useWorkspaces, useSessions, useProjection,
-    loadInputs, loadDocuments, addInput, removeInput, registerInstance, t,
+    loadInputs, loadDocuments, addInput, removeInput, setOwnInput, registerInstance, t,
   } = props
   const workspaces = useWorkspaces(whole => whole)
   const sessions = useSessions(whole => whole)
@@ -69,8 +69,13 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   // an input is what an operator recognises a process by, and "this project's flow" beside
   // three named ones is exactly the confusion naming exists to prevent.
   const [ownName, setOwnName] = useState<string | undefined>(undefined)
+  const [ownDocument, setOwnDocument] = useState('')
   const [listing, setListing] = useState<YxspecDocumentListing | undefined>(undefined)
   const [chosen, setChosen] = useState<string | undefined>(undefined)
+  const [ownTitle, setOwnTitle] = useState<string | undefined>(undefined)
+  const [naming, setNaming] = useState(false)
+  const ownNameRef = useRef<HTMLInputElement>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
 
@@ -78,7 +83,12 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
     if (projectId === undefined) { setInputs([]); return }
     void loadInputs(projectId).then(setInputs, () => { setInputs([]) })
     void loadDocuments(projectId).then(
-      (listing) => { if (listing !== undefined) setOwnName(nameOf(listing.documents.at(0)?.path ?? '')) },
+      (listing) => {
+        if (listing === undefined) return
+        const first = listing.documents.at(0)?.path ?? ''
+        setOwnName(nameOf(first))
+        setOwnDocument(first)
+      },
       () => { setOwnName(undefined) },
     )
   }, [loadDocuments, loadInputs, projectId])
@@ -92,8 +102,11 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   if (projectId === undefined) return null
 
   /** Give one document a process of its own: create its tree, record it, register that tree. */
-  const add = (document: string): void => {
-    const { id, title } = namedFrom(document)
+  const add = (document: string, typed: string): void => {
+    const { id } = namedFrom(document)
+    // The file's name is where the field starts, never the answer: the operator names the input,
+    // and the name is what every page shows it by.
+    const title = typed.trim() === '' ? namedFrom(document).title : typed.trim()
     setBusy(true)
     setFailure(undefined)
     void addInput({ workspaceId: projectId, id, title, document }).then(async (views) => {
@@ -109,7 +122,23 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
     }).finally(() => { setBusy(false) })
   }
 
+  /** Record the name the operator typed for the project's own flow. */
+  const saveOwnName = (typed: string): void => {
+    const title = typed.trim()
+    if (title === '') { setNaming(false); return }
+    setBusy(true)
+    setFailure(undefined)
+    void setOwnInput({ workspaceId: projectId, title, document: ownDocument }).then((views) => {
+      setInputs(views)
+      setOwnTitle(title)
+      setNaming(false)
+    }, (error: unknown) => {
+      setFailure(error instanceof Error ? error.message : String(error))
+    }).finally(() => { setBusy(false) })
+  }
+
   const drop = (id: string): void => {
+    setNaming(false)
     setBusy(true)
     setFailure(undefined)
     void removeInput({ workspaceId: projectId, id }).then(setInputs, (error: unknown) => {
@@ -121,10 +150,34 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
     <div className={css.inputsBody} data-yxspec-inputs="">
       <ul className={css.inputsList}>
         {/* The project's own flow: the input a delivery starts with, and the one an operator
-            never drops — it is what existed before any of the others. */}
+            never drops — it is what existed before any of the others. Its name is the
+            operator's, typed once and remembered. */}
         <li className={css.inputsRow} data-yxspec-own-input="">
-          <span className={css.inputsTitle}>{ownName ?? t('inputs.own')}</span>
-          <span className={css.inputsProgress}>{t('inputs.kept')}</span>
+          {naming
+            ? (
+              <>
+                <input
+                  className={css.inputsName}
+                  aria-label={t('inputs.nameOwn')}
+                  defaultValue={ownTitle ?? ownName ?? ''}
+                  data-yxspec-own-name=""
+                  onKeyDown={(event) => { if (event.key === 'Enter') saveOwnName(event.currentTarget.value) }}
+                  ref={ownNameRef}
+                />
+                <Button size="sm" disabled={busy} onClick={() => { saveOwnName(ownNameRef.current?.value ?? '') }}>
+                  {t('inputs.save')}
+                </Button>
+              </>
+            )
+            : (
+              <>
+                <span className={css.inputsTitle}>{ownTitle ?? t('inputs.own')}</span>
+                <span className={css.inputsProgress}>{t('inputs.kept')}</span>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setNaming(true) }}>
+                  {t('inputs.nameOwn')}
+                </Button>
+              </>
+            )}
         </li>
         {inputs.map(input => (
           <li key={input.id} className={css.inputsRow} data-yxspec-input={input.id}>
@@ -175,7 +228,14 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
         : (
           <div className={css.inputsConfirm} data-yxspec-input-confirm="">
             <span>{t('inputs.confirm', { document: chosen })}</span>
-            <Button size="sm" disabled={busy} onClick={() => { add(chosen) }}>{t('inputs.create')}</Button>
+            <input
+              className={css.inputsName}
+              aria-label={t('inputs.name')}
+              defaultValue={namedFrom(chosen).title}
+              data-yxspec-input-name=""
+              ref={nameRef}
+            />
+            <Button size="sm" disabled={busy} onClick={() => { add(chosen, nameRef.current?.value ?? '') }}>{t('inputs.create')}</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setChosen(undefined) }}>
               {t('item.cancel')}
             </Button>

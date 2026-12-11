@@ -35,6 +35,7 @@ import type {
   YxspecItemView,
   YxspecStageView,
   YxspecRemoveInputRequest,
+  YxspecSetOwnInputRequest,
   YxspecStatusValue,
   YxspecStepView,
 } from './types.ts'
@@ -47,6 +48,12 @@ export type * from './types.ts'
  * documents a flow generates, its working tasks, its tests and their reports, and the
  * traceability it keeps beside them.
  */
+/**
+ * The id the project's own input carries: a sentinel no document-derived slug can produce, so a
+ * project cannot shadow the flow it arrived with.
+ */
+export const OWN_INPUT_ID = '.'
+
 const INSTANCE_DIRECTORIES = [
   'project/inputs/raw',
   'project/specification',
@@ -380,6 +387,30 @@ export class YxspecController extends TypertRemoteService {
     const relative = `project/specification/${request.document.split('/').at(-1) ?? `${id}.doc`}`
     await writeFile(join(tree, ...relative.split('/')), staged)
     await yxspec.recordInput({ id, title, document: relative, tree })
+    return await this.inputs(request.workspaceId)
+  }
+
+  /**
+   * Name the project's own flow and the document it runs against.
+   *
+   * The project's own tree is its first input, and it is the one nobody declares: the process a
+   * delivery arrives with. Its name is the operator's — a flow is recognised by what it is run
+   * against, and deriving one from a file name is a guess the operator should not have to correct.
+   * Recorded like any other input, with the project's own tree as its instance.
+   * @param request - the project, the name the operator typed, and the document it runs against.
+   * @returns the project's inputs, with the own entry among them.
+   * @throws RemoteError when the project is unknown or its services are not mounted.
+   */
+  @Remote
+  async setOwnInput(request: YxspecSetOwnInputRequest): Promise<YxspecInputView[]> {
+    const { yxspec } = await this.services(request.workspaceId)
+    const title = request.title.trim()
+    if (title === '') throw new RemoteError('yxspec/input-invalid', 'an input needs a non-empty title', {})
+    try {
+      await yxspec.recordInput({ id: OWN_INPUT_ID, title, document: request.document ?? '', tree: '.' })
+    } catch (error: unknown) {
+      throw new RemoteError('yxspec/record-refused', messageOf(error), {})
+    }
     return await this.inputs(request.workspaceId)
   }
 

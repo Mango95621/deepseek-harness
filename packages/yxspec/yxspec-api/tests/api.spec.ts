@@ -445,6 +445,7 @@ describe('the yxspec Remote namespace', () => {
       'documents',
       'inputs',
       'addInput',
+      'setOwnInput',
       'removeInput',
       'declaredArtifacts',
       'declaredArtifactsOf',

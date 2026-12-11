@@ -164,6 +164,16 @@ export interface YxspecAddInputRequest {
   readonly tree?: string
 }
 
+/** What an operator names when naming the project's own flow. */
+export interface YxspecSetOwnInputRequest {
+  /** The declared project whose own flow is being named; omitted is the deployment's own root. */
+  readonly workspaceId?: string
+  /** The name the operator typed. */
+  readonly title: string
+  /** The document that flow runs against, when the operator names one. */
+  readonly document?: string
+}
+
 /** What an operator names when dropping one input from a project. */
 export interface YxspecRemoveInputRequest {
   /** The declared project the input belongs to. */

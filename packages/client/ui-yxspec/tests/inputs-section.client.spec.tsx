@@ -110,15 +110,15 @@ describe('InputsSection', () => {
   it('adds the chosen candidate, and registers the tree it created as a project', async () => {
     const registered: { title: string; tree: string }[] = []
     const section = view({ registerInstance: (title, tree) => { registered.push({ title, tree }); return Promise.resolve() } })
-    await screen.findByText('hicar')
+    // The roster's own row is the project's flow; the field below names it when the operator wants to.
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.add'] }))
     fireEvent.click(await screen.findByText('hicar.doc'))
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.create'] }))
 
-    await screen.findByText('hicar')
-    // The row is the roster the host answered, and the instance became a project of its own —
-    // which is what a Session is opened in.
-    expect(section.container.querySelector('[data-yxspec-input="hicar"]')).not.toBeNull()
+    // The row is the roster the host answered, named by what the operator typed — the field is
+    // prefilled with the file's name, and the name is what the row shows.
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-input="hicar"]')).not.toBeNull() })
+    expect(section.container.querySelector('[data-yxspec-input="hicar"]')?.textContent).toContain('hicar')
     expect(registered).toEqual([{ title: 'hicar', tree: '/projects/ws-1/specs/hicar' }])
   })
 
