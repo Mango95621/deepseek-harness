@@ -129,6 +129,33 @@ async function boot(
 }
 
 describe('inputs', () => {
+  it('records and names through a declared project, which is the path the pages take', async () => {
+    // A declared project mounts on its own scope, and the two defects this pins only appear
+    // there: a scope that could not see the deployment's storage, and a domain the deployment's
+    // own service had already opened. Both were met by an operator clicking on the page.
+    const host = await scratch()
+    const tree = join(host, 'YX_Docs')
+    await seed(tree, 'project/specification/hicar.doc', 'spec')
+    await seed(tree, 'yxspec.json')
+    const { ctx, controller } = await boot(host, [], { domainStorage: true })
+    ctx.provide('workspaceRegistry', {
+      list: () => [{ id: 'ws-1', roots: [tree], title: 'ivi', path: tree }],
+      get: (id: string) => (id === 'ws-1' ? { id, roots: [tree], title: 'ivi', path: tree } : undefined),
+    } as never)
+
+    const added = await controller.addInput({
+      workspaceId: 'ws-1', id: 'hicar', title: '音乐', document: 'project/specification/hicar.doc',
+    })
+    expect(added.map(view => [view.id, view.title])).toEqual([['hicar', '音乐']])
+
+    const named = await controller.setOwnInput({
+      workspaceId: 'ws-1', title: 'HiCar', document: 'project/specification/hicar.doc',
+    })
+    expect(named.map(view => [view.id, view.title])).toEqual([['.', 'HiCar'], ['hicar', '音乐']])
+    // The document the operator stated is what the row carries, not a candidate the host found.
+    expect(named[0]?.document).toBe('project/specification/hicar.doc')
+  })
+
   it('lists a declared input with the progress its own tree reached', async () => {
     const root = await scratch()
     // The project declares one input; the input's own tree carries its own declaration and its
