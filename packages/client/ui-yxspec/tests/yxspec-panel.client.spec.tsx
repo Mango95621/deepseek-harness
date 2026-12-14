@@ -97,7 +97,9 @@ const WORKSPACES: WorkspaceSnapshot = {
  */
 function view(load: YxspecSectionProps['load'], options: {
   items?: readonly YxspecItemView[]
+  documents?: readonly string[]
   loadItems?: YxspecSectionProps['loadItems']
+  loadDocuments?: YxspecSectionProps['loadDocuments']
   adoptItem?: YxspecSectionProps['adoptItem']
   collectItem?: YxspecSectionProps['collectItem']
   unadoptItem?: YxspecSectionProps['unadoptItem']
@@ -111,6 +113,13 @@ function view(load: YxspecSectionProps['load'], options: {
   const write = (next: readonly YxspecItemView[]) => async () => [...next]
   const props = {
     sessionId: 's1', load, loadItems, t,
+    // The documents a local adoption is chosen from, as the host enumerates them for the project.
+    loadDocuments: options.loadDocuments ?? (() => Promise.resolve({
+      documents: (options.documents ?? ['project/specification/sw-srs.docx'])
+        .map(path => ({ path, title: path, size: 10, rootIndex: 0 })),
+      searched: ['/work/project'],
+      truncated: false,
+    })),
     // The writes default to answering with the report they were handed, so a spec asserting on a
     // refreshed render says which report it expects rather than waiting for a second read.
     adoptItem: options.adoptItem ?? write(options.items ?? []),
@@ -542,22 +551,38 @@ describe('YxspecSection information items', () => {
     expect(row?.querySelectorAll('button')).toHaveLength(controls)
   })
 
-  it('binds a document the operator names, and renders the report the host answers with', async () => {
+  it('binds a document the operator picks from the project, and renders the report the host answers with', async () => {
     const adoptItem = vi.fn(async () => [item({ adoption: 'local', landed: true })])
     const section = view(resolving(status([])), { items: [item()], adoptItem })
     const [row] = await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.bind']))
-    fireEvent.change(screen.getByLabelText(zh['item.pathLabel']), {
-      target: { value: 'project/legacy/sw-srs.md' },
-    })
-    fireEvent.click(screen.getByText(zh['item.confirm']))
+
+    // The control opens the project's own documents, under the sentence that says what the
+    // choice is for: the document is recognised among them rather than typed from memory.
+    expect(screen.getByText(zh['item.pickDocument'])).toBeTruthy()
+    // The card takes the row for itself while the choice is open: a path is what tells two
+    // documents apart, and the row's own cell is narrower than one.
+    expect(section.container.querySelector('[data-yxspec-step="软件需求规格书"][data-yxspec-editing]')).not.toBeNull()
+    fireEvent.click(await screen.findByText('sw-srs.docx'))
 
     await vi.waitFor(() => {
       expect(row?.textContent).toContain(zh['item.adopted.local'])
     })
-    expect(adoptItem).toHaveBeenCalledWith('ws-1', '软件需求规格书', 'project/legacy/sw-srs.md')
-    // The form closes with the write: the row behind it now states the binding.
-    expect(section.container.querySelector('[data-yxspec-entry]')).toBeNull()
+    expect(adoptItem).toHaveBeenCalledWith('ws-1', '软件需求规格书', 'project/specification/sw-srs.docx')
+    // Picking is the write, so the list closes with it: the row behind it now states the binding
+    // and gives the width back to the group.
+    expect(section.container.querySelector('[data-yxspec-documents]')).toBeNull()
+    expect(section.container.querySelector('[data-yxspec-editing]')).toBeNull()
+  })
+
+  it('says the project holds no document when the enumeration comes back empty', async () => {
+    const adoptItem = vi.fn(async () => [item()])
+    const section = view(resolving(status([])), { items: [item()], documents: [], adoptItem })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.bind']))
+
+    expect(await screen.findByText(zh['inputs.noCandidates'])).toBeTruthy()
+    expect(section.container.querySelectorAll('[data-yxspec-document]')).toHaveLength(0)
   })
 
   it('collects a document from a URL, and renders the report the host answers with', async () => {
@@ -589,46 +614,81 @@ describe('YxspecSection information items', () => {
     expect(unadoptItem).toHaveBeenCalledWith('ws-1', '软件需求规格书')
   })
 
-  it('keeps the form open and reports the host’s own words when a write is refused', async () => {
+  it('keeps the documents open and reports the host’s own words when a write is refused', async () => {
     const adoptItem = vi.fn(async (): Promise<YxspecItemView[]> => {
-      throw new Error('yxspec: 工作区中没有可采纳的文件「project/absent.md」。')
+      throw new Error('yxspec: 工作区中没有可采纳的文件「project/specification/sw-srs.docx」。')
     })
     const section = view(resolving(status([])), { items: [item()], adoptItem })
     await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.bind']))
-    fireEvent.change(screen.getByLabelText(zh['item.pathLabel']), {
-      target: { value: 'project/absent.md' },
-    })
-    fireEvent.click(screen.getByText(zh['item.confirm']))
+    fireEvent.click(await screen.findByText('sw-srs.docx'))
 
     await vi.waitFor(() => {
       expect(screen.getByRole('alert').textContent)
-        .toBe('操作未完成：yxspec: 工作区中没有可采纳的文件「project/absent.md」。')
+        .toBe('操作未完成：yxspec: 工作区中没有可采纳的文件「project/specification/sw-srs.docx」。')
     })
-    // Nothing was recorded, so nothing about the binding changed, and what was typed is still there.
+    // Nothing was recorded, so nothing about the binding changed, and the documents stay open to
+    // be chosen from again.
     expect(section.container.textContent).not.toContain(zh['item.adopted.local'])
-    expect(screen.getByLabelText(zh['item.pathLabel'])).toBeTruthy()
+    expect(screen.getByText('sw-srs.docx')).toBeTruthy()
   })
 
-  it('closes an entry form without calling the host', async () => {
+  it('reports a refused enumeration in place, leaving a row with nothing to choose from', async () => {
     const adoptItem = vi.fn(async () => [item()])
-    const section = view(resolving(status([])), { items: [item()], adoptItem })
+    const section = view(resolving(status([])), {
+      items: [item()],
+      adoptItem,
+      loadDocuments: () => Promise.reject(new Error('the workspace registry is not mounted')),
+    })
     await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.bind']))
+
+    // The host's own words are the operator's only clue about why the list is short of what the
+    // project holds, so the failure is reported where the list would be rather than swallowed.
+    await vi.waitFor(() => {
+      expect(screen.getByRole('alert').textContent)
+        .toBe('操作未完成：the workspace registry is not mounted')
+    })
+    expect(screen.getByText(zh['inputs.noCandidates'])).toBeTruthy()
+    expect(adoptItem).not.toHaveBeenCalled()
+  })
+
+  it('closes the collected URL form without calling the host', async () => {
+    const collectItem = vi.fn(async () => [item()])
+    const section = view(resolving(status([])), { items: [item()], collectItem })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.collect']))
     fireEvent.click(screen.getByText(zh['item.cancel']))
     expect(section.container.querySelector('[data-yxspec-entry]')).toBeNull()
-    expect(adoptItem).not.toHaveBeenCalled()
+    expect(collectItem).not.toHaveBeenCalled()
   })
 
-  it('does not call the host for a blank entry', async () => {
-    // The confirm button is disabled while the field is empty, which a submitted form can still
-    // reach — an implicit submission from the field, or a caller driving the form directly.
+  it('closes the documents without calling the host when the control becomes the way out', async () => {
     const adoptItem = vi.fn(async () => [item()])
     const section = view(resolving(status([])), { items: [item()], adoptItem })
     await itemRows(section.container)
     fireEvent.click(screen.getByText(zh['item.bind']))
-    fireEvent.submit(section.container.querySelector('[data-yxspec-entry]') as HTMLFormElement)
+    await screen.findByText('sw-srs.docx')
+
+    // While the list is open the control says what pressing it now does, so the way out of a
+    // list the operator opened to read needs no second guess.
+    expect(screen.queryByText(zh['item.bind'])).toBeNull()
+    fireEvent.click(screen.getByText(zh['item.cancel']))
+
+    expect(section.container.querySelector('[data-yxspec-documents]')).toBeNull()
+    expect(screen.getByText(zh['item.bind'])).toBeTruthy()
     expect(adoptItem).not.toHaveBeenCalled()
+  })
+
+  it('does not call the host for a blank collected URL', async () => {
+    // The confirm button is disabled while the field is empty, which a submitted form can still
+    // reach — an implicit submission from the field, or a caller driving the form directly.
+    const collectItem = vi.fn(async () => [item()])
+    const section = view(resolving(status([])), { items: [item()], collectItem })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.collect']))
+    fireEvent.submit(section.container.querySelector('[data-yxspec-entry]') as HTMLFormElement)
+    expect(collectItem).not.toHaveBeenCalled()
   })
 
   it.each([

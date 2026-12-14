@@ -4,9 +4,10 @@
  *
  * This is where an operator answers the standard's other half. A stage list says how far the flow
  * has run; this says which documents satisfy the standard's work products and which of them depart
- * from it. Binding is the operator's act and not the model's: they know which document the project
- * already holds, and the host validates what they name — so a refusal is reported here, beside the
- * row it belongs to, rather than as a notice the operator has to connect back to an item.
+ * from it. Binding is the operator's act and not the model's: they recognise the document the
+ * project already holds among the project's own, and the host validates what they pick — so a
+ * refusal is reported here, beside the row it belongs to, rather than as a notice the operator has
+ * to connect back to an item.
  *
  * A document the project adopted is reported against the standard, never blocked on it: the row
  * shows what its metadata departs from, and the flow continues. That is the difference between an
@@ -15,17 +16,24 @@
  */
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Button, IconChevronRightOutlineRegular, Input, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { YxspecItemView, YxspecMetadataRequestView } from '@deepseek-ai/dsh-yxspec-api/types'
+import type {
+  YxspecDocumentListing,
+  YxspecItemView,
+  YxspecMetadataRequestView,
+} from '@deepseek-ai/dsh-yxspec-api/types'
+import { DocumentChoices } from './DocumentChoices.tsx'
 import type { YxspecSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
 
 /** Which entry control one row has open, if any. */
-type Entry = 'path' | 'url'
+type Entry = 'bind' | 'collect'
 
 /** The host operations the block drives; each write answers with the refreshed report. */
 export interface ItemBindingOperations {
   /** Read every placed item with the document behind it. */
   readonly loadItems: YxspecSectionProps['loadItems']
+  /** Read the documents the project holds, which is what a local adoption is chosen from. */
+  readonly loadDocuments: YxspecSectionProps['loadDocuments']
   readonly adoptItem: YxspecSectionProps['adoptItem']
   readonly collectItem: YxspecSectionProps['collectItem']
   readonly unadoptItem: YxspecSectionProps['unadoptItem']
@@ -86,14 +94,12 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * One row's entry control: a single field and the two ways out.
+ * The URL an item's document is collected from: one field and the two ways out.
  *
- * A field rather than a picker because the document is named from two places at once — a path
- * inside the workspace the operator is working in, or a URL whose contents the host collects —
+ * A field rather than a picker because a URL is a string no host can enumerate for the operator —
  * and the host, not this control, is what decides whether what was typed names a usable document.
  */
-function EntryForm({ entry, busy, onCancel, onSubmit, t }: {
-  readonly entry: Entry
+function CollectForm({ busy, onCancel, onSubmit, t }: {
   readonly busy: boolean
   readonly onCancel: () => void
   readonly onSubmit: (value: string) => void
@@ -108,7 +114,7 @@ function EntryForm({ entry, busy, onCancel, onSubmit, t }: {
     <form className={css.entry} data-yxspec-entry="" onSubmit={submit}>
       <Input
         data-field-input=""
-        aria-label={t(entry === 'url' ? 'item.urlLabel' : 'item.pathLabel')}
+        aria-label={t('item.urlLabel')}
         value={value}
         disabled={busy}
         onChange={(event) => { setValue(event.target.value) }}
@@ -178,10 +184,17 @@ function MetadataForm({ request, busy, onCancel, onSubmit, t }: {
  * @returns the items block, or nothing while there are no items to show.
  */
 export function ItemBindings({
-  project, loadItems, adoptItem, collectItem, unadoptItem, loadMetadataRequest, conformMetadata, t, stageTitles,
+  project, loadItems, loadDocuments, adoptItem, collectItem, unadoptItem,
+  loadMetadataRequest, conformMetadata, t, stageTitles,
 }: ItemBindingsProps): ReactNode {
   const [items, setItems] = useState<readonly YxspecItemView[]>([])
   const [open, setOpen] = useState<{ item: string; entry: Entry } | undefined>()
+  // The documents a local adoption is chosen from, read when that choice opens rather than with
+  // the panel: a project's document trees are walked on the host, and a block whose rows are
+  // mostly read would pay for that walk on every view.
+  const [documents, setDocuments] = useState<YxspecDocumentListing | undefined>(undefined)
+  // Whether that walk is in flight, which is a different answer from a walk that found nothing.
+  const [reading, setReading] = useState(false)
   const [migrating, setMigrating] = useState<YxspecMetadataRequestView | undefined>()
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>()
@@ -210,13 +223,37 @@ export function ItemBindings({
       setOpen(undefined)
       setMigrating(undefined)
     } catch (error) {
-      // The form that failed stays open with what was typed, so the refusal is answered where it
-      // was raised rather than after the operator has to find the row again.
+      // The control that failed stays open, so the refusal is answered where it was raised rather
+      // than after the operator has to find the row again.
       setFailure(messageOf(error))
     } finally {
       setBusy(false)
     }
   }, [])
+
+  /**
+   * Open one row's entry control, reading the project's documents where one is to be chosen.
+   *
+   * The project is what the host enumerates by, so a row without one has nothing to offer: the
+   * control is disabled until a project resolves rather than opening onto an empty list that
+   * says the project holds no document.
+   * @param item - the information item the entry belongs to.
+   * @param entry - which of the two ways of adopting is being opened.
+   */
+  const openEntry = (item: string, entry: Entry): void => {
+    const opened = open?.item === item && open.entry === entry
+    setFailure(undefined)
+    setOpen(opened ? undefined : { item, entry })
+    if (opened || entry !== 'bind' || project === undefined) return
+    // Read once per opening, so a document added to the project since the panel was drawn is
+    // offered — and a refused read leaves the list empty with the failure beside it.
+    setDocuments(undefined)
+    setReading(true)
+    void loadDocuments(project).then(
+      (listing) => { setDocuments(listing) },
+      (error: unknown) => { setFailure(messageOf(error)) },
+    ).finally(() => { setReading(false) })
+  }
 
   /**
    * Open the migration form for one adopted document.
@@ -252,8 +289,18 @@ export function ItemBindings({
             {group.items.map((entry) => {
               const adoption = adoptionLabel(entry.adoption)
               const tone = entry.landed ? 'ok' : 'missing'
+              // The card one of the two entry controls is open on: it takes the row for itself,
+              // because what those controls hold — a document's path, a URL — is longer than a
+              // card in a row of cards can show.
+              const editing = open?.item === entry.item
+              const binding = editing && open.entry === 'bind'
               return (
-                <li key={entry.item} className={css.flowStep} data-yxspec-step={entry.item}>
+                <li
+                  key={entry.item}
+                  className={editing ? `${css.flowStep} ${css.flowStepOpen}` : css.flowStep}
+                  data-yxspec-step={entry.item}
+                  data-yxspec-editing={editing ? '' : undefined}
+                >
                   <div className={`${css.card} ${css.flowCard}`} data-tone={tone} data-yxspec-item={entry.item}>
                     <div className={css.head}>
                       <span className={css.aspice}>{entry.process}</span>
@@ -280,10 +327,20 @@ export function ItemBindings({
                       <div className={css.actions} data-yxspec-actions="">
                         {entry.adoption === undefined ? (
                           <>
-                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'path' }) }}>
-                              {t('item.bind')}
+                            {/* The control opens the documents on the row it belongs to, and says so
+                                by becoming the way out of them: an operator who opened the list to
+                                read it, or who recognises none of what it offers, needs no second
+                                guess about which control closes it. */}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy || project === undefined}
+                              aria-expanded={binding}
+                              onClick={() => { openEntry(entry.item, 'bind') }}
+                            >
+                              {t(binding ? 'item.cancel' : 'item.bind')}
                             </Button>
-                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setOpen({ item: entry.item, entry: 'url' }) }}>
+                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { openEntry(entry.item, 'collect') }}>
                               {t('item.collect')}
                             </Button>
                           </>
@@ -311,18 +368,28 @@ export function ItemBindings({
                         )}
                       </div>
                     )}
-                    {open?.item !== entry.item ? null : (
-                      <EntryForm
-                        entry={open.entry}
+                    {open?.item !== entry.item || open.entry !== 'bind' ? null : (
+                      <DocumentChoices
+                        caption={t('item.pickDocument')}
+                        documents={documents?.documents ?? []}
+                        chosen={undefined}
+                        loading={reading}
+                        disabled={busy}
+                        onPick={(path) => {
+                          // Picking is the write: one value is being chosen, so a second control to
+                          // confirm it would be a step with no question of its own — and the row is
+                          // what the report that answers it re-renders.
+                          void run(async () => await adoptItem(project, entry.item, path))
+                        }}
+                        t={t}
+                      />
+                    )}
+                    {open?.item !== entry.item || open.entry !== 'collect' ? null : (
+                      <CollectForm
                         busy={busy}
                         t={t}
                         onCancel={() => { setOpen(undefined) }}
-                        onSubmit={(value) => {
-                          const entryKind = open.entry
-                          void run(async () => await (entryKind === 'url'
-                            ? collectItem(project, entry.item, value)
-                            : adoptItem(project, entry.item, value)))
-                        }}
+                        onSubmit={(url) => { void run(async () => await collectItem(project, entry.item, url)) }}
                       />
                     )}
                     {migrating?.item !== entry.item ? null : (

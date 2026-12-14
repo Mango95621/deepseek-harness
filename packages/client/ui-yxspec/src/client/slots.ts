@@ -71,10 +71,11 @@ export interface YxspecSectionInjected {
   /**
    * Read the specification candidates the host enumerates for one project.
    *
-   * The process page names the project's own flow after the document it runs against, and the
-   * host's own enumeration is where that document is found without asking the operator again.
+   * The documents a local adoption is chosen from: the host's own enumeration is where a document
+   * the project already holds is found, so an operator binds one by recognising it among the
+   * project's own rather than by typing a path from memory.
    * @param workspaceId - the project whose candidates to list.
-   * @returns the candidates, or  when the host refused.
+   * @returns the candidates, or undefined when the host refused.
    */
   readonly loadDocuments: (workspaceId: string) => Promise<YxspecDocumentListing | undefined>
   /**
@@ -286,7 +287,7 @@ export type InputsSectionProps =
 /** Full props of the Environment page's inputs roster, whose rows open the process panel. */
 export type ProcessListProps =
   YxspecSectionProps
-  & Pick<YxspecSectionInjected, 'loadInputs' | 'loadInputStatus' | 'loadDocuments' | 'startInstanceSession'>
+  & Pick<YxspecSectionInjected, 'loadInputs' | 'loadInputStatus' | 'startInstanceSession'>
 
 /** Full props of the YXSpec process section. */
 export type YxspecSectionProps =
@@ -296,6 +297,7 @@ export type YxspecSectionProps =
     YxspecSectionInjected,
     | 'load'
     | 'loadItems'
+    | 'loadDocuments'
     | 'adoptItem'
     | 'collectItem'
     | 'unadoptItem'

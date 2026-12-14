@@ -1,5 +1,5 @@
 ---
-description: "The YXSpec process surfaces for the browser: an Environment page section listing the ASPICE stages with each stage's artifact landing state, Config page sections for the project's repository directories and build servers, and the onboarding wizard that withholds a blank Conversation until the project, its repositories, a specification, and a build server are settled."
+description: "The YXSpec process surfaces for the browser: an Environment page section listing the ASPICE stages with each stage's artifact landing state, Config page sections for the project's inputs, repository directories, and build servers, and the onboarding wizard that withholds a blank Conversation until the project, its repositories, a specification, and a build server are settled."
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh-client-ui-yxspec` to put the process in front of the operator: an Environment page section listing every declared ASPICE stage — its step count, ❄ markers, and whether its inputs have landed — with the information items whose documents it binds, and two Config page sections stating what the project is made of — the directories it spans, and the build servers it declared with what each one's last test concluded — plus an onboarding wizard that keeps a blank Conversation closed until the project, its roots, a specification, and a server are settled.
+Use `dsh-client-ui-yxspec` to put the process in front of the operator: an Environment page section listing every declared ASPICE stage — its step count, ❄ markers, and whether its inputs have landed — with the information items whose documents it binds, and three Config page sections stating what the project is made of — its input documents, the directories it spans, and the build servers it declared with what each one's last test concluded — plus an onboarding wizard that keeps a blank Conversation closed until the project, its roots, a specification, and a server are settled.
 
 ## Table of Contents
 
@@ -71,9 +71,15 @@ Every figure the section shows is a card on the View's own background. The stage
 
 ### Binding an information item's document
 
-The section's items block is the adoption surface: one row per information item the model places, with the path its artifact is bound to and whether that document is on disk. Where a project holds the document already, the row offers two ways to say so — **Bind a local document**, which takes a workspace-relative path, and **Collect from a URL**, which has the host retrieve it into the item's path — and a recorded adoption carries a withdrawal. A declaration written by hand in the project's `yxspec.json` gets no control at all, because that statement belongs to the file the operator edits.
+The section's items block is the adoption surface: one row per information item the model places, with the path its artifact is bound to and whether that document is on disk. Where a project holds the document already, the row offers two ways to say so — **Bind a local document**, which lists the documents the host enumerates for the project and binds the one picked in a single click, and **Collect from a URL**, which has the host retrieve it into the item's path — and a recorded adoption carries a withdrawal. Both are opened on the row they belong to and closed by that same control, which reads as a cancellation while one is open. The card takes the row's whole width for the duration, because a document path is longer than a cell in a row of cards, and the documents it lists are bounded and scrolled rather than allowed to push the dialog open to whatever the host found. A declaration written by hand in the project's `yxspec.json` gets no control at all, because that statement belongs to the file the operator edits.
 
 Every write goes through the host's own operation and answers with the refreshed report, so the row renders what the host just read rather than an optimistic guess, and a refusal — a path outside the workspace, a document that is not there, a URL that answered with no document — is reported in place with the host's own words, leaving every row as it was. An adopted document is also where the standard's report half lands: what its metadata departs from is listed under the row, and the flow continues, because a maintained document that predates the standard is a migration rather than a defect.
+
+### Choosing the project's inputs
+
+The Config page's inputs section lists what a project runs its process for: the project's own flow — the input a delivery arrives with, which no operator declares and none drops — and then the documents an operator added, each with the progress reached in its own tree. Adding one creates that tree, records the input, and registers the tree as a project, so a Session can be opened in it; removing one is offered only while its flow has landed nothing, because an input that has run is evidence rather than a row to clear away.
+
+The document behind an input is chosen from what the project holds and never typed: the add control opens the host's own candidates, and the project's own flow is named over the same list, with the row showing which one it stands on. The editor says what the choice is for and marks every candidate with the ring a pick carries, so the list reads as documents to choose between rather than as a report of what the project holds. The name the operator types and the document they pick are one write, because a flow is recognised by the former and performed against the latter. A path typed from memory addresses a file the project may not hold, so the section offers nothing the host did not find, and a project holding no candidate says so where the choice would be. The candidates appear only where a choice is being made — the add control, and the form that edits the project's own flow — never beside the roster itself.
 
 -----
 
@@ -99,6 +105,7 @@ The specification step keeps its own additions in local state mirrored from the 
 | [`src/client/index.ts`](src/client/index.ts) | The browser half: the two section and wizard registrations, their injections, and the defensive Remote reads |
 | [`src/client/YxspecPanel.tsx`](src/client/YxspecPanel.tsx) | The Environment page's process section: its stage rows and the items block it composes |
 | [`src/client/RepositoriesSection.tsx`](src/client/RepositoriesSection.tsx) | The Config page's repositories section: one row per directory, with the controls that add and drop one |
+| [`src/client/InputsSection.tsx`](src/client/InputsSection.tsx) | The Config page's inputs section: one row per input, with the controls that add one, name the project's own flow over a document the project holds, and drop an unrun one |
 | [`src/client/ServersSection.tsx`](src/client/ServersSection.tsx) | The Config page's build-server section: one card per declaration, with its state and its test |
 | [`src/client/ItemBindings.tsx`](src/client/ItemBindings.tsx) | The adoption surface: one row per information item, its document, and the controls that bind it |
 | [`src/client/OnboardingWizard.tsx`](src/client/OnboardingWizard.tsx) | The gate over the hero frame and the five-step wizard |
@@ -138,7 +145,7 @@ Nothing here enters a model request, so provider cache reuse is unaffected.
 
 - **The panel cannot advance a step** — moving the flow forward stays a tool call through the host gate. A deployment wanting a UI control has no supported path, and adding one would create the second unguarded route this design exists to remove. The panel's writes are adoptions, and an adoption is not a step: it says which document satisfies an item, and the gate then holds the flow to that document.
 - **A non-conforming adopted document is reported, not offered a fix** — the row lists what the document's metadata departs from the standard on, and the standard's answer is then to offer bringing it to standard; this surface stops at the report, so an operator who wants the document rewritten does it themselves. The generated case needs no such offer: the gate blocks it until it conforms.
-- **A local document is named, not picked** — the entry takes a workspace-relative path, while a collection takes a URL. The host validates whichever it is given, and its refusal names what it could not find, but there is no file browser over the workspace: the wizard's candidate listing offers office documents from two fixed directories, which is the specification step's question rather than this one's.
+- **A document is picked from the host's own candidates, never browsed for** — the adoption control and the inputs section both offer what the host enumerates for the project: office documents under `project`, `YX_Docs/project`, and `YX_Docs/projects`. A specification or a work product elsewhere in the workspace — a markdown design note, a file in another tree — cannot be named locally, and the URL collection is what remains for one. Widening that search is the wizard's specification step, and its additions live on that walk's record rather than the project's, so these surfaces do not read them.
 - **The section loads once and does not refresh** — no subscription or polling backs it, so a step an agent advances while the panel is open shows only after a remount.
 - **Onboarding progress is per browser, not per host** — the record lives in browser storage keyed by project, so a different browser or a cleared store asks the operator again.
 - **The gate depends on settled project identity** — the wizard resolves the project from the walk's own target record and, failing that, from the standard session and workspace kit at render time. A target whose project has since been deleted is deliberately not honoured, so the walk falls back to the catalogues and, when those cannot name a project either, comes back.

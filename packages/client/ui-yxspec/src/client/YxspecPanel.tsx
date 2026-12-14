@@ -165,7 +165,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
   const [unavailable, setUnavailable] = useState(false)
   // The stage whose missing artifacts are open in a dialog, if any.
   const [missingStage, setMissingStage] = useState<YxspecStageView | undefined>(undefined)
-  const { load, loadItems, adoptItem, collectItem, unadoptItem } = props
+  const { load, loadItems, loadDocuments, adoptItem, collectItem, unadoptItem } = props
   const { sessionId } = props
   const { loadMetadataRequest, conformMetadata, proposeStep, showChat } = props
   const { useWorkspaces, useSessions, useProjection } = props
@@ -252,6 +252,7 @@ export function YxspecSection(props: YxspecSectionProps): ReactNode {
       <ItemBindings
         project={projectId}
         loadItems={loadItems}
+        loadDocuments={loadDocuments}
         adoptItem={adoptItem}
         collectItem={collectItem}
         unadoptItem={unadoptItem}

@@ -96,6 +96,24 @@
   flex: none;
 }
 
+/* The card an entry control is open on takes the row's whole width, because what those controls
+   hold is longer than a cell can show: a project's document paths are read to tell two documents
+   apart, and the card's own 280px cuts them off at the first directory. Its connector points at
+   nothing once it is alone on its line, so it goes with the cell's own width. */
+.flowStepOpen {
+  flex: 1 1 100%;
+}
+
+.flowStepOpen > .card {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.flowStepOpen > .flowArrow {
+  visibility: hidden;
+}
+
 /* A stage card: the process code, its title, and its counts. */
 .flowStage {
   width: 200px;
@@ -542,26 +560,70 @@
   white-space: nowrap;
 }
 
-/* Candidates sit under the control that opened them and scroll inside their own
-   box: a project's document trees can be long, and the page above them is not a
-   scroller this section owns. */
-.inputsCandidates {
+/* The documents a project holds, wherever one is being chosen: the caption stays
+   put and the rows scroll inside their own box, because a project's document trees
+   can be long and the page above them is not a scroller this section owns. */
+.documents {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* What the list below is for. A step above the section's other hints: this line is
+   the instruction the list answers, not a remark about it. */
+.documentsCaption {
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-12);
+}
+
+/* The row an edit form is open on: the name and its save control take the row's own
+   line, and the documents the project holds take the next one. */
+.inputsEditing {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.inputsEditRow {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inputsEditing .documents {
+  flex: 1 1 100%;
+}
+
+/* A project can enumerate more documents than a choice needs to show at once, so the
+   rows are bounded and the rest is reached by scrolling them: an unbounded list would
+   push the form, the card, and the dialog open to whatever the host found. The bound
+   follows the frame as well as the row count, because the surfaces that host this list
+   are not all as tall as the window.
+   The rows take the raised rung when chosen, so the thumb this region draws takes the
+   elevation pair that goes with it rather than the base surface's. */
+.documentsList {
   display: flex;
   flex-direction: column;
   gap: 2px;
   box-sizing: border-box;
-  max-height: 240px;
+  max-height: min(180px, 35vh);
   min-width: 0;
   overflow-y: auto;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
-.inputsCandidate {
+.documentChoice {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 24px;
   padding: 0 6px;
-  border: 0;
+  /* The chosen row is told apart by its border, so every row carries the stroke and
+     only its color changes: the list never shifts as the choice moves. */
+  border: 0.5px solid transparent;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: var(--dsw-alias-label-primary);
@@ -570,10 +632,42 @@
   cursor: pointer;
 }
 
+/* A document's own mark: the empty ring every row carries, so the list of paths
+   reads as something to choose from rather than as a report of what the project
+   holds. Drawn in the box's own border so the ring and its dot never move. */
+.documentChoice::before {
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 50%;
+  content: '';
+}
+
 @media (hover: hover) {
-  .inputsCandidate:hover {
+  .documentChoice:hover:not(:disabled) {
     background: var(--dsw-alias-interactive-bg-hover);
   }
+}
+
+/* A write in flight: the shared button's own treatment, because these rows are buttons a
+   second click could turn into a second write. */
+.documentChoice:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* The document this flow runs against, in the same treatment the wizard's own
+   candidate rows carry: raised one layer with the border the selection puts on it,
+   and the ring filled with the accent a chosen selection control carries. */
+.documentChoice[aria-pressed='true'] {
+  border-color: var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+}
+
+.documentChoice[aria-pressed='true']::before {
+  border: 3px solid var(--dsw-alias-button-primary-fill);
 }
 
 .hint,

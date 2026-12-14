@@ -87,4 +87,47 @@ describe('YxspecSection.module.css controls', () => {
       'justify-content': 'flex-end', 'margin-top': 'auto',
     })
   })
+
+  it('gives the card an entry control is open on the row’s whole width, so a document path fits', () => {
+    // A path is what tells two documents apart, and a cell in a row of cards cuts it off at the
+    // first directory — so the card that is being edited takes the row, without the row's own
+    // fixed cell width, and drops the connector that now points at nothing.
+    expect(declarationsOf('.flowStepOpen')['flex']).toBe('1 1 100%')
+    expect(declarationsOf('.flowStepOpen > .card')).toMatchObject({ flex: '1 1 auto', width: 'auto' })
+    expect(declarationsOf('.flowStepOpen > .flowArrow')['visibility']).toBe('hidden')
+  })
+
+  it('gives the row an edit form is open on its own line for the documents it chooses among', () => {
+    // The name and its save control wrap onto the row's line, and the candidates take the next
+    // one whole, whatever that row's name and progress measure.
+    expect(declarationsOf('.inputsEditing')).toMatchObject({ 'flex-wrap': 'wrap', 'align-items': 'flex-start' })
+    expect(declarationsOf('.inputsEditRow')['flex']).toBe('1 1 100%')
+    expect(declarationsOf('.inputsEditing .documents')['flex']).toBe('1 1 100%')
+  })
+
+  it('tells the chosen document apart by color alone, so the list does not shift as the choice moves', () => {
+    expect(declarationsOf('.documentChoice')['border']).toBe('0.5px solid transparent')
+    // The selection recolors the stroke and the fill; it adds no box of its own.
+    expect(Object.keys(declarationsOf(".documentChoice[aria-pressed='true']")).sort()).toEqual(['background', 'border-color'])
+  })
+
+  it('bounds the documents and lets the rest be scrolled to, so a long enumeration cannot fill the frame', () => {
+    const list = declarationsOf('.documentsList')
+    expect(list['overflow-y']).toBe('auto')
+    // The bound answers to the frame as well as to the number of rows: the form, the card, and
+    // the dialog that host this list are not all as tall as the window.
+    expect(list['max-height']).toBe('min(180px, 35vh)')
+  })
+
+  it('marks every candidate as one of a set to choose from, and fills the mark it chooses', () => {
+    // One mark per row, drawn by the row itself, so a list of paths reads as a choice.
+    expect(declarationsOf('.documentChoice::before')).toMatchObject({
+      'width': '12px', 'height': '12px', 'border-radius': '50%', 'box-sizing': 'border-box',
+    })
+    // Filling it is a border change inside that box: the ring and its dot keep the same size,
+    // and the chosen row keeps the mark's position in the row's own line.
+    const chosen = declarationsOf(".documentChoice[aria-pressed='true']::before")
+    expect(Object.keys(chosen)).toEqual(['border'])
+    expect(chosen['border']).toContain('var(--dsw-alias-button-primary-fill)')
+  })
 })

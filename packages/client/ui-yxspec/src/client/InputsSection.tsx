@@ -1,13 +1,16 @@
 /**
- * The input documents a project runs its process for, and the controls that add
- * and drop one: the Config page's inputs section.
+ * The input documents a project runs its process for, and the controls that add,
+ * edit, and drop one: the Config page's inputs section.
  *
  * This is management, not a search. What it lists is the project's inputs — the
  * project's own flow first, because that is the one a delivery starts with, and
  * then the documents an operator added — and it never enumerates the files a
  * tree happens to hold: a specification that no one has given a process is not an
  * input yet, and offering every document the host can find would bury the roster
- * an operator is managing.
+ * an operator is managing. The host's own enumeration appears only where a
+ * document is being chosen — adding an input, and naming the document the
+ * project's own flow runs against — because a path typed from memory names a file
+ * the project may not hold at all.
  *
  * Adding one creates the tree that document's process runs in, seeded from the
  * project's own settings, and registers that tree as a project of its own so a
@@ -18,7 +21,12 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, IconPlusOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { YxspecDocumentListing, YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
+import type {
+  YxspecDocumentListing,
+  YxspecDocumentView,
+  YxspecInputView,
+} from '@deepseek-ai/dsh-yxspec-api/types'
+import { DocumentChoices } from './DocumentChoices.tsx'
 import { resolveConversationProjectId } from './project.ts'
 import type { InputsSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
@@ -38,6 +46,11 @@ function namedFrom(document: string): { readonly id: string; readonly title: str
   // asked for: a slug of the document's own name, which the operator can rename later.
   const id = bare.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'input'
   return { id, title: bare }
+}
+
+/** The class of a roster row: a row whose edit form is open adds that form's own wrapping. */
+function rowClass(editing: boolean): string | undefined {
+  return editing ? `${css.inputsRow} ${css.inputsEditing}` : css.inputsRow
 }
 
 /**
@@ -75,32 +88,56 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   const [ownTitle, setOwnTitle] = useState<string | undefined>(undefined)
   const own = inputs.find(entry => entry.own === true)
   const [naming, setNaming] = useState(false)
-  const ownNameRef = useRef<HTMLInputElement>(null)
+  // Whether the add control has opened the candidates. The project's documents are read once, for
+  // the two places that choose among them, but they are listed only where a choice is being made:
+  // a roster with every document the host can find under it is the roster an operator loses.
+  const [adding, setAdding] = useState(false)
   const nameRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | undefined>(undefined)
+  const documents = listing?.documents ?? []
 
   const reload = useCallback((): void => {
     if (projectId === undefined) { setInputs([]); return }
     void loadInputs(projectId).then(setInputs, () => { setInputs([]) })
+    // One read serves both places a document is chosen: the add control's candidates, and the
+    // document the project's own flow runs against until the operator names another.
     void loadDocuments(projectId).then(
       (listing) => {
         if (listing === undefined) return
+        setListing(listing)
         const first = listing.documents.at(0)?.path ?? ''
         setOwnName(nameOf(first))
         setOwnDocument(first)
       },
-      () => { setOwnName(undefined) },
+      // A refused read leaves the section claiming nothing: another project's document is not
+      // this one's, and a form that still held it would write it back as if it had been chosen.
+      () => { setOwnName(undefined); setOwnDocument('') },
     )
   }, [loadDocuments, loadInputs, projectId])
   useEffect(() => { reload() }, [reload])
 
+  /** Read the documents the project holds now, so a choice is made from what is there. */
   const browse = useCallback((): void => {
     if (projectId === undefined) return
-    void loadDocuments(projectId).then(setListing, () => { setListing(undefined) })
+    // A refused read leaves the listing as it was: the last answer still describes the project,
+    // and clearing it would take away the choice along with the failure.
+    void loadDocuments(projectId).then(setListing, () => undefined)
   }, [loadDocuments, projectId])
 
   if (projectId === undefined) return null
+
+  /**
+   * Open one row's edit form, on the document that row runs against as it stands.
+   * @param document - the document the flow runs against before the edit.
+   */
+  const edit = (document: string): void => {
+    setOwnDocument(document)
+    setNaming(true)
+    // Read again where the choice is being made: a document added to the project since this page
+    // was mounted is exactly the one an operator opens the form to pick.
+    browse()
+  }
 
   /** Give one document a process of its own: create its tree, record it, register that tree. */
   const add = (document: string, typed: string): void => {
@@ -117,13 +154,16 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
       // creates the project it is given the same way.
       if (created !== undefined) await registerInstance(created.title, created.tree)
       setChosen(undefined)
-      setListing(undefined)
+      setAdding(false)
+      // The tree just created can hold documents of its own, so the candidates are read again
+      // rather than kept from before the write.
+      browse()
     }, (error: unknown) => {
       setFailure(error instanceof Error ? error.message : String(error))
     }).finally(() => { setBusy(false) })
   }
 
-  /** Record the name the operator typed for the project's own flow. */
+  /** Record the name the operator typed for the project's own flow, and the document it runs against. */
   const saveOwnName = (typed: string, picked: string): void => {
     const title = typed.trim()
     if (title === '') { setNaming(false); return }
@@ -155,49 +195,28 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
     <div className={css.inputsBody} data-yxspec-inputs="">
       <ul className={css.inputsList}>
         {/* The project's own flow: the input a delivery starts with, and the one an operator
-            never drops — it is what existed before any of the others. Its name is the
-            operator's, typed once and remembered; until it is named, this row is where they do
-            it, and once it is, the roster's own entry carries it like any other input. */}
+            never drops — it is what existed before any of the others. Until the host records it,
+            this row is where it is named; once it is, the roster's own entry carries it like any
+            other input. */}
         {own === undefined ? (
-          <li className={css.inputsRow} data-yxspec-own-input="">
+          <li className={rowClass(naming)} data-yxspec-own-input="">
             {naming
               ? (
-                <>
-                  <input
-                    className={css.inputsName}
-                    aria-label={t('inputs.nameOwn')}
-                    defaultValue={ownTitle ?? ownName ?? ''}
-                    data-yxspec-own-name=""
-                    onKeyDown={(event) => { if (event.key === 'Enter') saveOwnName(event.currentTarget.value, ownDocument) }}
-                    ref={ownNameRef}
-                  />
-                  <Button size="sm" disabled={busy} onClick={() => { saveOwnName(ownNameRef.current?.value ?? '', ownDocument) }}>
-                    {t('inputs.save')}
-                  </Button>
-                  {listing === undefined ? null : listing.documents.map(candidate => (
-                    <button
-                      key={candidate.path}
-                      type="button"
-                      className={css.inputsCandidate}
-                      data-yxspec-own-document={candidate.path}
-                      onClick={() => { setOwnDocument(candidate.path) }}
-                    >
-                      <PathLabel path={candidate.path} />
-                    </button>
-                  ))}
-                  {ownDocument === '' ? null : <PathLabel path={ownDocument} />}
-                </>
+                <OwnFlowForm
+                  title={ownTitle ?? ownName ?? ''}
+                  document={ownDocument}
+                  documents={documents}
+                  busy={busy}
+                  onPick={setOwnDocument}
+                  onSave={saveOwnName}
+                  t={t}
+                />
               )
               : (
                 <>
                   <span className={css.inputsTitle}>{ownTitle ?? t('inputs.own')}</span>
                   <span className={css.inputsProgress}>{t('inputs.kept')}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => { setNaming(true) }}
-                  >
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => { edit(ownDocument) }}>
                     {t('inputs.nameOwn')}
                   </Button>
                 </>
@@ -205,7 +224,11 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
           </li>
         ) : null}
         {inputs.map(input => (
-          <li key={input.id} className={css.inputsRow} data-yxspec-input={input.id}>
+          <li
+            key={input.id}
+            className={rowClass(input.own === true && naming)}
+            data-yxspec-input={input.id}
+          >
             <span className={css.inputsText}>
               <span className={css.inputsTitle}>{input.title}</span>
               {input.document === '' ? null : <PathLabel path={input.document} />}
@@ -215,39 +238,27 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
                 ? t('inputs.progress', { done: input.completedStages, total: input.stages })
                 : t('inputs.notStarted')}
             </span>
-            {/* An input whose flow has landed something is evidence, not a row to clear away. */}
+            {/* The project's own flow is edited where it is shown: the name it is listed under,
+                and the document the project holds that it runs against. An input whose flow has
+                landed something is evidence, not a row to clear away. */}
             {input.own === true
               ? (naming
                 ? (
-                  <>
-                    <input
-                      className={css.inputsName}
-                      aria-label={t('inputs.documentPath')}
-                      placeholder={t('inputs.documentPath')}
-                      value={ownDocument}
-                      onChange={(event) => { setOwnDocument(event.currentTarget.value) }}
-                    />
-                    <input
-                      className={css.inputsName}
-                      aria-label={t('inputs.nameOwn')}
-                      defaultValue={input.title}
-                      ref={ownNameRef}
-                    />
-                    <Button size="sm" disabled={busy} onClick={() => { saveOwnName(ownNameRef.current?.value ?? input.title, ownDocument) }}>
-                      {t('inputs.save')}
-                    </Button>
-                  </>
+                  <OwnFlowForm
+                    title={input.title}
+                    document={ownDocument}
+                    documents={documents}
+                    busy={busy}
+                    onPick={setOwnDocument}
+                    onSave={saveOwnName}
+                    t={t}
+                  />
                 )
                 : (
-                  <Button
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => { setOwnDocument(input.document); setNaming(true) }}
-                  >
+                  <Button size="sm" disabled={busy} onClick={() => { edit(input.document) }}>
                     {t('inputs.nameOwn')}
                   </Button>
-                )
-              )
+                ))
               : unrun(input)
                 ? (
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => { drop(input.id) }}>
@@ -261,27 +272,21 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
       {chosen === undefined
         ? (
           <div className={css.inputsActions}>
-            <Button size="sm" variant="ghost" onClick={browse}>
+            <Button size="sm" variant="ghost" onClick={() => { setAdding(true); browse() }}>
               <IconPlusOutlineRegular size={14} />
               {t('inputs.add')}
             </Button>
-            {listing === undefined ? null : (
-              <div className={css.inputsCandidates} data-yxspec-input-candidates="">
-                {listing.documents.length === 0
-                  ? <p className={css.hint}>{t('inputs.noCandidates')}</p>
-                  : listing.documents.map(candidate => (
-                    <button
-                      key={candidate.path}
-                      type="button"
-                      className={css.inputsCandidate}
-                      data-yxspec-input-candidate={candidate.path}
-                      onClick={() => { setChosen(candidate.path) }}
-                    >
-                      <PathLabel path={candidate.path} />
-                    </button>
-                  ))}
-              </div>
-            )}
+            {adding && listing !== undefined
+              ? (
+                <DocumentChoices
+                  caption={t('inputs.available')}
+                  documents={documents}
+                  chosen={undefined}
+                  onPick={setChosen}
+                  t={t}
+                />
+              )
+              : null}
           </div>
         )
         : (
@@ -302,5 +307,54 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
         )}
       {failure === undefined ? null : <p className={css.inputsFailure} role="status">{failure}</p>}
     </div>
+  )
+}
+
+/**
+ * The form that names a project's own flow and picks the document it runs against.
+ *
+ * The two are one write, because a flow is recognised by the name its operator gave it and
+ * performed against the document chosen here. The name field starts at the name the row already
+ * carries, and the document is picked from the project's own documents rather than typed: a row
+ * that addresses a path from memory can name a file the project does not hold.
+ * @param props - the name to start from, the document the flow runs against, the candidates, the busy seat, the handlers, and copy.
+ * @returns the name field with its save control, and the documents to choose from.
+ */
+function OwnFlowForm({ title, document, documents, busy, onPick, onSave, t }: {
+  readonly title: string
+  readonly document: string
+  readonly documents: readonly YxspecDocumentView[]
+  readonly busy: boolean
+  readonly onPick: (path: string) => void
+  readonly onSave: (typed: string, picked: string) => void
+  readonly t: InputsSectionProps['t']
+}): ReactNode {
+  const nameRef = useRef<HTMLInputElement>(null)
+  /** Write the name the field holds with the document the rows below stand on. */
+  const save = (): void => { onSave(nameRef.current?.value ?? '', document) }
+  return (
+    <>
+      <div className={css.inputsEditRow}>
+        <input
+          className={css.inputsName}
+          aria-label={t('inputs.name')}
+          data-yxspec-own-name=""
+          defaultValue={title}
+          onKeyDown={(event) => { if (event.key === 'Enter') save() }}
+          ref={nameRef}
+        />
+        <Button size="sm" disabled={busy} onClick={save}>
+          {t('inputs.save')}
+        </Button>
+      </div>
+      <DocumentChoices
+        caption={t('inputs.pickDocument')}
+        documents={documents}
+        chosen={document}
+        disabled={busy}
+        onPick={onPick}
+        t={t}
+      />
+    </>
   )
 }

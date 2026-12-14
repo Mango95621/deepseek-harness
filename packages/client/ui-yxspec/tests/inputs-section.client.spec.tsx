@@ -9,13 +9,13 @@
  * registration the page asks for.
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { YxspecInputView } from '@deepseek-ai/dsh-yxspec-api/types'
+import type { YxspecInputView, YxspecSetOwnInputRequest } from '@deepseek-ai/dsh-yxspec-api/types'
 import { InputsSection } from '../src/client/InputsSection.tsx'
 import type { InputsSectionProps } from '../src/client/slots.ts'
 import { zh } from '../src/client/locales.ts'
@@ -31,6 +31,11 @@ function input(overrides: Partial<YxspecInputView> = {}): YxspecInputView {
     id: 'hicar', title: 'HiCar 规范', document: 'project/specification/hicar.doc', tree: '/projects/ws-1/specs/hicar',
     treeReady: true, stages: 2, completedStages: 1, complete: false, missing: [], ...overrides,
   }
+}
+
+/** The project's own flow as the host reports it: the input a delivery arrives with. */
+function own(overrides: Partial<YxspecInputView> = {}): YxspecInputView {
+  return input({ id: 'own', title: '本项目流程', own: true, ...overrides })
 }
 
 const SESSIONS: SessionListState = {
@@ -56,6 +61,7 @@ function view(options: {
   documents?: readonly string[]
   addInput?: InputsSectionProps['addInput']
   removeInput?: InputsSectionProps['removeInput']
+  setOwnInput?: (request: YxspecSetOwnInputRequest) => Promise<readonly YxspecInputView[]>
   registerInstance?: InputsSectionProps['registerInstance']
 } = {}) {
   const roster = [...(options.inputs ?? [])]
@@ -71,12 +77,13 @@ function view(options: {
     sessionId: 's1',
     loadInputs: () => Promise.resolve([...roster]),
     loadDocuments: () => Promise.resolve({
-      documents: (options.documents ?? ['project/specification/hicar.doc']).map(path => ({ path, title: path, size: 10 })),
+      documents: (options.documents ?? ['project/specification/hicar.doc']).map(path => ({ path, title: path, size: 10, rootIndex: 0 })),
       searched: ['/projects/ws-1/project'],
       truncated: false,
     }),
     addInput,
     removeInput: options.removeInput ?? (() => Promise.resolve([])),
+    setOwnInput: options.setOwnInput ?? (() => Promise.resolve([])),
     registerInstance: options.registerInstance ?? (() => Promise.resolve()),
     t, useSessions, useWorkspaces, useProjection,
   } as unknown as InputsSectionProps
@@ -110,7 +117,9 @@ describe('InputsSection', () => {
   it('adds the chosen candidate, and registers the tree it created as a project', async () => {
     const registered: { title: string; tree: string }[] = []
     const section = view({ registerInstance: (title, tree) => { registered.push({ title, tree }); return Promise.resolve() } })
-    // The roster's own row is the project's flow; the field below names it when the operator wants to.
+    // The candidates are a choice the add control opens; the section lists the project's inputs,
+    // not every document the host can find, so nothing is offered before it is asked for.
+    expect(section.container.querySelectorAll('[data-yxspec-document]')).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.add'] }))
     fireEvent.click(await screen.findByText('hicar.doc'))
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.create'] }))
@@ -139,5 +148,67 @@ describe('InputsSection', () => {
     fireEvent.click(screen.getByRole('button', { name: zh['inputs.remove'] }))
     await vi.waitFor(() => { expect(section.container.querySelectorAll('[data-yxspec-input]')).toHaveLength(0) })
     expect(removeInput).toHaveBeenCalledWith({ workspaceId: 'ws-1', id: 'hicar' })
+  })
+
+  it('runs the project\'s own flow against a document chosen from the project', async () => {
+    const written: YxspecSetOwnInputRequest[] = []
+    const section = view({
+      inputs: [own({ document: 'project/specification/hicar.doc' })],
+      documents: ['project/specification/hicar.doc', 'project/specification/platform.doc'],
+      setOwnInput: (request) => {
+        written.push(request)
+        return Promise.resolve([own({ title: request.title, document: request.document ?? '' })])
+      },
+    })
+    await screen.findByText('本项目流程')
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.nameOwn'] }))
+
+    // The form says what the list is for and offers it as a choice: one row per document, with
+    // the one the flow runs against standing out among them. The path is picked here, not typed
+    // from memory.
+    const rows = await screen.findAllByText('platform.doc')
+    expect(screen.getByText(zh['inputs.pickDocument'])).toBeTruthy()
+    expect(rows).toHaveLength(1)
+    expect(section.container.querySelectorAll('[data-yxspec-document]')).toHaveLength(2)
+    expect(section.container.querySelector('[data-yxspec-document="project/specification/hicar.doc"]')?.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+
+    fireEvent.click(rows[0]!)
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.save'] }))
+
+    // One write carries the name and the document, and the row shows what the host recorded.
+    await vi.waitFor(() => {
+      expect(written).toEqual([{
+        workspaceId: 'ws-1', title: '本项目流程', document: 'project/specification/platform.doc',
+      }])
+    })
+    await vi.waitFor(() => {
+      expect(section.container.querySelector('[data-yxspec-input="own"]')?.textContent).toContain('platform.doc')
+    })
+  })
+
+  it('keeps the document a flow already runs against when the project lists none', async () => {
+    const written: YxspecSetOwnInputRequest[] = []
+    const section = view({
+      inputs: [own({ document: 'project/specification/hicar.doc' })],
+      documents: [],
+      setOwnInput: (request) => {
+        written.push(request)
+        return Promise.resolve([own({ title: request.title, document: request.document ?? '' })])
+      },
+    })
+    await screen.findByText('本项目流程')
+    fireEvent.click(screen.getByRole('button', { name: zh['inputs.nameOwn'] }))
+    const row = section.container.querySelector('[data-yxspec-input="own"]') as HTMLElement
+    await within(row).findByText(zh['inputs.noCandidates'])
+
+    // A picker with nothing to pick from does not lose the document the flow already runs
+    // against: renaming the flow leaves that document where it was.
+    fireEvent.click(within(row).getByRole('button', { name: zh['inputs.save'] }))
+    await vi.waitFor(() => {
+      expect(written).toEqual([{
+        workspaceId: 'ws-1', title: '本项目流程', document: 'project/specification/hicar.doc',
+      }])
+    })
   })
 })
