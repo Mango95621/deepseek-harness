@@ -22,10 +22,12 @@ import type {
   YxspecInputView,
   YxspecRemoveInputRequest,
   YxspecSetOwnInputRequest,
+  YxspecRemoteServerDraft,
   YxspecRemoteServerView,
   YxspecStatusValue,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import type { NS } from './locales.ts'
+import type { BrowseServer } from './ServerForm.tsx'
 
 /** The values the section's registration injects. */
 export interface YxspecSectionInjected {
@@ -173,6 +175,22 @@ export interface ServersSectionInjected {
    * @returns what the probe concluded; an unreachable host is reported, not thrown.
    */
   readonly probeServer: (workspaceId: string, serverId: string) => Promise<YxspecRemoteProbe>
+  /**
+   * Declare or replace one build server from the card that shows it.
+   *
+   * The same write the wizard and the `remote_server_declare` tool perform, so one declaration has
+   * one path in and one set of rules: a re-declaration under an id replaces that record.
+   * @param workspaceId - the project the declaration belongs to.
+   * @param draft - the declaration the operator submitted.
+   * @returns the stored declaration, as the card renders it.
+   */
+  readonly declareServer: (workspaceId: string, draft: YxspecRemoteServerDraft) => Promise<YxspecRemoteServerView>
+  /**
+   * Read one directory on a build server, which is what the declaration form browses with.
+   * @param request - the destination to reach and the directory to list.
+   * @returns the listing, with `error` set when it could not be produced.
+   */
+  readonly browseServer: BrowseServer
 }
 
 /** The values the repositories section's registration injects. */
@@ -216,7 +234,7 @@ export type RepositoriesSectionProps =
 export type ServersSectionProps =
   PropsRuntime<'conversation.config.section'>
   & PropsLocale<typeof NS>
-  & Pick<ServersSectionInjected, 'loadServers' | 'probeServer'>
+  & Pick<ServersSectionInjected, 'loadServers' | 'probeServer' | 'declareServer' | 'browseServer'>
 
 /** The values the inputs section's registration injects. */
 export interface InputsSectionInjected {

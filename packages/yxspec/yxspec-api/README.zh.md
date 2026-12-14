@@ -29,7 +29,7 @@ kind: "package-reference"
 
 ### 何时选用
 
-凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts`、`declaredArtifactsOf` 与 `informationItems`，用 `adopt` 记录一次采纳、用 `collect` 按 URL 取回一次、用 `unadopt` 撤销一次采纳；输入物分栏用 `inputs` 读清单、用 `inputStatus` 读某一个输入物自己的流程、用 `addInput` 新增、用 `removeInput` 移除，并用 `setOwnInput` 给项目自身那条流程命名——引导向导的规范步骤选中该流程的文档时做的也正是这一次写入（这些调用都以它所要问的项目作为第一个参数，不传项目则读取部署自己配置的根）；引导向导在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`。没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
+凡 Web bundle 挂载[流程面板](../../client/ui-yxspec/README.zh.md)的部署都应选用它。面板在 `yxspec` 命名空间上调用 `status`、`documents`、`declaredArtifacts`、`declaredArtifactsOf` 与 `informationItems`，用 `adopt` 记录一次采纳、用 `collect` 按 URL 取回一次、用 `unadopt` 撤销一次采纳；输入物分栏用 `inputs` 读清单、用 `inputStatus` 读某一个输入物自己的流程、用 `addInput` 新增、用 `removeInput` 移除，并用 `setOwnInput` 给项目自身那条流程命名——引导向导的规范步骤选中该流程的文档时做的也正是这一次写入（这些调用都以它所要问的项目作为第一个参数，不传项目则读取部署自己配置的根）；引导向导与配置页的编译服务器卡片在 `yxspecRemote` 命名空间上调用 `servers`、`declareServer`、`probeServer` 与 `browseServer`——卡片编辑的是项目已持有的声明，因此它重新声明时会把各条 recipe 的命令模板一并带回宿主。没有本包，这两个命名空间都不存在，两个界面都会渲染各自的不可用状态。从不展示流程的无头部署不需要 Remote owner。
 
 ### 最小配置
 

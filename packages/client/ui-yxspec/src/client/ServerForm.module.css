@@ -1,0 +1,145 @@
+/*
+ * The build-server declaration form: one labelled field per record field, one row per recipe, and
+ * the directory picker that chooses the compile tree on the machine that holds it.
+ *
+ * The form is drawn on two surfaces — the onboarding wizard's step and the Config page's card —
+ * so it carries its own layout rather than either surface's, and every figure comes from the
+ * shared alias variables so both themes are covered without a second declaration.
+ */
+
+/* The form's own block: a rule above it separates what is being edited from what it is listed
+   under, which is the form's job on both surfaces. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 0.5px solid var(--dsw-alias-border-l4);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* A field's own control, and the one rule every text field on the form shares. */
+.text {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.text:focus-visible {
+  border-color: var(--dsw-alias-brand-primary, var(--dsw-alias-border-l3));
+  outline: none;
+}
+
+/* One recipe: its id, its command, its own products directory, and the control that drops the
+   row. The three fields share the width left after the control, so a long command has room to
+   be read back. */
+.recipe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.recipe .text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The chosen compile directory beside the control that reopens the picker. */
+.browseRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.browsePath {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.browse {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+}
+
+.browseCurrent {
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* A scrolling column rather than a wrapped block: entries are a list to scan, and a grown panel
+   would push the rest of the form out of the view it was opened in. */
+.browseList {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.browseEntry {
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--dsw-radius-sm, 4px);
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+/* Hover is a capability, not a given: a touch composition has no hover state to fall back from. */
+@media (hover: hover) {
+  .browseEntry:hover {
+    background: var(--dsw-alias-bg-layer-3, var(--dsw-alias-bg-layer-2));
+  }
+}
+
+/* The form's controls sit at its end, to the right of the line they finish. */
+.actionsEnd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.unavailable {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.hint {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}

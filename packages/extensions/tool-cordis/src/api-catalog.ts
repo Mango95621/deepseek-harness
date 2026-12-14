@@ -5547,6 +5547,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         throws: ['RemoteError when the project is unknown, the document is not there, or the id is unusable.'],
       },
       {
+        signature: '@Remote async setOwnInput(request: YxspecSetOwnInputRequest): Promise<YxspecInputView[]>',
+        description: 'Name the project\'s own flow and the document it runs against.\n\nThe project\'s own tree is its first input, and it is the one nobody declares: the process a delivery arrives with. Its name is the operator\'s — a flow is recognised by what it is run against, and deriving one from a file name is a guess the operator should not have to correct. Recorded like any other input, with the project\'s own tree as its instance.',
+        parameters: [{ name: 'request', description: 'the project, the name the operator typed, and the document it runs against.' }],
+        returns: 'the project\'s inputs, with the own entry among them.',
+        throws: ['RemoteError when the project is unknown or its services are not mounted.'],
+      },
+      {
         signature: '@Remote async removeInput(request: YxspecRemoveInputRequest): Promise<YxspecInputView[]>',
         description: 'Drop one input from a project.\n\nOnly the statement goes: the instance\'s tree, its declaration, and every product in it stay where they are, because an input that was run is evidence and unlisting it is not a reason to destroy it.',
         parameters: [{ name: 'request', description: 'the project and the input\'s identity.' }],
@@ -12172,7 +12179,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecInputView',
-    declaration: 'export interface YxspecInputView {\n    readonly id: string;\n    readonly title: string;\n    readonly document: string;\n    readonly tree: string;\n    readonly treeReady: boolean;\n    readonly stages: number;\n    readonly completedStages: number;\n    readonly complete: boolean;\n    readonly currentStage?: string;\n    readonly currentStep?: string;\n    readonly missing: readonly string[];\n}',
+    declaration: 'export interface YxspecInputView {\n    readonly id: string;\n    readonly title: string;\n    readonly document: string;\n    readonly tree: string;\n    readonly own?: boolean;\n    readonly treeReady: boolean;\n    readonly stages: number;\n    readonly completedStages: number;\n    readonly complete: boolean;\n    readonly currentStage?: string;\n    readonly currentStep?: string;\n    readonly missing: readonly string[];\n}',
   },
   {
     name: 'YxspecItemView',
@@ -12244,7 +12251,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'YxspecRemoteServerView',
-    declaration: 'export interface YxspecRemoteServerView {\n    serverId: string;\n    title: string;\n    destination: string;\n    projectDirectory: string;\n    outputDirectory?: string;\n    transport: string;\n    recipeIds: string[];\n    declaredAt: string;\n    lastProbeAt?: string;\n    lastProbeError?: string;\n    lastPlatform?: string;\n}',
+    declaration: 'export interface YxspecRemoteServerView {\n    serverId: string;\n    title: string;\n    destination: string;\n    projectDirectory: string;\n    transport: string;\n    recipes: YxspecRemoteRecipeDraft[];\n    captureRevision?: boolean;\n    timeoutMs: number;\n    sshExecutable?: string;\n    declaredAt: string;\n    lastProbeAt?: string;\n    lastProbeError?: string;\n    lastPlatform?: string;\n}',
   },
   {
     name: 'YxspecRemoteTransport',
@@ -12257,6 +12264,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'YxspecService',
     declaration: 'export class YxspecService extends Service {\n    static Config;\n    constructor(ctx: Context, config: Config = {});\n    get root(): string;\n    isAdopted(item: string): boolean;\n    adoptionOf(item: string): YxspecAdoption | undefined;\n    async recordAdoption(item: string, path: string): Promise<YxspecAdoption>;\n    async collectAdoption(item: string, url: string): Promise<YxspecAdoption>;\n    async metadataRequestOf(item: string): Promise<YxspecMetadataRequest>;\n    async migrateMetadata(item: string, values: Readonly<Record<string, string>>): Promise<Record<string, unknown>>;\n    async forgetAdoption(item: string): Promise<boolean>;\n    get spec(): YxspecSpecIdentity;\n    stages(): readonly YxspecStage[];\n    stage(id: string): YxspecStage | undefined;\n    step(stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    stageStep(stageId: string, stepId: string): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    isFrozenStep(stageId: string, stepId: string): boolean;\n    activeStep(agent: object): {\n        stage: YxspecStage;\n        step: YxspecStep;\n    } | undefined;\n    setActiveStep(agent: object, stageId: string, stepId: string): boolean;\n    clearActiveStep(agent: object): void;\n    async snapshot(): Promise<YxspecSnapshot>;\n    inputs(): readonly YxspecInput[];\n    async recordInput(input: YxspecInput): Promise<YxspecInput>;\n    async forgetInput(id: string): Promise<boolean>;\n    async domains(): Pr /* …truncated — full shape in source */',
+  },
+  {
+    name: 'YxspecSetOwnInputRequest',
+    declaration: 'export interface YxspecSetOwnInputRequest {\n    readonly workspaceId?: string;\n    readonly title: string;\n    readonly document?: string;\n}',
   },
   {
     name: 'YxspecSnapshot',

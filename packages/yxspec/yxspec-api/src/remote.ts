@@ -248,9 +248,9 @@ export class YxspecRemoteController extends TypertRemoteService {
 /**
  * Project one stored declaration to what the browser renders.
  *
- * The record's own fields are projected rather than returned whole: `recipes` maps a recipe id
- * to a server-side command template, which is deployment detail the browser has no use for,
- * and a Remote boundary should carry what the caller reads.
+ * The record's map of recipes becomes a list in declaration order, because the surfaces that read
+ * one are a list the operator scans and a form they edit field by field; every other field is
+ * carried as stored, since a re-declaration replaces the record and has to send back what it read.
  * @param record - the stored declaration.
  * @returns the view the list and the declaration answer both carry.
  */
@@ -261,7 +261,14 @@ function serverView(record: RemoteServerRecord): YxspecRemoteServerView {
     destination: record.destination,
     projectDirectory: record.projectDirectory,
     transport: record.transport,
-    recipeIds: Object.keys(record.recipes).sort(),
+    recipes: Object.entries(record.recipes).map(([id, recipe]) => ({
+      id,
+      command: recipe.command,
+      ...recipe.outputDirectory === undefined ? {} : { outputDirectory: recipe.outputDirectory },
+    })),
+    ...record.captureRevision === true ? { captureRevision: true } : {},
+    timeoutMs: record.timeoutMs,
+    ...record.sshExecutable === undefined ? {} : { sshExecutable: record.sshExecutable },
     declaredAt: record.declaredAt,
     ...record.lastProbeAt === undefined ? {} : { lastProbeAt: record.lastProbeAt },
     ...record.lastPlatform === undefined ? {} : { lastPlatform: record.lastPlatform },

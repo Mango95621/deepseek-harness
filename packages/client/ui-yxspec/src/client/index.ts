@@ -185,6 +185,8 @@ export function apply(ctx: ClientContext): void {
   // wizard declares and tests one, and two copies of these two calls could drift apart at the wire.
   const loadServers = loadServersFor(ctx)
   const probeServer = probeServerFor(ctx)
+  const declareServer = declareServerFor(ctx)
+  const browseServer = browseServerFor(ctx)
   // One bridge for the one write both naming surfaces perform: the wizard names a project's own
   // flow as its document is chosen, and the Config page renames it later.
   const setOwnInput = recordOwnInputFor(ctx)
@@ -341,7 +343,7 @@ export function apply(ctx: ClientContext): void {
     order: 10,
     label: () => ctx.locale.bind(NS)('section.servers'),
     locale: NS,
-    inject: (): ServersSectionInjected => ({ loadServers, probeServer }),
+    inject: (): ServersSectionInjected => ({ loadServers, probeServer, declareServer, browseServer }),
   }, ServersSection))
 
   registerOnboarding(ctx)
@@ -400,6 +402,48 @@ const probeServerFor = (ctx: ClientContext) =>
     const result = await namespace.probeServer(workspaceId, serverId) as RemoteOutcome<YxspecRemoteProbe>
     if (!result.ok || result.value === undefined) {
       throw new Error(result.error?.message ?? 'the probe was refused')
+    }
+    return result.value
+  }
+
+/**
+ * List the directories under one path on a server, for the picker the declaration form browses with.
+ *
+ * The one call on this surface that names a destination instead of a declaration, and it has to:
+ * the operator chooses the tree *before* the declaration that would name it exists. A host that
+ * cannot answer is answered inside the listing — an unreachable machine, a missing path, and an
+ * empty directory are three states the picker renders differently.
+ * @param ctx - the client root context.
+ * @returns the browse binding both surfaces use.
+ */
+const browseServerFor = (ctx: ClientContext) =>
+  async (request: YxspecRemoteBrowseRequest): Promise<YxspecRemoteBrowse> => {
+    const namespace = ctx.remote.yxspecRemote
+    if (namespace === undefined) throw new Error('the build-server namespace is not mounted')
+    const result = await namespace.browseServer(request) as RemoteOutcome<YxspecRemoteBrowse>
+    if (!result.ok || result.value === undefined) {
+      throw new Error(result.error?.message ?? 'the listing was refused')
+    }
+    return result.value
+  }
+
+/**
+ * Declare one build server for a project.
+ *
+ * A refused declaration throws rather than answering with nothing: the form that asked for it has
+ * to tell the operator which field the host rejected, and an empty answer is indistinguishable from
+ * a write that never happened. The host owns every rule the message can report — required,
+ * absolute, positive — so this is a carrier, not a second validator.
+ * @param ctx - the client root context.
+ * @returns the declaration binding both surfaces use.
+ */
+const declareServerFor = (ctx: ClientContext) =>
+  async (workspaceId: string, draft: YxspecRemoteServerDraft): Promise<YxspecRemoteServerView> => {
+    const namespace = ctx.remote.yxspecRemote
+    if (namespace === undefined) throw new Error('the build-server namespace is not mounted')
+    const result = await namespace.declareServer(workspaceId, draft) as RemoteOutcome<YxspecRemoteServerView>
+    if (!result.ok || result.value === undefined) {
+      throw new Error(result.error?.message ?? 'the declaration was refused')
     }
     return result.value
   }
@@ -529,46 +573,10 @@ function registerOnboarding(ctx: ClientContext): void {
    * @param projectId - the project this walk resolved, or undefined before it has one.
    * @param title - the operator's name for the project.
    */
-  /**
-   * Test one declared build server.
-   *
-   * A host that does not answer is an answer: the outcome comes back rather than throwing, and the
-   * host stores it on the declaration, so the step re-reads the row instead of holding state of its
-   * own. Only a refused call throws — an unknown server, or a deployment that mounts no
-   * build-server service — because those are the cases the operator has to act on.
-   * @param workspaceId - the project that declared the server.
-   * @param serverId - the declaration to test.
-   * @returns what the probe concluded.
-   */
-  const probeServer = async (workspaceId: string, serverId: string): Promise<YxspecRemoteProbe> => {
-    const namespace = ctx.remote.yxspecRemote
-    if (namespace === undefined) throw new Error('the build-server namespace is not mounted')
-    const result = await namespace.probeServer(workspaceId, serverId) as RemoteOutcome<YxspecRemoteProbe>
-    if (!result.ok || result.value === undefined) {
-      throw new Error(result.error?.message ?? 'the probe was refused')
-    }
-    return result.value
-  }
-
-  /**
-   * List the directories under one path on a server, for the wizard's picker.
-   *
-   * The only call this half makes that names a destination instead of a declaration, because it runs
-   * before the declaration exists: the operator connects, chooses, and what they chose is declared.
-   * A host that cannot answer is answered inside the listing — an unreachable machine, a missing
-   * path, and an empty directory are three states the picker renders differently.
-   * @param request - the destination to reach and the directory to list.
-   * @returns the listing, with `error` set when it could not be produced.
-   */
-  const browseServer = async (request: YxspecRemoteBrowseRequest): Promise<YxspecRemoteBrowse> => {
-    const namespace = ctx.remote.yxspecRemote
-    if (namespace === undefined) throw new Error('the build-server namespace is not mounted')
-    const result = await namespace.browseServer(request) as RemoteOutcome<YxspecRemoteBrowse>
-    if (!result.ok || result.value === undefined) {
-      throw new Error(result.error?.message ?? 'the listing was refused')
-    }
-    return result.value
-  }
+  // Every build-server binding is built once, by the same factory the Config page's section binds:
+  // the wizard and the card make the same calls, and two copies of one call would drift at the wire.
+  const probeServer = probeServerFor(ctx)
+  const browseServer = browseServerFor(ctx)
 
   const nameProject = async (projectId: WorkspaceId | undefined, title: string): Promise<void> => {
     const named = projectId === undefined
@@ -612,29 +620,7 @@ function registerOnboarding(ctx: ClientContext): void {
     return result.ok ? result.value ?? [] : []
   }
 
-  /**
-   * Declare one build server for a project.
-   *
-   * A refused declaration throws rather than answering with nothing: the wizard's form has to
-   * tell the operator which field the host rejected, and an empty answer is indistinguishable
-   * from a write that never happened. The host owns every rule the message can report —
-   * required, absolute, positive — so this is a carrier, not a second validator.
-   * @param workspaceId - the project the declaration belongs to.
-   * @param draft - the declaration the operator submitted.
-   * @returns the stored declaration as the list renders it.
-   */
-  const declareServer = async (
-    workspaceId: string,
-    draft: YxspecRemoteServerDraft,
-  ): Promise<YxspecRemoteServerView> => {
-    const namespace = ctx.remote.yxspecRemote
-    if (namespace === undefined) throw new Error('the build-server namespace is not mounted')
-    const result = await namespace.declareServer(workspaceId, draft) as RemoteOutcome<YxspecRemoteServerView>
-    if (!result.ok || result.value === undefined) {
-      throw new Error(result.error?.message ?? 'the declaration was refused')
-    }
-    return result.value
-  }
+  const declareServer = declareServerFor(ctx)
 
   /**
    * The walk is finished: open the project it created.

@@ -15,7 +15,12 @@ import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-tes
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { YxspecRemoteProbe, YxspecRemoteServerView } from '@deepseek-ai/dsh-yxspec-api/types'
+import type {
+  YxspecRemoteBrowseRequest,
+  YxspecRemoteProbe,
+  YxspecRemoteServerDraft,
+  YxspecRemoteServerView,
+} from '@deepseek-ai/dsh-yxspec-api/types'
 import { ServersSection } from '../src/client/ServersSection.tsx'
 import type { ServersSectionProps } from '../src/client/slots.ts'
 import { zh } from '../src/client/locales.ts'
@@ -32,7 +37,7 @@ function server(overrides: Partial<YxspecRemoteServerView> = {}): YxspecRemoteSe
     destination: 'ci@farm',
     projectDirectory: '/srv/aosp',
     transport: 'ssh',
-    recipeIds: ['ninja-full'],
+    recipes: [{ id: 'ninja-full', command: 'ninja -C {cwd} full' }], timeoutMs: 900000,
     declaredAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
   }
@@ -89,6 +94,8 @@ function view(options: {
   servers?: readonly YxspecRemoteServerView[]
   loadServers?: ServersSectionProps['loadServers']
   probeServer?: ServersSectionProps['probeServer']
+  declareServer?: ServersSectionProps['declareServer']
+  browseServer?: ServersSectionProps['browseServer']
   probing?: (workspaceId: string, serverId: string) => void
 } = {}) {
   const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
@@ -96,8 +103,23 @@ function view(options: {
     options.probing?.(workspaceId, serverId)
     return { serverId, reachable: true, platform: 'Linux' } satisfies YxspecRemoteProbe
   })
+  // The double resolves the draft's optional fields the way the host does, so a spec asserting on
+  // the card after a write sees the stored form rather than the typed one.
+  const declareServer = options.declareServer ?? (async (_workspaceId: string, draft: YxspecRemoteServerDraft) => server({
+    serverId: draft.serverId,
+    title: draft.title ?? draft.serverId,
+    destination: draft.destination,
+    projectDirectory: draft.projectDirectory,
+    recipes: [...draft.recipes],
+    timeoutMs: draft.timeoutMs ?? 900000,
+  }))
   const props = {
-    sessionId: 's1', loadServers, probeServer, t, useSessions, useWorkspaces, useProjection, showChat: () => {},
+    sessionId: 's1', loadServers, probeServer, declareServer, t, useSessions, useWorkspaces, useProjection, showChat: () => {},
+    // A host that answers a listing with nothing below it: the picker tests here walk a tree of
+    // their own, and every other case only needs the control to be there.
+    browseServer: options.browseServer ?? (async (request: YxspecRemoteBrowseRequest) => ({
+      directory: request.directory ?? '/', entries: [], depth: 1, truncated: false,
+    })),
   } as ServersSectionProps
   return render(<ServersSection {...props} />)
 }
@@ -171,7 +193,154 @@ describe('ServersSection', () => {
     expect(head?.textContent).toContain('Build farm')
     expect(head?.textContent).toContain(zh['server.neverProbed'])
     const actions = card.lastElementChild
-    expect([...actions!.querySelectorAll('button')].map(button => button.textContent)).toEqual([zh['server.probe']])
+    expect([...actions!.querySelectorAll('button')].map(button => button.textContent))
+      .toEqual([zh['server.probe'], zh['server.edit']])
+  })
+
+  it('shows the tree the server compiles and where each recipe’s products land', async () => {
+    const section = view({
+      servers: [server({
+        recipes: [
+          { id: 'ninja-full', command: 'ninja', outputDirectory: '/srv/aosp/out-full' },
+          { id: 'unit', command: 'ctest' },
+        ],
+      })],
+    })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-server]')).toBeTruthy() })
+
+    // What the declaration is chosen for, on the card that holds it: the tree a run reads, and
+    // the directory each recipe's products land in.
+    const card = section.container.querySelector('[data-yxspec-server]') as HTMLElement
+    expect(card.textContent).toContain(zh['server.field.projectDirectory'])
+    expect(card.textContent).toContain('/srv/aosp')
+    expect(card.textContent).toContain('ninja-full')
+    expect(card.textContent).toContain('out-full')
+    // A recipe that left its output directory to the default says so rather than showing a path
+    // the declaration does not hold.
+    expect(within(card).getAllByText(zh['server.output.default'])).toHaveLength(1)
+  })
+
+  it('edits the declaration where it is shown, choosing the tree on the server and writing it back whole', async () => {
+    const declared: YxspecRemoteServerDraft[] = []
+    const tree: Readonly<Record<string, readonly string[]>> = { '/': ['srv'], '/srv': ['nightly'], '/srv/nightly': [] }
+    const held = server({ recipes: [{ id: 'ninja-full', command: 'ninja -C {cwd} full', outputDirectory: '/srv/aosp/out' }] })
+    let reads = 0
+    const section = view({
+      servers: [held],
+      loadServers: () => { reads += 1; return Promise.resolve([held]) },
+      declareServer: async (_workspaceId, draft) => { declared.push(draft); return server() },
+      browseServer: async (request: YxspecRemoteBrowseRequest) => {
+        const directory = request.directory ?? '/'
+        return {
+          directory,
+          ...directory === '/' ? {} : { parent: '/' },
+          entries: tree[directory] ?? [],
+          depth: 1,
+          truncated: false,
+        }
+      },
+    })
+    await vi.waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.edit'] }))
+
+    // The form opens on what the host reported — the id, the destination's two halves, and every
+    // recipe — because a submit replaces the record rather than patching it.
+    expect((screen.getByLabelText(zh['server.field.id']) as HTMLInputElement).value).toBe('build-1')
+    expect((screen.getByLabelText(zh['server.field.username']) as HTMLInputElement).value).toBe('ci')
+    expect((screen.getByLabelText(zh['server.field.host']) as HTMLInputElement).value).toBe('farm')
+
+    // The tree is not typed: the operator connects and walks the machine's own listing. The
+    // control says "choose another" rather than "connect", because this declaration has one.
+    fireEvent.click(screen.getByRole('button', { name: zh['server.browse.change'] }))
+    await vi.waitFor(() => {
+      expect(screen.getByText(zh['server.browse.current'].replace('{path}', '/'))).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'srv' }))
+    await vi.waitFor(() => {
+      expect(screen.getByText(zh['server.browse.current'].replace('{path}', '/srv'))).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'nightly' }))
+    await vi.waitFor(() => {
+      expect(screen.getByText(zh['server.browse.current'].replace('{path}', '/srv/nightly'))).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.browse.choose'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
+
+    await vi.waitFor(() => { expect(declared).toHaveLength(1) })
+    expect(declared[0]).toEqual({
+      serverId: 'build-1',
+      title: 'Build farm',
+      destination: 'ci@farm',
+      projectDirectory: '/srv/nightly',
+      recipes: [{ id: 'ninja-full', command: 'ninja -C {cwd} full', outputDirectory: '/srv/aosp/out' }],
+      timeoutMs: 900000,
+    })
+    // The card reads the list back rather than assuming its own draft landed: the mount, then the
+    // write's own refresh.
+    await vi.waitFor(() => { expect(reads).toBe(2) })
+    expect(section.container.querySelector('[data-yxspec-editing]')).toBeNull()
+  })
+
+  it('opens a destination that is an ssh alias, and a defaulted label, on the fields that hold them', async () => {
+    // A destination is resolved against the host's own `~/.ssh/config`, so the operator's half may
+    // be an alias with no login in it, and a label the host defaulted to the id is not a label the
+    // operator chose — the form carries both back exactly as they stand.
+    const declared: YxspecRemoteServerDraft[] = []
+    view({
+      servers: [server({ serverId: 'build-1', title: 'build-1', destination: 'farm' })],
+      declareServer: async (_workspaceId, draft) => { declared.push(draft); return server() },
+    })
+    await vi.waitFor(() => { expect(screen.getByText('build-1')).toBeTruthy() })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.edit'] }))
+
+    expect((screen.getByLabelText(zh['server.field.host']) as HTMLInputElement).value).toBe('farm')
+    expect((screen.getByLabelText(zh['server.field.username']) as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText(zh['server.field.title']) as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText(zh['server.field.timeout']) as HTMLInputElement).value).toBe('900000')
+    expect(document.querySelector('[data-yxspec-editing]')).not.toBeNull()
+
+    // A label typed here is what the record is listed under afterwards, and the alias travels back
+    // as the destination it was read from.
+    fireEvent.change(screen.getByLabelText(zh['server.field.title']), { target: { value: 'Build farm' } })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
+    await vi.waitFor(() => { expect(declared).toHaveLength(1) })
+    expect(declared[0]).toEqual({
+      serverId: 'build-1',
+      title: 'Build farm',
+      destination: 'farm',
+      projectDirectory: '/srv/aosp',
+      recipes: [{ id: 'ninja-full', command: 'ninja -C {cwd} full' }],
+      timeoutMs: 900000,
+    })
+  })
+
+  it('keeps the form open and reports the host’s own words when a declaration is refused', async () => {
+    view({
+      servers: [server()],
+      declareServer: () => Promise.reject(new Error('yxspecRemote: 目录不存在：/srv/aosp')),
+    })
+    await vi.waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.edit'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
+
+    await vi.waitFor(() => {
+      expect(screen.getByRole('alert').textContent)
+        .toBe(zh['server.failed'].replace('{message}', 'yxspecRemote: 目录不存在：/srv/aosp'))
+    })
+    // The form stays open over the refusal, so the field at fault is the one being corrected.
+    expect(screen.getByLabelText(zh['server.field.id'])).toBeTruthy()
+  })
+
+  it('closes the form without writing when the edit is cancelled', async () => {
+    const declareServer = vi.fn(async (_workspaceId: string, draft: YxspecRemoteServerDraft) => server({ serverId: draft.serverId }))
+    const section = view({ servers: [server()], declareServer })
+    await vi.waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.edit'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.cancel'] }))
+
+    expect(section.container.querySelector('[data-yxspec-editing]')).toBeNull()
+    expect(screen.getByRole('button', { name: zh['server.probe'] })).toBeTruthy()
+    expect(declareServer).not.toHaveBeenCalled()
   })
 
   it('reports a connection whose probe named no platform as connected all the same', async () => {

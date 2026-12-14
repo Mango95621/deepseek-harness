@@ -481,6 +481,19 @@ Host service backing the generated `ctx.remote.yxspec` namespace. The client ren
 @Remote async addInput(request: YxspecAddInputRequest): Promise<YxspecInputView[]>
 
 /**
+ * Name the project's own flow and the document it runs against.
+ *
+ * The project's own tree is its first input, and it is the one nobody declares: the process a
+ * delivery arrives with. Its name is the operator's — a flow is recognised by what it is run
+ * against, and deriving one from a file name is a guess the operator should not have to correct.
+ * Recorded like any other input, with the project's own tree as its instance.
+ * @param request - the project, the name the operator typed, and the document it runs against.
+ * @returns the project's inputs, with the own entry among them.
+ * @throws RemoteError when the project is unknown or its services are not mounted.
+ */
+@Remote async setOwnInput(request: YxspecSetOwnInputRequest): Promise<YxspecInputView[]>
+
+/**
  * Drop one input from a project.
  *
  * Only the statement goes: the instance's tree, its declaration, and every product in it stay

@@ -267,9 +267,10 @@ export interface YxspecStatusValue {
 /**
  * One declared build server, as the client renders it.
  *
- * The declaration's recipe map is projected to its keys: the command templates behind them
- * are server-side deployment detail, and the client only needs to know which recipes a
- * server offers before it offers a run control.
+ * The declaration as its surfaces read it, which is also what a re-declaration has to carry
+ * back: the wizard writes one from a form, and the Config page's card edits the declaration a
+ * project already holds, so the recipe command templates travel here for the same reason the
+ * form's own fields do — they are what the operator is editing.
  */
 export interface YxspecRemoteServerView {
   /** Short id, unique within the project. */
@@ -280,12 +281,16 @@ export interface YxspecRemoteServerView {
   destination: string
   /** Server-side directory holding the checkout a run builds in. */
   projectDirectory: string
-  /** Server-side directory products land in; absent means `<projectDirectory>/out`. */
-  outputDirectory?: string
   /** The transport the declaration carries. */
   transport: string
-  /** Recipe ids the server declares, sorted. */
-  recipeIds: string[]
+  /** The recipes the server may run, in declaration order. */
+  recipes: YxspecRemoteRecipeDraft[]
+  /** Whether each run records the server-side source revision. */
+  captureRevision?: boolean
+  /** Per-run wall clock budget in milliseconds, as declared. */
+  timeoutMs: number
+  /** Absolute local `ssh` client; absent means the platform default. */
+  sshExecutable?: string
   /** ISO-8601 instant the declaration was written. */
   declaredAt: string
   /** ISO-8601 instant of the last probe, successful or not; absent until one runs. */

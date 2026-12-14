@@ -770,7 +770,8 @@ describe('the yxspecRemote Remote namespace', () => {
           destination: 'ci@build.internal',
           projectDirectory: '/srv/yx',
           transport: 'ssh',
-          recipes: { compile: 'cmake --build .', unitTest: 'ctest' },
+          recipes: { compile: { command: 'make' }, unitTest: { command: 'make test' } },
+          timeoutMs: 900_000,
           declaredAt: '2026-01-02T03:04:05.000Z',
           lastProbeAt: '2026-01-03T00:00:00.000Z',
           lastPlatform: 'linux',
@@ -783,6 +784,7 @@ describe('the yxspecRemote Remote namespace', () => {
           projectDirectory: '/srv/y2',
           transport: 'ssh',
           recipes: {},
+          timeoutMs: 900_000,
           declaredAt: '2026-01-04T00:00:00.000Z',
         },
       ],
@@ -796,21 +798,23 @@ describe('the yxspecRemote Remote namespace', () => {
         destination: 'ci@build.internal',
         projectDirectory: '/srv/yx',
         transport: 'ssh',
-        recipeIds: ['compile', 'unitTest'],
+        recipes: [{ id: 'compile', command: 'make' }, { id: 'unitTest', command: 'make test' }],
+        timeoutMs: 900_000,
         declaredAt: '2026-01-02T03:04:05.000Z',
         lastProbeAt: '2026-01-03T00:00:00.000Z',
         lastPlatform: 'linux',
         lastProbeError: 'Connection refused',
       },
       {
-        // The command templates behind the recipe ids stay server-side: a Remote
-        // boundary carries what the caller reads.
+        // A server nothing has probed carries none of the probe's fields, and one that
+        // declares no recipe carries an empty list rather than nothing.
         serverId: 'build-02',
         title: '未探测',
         destination: 'ci@other',
         projectDirectory: '/srv/y2',
         transport: 'ssh',
-        recipeIds: [],
+        recipes: [],
+        timeoutMs: 900_000,
         declaredAt: '2026-01-04T00:00:00.000Z',
       },
     ])
@@ -881,7 +885,13 @@ describe('the yxspecRemote Remote namespace', () => {
       destination: 'ci@build.internal',
       projectDirectory: '/srv/yx',
       transport: 'ssh',
-      recipeIds: ['compile', 'unit'],
+      // The recipes travel with their commands and their own products directories: a
+      // re-declaration sends back what the form read, so the record is what the browser holds.
+      recipes: [
+        { id: 'compile', command: 'cmake --build .', outputDirectory: '/srv/yx/out' },
+        { id: 'unit', command: 'ctest' },
+      ],
+      timeoutMs: 900_000,
       declaredAt: '2026-02-03T04:05:06.000Z',
     })
   })

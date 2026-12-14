@@ -410,7 +410,10 @@ function bench(options: BenchOptions = {}) {
         destination: draft.destination,
         projectDirectory: draft.projectDirectory.replace(/\/+$/, ''),
         transport: 'ssh',
-        recipeIds: draft.recipes.map(recipe => recipe.id).sort(),
+        recipes: [...draft.recipes],
+        ...draft.captureRevision === true ? { captureRevision: true } : {},
+        timeoutMs: draft.timeoutMs ?? 900000,
+        ...draft.sshExecutable === undefined ? {} : { sshExecutable: draft.sshExecutable },
         declaredAt: '2026-02-03T04:05:06.000Z',
       }
       const at = stored.findIndex(server => server.serverId === view.serverId)
@@ -1599,7 +1602,7 @@ describe('the server step', () => {
   const beforeIt = upTo('server', { projectTitle: 'ivi', repositories: ['/aosp'] })
   const declared: readonly YxspecRemoteServerView[] = [{
     serverId: 'build-1', title: 'Build farm', destination: 'ci@farm', projectDirectory: '/srv/build',
-    transport: 'ssh', recipeIds: ['make'], declaredAt: '2026-01-01T00:00:00.000Z',
+    transport: 'ssh', recipes: [{ id: 'make', command: 'make' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
   }]
 
   it('lists declared servers, reads them for the resolved project, and continues', async () => {
@@ -1619,7 +1622,7 @@ describe('the server step', () => {
       progress: { solo: beforeIt },
       servers: [{
         serverId: 'bare', title: '', destination: 'ci@host', projectDirectory: '/srv', transport: 'ssh',
-        recipeIds: [], declaredAt: '2026-01-01T00:00:00.000Z',
+        recipes: [], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
       }],
     }).props} />)
     await waitFor(() => { expect(screen.getByText('bare')).toBeTruthy() })
@@ -1712,8 +1715,8 @@ describe('declaring a server from the step', () => {
 
   /** Fill the first recipe row, which is the one a blank form opens with. */
   function fillRecipe(id: string, command: string): void {
-    const [recipeId] = screen.getAllByPlaceholderText(zh['wizard.step.server.recipe.id'])
-    const [recipeCommand] = screen.getAllByPlaceholderText(zh['wizard.step.server.recipe.command'])
+    const [recipeId] = screen.getAllByPlaceholderText(zh['server.recipe.id'])
+    const [recipeCommand] = screen.getAllByPlaceholderText(zh['server.recipe.command'])
     fireEvent.change(recipeId as HTMLInputElement, { target: { value: id } })
     fireEvent.change(recipeCommand as HTMLInputElement, { target: { value: command } })
   }
@@ -1731,11 +1734,11 @@ describe('declaring a server from the step', () => {
     // tree it should hold and this walks it exactly as an operator would: connect, descend one
     // segment at a time, then take the directory the walk ended on.
     b.answers.path = path
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.connect'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
     const segments = path.split('/').filter(segment => segment.length > 0)
     let current = '/'
     for (const segment of segments) {
-      const label = zh['wizard.step.server.browse.current'].replace('{path}', current)
+      const label = zh['server.browse.current'].replace('{path}', current)
       await waitFor(() => { expect(screen.getByText(label)).toBeTruthy() })
       fireEvent.click(screen.getByRole('button', { name: segment }))
       current = current === '/' ? `/${segment}` : `${current}/${segment}`
@@ -1743,10 +1746,10 @@ describe('declaring a server from the step', () => {
       // at once, and one below it lands after the single call that level costs, so waiting is the
       // only form that is right for both. The walk spec pins which is which.
       await waitFor(() => {
-        expect(screen.getByText(zh['wizard.step.server.browse.current'].replace('{path}', current))).toBeTruthy()
+        expect(screen.getByText(zh['server.browse.current'].replace('{path}', current))).toBeTruthy()
       })
     }
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.browse.choose'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.browse.choose'] }))
   }
 
   /** Open the form, which is where the declaration is made. */
@@ -1760,12 +1763,12 @@ describe('declaring a server from the step', () => {
     render(<OnboardingWizard {...b.props} />)
     await openForm()
 
-    fill(zh['wizard.step.server.field.id'], 'aosp-builder')
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'build.internal')
+    fill(zh['server.field.id'], 'aosp-builder')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'build.internal')
     await chooseDirectory(b, '/srv/builds')
     fillRecipe('ninja', 'ninja -C {cwd}')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.submit'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
 
     await waitFor(() => { expect(b.calls.declared).toHaveLength(1) })
     expect(b.calls.declared[0]).toEqual({
@@ -1787,12 +1790,29 @@ describe('declaring a server from the step', () => {
     expect(b.calls.servers).toEqual(['solo', 'solo', 'solo'])
   })
 
+  it('accepts a destination that is the machine’s own name, which is how ssh_config names a host', async () => {
+    const b = bench({ progress: { solo: beforeIt } })
+    render(<OnboardingWizard {...b.props} />)
+    await openForm()
+
+    // No login at all: the destination is the alias itself, and the host resolves it against the
+    // operator's own `~/.ssh/config` — so the machine is what the form asks for, not two halves.
+    fill(zh['server.field.id'], 'farm')
+    fill(zh['server.field.host'], 'buildfarm')
+    await chooseDirectory(b, '/srv/farm')
+    fillRecipe('make', 'make')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
+
+    await waitFor(() => { expect(b.calls.declared).toHaveLength(1) })
+    expect(b.calls.declared[0]?.draft.destination).toBe('buildfarm')
+  })
+
   it('shows what the last probe concluded, and tests on demand', async () => {
     const b = bench({
       progress: { solo: beforeIt },
       servers: [{
         serverId: 'build-1', title: 'Build farm', destination: 'ci@farm', projectDirectory: '/srv/build',
-        transport: 'ssh', recipeIds: ['make'], declaredAt: '2026-01-01T00:00:00.000Z',
+        transport: 'ssh', recipes: [{ id: 'make', command: 'make' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
         lastProbeAt: '2026-02-03T04:05:06.000Z', lastPlatform: 'Linux',
       }],
     })
@@ -1814,7 +1834,7 @@ describe('declaring a server from the step', () => {
       progress: { solo: beforeIt },
       servers: [{
         serverId: 'build-1', title: 'Build farm', destination: 'ci@farm', projectDirectory: '/srv/build',
-        transport: 'ssh', recipeIds: ['make'], declaredAt: '2026-01-01T00:00:00.000Z',
+        transport: 'ssh', recipes: [{ id: 'make', command: 'make' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
         lastProbeAt: '2026-02-03T04:05:06.000Z', lastProbeError: "no directory '/srv/build' on ci@farm",
       }],
     })
@@ -1835,7 +1855,7 @@ describe('declaring a server from the step', () => {
       progress: { solo: beforeIt },
       servers: [{
         serverId: 'build-1', title: 'Build farm', destination: 'ci@farm', projectDirectory: '/srv/build',
-        transport: 'ssh', recipeIds: ['make'], declaredAt: '2026-01-01T00:00:00.000Z',
+        transport: 'ssh', recipes: [{ id: 'make', command: 'make' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
       }],
       probeThrows: new Error('the build-server namespace is not mounted'),
     })
@@ -1854,14 +1874,14 @@ describe('declaring a server from the step', () => {
     render(<OnboardingWizard {...b.props} />)
     await openForm()
 
-    fill(zh['wizard.step.server.field.id'], 'farm')
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.id'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
     await chooseDirectory(b, '/srv/farm')
-    fill(zh['wizard.step.server.field.timeout'], '60000')
-    fill(zh['wizard.step.server.field.ssh'], '/usr/bin/ssh')
+    fill(zh['server.field.timeout'], '60000')
+    fill(zh['server.field.ssh'], '/usr/bin/ssh')
     fillRecipe('make', 'make -C {cwd}')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.submit'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
 
     await waitFor(() => { expect(b.calls.declared).toHaveLength(1) })
     // A blank label stays absent rather than travelling as an empty string: the host defaults it
@@ -1881,18 +1901,18 @@ describe('declaring a server from the step', () => {
     render(<OnboardingWizard {...b.props} />)
     await openForm()
 
-    fill(zh['wizard.step.server.field.id'], 'farm')
+    fill(zh['server.field.id'], 'farm')
     // Half a destination is no destination: with no host the connect control stays refused, so the
     // operator cannot browse — let alone declare — against something nobody could resolve.
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    const connect = (): HTMLButtonElement => screen.getByRole('button', { name: zh['wizard.step.server.connect'] }) as HTMLButtonElement
+    fill(zh['server.field.username'], 'ci')
+    const connect = (): HTMLButtonElement => screen.getByRole('button', { name: zh['server.connect'] }) as HTMLButtonElement
     expect(connect().disabled).toBe(true)
 
-    fill(zh['wizard.step.server.field.host'], '10.10.30.6')
+    fill(zh['server.field.host'], '10.10.30.6')
     expect(connect().disabled).toBe(false)
     await chooseDirectory(b, '/srv/farm')
     fillRecipe('make', 'make')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.submit'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
 
     // The operator typed two facts, the listing reached the joined destination, and the record
     // carries the one string OpenSSH takes.
@@ -1906,19 +1926,19 @@ describe('declaring a server from the step', () => {
     render(<OnboardingWizard {...b.props} />)
     await openForm()
 
-    fill(zh['wizard.step.server.field.id'], 'aosp')
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'aosp')
+    fill(zh['server.field.id'], 'aosp')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'aosp')
     await chooseDirectory(b, '/srv/aosp')
     fillRecipe('ninja', 'ninja -C {cwd} OUT={out}')
     // The output directory is per recipe because a whole build and a module build of one tree
     // write to different places; this row names its own.
     fireEvent.change(
-      screen.getAllByPlaceholderText(zh['wizard.step.server.recipe.output'])[0] as HTMLInputElement,
+      screen.getAllByPlaceholderText(zh['server.recipe.output'])[0] as HTMLInputElement,
       { target: { value: '/srv/aosp-out' } },
     )
-    fireEvent.click(screen.getByLabelText(zh['wizard.step.server.field.captureRevision']))
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.submit'] }))
+    fireEvent.click(screen.getByLabelText(zh['server.field.captureRevision']))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
 
     await waitFor(() => { expect(b.calls.declared).toHaveLength(1) })
     expect(b.calls.declared[0]?.draft).toEqual({
@@ -1935,12 +1955,12 @@ describe('declaring a server from the step', () => {
     render(<OnboardingWizard {...b.props} />)
     await openForm()
 
-    fill(zh['wizard.step.server.field.id'], 'aosp')
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'aosp')
+    fill(zh['server.field.id'], 'aosp')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'aosp')
     await chooseDirectory(b, '/srv/aosp')
     fillRecipe('ninja', 'ninja -C {cwd}')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.submit'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
 
     await waitFor(() => { expect(b.calls.declared).toHaveLength(1) })
     // Absent rather than empty: the host resolves `<project directory>/out` per run, and an empty
@@ -1954,15 +1974,15 @@ describe('declaring a server from the step', () => {
     const b = bench({ progress: { solo: beforeIt }, path: '/srv/aosp/bionic' })
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
 
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.connect'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
 
     // The first listing names no directory, which is how a picker asks for the login directory, and
     // its answer covers the two levels below it.
     await waitFor(() => { expect(b.calls.browses).toEqual([{ destination: 'ci@farm' }]) })
-    const at = (path: string): string => zh['wizard.step.server.browse.current'].replace('{path}', path)
+    const at = (path: string): string => zh['server.browse.current'].replace('{path}', path)
     await waitFor(() => { expect(screen.getByText(at('/'))).toBeTruthy() })
 
     fireEvent.click(screen.getByRole('button', { name: 'srv' }))
@@ -1979,7 +1999,7 @@ describe('declaring a server from the step', () => {
       { destination: 'ci@farm', directory: '/srv/aosp' },
     ])
 
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.browse.up'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.browse.up'] }))
     // Going back up is covered too: the level above was in the first answer.
     expect(screen.getByText(at('/srv'))).toBeTruthy()
     expect(b.calls.browses).toHaveLength(2)
@@ -1989,10 +2009,10 @@ describe('declaring a server from the step', () => {
     const b = bench({ progress: { solo: beforeIt } })
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
-    fill(zh['wizard.step.server.field.ssh'], '/opt/ssh')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.connect'] }))
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
+    fill(zh['server.field.ssh'], '/opt/ssh')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
 
     // The client that will run the build is the one that must reach the machine now, or the
     // operator would be choosing from a listing taken through some other binary.
@@ -2008,14 +2028,14 @@ describe('declaring a server from the step', () => {
     })
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.connect'] }))
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
 
     await waitFor(() => { expect(screen.getByText('this deployment mounts no build-server service')).toBeTruthy() })
-    expect(screen.getByText(zh['wizard.step.server.directory.none'])).toBeTruthy()
+    expect(screen.getByText(zh['server.directory.none'])).toBeTruthy()
     // Nothing was chosen, so the declaration cannot be submitted.
-    expect((screen.getByRole('button', { name: zh['wizard.step.server.submit'] }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: zh['server.submit'] }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('shows a listing that failed without hiding what the picker knows', async () => {
@@ -2023,35 +2043,35 @@ describe('declaring a server from the step', () => {
     b.answers.path = undefined
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
     // A host that answers "there is no such directory" is a listing with an error, not a refusal:
     // the picker stays usable and says where it was.
     b.answers.browse = () => ({
       directory: '/nope', entries: [], depth: 2, truncated: false, error: "no directory '/nope' on ci@farm",
     })
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.connect'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
 
     await waitFor(() => { expect(screen.getByText("no directory '/nope' on ci@farm")).toBeTruthy() })
-    expect(screen.getByText(zh['wizard.step.server.browse.current'].replace('{path}', '/nope'))).toBeTruthy()
-    expect((screen.getByRole('button', { name: zh['wizard.step.server.browse.choose'] }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(zh['server.browse.current'].replace('{path}', '/nope'))).toBeTruthy()
+    expect((screen.getByRole('button', { name: zh['server.browse.choose'] }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says so when a directory holds no subdirectories, and when the listing was cut', async () => {
     const b = bench({ progress: { solo: beforeIt } })
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
     b.answers.browse = () => ({ directory: '/srv', entries: [], depth: 2, truncated: false })
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.connect'] }))
-    await waitFor(() => { expect(screen.getByText(zh['wizard.step.server.browse.empty'])).toBeTruthy() })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
+    await waitFor(() => { expect(screen.getByText(zh['server.browse.empty'])).toBeTruthy() })
 
     b.answers.browse = () => ({ directory: '/srv', entries: ['a', 'b'], depth: 2, truncated: true })
     // Once connected the same control reads as a refresh, because re-reading is what it now does.
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.browse.refresh'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.browse.refresh'] }))
     await waitFor(() => {
-      expect(screen.getByText(zh['wizard.step.server.browse.truncated'].replace('{count}', '2'))).toBeTruthy()
+      expect(screen.getByText(zh['server.browse.truncated'].replace('{count}', '2'))).toBeTruthy()
     })
   })
 
@@ -2059,25 +2079,25 @@ describe('declaring a server from the step', () => {
     const b = bench({ progress: { solo: beforeIt }, path: '/srv/aosp' })
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
 
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.connect'] }))
-    const at = (path: string): string => zh['wizard.step.server.browse.current'].replace('{path}', path)
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
+    const at = (path: string): string => zh['server.browse.current'].replace('{path}', path)
     await waitFor(() => { expect(screen.getByText(at('/'))).toBeTruthy() })
 
     fireEvent.click(screen.getByRole('button', { name: 'srv' }))
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.browse.choose'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.browse.choose'] }))
 
     // The listing was opened to answer one question, and the chosen path above it is the answer:
     // leaving the panel standing would be a decision the operator has already made, still on screen.
     expect(screen.queryByText(at('/srv'))).toBeNull()
     expect(screen.getByText('/srv')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: zh['wizard.step.server.browse.choose'] })).toBeNull()
+    expect(screen.queryByRole('button', { name: zh['server.browse.choose'] })).toBeNull()
 
     // The control now offers the other thing it can do, and takes one call to do it.
     const before = b.calls.browses.length
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.browse.change'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.browse.change'] }))
     await waitFor(() => { expect(screen.getByText(at('/srv'))).toBeTruthy() })
     expect(b.calls.browses.length).toBe(before + 1)
   })
@@ -2092,15 +2112,15 @@ describe('declaring a server from the step', () => {
     render(<OnboardingWizard {...b.props} />)
     await openForm()
 
-    fill(zh['wizard.step.server.field.id'], 'farm')
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.id'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
     await chooseDirectory(b, '/srv/farm')
     fillRecipe('make', 'make')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.submit'] }))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
 
     await waitFor(() => { expect(screen.getByText('projectDirectory must be an absolute server path')).toBeTruthy() })
-    expect((screen.getByLabelText(zh['wizard.step.server.field.id']) as HTMLInputElement).value).toBe('farm')
+    expect((screen.getByLabelText(zh['server.field.id']) as HTMLInputElement).value).toBe('farm')
     // Nothing was declared, so the step's list was not read again.
     expect(b.calls.servers).toEqual(['solo'])
   })
@@ -2111,11 +2131,11 @@ describe('declaring a server from the step', () => {
     await openForm()
 
     const submit = (): HTMLButtonElement =>
-      screen.getByRole('button', { name: zh['wizard.step.server.submit'] }) as HTMLButtonElement
+      screen.getByRole('button', { name: zh['server.submit'] }) as HTMLButtonElement
     expect(submit().disabled).toBe(true)
-    fill(zh['wizard.step.server.field.id'], 'farm')
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.id'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
     expect(submit().disabled).toBe(true)
     await chooseDirectory(b, '/srv/farm')
     // The one recipe row is still blank, and the host refuses a declaration without a complete
@@ -2131,46 +2151,46 @@ describe('declaring a server from the step', () => {
     const b = bench({ progress: { solo: beforeIt } })
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.id'], 'farm')
-    fill(zh['wizard.step.server.field.username'], 'ci')
-    fill(zh['wizard.step.server.field.host'], 'farm')
+    fill(zh['server.field.id'], 'farm')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
     await chooseDirectory(b, '/srv/farm')
     fillRecipe('make', 'make')
 
     const submit = (): HTMLButtonElement =>
-      screen.getByRole('button', { name: zh['wizard.step.server.submit'] }) as HTMLButtonElement
+      screen.getByRole('button', { name: zh['server.submit'] }) as HTMLButtonElement
     expect(submit().disabled).toBe(false)
     // A blank timeout means "the host's default"; anything else has to parse, because the host
     // refuses a non-positive or unparsable one and the operator would only hear it as a refusal.
-    fill(zh['wizard.step.server.field.timeout'], '0')
+    fill(zh['server.field.timeout'], '0')
     expect(submit().disabled).toBe(true)
-    fill(zh['wizard.step.server.field.timeout'], '60000')
+    fill(zh['server.field.timeout'], '60000')
     expect(submit().disabled).toBe(false)
   })
 
   it('adds and drops recipe rows', async () => {
     render(<OnboardingWizard {...bench({ progress: { solo: beforeIt } }).props} />)
     await openForm()
-    expect(screen.getAllByPlaceholderText(zh['wizard.step.server.recipe.id'])).toHaveLength(1)
+    expect(screen.getAllByPlaceholderText(zh['server.recipe.id'])).toHaveLength(1)
 
     const remove = (): HTMLButtonElement[] =>
-      screen.getAllByRole('button', { name: zh['wizard.step.server.recipe.remove'] }) as HTMLButtonElement[]
+      screen.getAllByRole('button', { name: zh['server.recipe.remove'] }) as HTMLButtonElement[]
     // A form with one recipe row cannot drop it: the host refuses a declaration that names no
     // recipe, so the control would only lead to a refusal.
     expect(remove().map(button => button.disabled)).toEqual([true])
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.recipe.add'] }))
-    expect(screen.getAllByPlaceholderText(zh['wizard.step.server.recipe.id'])).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: zh['server.recipe.add'] }))
+    expect(screen.getAllByPlaceholderText(zh['server.recipe.id'])).toHaveLength(2)
     expect(remove().map(button => button.disabled)).toEqual([false, false])
     fireEvent.click(remove()[1] as HTMLButtonElement)
-    expect(screen.getAllByPlaceholderText(zh['wizard.step.server.recipe.id'])).toHaveLength(1)
+    expect(screen.getAllByPlaceholderText(zh['server.recipe.id'])).toHaveLength(1)
   })
 
   it('cancels the form without declaring anything', async () => {
     const b = bench({ progress: { solo: beforeIt } })
     render(<OnboardingWizard {...b.props} />)
     await openForm()
-    fill(zh['wizard.step.server.field.id'], 'farm')
-    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.server.cancel'] }))
+    fill(zh['server.field.id'], 'farm')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.cancel'] }))
     expect(screen.getByRole('button', { name: zh['wizard.step.server.add'] })).toBeTruthy()
     expect(b.calls.declared).toEqual([])
   })
@@ -2196,7 +2216,7 @@ describe('the summary step', () => {
       progress: { solo: upTo('ready', { projectTitle: 'ivi', repositories: ['/aosp'], specificationPath: 'docs/spec.md' }) },
       servers: [{
         serverId: 'aosp-builder', title: 'Build farm', destination: 'ci@build', projectDirectory: '/srv',
-        transport: 'ssh', recipeIds: ['ninja'], declaredAt: '2026-01-01T00:00:00.000Z',
+        transport: 'ssh', recipes: [{ id: 'ninja', command: 'ninja' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
       }],
     })
     render(<OnboardingWizard {...b.props} />)
@@ -2221,7 +2241,7 @@ describe('the blank home\'s build-server strip', () => {
   /** A declaration whose last probe succeeded. */
   const reachable: YxspecRemoteServerView = {
     serverId: 'build-1', title: 'Build farm', destination: 'ci@farm', projectDirectory: '/srv/aosp',
-    transport: 'ssh', recipeIds: ['ninja-full'], declaredAt: '2026-01-01T00:00:00.000Z',
+    transport: 'ssh', recipes: [{ id: 'ninja-full', command: 'ninja -C {cwd} full' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
     lastProbeAt: '2026-02-03T04:05:06.000Z', lastPlatform: 'Linux',
   }
 

@@ -46,7 +46,7 @@ const DOCUMENT: YxspecDocumentView = { path: 'specs/spec.md', title: 'spec', siz
 /** One declared build server, as the Remote would project it. */
 const SERVER: YxspecRemoteServerView = {
   serverId: 'build-1', title: 'Build farm', destination: 'ci@farm', projectDirectory: '/srv/build',
-  transport: 'ssh', recipeIds: ['make'], declaredAt: '2026-01-01T00:00:00.000Z',
+  transport: 'ssh', recipes: [{ id: 'make', command: 'make' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
 }
 
 /** A project create the Host accepts; the gate only forwards the payload it was handed. */
