@@ -22,12 +22,15 @@ import { apply as applyLocale, inject as localeInject } from '@deepseek-ai/dsh-c
 import type { WorkspaceCreateRequest, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/types'
 import type {
   YxspecDocumentView,
+  YxspecInputView,
   YxspecRemoteServerDraft,
   YxspecRemoteServerView,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { apply, inject } from '../src/client/index.ts'
 import type { OnboardingWizardInjected } from '../src/client/OnboardingWizard.tsx'
-import type { RepositoriesSectionInjected, ServersSectionInjected, YxspecSectionInjected } from '../src/client/slots.ts'
+import type {
+  InputsSectionInjected, RepositoriesSectionInjected, ServersSectionInjected, YxspecSectionInjected,
+} from '../src/client/slots.ts'
 import { completeStep, EMPTY_PROGRESS, EMPTY_REQUEST, ONBOARDING_STEPS, type OnboardingProgress } from '../src/client/onboarding.ts'
 import { en, NS, zh } from '../src/client/locales.ts'
 import { apply as applyNode } from '../src/index.ts'
@@ -47,6 +50,20 @@ const DOCUMENT: YxspecDocumentView = { path: 'specs/spec.md', title: 'spec', siz
 const SERVER: YxspecRemoteServerView = {
   serverId: 'build-1', title: 'Build farm', destination: 'ci@farm', projectDirectory: '/srv/build',
   transport: 'ssh', recipes: [{ id: 'make', command: 'make' }], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
+}
+
+/** One declaration the operator submitted, as the form hands it on. */
+const DRAFT: YxspecRemoteServerDraft = {
+  serverId: 'aosp-builder',
+  destination: 'ci@build',
+  projectDirectory: '/srv/builds',
+  recipes: [{ id: 'ninja', command: 'ninja -C {cwd}' }],
+}
+
+/** One input document, as the Remote would project it. */
+const INPUT: YxspecInputView = {
+  id: 'ivi', title: 'IVI', document: 'specs/spec.md', tree: '/aosp/ivi',
+  treeReady: true, stages: 3, completedStages: 1, complete: false, missing: ['SWE.1'],
 }
 
 /** A project create the Host accepts; the gate only forwards the payload it was handed. */
@@ -164,9 +181,12 @@ async function bench() {
   const creates: WorkspaceCreateRequest[] = []
   const workspaces = workspacesService(creates)
   ctx.provide('workspaces', workspaces as never)
+  // Whether the Client holds the Session a stage request is written into; a Session it does not
+  // hold is the state the section's proposal answers `false` for.
+  let sessionBinding: { readonly id: string } | undefined = { id: 'session-1' }
   ctx.provide('sessions', {
     list: { getSnapshot: () => ({ ids: [] }), subscribe: () => () => {} },
-    binding: (id: string) => ({ id }),
+    binding: (id: string) => (sessionBinding === undefined ? undefined : { id }),
   } as never)
   // The section writes a step request into the Session's composer; the bench records what it was
   // asked to write rather than mounting a conversation shell.
@@ -236,8 +256,13 @@ async function bench() {
     .find(entry => entry.options.id === 'servers')?.inject as (() => ServersSectionInjected) | undefined
   const repositoriesFace = ctx.slots.entries(CONFIG_SECTION)
     .find(entry => entry.options.id === 'repositories')?.inject as (() => RepositoriesSectionInjected) | undefined
+  const inputsFace = ctx.slots.entries(CONFIG_SECTION)
+    .find(entry => entry.options.id === 'inputs')?.inject as (() => InputsSectionInjected) | undefined
   const wizardFace = ctx.slots.entries(HERO_FRAME)[0]?.inject as (() => OnboardingWizardInjected) | undefined
-  if (sectionFace === undefined || serversFace === undefined || repositoriesFace === undefined || wizardFace === undefined) {
+  if (
+    sectionFace === undefined || serversFace === undefined || repositoriesFace === undefined
+    || inputsFace === undefined || wizardFace === undefined
+  ) {
     throw new Error('expected every surface to register an inject face')
   }
   return {
@@ -245,10 +270,12 @@ async function bench() {
     section: sectionFace('session-1' as never),
     servers: serversFace(),
     repositories: repositoriesFace(),
+    inputs: inputsFace(),
     wizard: wizardFace(),
     setYxspec: (next: unknown): void => { Object.assign(remote, { yxspec: next }) },
     setYxspecRemote: (next: unknown): void => { Object.assign(remote, { yxspecRemote: next }) },
     answerPick: (answer: { ok: boolean; value?: string; message?: string }): void => { pickerAnswers.push(answer) },
+    setSessionBinding: (next: { readonly id: string } | undefined): void => { sessionBinding = next },
   }
 }
 
@@ -272,14 +299,19 @@ describe('ui-yxspec browser half', () => {
 
   it('registers the project\'s settings sections on the Config page, keyed so their labels follow the locale', async () => {
     const b = await bench()
-    // The repositories come first: where the project's code lives is what the operator settles
-    // before the machines it builds on.
-    for (const [id, label] of [['repositories', zh['section.repositories']], ['servers', zh['section.servers']]] as const) {
+    // Where the code lives, what the process is performed against, where it builds: the three
+    // things a project is made of, in the order the page settles them.
+    for (const [id, label] of [
+      ['repositories', zh['section.repositories']],
+      ['inputs', zh['section.inputs']],
+      ['servers', zh['section.servers']],
+    ] as const) {
       const entry = b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === id)
       expect(entry?.locale).toBe(NS)
       expect(resolveSlotLabel(entry?.options.label)).toBe(label)
     }
     expect(b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === 'repositories')?.options.order).toBe(0)
+    expect(b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === 'inputs')?.options.order).toBe(5)
     expect(b.ctx.slots.entries(CONFIG_SECTION).find(candidate => candidate.options.id === 'servers')?.options.order).toBe(10)
   })
 
@@ -333,6 +365,94 @@ describe('the section data face', () => {
     await expect(b.section.load('ws-1')).resolves.toBeUndefined()
   })
 
+  it('enumerates a project\'s specification candidates, and nothing when the host refused', async () => {
+    const b = await bench()
+    await expect(b.section.loadDocuments('ws-1')).resolves.toEqual({
+      documents: [{ ...DOCUMENT, path: 'ws-1/spec.md' }],
+      searched: ['/projects/ws-1/project/inputs'],
+      truncated: false,
+    })
+    // A refused enumeration is an empty answer rather than a throw: the picker's own report says
+    // why the list is empty, and the section renders that instead of a failure.
+    b.setYxspec({ documents: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) })
+    await expect(b.section.loadDocuments('ws-1')).resolves.toBeUndefined()
+    b.setYxspec(undefined)
+    await expect(b.section.loadDocuments('ws-1')).resolves.toBeUndefined()
+  })
+
+  it('opens the Session of the tree an input names, creating the project when none holds it', async () => {
+    const b = await bench()
+    await b.section.startInstanceSession({ ...INPUT, title: 'ivi', tree: '/aosp/ivi' })
+    // No listed project holds the tree, so the page registers one: a Session needs a project, and
+    // this is the moment the input's tree is known.
+    expect(b.creates).toEqual([{ title: 'ivi' }])
+    expect(b.workspaces.added).toEqual([{ workspaceId: 'ws', path: '/aosp/ivi' }])
+    expect(b.uiWorkspace.opened).toEqual([{ workspaceId: 'ws' }])
+  })
+
+  it('opens the Session of the project whose roots already hold the tree', async () => {
+    const b = await bench()
+    b.workspaces.stage([
+      { ...created({ path: '/other' }), workspaceId: wid('other') },
+      { ...created({ path: '/aosp/ivi' }), workspaceId: wid('ivi') },
+    ])
+    await b.section.startInstanceSession({ ...INPUT, tree: '/aosp/ivi' })
+    // A tree some project already spans is not a second project: the Session opens in that one.
+    expect(b.creates).toEqual([])
+    expect(b.uiWorkspace.opened).toEqual([{ workspaceId: 'ivi' }])
+  })
+
+  it('reads one input\'s own process state, leaving out what the caller did not name', async () => {
+    const b = await bench()
+    const asked: unknown[] = []
+    b.setYxspec({
+      inputStatus: (request: { landedStages?: string[] }) => {
+        asked.push(request)
+        return Promise.resolve({ ok: true, value: { stages: [], landedStages: request.landedStages } })
+      },
+    })
+    await expect(b.section.loadInputStatus('ws-1', 'ivi', ['design'])).resolves.toEqual({ stages: [], landedStages: ['design'] })
+    await expect(b.section.loadInputStatus(undefined, 'ivi')).resolves.toEqual({ stages: [] })
+    // Absence travels as absence: the host reads a missing project as the deployment's own root
+    // and a missing stage list as "compute every stage".
+    expect(asked).toEqual([{ workspaceId: 'ws-1', id: 'ivi', landedStages: ['design'] }, { id: 'ivi' }])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined],
+    ['the call is refused', { inputStatus: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }],
+  ])('reads no input state when %s', async (_name, namespace) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.section.loadInputStatus('ws-1', 'ivi')).resolves.toBeUndefined()
+  })
+
+  it('unwraps the roster the host projects, and reports what it could not read', async () => {
+    const b = await bench()
+    b.setYxspec({ inputs: () => Promise.resolve({ ok: true, value: [INPUT] }) })
+    await expect(b.section.loadInputs('ws-1')).resolves.toEqual([INPUT])
+    b.setYxspec({ inputs: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no such project', {}) }) })
+    await expect(b.section.loadInputs('ws-1')).rejects.toThrow('no such project')
+    // A refusal that carried no words: the section still has to say the roster could not be read.
+    b.setYxspec({ inputs: () => Promise.resolve({ ok: false }) })
+    await expect(b.section.loadInputs('ws-1')).rejects.toThrow('the roster was refused')
+    b.setYxspec(undefined)
+    await expect(b.section.loadInputs('ws-1')).rejects.toThrow('the process namespace is not mounted')
+  })
+
+  it('writes a stage\'s request into the Session\'s composer without sending it', async () => {
+    const b = await bench()
+    expect(b.section.proposeStep('write the software requirements specification')).toBe(true)
+    expect(b.drafts).toEqual(['write the software requirements specification'])
+  })
+
+  it('answers false for a request the Client has no Session to write into', async () => {
+    const b = await bench()
+    b.setSessionBinding(undefined)
+    expect(b.section.proposeStep('write the software requirements specification')).toBe(false)
+    expect(b.drafts).toEqual([])
+  })
+
   it('reads the information items and unwraps the report', async () => {
     const b = await bench()
     const items = [{ item: '软件需求规格书', process: 'SWE.1', path: 'a.md', landed: true, findings: [] }]
@@ -343,6 +463,7 @@ describe('the section data face', () => {
   it.each([
     ['the namespace is absent', undefined],
     ['the call is refused', { informationItems: (_workspaceId?: string) => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }],
+    ['the call answers nothing', { informationItems: (_workspaceId?: string) => Promise.resolve({ ok: true, value: undefined }) }],
   ])('reads no items when %s', async (_name, namespace) => {
     const b = await bench()
     b.setYxspec(namespace)
@@ -370,14 +491,16 @@ describe('the section data face', () => {
   })
 
   it.each([
-    ['the namespace is absent', undefined],
+    ['the namespace is absent', undefined, 'the process namespace is not mounted'],
     // The carrier reads the message off whatever the host refused with; the code is the Gateway's,
     // and this half never branches on it.
-    ['the call is refused', { adopt: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'the host refused it', {}) }) }],
-  ])('throws the host’s own reason when a recording fails because %s', async (_name, namespace) => {
+    ['the call is refused', { adopt: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'the host refused it', {}) }) }, 'the host refused it'],
+    // A refusal that carried no words: the section still has to say the recording did not land.
+    ['the refusal carries no words', { adopt: () => Promise.resolve({ ok: false }) }, 'the recording was refused'],
+  ])('throws the host’s own reason when a recording fails because %s', async (_name, namespace, message) => {
     const b = await bench()
     b.setYxspec(namespace)
-    await expect(b.section.adoptItem('ws-1', '软件需求规格书', 'a.md')).rejects.toThrow()
+    await expect(b.section.adoptItem('ws-1', '软件需求规格书', 'a.md')).rejects.toThrow(message)
   })
 
   it('carries the metadata offer and its answers', async () => {
@@ -406,12 +529,13 @@ describe('the section data face', () => {
   })
 
   it.each([
-    ['the namespace is absent', undefined],
-    ['the call is refused', { metadataRequest: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }],
-  ])('throws the host’s own reason when the metadata offer fails because %s', async (_name, namespace) => {
+    ['the namespace is absent', undefined, 'the process namespace is not mounted'],
+    ['the call is refused', { metadataRequest: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no', {}) }) }, 'no'],
+    ['the refusal carries no words', { metadataRequest: () => Promise.resolve({ ok: false }) }, 'the request was refused'],
+  ])('throws the host’s own reason when the metadata offer fails because %s', async (_name, namespace, message) => {
     const b = await bench()
     b.setYxspec(namespace)
-    await expect(b.section.loadMetadataRequest('ws-1', '软件需求规格书')).rejects.toThrow()
+    await expect(b.section.loadMetadataRequest('ws-1', '软件需求规格书')).rejects.toThrow(message)
   })
 
   it('throws the host’s own reason when a migration is refused', async () => {
@@ -424,6 +548,15 @@ describe('the section data face', () => {
     })
     // The domain service's words name the field still missing, which is what the form shows.
     await expect(b.section.conformMetadata('ws-1', '软件需求规格书', {})).rejects.toThrow('仍需填写字段')
+  })
+
+  it.each([
+    ['the namespace is absent', undefined, 'the process namespace is not mounted'],
+    ['the refusal carries no words', { conformMetadata: () => Promise.resolve({ ok: false }) }, 'the migration was refused'],
+  ])('throws the host’s own reason when a migration fails because %s', async (_name, namespace, message) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.section.conformMetadata('ws-1', '软件需求规格书', {})).rejects.toThrow(message)
   })
 })
 
@@ -455,10 +588,186 @@ describe('the build-server section data face', () => {
       { probeServer: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no such server', {}) }) },
       'no such server',
     ],
+    ['the refusal carries no words', { probeServer: () => Promise.resolve({ ok: false }) }, 'the probe was refused'],
   ])('reports a test that could not be made when %s', async (_name, namespace, message) => {
     const b = await bench()
     b.setYxspecRemote(namespace)
     await expect(b.servers.probeServer('solo', 'build-1')).rejects.toThrow(message)
+  })
+
+  it('lists a directory on a server through the namespace', async () => {
+    const b = await bench()
+    const listing = { directory: '/srv/build', entries: ['aosp', 'ivi'], depth: 2, truncated: false }
+    const asked: unknown[] = []
+    b.setYxspecRemote({
+      browseServer: (request: unknown) => {
+        asked.push(request)
+        return Promise.resolve({ ok: true, value: listing })
+      },
+    })
+    await expect(b.servers.browseServer({ destination: 'ci@farm', directory: '/srv' })).resolves.toEqual(listing)
+    // The request travels as the picker composed it: which machine to reach and where to start.
+    expect(asked).toEqual([{ destination: 'ci@farm', directory: '/srv' }])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined, 'the build-server namespace is not mounted'],
+    [
+      'the call is refused',
+      { browseServer: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no route to host', {}) }) },
+      'no route to host',
+    ],
+    ['the refusal carries no words', { browseServer: () => Promise.resolve({ ok: false }) }, 'the listing was refused'],
+  ])('reports a listing that could not be produced when %s', async (_name, namespace, message) => {
+    const b = await bench()
+    b.setYxspecRemote(namespace)
+    // A machine that could not be reached *inside* the listing is a different case: it comes back
+    // as an answer, and the picker renders it. This is the call that never happened at all.
+    await expect(b.servers.browseServer({ destination: 'ci@farm' })).rejects.toThrow(message)
+  })
+
+  it('reports a declaration the host answered with no words', async () => {
+    const b = await bench()
+    b.setYxspecRemote({ declareServer: () => Promise.resolve({ ok: false }) })
+    await expect(b.servers.declareServer('solo', DRAFT)).rejects.toThrow('the declaration was refused')
+  })
+})
+
+describe('the repositories section data face', () => {
+  it('appends and drops a project’s roots through the Workspace Controller', async () => {
+    const b = await bench()
+    await b.repositories.addRepository(wid('ws'), '/aosp')
+    await b.repositories.removeRepository(wid('ws'), '/aosp')
+    // Both writes go to the project rather than to the Conversation, so every Session of one
+    // project reads the same rows.
+    expect(b.workspaces.added).toEqual([{ workspaceId: 'ws', path: '/aosp' }])
+    expect(b.workspaces.removed).toEqual([{ workspaceId: 'ws', path: '/aosp' }])
+  })
+
+  it('asks for a directory, answering a cancelled pick and reporting a refused one', async () => {
+    const b = await bench()
+    b.answerPick({ ok: true, value: '/aosp' })
+    await expect(b.repositories.pickDirectory()).resolves.toBe('/aosp')
+    // A picker that answered with no path is a cancellation, not a failure.
+    b.answerPick({ ok: true })
+    await expect(b.repositories.pickDirectory()).resolves.toBeUndefined()
+    b.answerPick({ ok: false, message: 'picker unavailable' })
+    await expect(b.repositories.pickDirectory()).rejects.toThrow('picker unavailable')
+  })
+})
+
+describe('the Config page’s inputs section data face', () => {
+  it('unwraps the roster the host projects', async () => {
+    const b = await bench()
+    b.setYxspec({ inputs: () => Promise.resolve({ ok: true, value: [INPUT] }) })
+    await expect(b.inputs.loadInputs('ws-1')).resolves.toEqual([INPUT])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined, 'the process namespace is not mounted'],
+    ['the call is refused', { inputs: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no such project', {}) }) }, 'no such project'],
+    ['the refusal carries no words', { inputs: () => Promise.resolve({ ok: false }) }, 'the roster was refused'],
+  ])('reports a roster that could not be read when %s', async (_name, namespace, message) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.inputs.loadInputs('ws-1')).rejects.toThrow(message)
+  })
+
+  it('forwards the directories the operator attached to the host’s search', async () => {
+    const b = await bench()
+    const asked: unknown[][] = []
+    b.setYxspec({
+      documents: (workspaceId: string, extraDirectories: string[]) => {
+        asked.push([workspaceId, extraDirectories])
+        return Promise.resolve({ ok: true, value: { documents: [], searched: [], truncated: false } })
+      },
+    })
+    await expect(b.inputs.loadDocuments('solo', ['/shared/spec'])).resolves.toEqual({ documents: [], searched: [], truncated: false })
+    await b.inputs.loadDocuments('solo')
+    // A search the operator did not widen sends no directories rather than an undefined list.
+    expect(asked).toEqual([['solo', ['/shared/spec']], ['solo', []]])
+  })
+
+  it('adds an input document and answers with the refreshed roster', async () => {
+    const b = await bench()
+    const asked: unknown[] = []
+    b.setYxspec({
+      addInput: (request: unknown) => {
+        asked.push(request)
+        return Promise.resolve({ ok: true, value: [INPUT] })
+      },
+    })
+    const request = { workspaceId: 'ws-1', id: 'ivi', title: 'IVI', document: 'specs/spec.md' }
+    await expect(b.inputs.addInput(request)).resolves.toEqual([INPUT])
+    expect(asked).toEqual([request])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined, 'the process namespace is not mounted'],
+    ['the call is refused', { addInput: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'the document is outside the project', {}) }) }, 'the document is outside the project'],
+    ['the refusal carries no words', { addInput: () => Promise.resolve({ ok: false }) }, 'the addition was refused'],
+  ])('reports an addition that did not land when %s', async (_name, namespace, message) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    // The operator has to read which document was missing or which id was unusable.
+    await expect(b.inputs.addInput({ workspaceId: 'ws-1', id: 'ivi', title: 'IVI', document: '../out.md' })).rejects.toThrow(message)
+  })
+
+  it('drops an input and answers with the remaining roster', async () => {
+    const b = await bench()
+    const asked: unknown[] = []
+    b.setYxspec({
+      removeInput: (request: unknown) => {
+        asked.push(request)
+        return Promise.resolve({ ok: true, value: [] })
+      },
+    })
+    const request = { workspaceId: 'ws-1', id: 'ivi' }
+    await expect(b.inputs.removeInput(request)).resolves.toEqual([])
+    expect(asked).toEqual([request])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined, 'the process namespace is not mounted'],
+    ['the call is refused', { removeInput: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no such input', {}) }) }, 'no such input'],
+    ['the refusal carries no words', { removeInput: () => Promise.resolve({ ok: false }) }, 'the removal was refused'],
+  ])('reports a removal that did not land when %s', async (_name, namespace, message) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.inputs.removeInput({ workspaceId: 'ws-1', id: 'ivi' })).rejects.toThrow(message)
+  })
+
+  it('names the project’s own flow and answers with the refreshed roster', async () => {
+    const b = await bench()
+    const asked: unknown[] = []
+    b.setYxspec({
+      setOwnInput: (request: unknown) => {
+        asked.push(request)
+        return Promise.resolve({ ok: true, value: [INPUT] })
+      },
+    })
+    const request = { workspaceId: 'ws-1', title: 'ivi', document: 'specs/spec.md' }
+    await expect(b.inputs.setOwnInput(request)).resolves.toEqual([INPUT])
+    expect(asked).toEqual([request])
+  })
+
+  it.each([
+    ['the namespace is absent', undefined, 'the process namespace is not mounted'],
+    ['the call is refused', { setOwnInput: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'the naming was rejected', {}) }) }, 'the naming was rejected'],
+    ['the refusal carries no words', { setOwnInput: () => Promise.resolve({ ok: false }) }, 'the naming was refused'],
+  ])('reports a naming that did not land when %s', async (_name, namespace, message) => {
+    const b = await bench()
+    b.setYxspec(namespace)
+    await expect(b.inputs.setOwnInput({ workspaceId: 'ws-1', title: 'ivi' })).rejects.toThrow(message)
+  })
+
+  it('registers a created instance as a project of its own', async () => {
+    const b = await bench()
+    await expect(b.inputs.registerInstance('ivi', '/aosp/ivi')).resolves.toBeUndefined()
+    // The tree the instance was created in is the project's root: that is what a Session opened
+    // in it works against.
+    expect(b.creates).toEqual([{ title: 'ivi' }])
+    expect(b.workspaces.added).toEqual([{ workspaceId: 'ws', path: '/aosp/ivi' }])
   })
 })
 
@@ -556,6 +865,7 @@ describe('the wizard data face', () => {
       { probeServer: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'no such server', {}) }) },
       'no such server',
     ],
+    ['the refusal carries no words', { probeServer: () => Promise.resolve({ ok: false }) }, 'the probe was refused'],
   ])('reports a probe that could not be made when %s', async (_name, namespace, message) => {
     const b = await bench()
     b.setYxspecRemote(namespace)
@@ -564,14 +874,32 @@ describe('the wizard data face', () => {
     await expect(b.wizard.probeServer('solo', 'build-1')).rejects.toThrow(message)
   })
 
+  it('lists a server directory through the namespace', async () => {
+    const b = await bench()
+    const listing = { directory: '/srv/build', entries: ['aosp'], depth: 1, truncated: false }
+    b.setYxspecRemote({ browseServer: () => Promise.resolve({ ok: true, value: listing }) })
+    await expect(b.wizard.browseServer({ destination: 'ci@build' })).resolves.toEqual(listing)
+  })
+
   it('declares a server through the namespace and answers with what the host stored', async () => {
     const b = await bench()
-    await expect(b.wizard.declareServer('solo', {
-      serverId: 'aosp-builder',
-      destination: 'ci@build',
-      projectDirectory: '/srv/builds',
-      recipes: [{ id: 'ninja', command: 'ninja -C {cwd}' }],
-    })).resolves.toEqual({ ...SERVER, serverId: 'aosp-builder' })
+    await expect(b.wizard.declareServer('solo', DRAFT)).resolves.toEqual({ ...SERVER, serverId: 'aosp-builder' })
+  })
+
+  it('names the project’s own flow through the namespace', async () => {
+    const b = await bench()
+    const asked: unknown[] = []
+    b.setYxspec({
+      setOwnInput: (request: unknown) => {
+        asked.push(request)
+        return Promise.resolve({ ok: true, value: [INPUT] })
+      },
+    })
+    const request = { workspaceId: 'ws-1', title: 'ivi', document: 'specs/spec.md' }
+    // The wizard commits the step behind the write, so the carrier's answer is discarded — but the
+    // write itself has to have happened, which is what the recorded request shows.
+    await expect(b.wizard.setOwnInput(request)).resolves.toBeUndefined()
+    expect(asked).toEqual([request])
   })
 
   it.each([
@@ -581,17 +909,13 @@ describe('the wizard data face', () => {
       { declareServer: () => Promise.resolve({ ok: false, error: new RemoteError('gateway/internal', 'the host refused it', {}) }) },
       'the host refused it',
     ],
+    ['the refusal carries no words', { declareServer: () => Promise.resolve({ ok: false }) }, 'the declaration was refused'],
   ])('reports a declaration that did not land when %s', async (_name, namespace, message) => {
     const b = await bench()
     b.setYxspecRemote(namespace)
     // A declaration that landed nowhere must not look like one that landed: the operator would
     // otherwise walk on believing the project builds remotely.
-    await expect(b.wizard.declareServer('solo', {
-      serverId: 'aosp-builder',
-      destination: 'ci@build',
-      projectDirectory: '/srv/builds',
-      recipes: [{ id: 'ninja', command: 'ninja -C {cwd}' }],
-    })).rejects.toThrow(message)
+    await expect(b.wizard.declareServer('solo', DRAFT)).rejects.toThrow(message)
   })
 
   it('creates a project over a name alone, then records the step against the id it answered', async () => {
@@ -747,6 +1071,19 @@ describe('the guided-creation port', () => {
     expect(b.uiWorkspace.opened).toEqual([{ workspaceId: 'ws' }])
     // `startSession` rather than `openWorkspace`: it resolves the reusable blank the host already
     // has instead of minting a second one on a re-walk.
+    expect(b.uiWorkspace.calls).toEqual(['startSession'])
+  })
+
+  it('leaves a walk for a project that already holds the chosen directory, and opens it', async () => {
+    const b = await bench()
+    b.ctx.projectOnboarding.begin()
+    b.uiWorkspace.calls.length = 0
+    b.wizard.openExistingProject(wid('ws'))
+
+    // The request goes with the walk: left standing, it would open this walk again on the next
+    // blank home over a project that exists — the operator chose the project instead of finishing.
+    expect(b.wizard.hooks.onboardingRequest.getSnapshot()).toEqual(EMPTY_REQUEST)
+    expect(b.uiWorkspace.opened).toEqual([{ workspaceId: 'ws' }])
     expect(b.uiWorkspace.calls).toEqual(['startSession'])
   })
 

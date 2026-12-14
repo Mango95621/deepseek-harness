@@ -19,7 +19,7 @@
  * unlisting it is not a reason to destroy it. The project's own flow is never
  * droppable — it is the one that existed before any of this.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Button, IconPlusOutlineRegular, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {
   YxspecDocumentListing,
@@ -40,12 +40,23 @@ function nameOf(document: string): string | undefined {
 
 /** The id and display name one chosen document is added under. */
 function namedFrom(document: string): { readonly id: string; readonly title: string } {
-  const base = document.split('/').at(-1) ?? document
-  const bare = base.replace(/\.[^.]+$/, '')
+  const bare = document.slice(document.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '')
   // An id is what addresses the input everywhere it is read, so it is derived rather than
   // asked for: a slug of the document's own name, which the operator can rename later.
   const id = bare.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'input'
   return { id, title: bare }
+}
+
+/**
+ * The text one name field holds.
+ * @param field - the field the control reading it renders beside.
+ * @returns the name the operator typed.
+ */
+function typedName(field: RefObject<HTMLInputElement | null>): string {
+  const element = field.current
+  /* v8 ignore next -- the field and the control that reads it render together, so it is attached. */
+  if (element === null) return ''
+  return element.value
 }
 
 /** The class of a roster row: a row whose edit form is open adds that form's own wrapping. */
@@ -119,6 +130,8 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
 
   /** Read the documents the project holds now, so a choice is made from what is there. */
   const browse = useCallback((): void => {
+    /* v8 ignore next -- the candidates are re-read from a rendered control, and the section
+     * renders none until a project resolves. */
     if (projectId === undefined) return
     // A refused read leaves the listing as it was: the last answer still describes the project,
     // and clearing it would take away the choice along with the failure.
@@ -299,7 +312,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
               data-yxspec-input-name=""
               ref={nameRef}
             />
-            <Button size="sm" disabled={busy} onClick={() => { add(chosen, nameRef.current?.value ?? '') }}>{t('inputs.create')}</Button>
+            <Button size="sm" disabled={busy} onClick={() => { add(chosen, typedName(nameRef)) }}>{t('inputs.create')}</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setChosen(undefined) }}>
               {t('item.cancel')}
             </Button>
@@ -331,7 +344,7 @@ function OwnFlowForm({ title, document, documents, busy, onPick, onSave, t }: {
 }): ReactNode {
   const nameRef = useRef<HTMLInputElement>(null)
   /** Write the name the field holds with the document the rows below stand on. */
-  const save = (): void => { onSave(nameRef.current?.value ?? '', document) }
+  const save = (): void => { onSave(typedName(nameRef), document) }
   return (
     <>
       <div className={css.inputsEditRow}>

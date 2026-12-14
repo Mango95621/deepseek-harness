@@ -480,12 +480,15 @@ const itemWriteFor = (ctx: ClientContext, operation: 'adopt' | 'collect' | 'unad
   async (workspaceId: string | undefined, item: string, value?: string): Promise<YxspecItemView[]> => {
     const namespace = ctx.remote.yxspec
     if (namespace === undefined) throw new Error('the process namespace is not mounted')
-    // The overload the operation names decides the arguments: `unadopt` takes the item alone.
+    // The overload the operation names decides the arguments: `unadopt` takes the item alone, and
+    // the other two carry the path or URL the operator named.
+    /* v8 ignore next -- the injected faces require that path or URL; only a caller outside them omits one. */
+    const carried = value ?? ''
     const result = await (
       operation === 'adopt'
-        ? namespace.adopt(workspaceId, item, value ?? '')
+        ? namespace.adopt(workspaceId, item, carried)
         : operation === 'collect'
-          ? namespace.collect(workspaceId, item, value ?? '')
+          ? namespace.collect(workspaceId, item, carried)
           : namespace.unadopt(workspaceId, item)
     ) as RemoteOutcome<YxspecItemView[]>
     if (!result.ok || result.value === undefined) {
@@ -644,6 +647,21 @@ function registerOnboarding(ctx: ClientContext): void {
     ctx.uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })
   }
 
+  /**
+   * Leave this walk for a project that already holds the directory it was about to take.
+   *
+   * The request is withdrawn first, because this is the gesture {@link OnboardingWizardInjected.openExistingProject}
+   * documents: the operator chose the project their tree already belongs to rather than finishing
+   * a walk, which is exactly the case the port's `cancel` names. Leaving it standing would keep
+   * the gate suppressing the catalogue resolution — the walk asks for a *new* project while its
+   * request is up — so the next blank home would open this walk again over a project that exists.
+   * @param workspaceId - the project that already spans the chosen directory.
+   */
+  const openExistingProject = (workspaceId: WorkspaceId): void => {
+    request.set(EMPTY_REQUEST)
+    ctx.uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })
+  }
+
 
   // The wizard's own binding to the write both naming surfaces perform. Built here rather than in
   // `apply`, because this registration is what the specification step belongs to.
@@ -668,6 +686,7 @@ function registerOnboarding(ctx: ClientContext): void {
     browseServer,
     nameProject,
     finishOnboarding,
+    openExistingProject,
     addRepositoryRoot,
     removeRepositoryRoot,
     pickDirectory: async () => {

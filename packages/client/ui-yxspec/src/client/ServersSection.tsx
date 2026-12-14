@@ -17,17 +17,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, IconQuestionOutlineRegular, Modal, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView } from '@deepseek-ai/dsh-yxspec-api/types'
+import { messageOf } from './errors.ts'
 import { resolveConversationProjectId } from './project.ts'
 import { ServerForm, draftOfDeclaration, toDraft, type ServerDraft } from './ServerForm.tsx'
 import { ServerStateDot } from './ServerStateDot.tsx'
 import type {} from '@deepseek-ai/dsh-working-directory/types'
 import type { ServersSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
-
-/** An error's message, for a value that may be anything. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /**
  * Render the project's declared build servers, or nothing when it declared none. Reads once on

@@ -22,6 +22,7 @@ import type {
   YxspecMetadataRequestView,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { DocumentChoices } from './DocumentChoices.tsx'
+import { messageOf } from './errors.ts'
 import type { YxspecSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
 
@@ -86,11 +87,6 @@ function groupItems(items: readonly YxspecItemView[]): { readonly process: strin
 function processHeading(process: string, stageTitles: ReadonlyMap<string, string>): string {
   const title = stageTitles.get(process)
   return title === undefined ? process : `${process} ${title}`
-}
-
-/** An error's message, for a value that may be anything. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /**

@@ -1826,6 +1826,48 @@ describe('project multi-root repositories', () => {
     expect(storedRecord(result.pool, project.id).roots).toEqual([dir])
   })
 
+  it('refuses to lead a project with a directory another one spans, naming that project', async () => {
+    const held = await makeDir('owned-held')
+    const theirs = await makeDir('owned-theirs')
+    const result = await harness()
+    onTestFinished(() => result.ctx.fiber.dispose())
+    const first = await result.registry.create(held, 'ivi')
+    // A project with no directory yet, which is what a client creates when it asks for a name
+    // before the directories: its first appended root is the directory it will work in.
+    const second = await result.registry.create([], 'second')
+
+    await expect(result.registry.addRoot(second.id, first.roots[0] as string))
+      .rejects.toThrow(/cannot lead a project with .*: project 'ivi' already spans it/)
+    // A refused add leaves the asking project as it was, roots and durable record alike.
+    expect(second.roots).toEqual([])
+    expect(storedRecord(result.pool, second.id).roots).toEqual([])
+
+    // A later root may repeat it: a project that already works somewhere may also track a tree
+    // another project leads.
+    await result.registry.addRoot(second.id, theirs)
+    await result.registry.addRoot(second.id, first.roots[0] as string)
+    expect(second.roots).toEqual([theirs, held])
+  })
+
+  it('refuses to create a project led by a directory another one already spans', async () => {
+    const shared = await makeDir('create-shared')
+    const mine = await makeDir('create-mine')
+    const result = await harness()
+    onTestFinished(() => result.ctx.fiber.dispose())
+    const first = await result.registry.create(shared, 'first')
+    // A directory the first project merely lists behind its own is still not a way for a second
+    // project to *lead* with it: naming it first is the case reuse cannot answer, because reuse
+    // matches on the primary root alone.
+    await result.registry.addRoot(first.id, mine)
+
+    await expect(result.registry.create(mine, 'second'))
+      .rejects.toThrow(/cannot lead a project with .*: project 'first' already spans it/)
+    // The directory a project leads with stays a reuse rather than a refusal: a second operator
+    // naming it lands on the project their colleague created.
+    await expect(result.registry.create(shared, 'second')).resolves.toBe(first)
+    expect([...result.registry.list()].filter(project => project.roots.includes(mine))).toHaveLength(1)
+  })
+
   it('refuses to add a root to an unknown project', async () => {
     const dir = await makeDir('unknown-root-add')
     const result = await harness()

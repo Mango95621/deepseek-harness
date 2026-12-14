@@ -289,6 +289,17 @@ export class WorkspaceRegistry extends Service {
    * to match on — and a rootless call therefore always creates. A newly
    * created project is prepended to the durable registry order. Different
    * projects may share a display title.
+   *
+   * The **primary** root is exclusive, and this is where that is enforced: a
+   * call whose first path another project already declares is refused with
+   * that project's title, because the alternative is two projects led by one
+   * tree — two flows over the same sources, two sets of artifacts. The
+   * primary-root reuse above is the same rule from the other side: naming a
+   * directory a project already leads with resolves to that project rather
+   * than refusing, which is what lets a second operator who points at a
+   * colleague's directory land on the project they created. A *later* root
+   * may repeat a directory another project spans, which is how one delivery
+   * unit tracks a firmware tree that a firmware-only project also tracks.
    * @param path - One existing directory, an array whose first entry is the primary
    *   root, or an empty array for a project whose repositories are not declared yet.
    * @param title - Display title; required when `path` is empty, since there is no root
@@ -335,6 +346,9 @@ export class WorkspaceRegistry extends Service {
    * like {@link create}; a root already declared by this project resolves
    * without writing, and a primary-root match is left where it is (an added
    * root always appends, so the primary never changes by accident).
+   *
+   * A directory another project declares is refused with that project's title,
+   * under the rule {@link create} states: one directory, one project.
    * @param id - The project to extend.
    * @param path - Existing directory to append as a root.
    * @returns resolution after durability.
@@ -348,8 +362,36 @@ export class WorkspaceRegistry extends Service {
       const entity = this.entities.get(id)
       if (entity === undefined) throw new Error(`no project carries id '${id}'`)
       if (entity.roots.includes(canonical)) return
+      // The first directory appended to a rootless project is *the* directory it works in, so
+      // that append is a primary claim and carries the rule above; later ones are secondaries.
+      if (entity.roots.length === 0) this.requireUnownedPrimary(canonical, id)
       await entity.setRoots([...entity.roots, canonical])
     })
+  }
+
+  /**
+   * Refuse to lead a project with a directory another project already declares.
+   *
+   * A project's first directory is what it *is*: its working directory, the tree its sessions run
+   * in, and — once a process is onboarded over it — the flow that tree carries. A second project
+   * leading with the same directory is therefore a second flow over one tree, two sets of
+   * artifacts, and two answers to "where does this work happen", which is what a colleague who
+   * points at an onboarded directory must not get.
+   *
+   * Only the primary claim is exclusive. A later directory appended behind one may repeat what
+   * another project already spans — a firmware tree both a whole-product project and a
+   * firmware-only one track is a real arrangement, and the registry's own bootstrap materializes
+   * a project per session directory that a deliberate multi-root project may then also span.
+   * @param canonical - canonical directory that would become a project's primary root.
+   * @param own - the project the write is for; its own roots are its own.
+   * @throws Error naming the project that declares the directory.
+   */
+  private requireUnownedPrimary(canonical: string, own: WorkspaceId | undefined): void {
+    for (const entity of this.entities.values()) {
+      if (entity.id === own) continue
+      if (!entity.roots.includes(canonical)) continue
+      throw new Error(`cannot lead a project with '${canonical}': project '${entity.title}' already spans it`)
+    }
   }
 
   /**
@@ -699,6 +741,10 @@ export class WorkspaceRegistry extends Service {
         if (entity.path === primary) return entity
       }
     }
+    // Naming another project's directory as this project's own first one is not a way to make a
+    // second project over it: only a primary-root match above reuses, and everything else would
+    // be a second project led by a tree that already leads one.
+    if (primary !== undefined) this.requireUnownedPrimary(primary, undefined)
 
     // The title is the project's own identity when no root supplies one, so it
     // is read from the caller rather than derived. `create` rejects the call

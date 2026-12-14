@@ -18,6 +18,7 @@ import type { YxspecInputView, YxspecStatusValue } from '@deepseek-ai/dsh-yxspec
 import { ProcessList } from '../src/client/ProcessList.tsx'
 import type { ProcessListProps } from '../src/client/slots.ts'
 import { zh } from '../src/client/locales.ts'
+import { standardProps } from './standard-props.ts'
 
 const t = makeTranslate(zh) as ProcessListProps['t']
 afterEach(cleanup)
@@ -50,6 +51,19 @@ function status(root: string): YxspecStatusValue {
   }
 }
 
+/**
+ * The project's own process, with a stage the caller asked no landing status for.
+ *
+ * A stage the host reports without `missing` is one whose status nobody asked about, which is the
+ * arm the own row's missing list leaves out rather than one it reads as empty.
+ * @param root - the tree the process was read from.
+ * @returns the state the own row is built from.
+ */
+function ownStatus(root: string): YxspecStatusValue {
+  const base = status(root)
+  return { ...base, stages: base.stages.map(({ id, title, aspice, group, steps }) => ({ id, title, aspice, group, steps })) }
+}
+
 const SESSIONS: SessionListState = {
   ids: [sid('s1')],
   byId: { [sid('s1')]: { id: sid('s1'), displayTitle: 's1', running: false, blank: false, updatedAt: 0, retainedBy: { mainView: 1 } } as never },
@@ -66,28 +80,46 @@ const WORKSPACES: WorkspaceSnapshot = {
 const useSessions = bindSnapshotSelector({ getSnapshot: () => SESSIONS, subscribe: () => () => {} })
 const useWorkspaces = bindSnapshotSelector({ getSnapshot: () => WORKSPACES, subscribe: () => () => {} })
 const useProjection = (key: string): string | null | undefined => key === 'workingDirectory' ? '/projects/ws-1' : undefined
+// The catalogues of a deployment that places the Conversation in no project: the page then has
+// no roster to read and no process to show. Held as values rather than composed per read, because
+// a selector that answers a fresh object every time re-renders its reader forever.
+const UNPLACED_SESSIONS: SessionListState = { ...SESSIONS, ids: [], byId: {} }
+const UNPLACED_WORKSPACES: WorkspaceSnapshot = { ...WORKSPACES, items: [] }
+const NO_SESSIONS = bindSnapshotSelector({ getSnapshot: () => UNPLACED_SESSIONS, subscribe: () => () => {} })
+const NO_WORKSPACES = bindSnapshotSelector({ getSnapshot: () => UNPLACED_WORKSPACES, subscribe: () => () => {} })
 
 /** Render the roster with its loaders and the panel's own seats scripted. */
-function view(options: { inputs?: readonly YxspecInputView[] } = {}) {
+function view(options: {
+  inputs?: readonly YxspecInputView[]
+  loadInputs?: ProcessListProps['loadInputs']
+  load?: ProcessListProps['load']
+  unplaced?: boolean
+} = {}) {
   const startInstanceSession = vi.fn(() => Promise.resolve())
   const loadInputStatus = vi.fn((_workspaceId: string | undefined, id: string) => Promise.resolve(status(`/projects/ws-1/specs/${id}`)))
-  const props = {
-    sessionId: 's1',
-    loadInputs: () => Promise.resolve([...(options.inputs ?? [input()])]),
+  const load = vi.fn(options.load ?? (() => Promise.resolve(status('/projects/ws-1'))))
+  const loadInputs = vi.fn(options.loadInputs ?? (() => Promise.resolve([...(options.inputs ?? [input()])])))
+  const props: ProcessListProps = {
+    ...standardProps,
+    sessionId: sid('s1'),
+    loadInputs,
     loadDocuments: () => Promise.resolve({
-      documents: [{ path: 'project/specification/hicar.doc', title: 'hicar', size: 10 }],
+      documents: [{ path: 'project/specification/hicar.doc', title: 'hicar', size: 10, rootIndex: 0 }],
       searched: ['/projects/ws-1/project'], truncated: false,
     }),
     loadInputStatus,
     startInstanceSession,
-    load: () => Promise.resolve(status('/projects/ws-1')),
+    load,
     loadItems: () => Promise.resolve([]),
     adoptItem: vi.fn(), collectItem: vi.fn(), unadoptItem: vi.fn(),
     loadMetadataRequest: vi.fn(), conformMetadata: vi.fn(),
     proposeStep: () => false, showChat: () => {},
-    t, useSessions, useWorkspaces, useProjection,
-  } as unknown as ProcessListProps
-  return { section: render(<ProcessList {...props} />), startInstanceSession, loadInputStatus }
+    t,
+    useSessions: options.unplaced === true ? NO_SESSIONS : useSessions,
+    useWorkspaces: options.unplaced === true ? NO_WORKSPACES : useWorkspaces,
+    useProjection: options.unplaced === true ? () => undefined : useProjection,
+  } satisfies ProcessListProps
+  return { section: render(<ProcessList {...props} />), startInstanceSession, loadInputStatus, load, loadInputs }
 }
 
 describe('ProcessList', () => {
@@ -120,5 +152,45 @@ describe('ProcessList', () => {
     await screen.findByRole('dialog', { name: 'HiCar 规范' })
     fireEvent.click(screen.getByRole('button', { name: zh['process.start'] }))
     expect(startInstanceSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'hicar', tree: '/projects/ws-1/specs/hicar' }))
+  })
+
+  it('reads the project\'s own tree for the row that stands for it, not an input\'s', async () => {
+    // The roster holds no own entry here, so the row above the host's inputs is the project's own
+    // tree — and its dialog asks the project's loader, which is what makes the panel that process.
+    const { load, loadInputStatus } = view({ load: () => Promise.resolve(ownStatus('/projects/ws-1')) })
+    fireEvent.click(await screen.findByText(zh['inputs.own']))
+
+    await screen.findByRole('dialog', { name: zh['inputs.own'] })
+    // A second read of the project: the mount's, and the dialog's own for the same tree.
+    await vi.waitFor(() => { expect(load).toHaveBeenCalledTimes(2) })
+    expect(loadInputStatus).not.toHaveBeenCalled()
+  })
+
+  it('closes the dialog and leaves the roster where it was', async () => {
+    const section = view()
+    fireEvent.click(await screen.findByText('HiCar 规范'))
+    await screen.findByRole('dialog', { name: 'HiCar 规范' })
+    fireEvent.click(screen.getByRole('button', { name: zh['process.close'] }))
+
+    await vi.waitFor(() => { expect(screen.queryByRole('dialog')).toBeNull() })
+    expect(section.section.container.querySelectorAll('[data-yxspec-process-row]')).toHaveLength(2)
+  })
+
+  it('shows no row when the project places the conversation in nothing', async () => {
+    const { section, load, loadInputs } = view({ unplaced: true })
+    expect(section.container.innerHTML).toBe('')
+    // No project means no roster to read and no process to ask for.
+    expect(load).not.toHaveBeenCalled()
+    expect(loadInputs).not.toHaveBeenCalled()
+  })
+
+  it('says the project performs no process when both reads are refused', async () => {
+    // An absent process service is a state these surfaces render, not a failure: the page keeps
+    // its own line rather than showing a roster it could not read.
+    view({
+      loadInputs: () => Promise.reject(new Error('the process namespace is not mounted')),
+      load: () => Promise.reject(new Error('the process namespace is not mounted')),
+    })
+    await screen.findByText(zh['inputs.none'])
   })
 })

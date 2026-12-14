@@ -9,7 +9,7 @@
  * `loadServers`/`probeServer` seats and assert on what the next read answers.
  */
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -76,6 +76,8 @@ const WORKSPACES: WorkspaceSnapshot = {
   phase: 'ready',
   error: null,
 }
+/** A ready catalogue holding no project at all, which names none for the section to read. */
+const NO_WORKSPACES: WorkspaceSnapshot = { ...WORKSPACES, items: [] }
 
 /** The two catalogue hooks the section resolves its project through. */
 const useSessions = bindSnapshotSelector({ getSnapshot: () => SESSIONS, subscribe: () => () => {} })
@@ -97,6 +99,7 @@ function view(options: {
   declareServer?: ServersSectionProps['declareServer']
   browseServer?: ServersSectionProps['browseServer']
   probing?: (workspaceId: string, serverId: string) => void
+  useWorkspaces?: ServersSectionProps['useWorkspaces']
 } = {}) {
   const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
   const probeServer = options.probeServer ?? (async (workspaceId: string, serverId: string) => {
@@ -114,7 +117,8 @@ function view(options: {
     timeoutMs: draft.timeoutMs ?? 900000,
   }))
   const props = {
-    sessionId: 's1', loadServers, probeServer, declareServer, t, useSessions, useWorkspaces, useProjection, showChat: () => {},
+    sessionId: 's1', loadServers, probeServer, declareServer, t, useSessions, useProjection, showChat: () => {},
+    useWorkspaces: options.useWorkspaces ?? useWorkspaces,
     // A host that answers a listing with nothing below it: the picker tests here walk a tree of
     // their own, and every other case only needs the control to be there.
     browseServer: options.browseServer ?? (async (request: YxspecRemoteBrowseRequest) => ({
@@ -195,6 +199,13 @@ describe('ServersSection', () => {
     const actions = card.lastElementChild
     expect([...actions!.querySelectorAll('button')].map(button => button.textContent))
       .toEqual([zh['server.probe'], zh['server.edit']])
+  })
+
+  it('names a card by its server id when the declaration carries no label', async () => {
+    view({ servers: [server({ title: '' })] })
+
+    // The label is optional on the record, and the id is what the operator declared it under.
+    await vi.waitFor(() => { expect(screen.getByText('build-1')).toBeTruthy() })
   })
 
   it('shows the tree the server compiles and where each recipe’s products land', async () => {
@@ -343,6 +354,42 @@ describe('ServersSection', () => {
     expect(declareServer).not.toHaveBeenCalled()
   })
 
+  it('writes nothing for a project the catalogues stop naming, even as a read brings the card back', async () => {
+    const held = server()
+    const pending: ((value: YxspecRemoteServerView[]) => void)[] = []
+    const declareServer = vi.fn(async (_workspaceId: string, draft: YxspecRemoteServerDraft) => server({ serverId: draft.serverId }))
+    const catalogue: { value: WorkspaceSnapshot } = { value: WORKSPACES }
+    const section = view({
+      loadServers: () => new Promise<YxspecRemoteServerView[]>((resolve) => { pending.push(resolve) }),
+      declareServer,
+      useWorkspaces: bindSnapshotSelector({ getSnapshot: () => catalogue.value, subscribe: () => () => {} }),
+    })
+
+    // The mount's read answers with one card; the card's test issues a second read that stays in
+    // flight while the form is opened on that card.
+    await act(async () => { pending[0]?.([held]) })
+    await screen.findByText('Build farm')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.probe'] }))
+    await vi.waitFor(() => { expect(pending).toHaveLength(2) })
+    fireEvent.click(screen.getByRole('button', { name: zh['server.edit'] }))
+
+    // The catalogues stop naming the project, and the next render drops the list with it.
+    catalogue.value = NO_WORKSPACES
+    fireEvent.change(screen.getByLabelText(zh['server.field.title']), { target: { value: 'Renamed' } })
+    await vi.waitFor(() => { expect(section.container.innerHTML).toBe('') })
+
+    // The read issued while the project was still named lands after it went away, so the card and
+    // the form are back on a project the section can no longer address.
+    await act(async () => { pending[1]?.([held]) })
+    const submit = screen.getByRole('button', { name: zh['server.submit'] }) as HTMLButtonElement
+    expect(submit.disabled).toBe(false)
+    fireEvent.click(submit)
+
+    expect(declareServer).not.toHaveBeenCalled()
+    // The form stays open over the edit rather than being taken for a write.
+    expect(screen.getByLabelText(zh['server.field.id'])).toBeTruthy()
+  })
+
   it('reports a connection whose probe named no platform as connected all the same', async () => {
     // The platform is a detail of a success rather than a state of its own: a host that answered
     // without one is reachable, and the row must not read as untested for the missing detail.
@@ -356,6 +403,19 @@ describe('ServersSection', () => {
   it('renders nothing for a project that declared none', async () => {
     const section = view()
     await vi.waitFor(() => { expect(section.container.innerHTML).toBe('') })
+  })
+
+  it('shows nothing, and reads nothing, while the catalogues name no project', async () => {
+    // Every server belongs to a project, so a deployment the catalogues name none for has none of
+    // this section's subject to ask the host about.
+    const loadServers = vi.fn(() => Promise.resolve([server()]))
+    const section = view({
+      loadServers,
+      useWorkspaces: bindSnapshotSelector({ getSnapshot: () => NO_WORKSPACES, subscribe: () => () => {} }),
+    })
+
+    expect(loadServers).not.toHaveBeenCalled()
+    expect(section.container.innerHTML).toBe('')
   })
 
   it('reads a refusal to list servers as having none, not as a broken page', async () => {

@@ -17,19 +17,11 @@
  */
 import { useCallback, useState, type ReactNode } from 'react'
 import { Button, IconFolderOpenRegular, IconPlusOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { messageOf } from './errors.ts'
 import { resolveConversationProjectId } from './project.ts'
 import type {} from '@deepseek-ai/dsh-working-directory/types'
 import type { RepositoriesSectionProps } from './slots.ts'
 import css from './RepositoriesSection.module.css'
-
-/**
- * An error's message, for the refusal a write can arrive with.
- * @param error - the thrown value.
- * @returns the message the operator is shown.
- */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
 
 /**
  * Render the project's repository directories with the controls that add and drop one.

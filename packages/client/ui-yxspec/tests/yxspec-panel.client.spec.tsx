@@ -24,6 +24,7 @@ import type {
   YxspecStatusValue,
   YxspecStageView,
 } from '@deepseek-ai/dsh-yxspec-api/types'
+import { StageMissing } from '../src/client/StageMissing.tsx'
 import { YxspecSection } from '../src/client/YxspecPanel.tsx'
 import type { YxspecSectionProps } from '../src/client/slots.ts'
 import { zh } from '../src/client/locales.ts'
@@ -363,6 +364,19 @@ describe('YxspecSection process flow', () => {
     expect(shown).toEqual([])
   })
 
+  it('closes what a stage owes when the dialog is dismissed', async () => {
+    const section = view(resolving(status([
+      stage({ id: 'prd', landed: false, missing: ['a.md'], steps: [{ ...step('draft'), title: '起草', produces: ['a.md'] }], completedSteps: 0 }),
+    ])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    fireEvent.click(section.container.querySelector('[data-yxspec-stage-missing]')!)
+    const dialog = await screen.findByRole('dialog', { name: zh['stage.missingTitle'] })
+    fireEvent.click(within(dialog).getByRole('button', { name: zh['stage.close'] }))
+
+    // No stage stands open, so the next card the operator presses opens its own list.
+    expect(screen.queryByRole('dialog', { name: zh['stage.missingTitle'] })).toBeNull()
+  })
+
   it('opens what a stage owes from its missing count only', async () => {
     // A landed stage keeps a plain verdict: nothing to explain, nothing to press.
     const section = view(resolving(status([
@@ -429,6 +443,74 @@ describe('YxspecSection process flow', () => {
     const section = view(resolving(status([stage({ id: 'custom', group: 'certification', title: 'Certification' })])))
     await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-group]')).toBeTruthy() })
     expect(section.container.querySelector('[data-yxspec-group]')?.querySelector('h3')?.textContent).toBe('certification')
+  })
+})
+
+describe('the missing-artifact dialog', () => {
+  it('says no step declares a missing artifact when no listed step produces one', async () => {
+    // The count opens the dialog and the cards answer it, so the two can disagree: a stage can owe
+    // an artifact that none of its listed steps declares. The dialog says that rather than drawing
+    // no cards at all.
+    const section = view(resolving(status([
+      stage({
+        id: 'prd', aspice: 'SYS.1', title: 'PRD 生成', landed: false, missing: ['project/out/other.md'],
+        steps: [{ ...step('draft'), title: '起草 PRD', produces: ['project/specs/prd/prd-a.md'] }],
+        completedSteps: 0,
+      }),
+    ])))
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    fireEvent.click(section.container.querySelector('[data-yxspec-stage-missing]')!)
+
+    const dialog = await screen.findByRole('dialog', { name: zh['stage.missingTitle'] })
+    expect(dialog.querySelectorAll('[data-yxspec-missing-step]')).toHaveLength(0)
+    expect(dialog.textContent).toContain(zh['stage.missingNone'])
+    // The artifact still counts in the line the dialog was opened from.
+    expect(dialog.textContent).toContain(zh['section.missing'].replace('{count}', '1'))
+    // The guide explains a card's Generate control, so there is nothing here for it to explain.
+    expect(dialog.textContent).not.toContain(zh['stage.missingGuide'])
+  })
+
+  it('counts no missing artifact for a stage whose status was never asked for', async () => {
+    // `missing` is present only alongside `landed: false`, so a stage read without its status has
+    // none — and the dialog renders a count of zero rather than "undefined missing".
+    render(
+      <StageMissing
+        stage={stage({
+          id: 'prd', aspice: 'SYS.1', title: 'PRD 生成',
+          steps: [{ ...step('draft'), title: '起草 PRD', produces: ['project/specs/prd/prd-a.md'] }],
+        })}
+        props={{ t } as YxspecSectionProps}
+        onClose={() => {}}
+        propose={() => false}
+        showChat={() => {}}
+      />,
+    )
+
+    const dialog = screen.getByRole('dialog', { name: zh['stage.missingTitle'] })
+    expect(dialog.textContent).toContain(zh['section.missing'].replace('{count}', '0'))
+    expect(dialog.textContent).toContain(zh['stage.missingNone'])
+  })
+
+  it('withdraws the confirmation without writing to the composer', async () => {
+    const proposed: string[] = []
+    const section = view(resolving(status([
+      stage({
+        id: 'prd', aspice: 'SYS.1', title: 'PRD 生成', landed: false, missing: ['project/specs/prd/prd-a.md'],
+        steps: [{ ...step('draft'), title: '起草 PRD', produces: ['project/specs/prd/prd-a.md'] }],
+        completedSteps: 0,
+      }),
+    ])), { proposeStep: (prompt) => { proposed.push(prompt); return true } })
+    await vi.waitFor(() => { expect(section.container.querySelector('[data-yxspec-stage]')).toBeTruthy() })
+    fireEvent.click(section.container.querySelector('[data-yxspec-stage-missing]')!)
+    const dialog = await screen.findByRole('dialog', { name: zh['stage.missingTitle'] })
+
+    fireEvent.click(dialog.querySelector('[data-yxspec-missing-generate]')!)
+    fireEvent.click(within(dialog).getByRole('button', { name: zh['item.cancel'] }))
+
+    // The card offers the step again rather than staying open on a question the operator dropped.
+    expect(dialog.querySelector('[data-yxspec-missing-confirm]')).toBeNull()
+    expect(dialog.querySelector('[data-yxspec-missing-generate]')).toBeTruthy()
+    expect(proposed).toHaveLength(0)
   })
 })
 
@@ -814,6 +896,28 @@ describe('YxspecSection information items', () => {
     fireEvent.click(screen.getByText(zh['item.cancel']))
     expect(section.container.querySelector('[data-yxspec-conform]')).toBeNull()
     expect(conformMetadata).not.toHaveBeenCalled()
+  })
+
+  it('keeps the answers already given when the host states the offer again, and draws a field it adds as empty', async () => {
+    // Replacing the offer does not remount the form, so the answers already standing survive it
+    // and a field the new offer adds has no answer to draw.
+    const offered: YxspecMetadataRequestView[] = [
+      METADATA_REQUEST,
+      { ...METADATA_REQUEST, fields: [...METADATA_REQUEST.fields, { name: 'reviewer', detail: '缺少必填字段 reviewer。' }] },
+    ]
+    const section = view(resolving(status([])), {
+      items: [item({ adoption: 'local', landed: true, findings: [{ rule: 'doc_id', detail: '缺少必填字段 doc_id。' }] })],
+      loadMetadataRequest: async () => offered.shift() ?? METADATA_REQUEST,
+    })
+    await itemRows(section.container)
+    fireEvent.click(screen.getByText(zh['item.conform']))
+    await vi.waitFor(() => { expect(screen.getByLabelText('doc_id')).toBeTruthy() })
+    fireEvent.change(screen.getByLabelText('doc_id'), { target: { value: 'SWE1-SRS-001' } })
+
+    fireEvent.click(screen.getByText(zh['item.conform']))
+    await vi.waitFor(() => { expect(screen.getByLabelText('reviewer')).toBeTruthy() })
+    expect((screen.getByLabelText('doc_id') as HTMLInputElement).value).toBe('SWE1-SRS-001')
+    expect((screen.getByLabelText('reviewer') as HTMLInputElement).value).toBe('')
   })
 })
 

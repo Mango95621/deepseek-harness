@@ -29,6 +29,7 @@ import type {
   YxspecRemoteServerDraft,
   YxspecRemoteServerView,
 } from '@deepseek-ai/dsh-yxspec-api/types'
+import { messageOf } from './errors.ts'
 import type { NS } from './locales.ts'
 import css from './ServerForm.module.css'
 
@@ -391,7 +392,9 @@ function ServerDirectoryPicker({ draft, onChange, browseServer, t }: {
     void go(next)
   }
 
-  const children = here === undefined ? [] : held[here.directory]?.children ?? []
+  // A call records the directory it listed, so the lookup misses only while no cursor names one.
+  const covered = here === undefined ? undefined : held[here.directory]
+  const children = covered?.children ?? []
   return (
     <div className={css.field}>
       <span className={css.label}>{t('server.field.projectDirectory')}</span>
@@ -561,9 +564,4 @@ function parentOf(directory: string): string | undefined {
  */
 function joinRemote(directory: string, name: string): string {
   return directory === '/' ? `/${name}` : `${directory}/${name}`
-}
-
-/** An error's message, for a value that may be anything. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

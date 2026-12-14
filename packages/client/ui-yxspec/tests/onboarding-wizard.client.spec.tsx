@@ -341,6 +341,7 @@ function bench(options: BenchOptions = {}) {
     removed: [] as { workspaceId: string; path: string }[],
     picks: 0,
     finished: [] as string[],
+    opened: [] as string[],
   }
   // The declarations the walk wrote, which is what the step reads back. The seam stores them in
   // production, so the double has to as well: a spec could not otherwise see the list the step
@@ -377,6 +378,7 @@ function bench(options: BenchOptions = {}) {
     useOnboardingTarget: bindSnapshotSelector(target.store),
     useOnboardingRequest: bindSnapshotSelector(request.store),
     finishOnboarding: (workspaceId: WorkspaceId) => { calls.finished.push(workspaceId) },
+    openExistingProject: (workspaceId: WorkspaceId) => { calls.opened.push(workspaceId) },
     saveProgress: (projectId: string | undefined, progress: OnboardingProgress) => { store.save(projectId, progress) },
     loadDocuments: (workspaceId: string, extraDirectories: readonly string[]) => {
       calls.documents.push({ workspaceId, extraDirectories: [...extraDirectories] })
@@ -1015,6 +1017,59 @@ describe('the repositories step', () => {
     // Appended to a rootless project, so it lands at index 0 and *is* the session working
     // directory without any promotion step.
     expect(screen.getByText(zh['wizard.step.repositories.primary'])).toBeTruthy()
+  })
+
+  it('names the project that already holds a picked directory, and writes nothing', async () => {
+    // A tree someone has onboarded is not this walk's to take: the host refuses a second project
+    // led by it, and the operator is the one who has to decide whether they meant *that* project
+    // — so the step answers with it instead of appending the root.
+    const b = bench({
+      ...rootless(),
+      // Another project, no session, spanning the directory the operator picks.
+      workspaces: workspaceSnapshot([project('solo', [], []), project('ivi', [], ['/aosp'])]),
+      picks: ['/aosp'],
+    })
+    render(<OnboardingWizard {...b.props} />)
+    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.repositories.add'] }))
+
+    await waitFor(() => { expect(screen.getByText(zh['wizard.step.repositories.owned'].replace('{title}', 'ivi'))).toBeTruthy() })
+    expect(b.calls.added).toEqual([])
+    expect(document.querySelector('[data-yxspec-owned-directory]')).not.toBeNull()
+    // Nothing was appended, so the step still has no answer to commit.
+    expect(nextButton().disabled).toBe(true)
+  })
+
+  it('opens that project when the operator takes the directory it holds it up on', async () => {
+    const b = bench({
+      ...rootless(),
+      workspaces: workspaceSnapshot([project('solo', [], []), project('ivi', [], ['/aosp'])]),
+      picks: ['/aosp'],
+    })
+    render(<OnboardingWizard {...b.props} />)
+    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.repositories.add'] }))
+    await screen.findByText(zh['wizard.step.repositories.owned'].replace('{title}', 'ivi'))
+
+    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.repositories.open'] }))
+    expect(b.calls.opened).toEqual(['ivi'])
+    // The walk is left rather than continued behind the navigation: no root was written and the
+    // step's own answer stays empty.
+    expect(b.calls.added).toEqual([])
+  })
+
+  it('treats a directory its own project declares as its own rather than another project’s', async () => {
+    const b = bench({
+      ...rootless(),
+      // The same directory spelled as an owned root of the walk's own project: it is this
+      // project's, so the step appends it like any other.
+      workspaces: workspaceSnapshot([project('solo', [], ['/aosp']), project('other', [], ['/vendor'])]),
+      picks: ['/aosp'],
+    })
+    render(<OnboardingWizard {...b.props} />)
+    fireEvent.click(screen.getByRole('button', { name: zh['wizard.step.repositories.add'] }))
+    await waitFor(() => { expect(b.calls.picks).toBe(1) })
+    expect(document.querySelector('[data-yxspec-owned-directory]')).toBeNull()
+    expect(b.calls.added).toEqual([])
+    expect(screen.getByText('/aosp')).toBeTruthy()
   })
 
   it('commits the project’s own roots as the step’s answer', async () => {
@@ -2102,6 +2157,92 @@ describe('declaring a server from the step', () => {
     expect(b.calls.browses.length).toBe(before + 1)
   })
 
+  it('reads nothing when the destination is no longer complete', async () => {
+    // The listing stays open while the operator retypes the machine it was taken through, and an
+    // entry pressed then names no destination to read: the click is dropped rather than sent, and
+    // the picker stays where it was.
+    const b = bench({ progress: { solo: beforeIt }, path: '/srv/aosp/bionic' })
+    render(<OnboardingWizard {...b.props} />)
+    await openForm()
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
+    const at = (path: string): string => zh['server.browse.current'].replace('{path}', path)
+    await waitFor(() => { expect(screen.getByText(at('/'))).toBeTruthy() })
+
+    fill(zh['server.field.host'], '')
+    // A level the connect call already answered for still arrives without one...
+    fireEvent.click(screen.getByRole('button', { name: 'srv' }))
+    expect(screen.getByText(at('/srv'))).toBeTruthy()
+    // ...and the level below it would cost a read the picker has no destination for.
+    fireEvent.click(screen.getByRole('button', { name: 'aosp' }))
+    expect(b.calls.browses).toHaveLength(1)
+    expect(screen.getByText(at('/srv'))).toBeTruthy()
+  })
+
+  it('reads a directory above the one it holds, and stops at the root', async () => {
+    // A call answers for the directory it listed and what is below it — never for the levels
+    // above — so going up leaves the covered part and costs one read, exactly as going down may.
+    // Above the root there is nowhere to go, so the walk ends there instead of inventing a level.
+    const listing = (
+      directory: string,
+      entries: readonly string[],
+      parent?: string,
+    ): YxspecRemoteBrowse => ({
+      directory, entries: [...entries], depth: 2, truncated: false,
+      ...parent === undefined ? {} : { parent },
+    })
+    const listed: Record<string, YxspecRemoteBrowse> = {
+      '/work/project': listing('/work/project', ['out'], '/work'),
+      '/work': listing('/work', ['project'], '/'),
+      '/': listing('/', ['work']),
+      '/work/project/out': listing('/work/project/out', [], '/work/project'),
+    }
+    const b = bench({ progress: { solo: beforeIt } })
+    // A connect that names no directory reads the login directory, which is not the root.
+    b.answers.browse = (request) => {
+      const answered = listed[request.directory ?? '/work/project']
+      if (answered === undefined) throw new Error(`the picker read ${String(request.directory)}, which no listing stands for`)
+      return answered
+    }
+
+    render(<OnboardingWizard {...b.props} />)
+    await openForm()
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.connect'] }))
+
+    const at = (path: string): string => zh['server.browse.current'].replace('{path}', path)
+    const up = (): HTMLElement => screen.getByRole('button', { name: zh['server.browse.up'] })
+    const open = (name: string): void => { fireEvent.click(screen.getByRole('button', { name })) }
+    await waitFor(() => { expect(screen.getByText(at('/work/project'))).toBeTruthy() })
+
+    fireEvent.click(up())
+    await waitFor(() => { expect(screen.getByText(at('/work'))).toBeTruthy() })
+    fireEvent.click(up())
+    await waitFor(() => { expect(screen.getByText(at('/'))).toBeTruthy() })
+    expect(screen.queryByRole('button', { name: zh['server.browse.up'] })).toBeNull()
+
+    // Descending into what the walk already holds is free; the levels above the login directory
+    // and the one below the covered part are what cost a call.
+    open('work')
+    fireEvent.click(up())
+    expect(screen.getByText(at('/'))).toBeTruthy()
+    open('work')
+    open('project')
+    open('out')
+    await waitFor(() => { expect(screen.getByText(at('/work/project/out'))).toBeTruthy() })
+    fireEvent.click(up())
+    await waitFor(() => { expect(screen.getByText(at('/work/project'))).toBeTruthy() })
+
+    expect(b.calls.browses).toEqual([
+      { destination: 'ci@farm' },
+      { destination: 'ci@farm', directory: '/work' },
+      { destination: 'ci@farm', directory: '/' },
+      { destination: 'ci@farm', directory: '/work/project/out' },
+    ])
+  })
+
   it('keeps the form open, with its fields, over a refusal', async () => {
     // The host's message names the field at fault, so the operator corrects that one instead of
     // retyping the declaration.
@@ -2185,6 +2326,38 @@ describe('declaring a server from the step', () => {
     expect(screen.getAllByPlaceholderText(zh['server.recipe.id'])).toHaveLength(1)
   })
 
+  it('sends the label the operator typed, trimmed, as the declaration’s title', async () => {
+    // The label is what every other surface lists the server under, and it is the operator's to
+    // choose: a blank one stays absent so the host defaults it to the id.
+    const b = bench({ progress: { solo: beforeIt } })
+    render(<OnboardingWizard {...b.props} />)
+    await openForm()
+
+    fill(zh['server.field.id'], 'farm')
+    fill(zh['server.field.title'], '  Build farm  ')
+    fill(zh['server.field.username'], 'ci')
+    fill(zh['server.field.host'], 'farm')
+    await chooseDirectory(b, '/srv/farm')
+    fillRecipe('make', 'make')
+    fireEvent.click(screen.getByRole('button', { name: zh['server.submit'] }))
+
+    await waitFor(() => { expect(b.calls.declared).toHaveLength(1) })
+    expect(b.calls.declared[0]?.draft.title).toBe('Build farm')
+  })
+
+  it('edits the recipe field on the row it belongs to', async () => {
+    // The output directory is per recipe, so an edit lands on its own row: a command typed into
+    // one row must not move to another.
+    render(<OnboardingWizard {...bench({ progress: { solo: beforeIt } }).props} />)
+    await openForm()
+    fireEvent.click(screen.getByRole('button', { name: zh['server.recipe.add'] }))
+
+    const commands = (): HTMLInputElement[] =>
+      screen.getAllByPlaceholderText(zh['server.recipe.command']) as HTMLInputElement[]
+    fireEvent.change(commands()[1] as HTMLInputElement, { target: { value: 'ninja -C {cwd}' } })
+    expect(commands().map(input => input.value)).toEqual(['', 'ninja -C {cwd}'])
+  })
+
   it('cancels the form without declaring anything', async () => {
     const b = bench({ progress: { solo: beforeIt } })
     render(<OnboardingWizard {...b.props} />)
@@ -2223,6 +2396,73 @@ describe('the summary step', () => {
     await waitFor(() => { expect(screen.getByText('Build farm')).toBeTruthy() })
     expect(screen.getByText(zh['wizard.step.ready.summaryServers'].replace('{count}', '1'))).toBeTruthy()
     expect(screen.queryByText(zh['wizard.step.ready.noServer'])).toBeNull()
+  })
+
+  it('names a declared server with no title by its id', async () => {
+    const b = bench({
+      progress: { solo: upTo('ready', { projectTitle: 'ivi', repositories: ['/aosp'] }) },
+      servers: [{
+        serverId: 'bare', title: '', destination: 'ci@host', projectDirectory: '/srv', transport: 'ssh',
+        recipes: [], timeoutMs: 900000, declaredAt: '2026-01-01T00:00:00.000Z',
+      }],
+    })
+    render(<OnboardingWizard {...b.props} />)
+
+    // The row is the host's own name for the declaration, and it always has one.
+    await waitFor(() => { expect(screen.getByText('bare')).toBeTruthy() })
+    expect(screen.getByText(zh['wizard.step.ready.summaryServers'].replace('{count}', '1'))).toBeTruthy()
+  })
+
+  it('reads no declarations for a project the gate never resolved', async () => {
+    // The summary would confirm a server the host was never asked about; with no project there is
+    // nothing to read them for, and the step says the project declares none.
+    const b = bench({
+      progress: { '': upTo('ready', { projectTitle: 'ivi', repositories: ['/aosp'] }) },
+      workspaces: workspaceSnapshot([]),
+    })
+    const view = render(<OnboardingWizard {...b.props} />)
+
+    expect(shownStep(view.container)).toBe('ready')
+    await Promise.resolve()
+    expect(b.calls.servers).toEqual([])
+    expect(screen.getByText(zh['wizard.step.ready.noServer'])).toBeTruthy()
+  })
+
+  it('reads a refused declaration list as no server rather than as an error', async () => {
+    // A deployment without the namespace is not a broken home: the line reports what the project
+    // holds, which is nothing either way.
+    const b = bench({ progress: { solo: upTo('ready', { projectTitle: 'ivi' }) }, serversThrow: true })
+    render(<OnboardingWizard {...b.props} />)
+
+    await waitFor(() => { expect(b.calls.servers).toEqual(['solo']) })
+    await waitFor(() => { expect(screen.getByText(zh['wizard.step.ready.noServer'])).toBeTruthy() })
+    // The summary is the confirmation, so a refused read is answered by what the project holds
+    // rather than by a notice the operator would have to resolve before finishing.
+    expect(screen.queryByText(zh['wizard.unavailable'])).toBeNull()
+  })
+
+  it('does not commit a declaration list that lands after unmount', async () => {
+    let settle: (value: YxspecRemoteServerView[]) => void = () => {}
+    const b = bench({ progress: { solo: upTo('ready', { projectTitle: 'ivi' }) } })
+    const error = vi.spyOn(console, 'error')
+    b.answers.serversImpl = () => new Promise((resolve) => { settle = resolve })
+    const view = render(<OnboardingWizard {...b.props} />)
+    view.unmount()
+    settle([])
+    await Promise.resolve()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('does not report a refusal that lands after unmount', async () => {
+    const b = bench({ progress: { solo: upTo('ready', { projectTitle: 'ivi' }) } })
+    const error = vi.spyOn(console, 'error')
+    b.answers.serversImpl = () => Promise.reject(new Error('no namespace'))
+    const view = render(<OnboardingWizard {...b.props} />)
+    view.unmount()
+    await Promise.resolve()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
   })
 
   it('tolerates answers that were never supplied', () => {
@@ -2287,6 +2527,79 @@ describe('the blank home\'s build-server strip', () => {
     await waitFor(() => { expect(line?.querySelector('[data-state="done"]')).toBeTruthy() })
     expect(screen.getByText(zh['server.reachableOn'].replace('{platform}', 'Linux'))).toBeTruthy()
     expect(b.calls.servers.length).toBeGreaterThan(reads)
+  })
+
+  it('reads no declarations while the gate holds no project', async () => {
+    // The strip is the home's and the project is the gate's: with none resolved there is nothing
+    // to read declarations for, so it asks for none and shows nothing.
+    const b = bench({ progress: { '': onboardedProgress() }, workspaces: workspaceSnapshot([]) })
+    const view = render(<OnboardingWizard {...b.props} />)
+
+    await waitFor(() => { expect(view.getByTestId('body')).toBeTruthy() })
+    expect(b.calls.servers).toEqual([])
+    expect(screen.queryByRole('button', { name: zh['server.probe'] })).toBeNull()
+  })
+
+  it('names a declaration with no title by its id', async () => {
+    render(<OnboardingWizard {...onboarded([{ ...reachable, serverId: 'bare', title: '' }]).props} />)
+
+    // The host defaults a missing label to the id, so the strip shows the id rather than a blank.
+    await waitFor(() => { expect(screen.getByText(/bare/)).toBeTruthy() })
+  })
+
+  it('empties the strip when a later read is refused', async () => {
+    // The re-read after a test is a read like any other: a host that refuses it leaves the strip
+    // with nothing to report rather than with the row the previous answer held.
+    const b = onboarded([reachable])
+    render(<OnboardingWizard {...b.props} />)
+    await waitFor(() => { expect(screen.getByText(/Build farm/)).toBeTruthy() })
+
+    b.answers.serversImpl = () => Promise.reject(new Error('no namespace'))
+    fireEvent.click(screen.getByRole('button', { name: zh['server.probe'] }))
+
+    await waitFor(() => { expect(screen.queryByText(/Build farm/)).toBeNull() })
+  })
+
+  it('does not commit a declaration list that lands after unmount', async () => {
+    let settle: (value: YxspecRemoteServerView[]) => void = () => {}
+    const b = onboarded([])
+    const error = vi.spyOn(console, 'error')
+    b.answers.serversImpl = () => new Promise((resolve) => { settle = resolve })
+    const view = render(<OnboardingWizard {...b.props} />)
+    view.unmount()
+    settle([{ ...reachable }])
+    await Promise.resolve()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('does not report a refusal that lands after unmount', async () => {
+    const b = onboarded([])
+    const error = vi.spyOn(console, 'error')
+    b.answers.serversImpl = () => Promise.reject(new Error('no namespace'))
+    const view = render(<OnboardingWizard {...b.props} />)
+    view.unmount()
+    await Promise.resolve()
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  it('leaves the stored state alone when a test is refused', async () => {
+    // A refused call is not a verdict about the machine: the row keeps saying it was never
+    // tested, and the control is usable again.
+    const b = bench({
+      progress: { solo: onboardedProgress() },
+      servers: [reachable],
+      probeThrows: new Error('the build-server namespace is not mounted'),
+    })
+    render(<OnboardingWizard {...b.props} />)
+    await waitFor(() => { expect(screen.getByText(/Build farm/)).toBeTruthy() })
+
+    fireEvent.click(screen.getByRole('button', { name: zh['server.probe'] }))
+
+    await waitFor(() => { expect(b.calls.probes).toHaveLength(1) })
+    expect(screen.getByText(zh['server.reachableOn'].replace('{platform}', 'Linux'))).toBeTruthy()
+    expect((screen.getByRole('button', { name: zh['server.probe'] }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('adds nothing to an embedded Conversation', async () => {

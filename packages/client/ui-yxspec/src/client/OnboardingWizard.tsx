@@ -46,9 +46,10 @@
 
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-// The project identity is a shared Host/Client shape that only the `types` entry declares; the
-// `WorkspaceView` the hooks deliver arrives through `PropsRuntime`, so no import names it.
-import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/types'
+// The project identity and the project row are shared Host/Client shapes that only the `types`
+// entry declares; the hooks deliver them through `PropsRuntime`, and a step that has to read a
+// project it was not handed names the row type here.
+import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/types'
 import {
   Button, IconCheckOutlineRegular, IconFolderOpenRegular, IconPlusOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -64,6 +65,7 @@ import type {
   YxspecRemoteServerView,
   YxspecSetOwnInputRequest,
 } from '@deepseek-ai/dsh-yxspec-api/types'
+import { messageOf } from './errors.ts'
 import type { NS } from './locales.ts'
 import { onboardingTargetLost, resolveOnboardingProject } from './project.ts'
 // The declaration form belongs to the declaration rather than to the step that opens it: the
@@ -213,6 +215,17 @@ export interface OnboardingWizardInjected {
    */
   readonly finishOnboarding: (workspaceId: WorkspaceId) => void
   /**
+   * Leave this walk for a project that already holds the directory it was about to take.
+   *
+   * A directory belongs to one project as its primary root, and the host refuses the write that
+   * would give it a second one. Reaching that refusal is the wrong place to learn it: the
+   * operator pointed at a tree that already carries a flow, so the surface offers that project
+   * instead — this withdraws the unclaimed walk (which would otherwise open again on the next
+   * blank home) and opens it.
+   * @param workspaceId - the project that already spans the chosen directory.
+   */
+  readonly openExistingProject: (workspaceId: WorkspaceId) => void
+  /**
    * Append one repository root to the project step 1 created.
    *
    * An added root never becomes primary, which is exactly what step 2 needs: the first
@@ -355,6 +368,7 @@ export function OnboardingWizard(props: OnboardingWizardProps): ReactNode {
             step={shown}
             projectId={projectId}
             roots={roots}
+            projects={workspaces.items}
             progress={progress}
             busy={busy}
             setBusy={setBusy}
@@ -538,6 +552,12 @@ type StepProps = OnboardingWizardProps & {
    * A local draft would drift the moment the same project is edited from another surface.
    */
   readonly roots: readonly string[]
+  /**
+   * Every project the catalogue holds, so a step can tell which one already spans a directory
+   * the operator chose — the fact that turns "make a project here" into "this tree is already
+   * someone's project, open it".
+   */
+  readonly projects: readonly WorkspaceView[]
   readonly progress: OnboardingProgress
   readonly busy: boolean
   readonly setBusy: (busy: boolean) => void
@@ -622,9 +642,12 @@ function ProjectStep({ progress, projectId, busy, setBusy, setNotice, nameProjec
  * the operator by adding a second repository.
  */
 function RepositoriesStep({
-  roots, projectId, busy, setBusy, setNotice, onComplete, pickDirectory, addRepositoryRoot,
-  removeRepositoryRoot, t,
+  roots, projectId, projects, busy, setBusy, setNotice, onComplete, pickDirectory, addRepositoryRoot,
+  removeRepositoryRoot, openExistingProject, t,
 }: StepProps): ReactNode {
+  // The project a chosen directory already belongs to, when it is not this walk's own: a tree
+  // someone has onboarded is not this walk's to take, and the operator is offered that project.
+  const [held, setHeld] = useState<WorkspaceView | undefined>(undefined)
   const add = async (): Promise<void> => {
     /* v8 ignore next -- step 2 is only reachable through step 1, which always leaves a
      * project; the guard is a second line of defence so a call that somehow arrived cannot
@@ -636,7 +659,11 @@ function RepositoriesStep({
       const picked = await pickDirectory()
       // A cancelled pick is not a failure and not a choice: it leaves the list exactly as it
       // was, without a host round trip.
-      if (picked !== undefined && !roots.includes(picked)) await addRepositoryRoot(projectId, picked)
+      if (picked === undefined) return
+      const owner = projects.find(project => project.workspaceId !== projectId && project.roots.includes(picked))
+      if (owner !== undefined) { setHeld(owner); return }
+      setHeld(undefined)
+      if (!roots.includes(picked)) await addRepositoryRoot(projectId, picked)
     } catch (error) {
       setNotice(messageOf(error))
     } finally {
@@ -691,6 +718,23 @@ function RepositoriesStep({
           </ul>
         )}
       <span className={css.hint}>{t('wizard.step.repositories.added', { count: roots.length })}</span>
+      {/* The directory a project already works in, and the way to it: a second project over one
+          tree would carry a second flow over the same sources, which is what an operator
+          pointing at a tree a colleague onboarded has to be stopped from making — and told
+          where the work actually is. */}
+      {held === undefined ? null : (
+        <div className={css.owned} data-yxspec-owned-directory="">
+          <span className={css.hint}>{t('wizard.step.repositories.owned', { title: held.title })}</span>
+          <div className={css.actionsEnd}>
+            <Button
+              variant="primary"
+              onClick={() => { openExistingProject(held.workspaceId) }}
+            >
+              {t('wizard.step.repositories.open')}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className={css.actionsEnd}>
         <Button
           variant="outline"
@@ -1237,15 +1281,6 @@ function StepHead({ title, hint }: { title: string; hint: string }): ReactNode {
       <span className={css.hint}>{hint}</span>
     </div>
   )
-}
-
-/**
- * The text of a thrown value, for the wizard's own notice line.
- * @param error - the caught value.
- * @returns its message, or its string form.
- */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** Re-exported so a caller resolving the project does not import the state machine too. */

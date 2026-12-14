@@ -139,6 +139,20 @@ describe('RepositoriesSection', () => {
     await waitFor(() => { expect(rendered.container.querySelector('[data-yxspec-repositories-failure]')?.textContent).toBe('workspace: no such root') })
   })
 
+  it('reports a refused addition in place, keeping the directories the project already spans', async () => {
+    const { view: rendered } = view(['/work/ivi'], [summary('s1')], {
+      addRepository: async () => { throw new Error('workspace: the directory is not there') },
+    })
+    fireEvent.click(screen.getByRole('button', { name: zh['repositories.add'] }))
+
+    await waitFor(() => {
+      expect(rendered.container.querySelector('[data-yxspec-repositories-failure]')?.textContent)
+        .toBe('workspace: the directory is not there')
+    })
+    // Nothing landed, so the rows are what the project held before the attempt.
+    expect(rowPaths(rendered.container)).toEqual(['/work/ivi'])
+  })
+
   it('keeps the add control for a project that spans no directory yet', () => {
     // Adding the first directory is what this section is for, so an empty list is a state it
     // acts on rather than one that hides the card.
