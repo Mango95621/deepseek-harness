@@ -65,3 +65,4 @@ packages/typert/generator/tests/.generated-tools-*/
 /undefined/
 # Ad-hoc run logs written to the root while chasing a failure.
 /.dw-run*.log
+.sheet-materials
