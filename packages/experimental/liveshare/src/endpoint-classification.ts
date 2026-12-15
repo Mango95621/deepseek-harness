@@ -237,6 +237,11 @@ export const VIEWER_ENDPOINT_CLASSES = {
   'yxspec/unadopt': 'owner-only', // owner YXSpec adoption; it withdraws a recorded binding
   'yxspec/metadataRequest': 'owner-only', // owner YXSpec conformance offer; it reads a document's sidecar
   'yxspec/conformMetadata': 'owner-only', // owner YXSpec conformance offer; it writes a document's sidecar
+  'yxspec/inputs': 'owner-only', // owner YXSpec inputs roster; it enumerates the project's own documents
+  'yxspec/inputStatus': 'owner-only', // owner YXSpec inputs roster; it reads one input's own tree
+  'yxspec/addInput': 'owner-only', // owner YXSpec input declaration; it writes the instance tree and its declaration
+  'yxspec/setOwnInput': 'owner-only', // owner YXSpec flow naming; it writes the project's own input
+  'yxspec/removeInput': 'owner-only', // owner YXSpec input declaration; it unlists a durable input
   'yxspecRemote/servers': 'owner-only', // owner build-server list; it names deployment hosts and recipes
   'yxspecRemote/browseServer': 'owner-only', // owner directory picker; it lists another machine's filesystem
   'yxspecRemote/probeServer': 'owner-only', // owner connection test; it runs a command on a deployment host
