@@ -592,6 +592,17 @@ Durable workspace registry. Startup waits for `sessionPersistence`, builds one c
  * to match on — and a rootless call therefore always creates. A newly
  * created project is prepended to the durable registry order. Different
  * projects may share a display title.
+ *
+ * The **primary** root is exclusive, and this is where that is enforced: a
+ * call whose first path another project already declares is refused with
+ * that project's title, because the alternative is two projects led by one
+ * tree — two flows over the same sources, two sets of artifacts. The
+ * primary-root reuse above is the same rule from the other side: naming a
+ * directory a project already leads with resolves to that project rather
+ * than refusing, which is what lets a second operator who points at a
+ * colleague's directory land on the project they created. A *later* root
+ * may repeat a directory another project spans, which is how one delivery
+ * unit tracks a firmware tree that a firmware-only project also tracks.
  * @param path - One existing directory, an array whose first entry is the primary
  *   root, or an empty array for a project whose repositories are not declared yet.
  * @param title - Display title; required when `path` is empty, since there is no root
@@ -605,6 +616,9 @@ async create(path: string | readonly string[], title?: string): Promise<Workspac
  * like {@link create}; a root already declared by this project resolves
  * without writing, and a primary-root match is left where it is (an added
  * root always appends, so the primary never changes by accident).
+ *
+ * A directory another project declares is refused with that project's title,
+ * under the rule {@link create} states: one directory, one project.
  * @param id - The project to extend.
  * @param path - Existing directory to append as a root.
  * @returns resolution after durability.
