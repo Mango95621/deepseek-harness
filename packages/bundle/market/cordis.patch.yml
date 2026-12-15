@@ -1,0 +1,8 @@
+# The visual plugin market: browse, search, and install community plugins from
+# the Web surface. `dshmarket` is a registry dependency of this bundle rather
+# than a workspace package (see package.json), so the market keeps its own
+# release cadence while a profile that names this bundle gets it without
+# installing anything into the profile.
+- insert:
+    - id: dsh-market
+      name: 'dshmarket'
