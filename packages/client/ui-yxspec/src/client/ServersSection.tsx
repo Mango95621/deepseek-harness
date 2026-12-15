@@ -214,7 +214,7 @@ export function ServersSection(props: ServersSectionProps): ReactNode {
           description={detail.title}
           closeLabel={t('server.detailClose')}
           className={css.detailDialog as string}
-          contentClassName={css.missingScroll as string}
+          bodyClassName={css.missingScroll as string}
           onClose={() => { setDetail(undefined) }}
         >
           <p className={css.detailReason} data-yxspec-server-reason="">{detail.reason}</p>

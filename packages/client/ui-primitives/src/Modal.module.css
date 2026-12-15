@@ -64,6 +64,10 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  /* The column that gives way when a consumer caps the card: without this it holds its content
+     height, the card's `overflow: hidden` clips the excess, and a body marked as the scrolling
+     region has nothing of its own to scroll. */
+  min-height: 0;
 }
 
 /* Header controls and footer actions share the content column's trailing edge. */

@@ -46,11 +46,13 @@ describe('YxspecSection.module.css controls', () => {
     expect(declarationsOf('.card .actions')['align-items']).toBe('flex-start')
   })
 
-  it('caps a report dialog at the frame and scrolls its content, however long the host report is', () => {
+  it('caps a report dialog at the frame and scrolls its body, however long the host report is', () => {
     // The Modal sizes its card against its own padding box, so a consumer caps
     // growth with `max-height: 100%` rather than a viewport calc of its own.
     expect(declarationsOf('.missingDialog')).toMatchObject({ width: 'min(560px, 100%)', 'max-height': 'min(640px, 100%)' })
     expect(declarationsOf('.detailDialog')).toMatchObject({ width: 'min(480px, 100%)', 'max-height': 'min(480px, 100%)' })
+    // The region is the Modal's body, not its content column: the dialogs pass this as
+    // `bodyClassName` so the title and the document path stay above what scrolls.
     expect(declarationsOf('.missingScroll')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
   })
 
@@ -103,6 +105,14 @@ describe('YxspecSection.module.css controls', () => {
     expect(declarationsOf('.inputsEditing')).toMatchObject({ 'flex-wrap': 'wrap', 'align-items': 'flex-start' })
     expect(declarationsOf('.inputsEditRow')['flex']).toBe('1 1 100%')
     expect(declarationsOf('.inputsEditing .documents')['flex']).toBe('1 1 100%')
+  })
+
+  it('keeps the specification row above the stages it describes, inside a dialog body', () => {
+    // The dialog panel scrolls in a height-capped body, so the identity row has to stick to its
+    // top — on the page the same row is an ordinary line in the section's own flow.
+    expect(declarationsOf('.missingScroll [data-yxspec-identity]')).toMatchObject({
+      position: 'sticky', top: '0', background: 'var(--dsw-alias-bg-layer-2)',
+    })
   })
 
   it('tells the chosen document apart by color alone, so the list does not shift as the choice moves', () => {

@@ -28,6 +28,19 @@
   color: var(--dsw-alias-label-primary);
 }
 
+/* The same strip inside a dialog, where the panel scrolls in a height-capped body: the
+   specification and customer the stages below describe are read with them, so the row stays at
+   the body's top instead of leaving the reader with stages and no subject. Scoped to that body:
+   on the page the panel is a section of a flow the reader is already scrolling. */
+.missingScroll [data-yxspec-identity] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  /* The dialog's own surface, so the groups pass behind the row rather than showing through it. */
+  background: var(--dsw-alias-bg-layer-2);
+  padding-block: 4px;
+}
+
 .card {
   display: flex;
   flex-direction: column;

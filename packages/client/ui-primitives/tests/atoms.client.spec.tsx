@@ -852,6 +852,20 @@ describe('Modal', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
+  it('marks the body, not the content column, as the scrolling region when the caller asks', () => {
+    // A dialog that scrolls its body keeps the title and the sentence under it in place, so the
+    // region has to be the body: marked on the content column instead, they scroll away with it.
+    render(
+      <Modal open onClose={() => {}} title="Choose a specification" closeLabel="Close"
+        description="/specs/audio.md" bodyClassName="scrolling-body">
+        <input aria-label="name" />
+      </Modal>)
+    const body = screen.getByLabelText('name').parentElement
+    expect(body?.className).toContain('scrolling-body')
+    expect(body?.contains(screen.getByText('/specs/audio.md'))).toBe(false)
+    expect(body?.contains(screen.getByRole('heading', { name: 'Choose a specification' }))).toBe(false)
+  })
+
   it('places a decorative warning icon in the title only for warning dialogs', () => {
     const view = render(<Modal open tone="warning" title="Confirm change" closeLabel="Close" onClose={() => {}}>
       <p>Review the consequences.</p>

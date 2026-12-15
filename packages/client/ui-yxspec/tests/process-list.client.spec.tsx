@@ -143,6 +143,11 @@ describe('ProcessList', () => {
     fireEvent.click(await screen.findByText('平台规范'))
     const dialog = await screen.findByRole('dialog', { name: '平台规范' })
     expect(dialog.textContent).toContain('project/specification/hicar.doc')
+    // The scroll region is the body, so the title and the document path above it stay put: a
+    // class on the content column would carry both away as the operator reads down the stages.
+    const scroll = screen.getByText('project/specification/hicar.doc').nextElementSibling
+    expect(scroll?.className).toContain('missingScroll')
+    expect(scroll?.contains(screen.getByText('project/specification/hicar.doc'))).toBe(false)
     await vi.waitFor(() => { expect(loadInputStatus).toHaveBeenCalledWith('ws-1', 'platform', undefined) })
   })
 
