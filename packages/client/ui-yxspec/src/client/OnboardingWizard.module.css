@@ -4,14 +4,28 @@
  * Sizing follows the hero it replaces (centered stack, readable column) so dismissing the
  * wizard does not visibly reflow the page. Colors come from the alias variables the rest of
  * the client uses, so both themes are covered without a second declaration.
+ *
+ * The walk is a column of fixed rows around one scrolling region, sized by the Conversation
+ * body rather than by its own content: the card caps itself at the layer and spends the
+ * deficit on the step body, so Continue and Back stay on screen however tall a step grows —
+ * its tallest is a build server's declaration form. The card scrolls only when a window is
+ * shorter than its rows are, which keeps even that case reachable rather than spilled.
+ *
+ * The client sets no global `box-sizing`, so every rule here that pairs a width with padding
+ * or a border declares `border-box` itself: an element sized by its content box instead is
+ * 21px wider than the column it sits in (2 × 10px padding + the hairline border), which puts
+ * a text field's own edge past the card's and a list row's past the list's.
  */
 
 .layer {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* The body's height, not the card's: this is what the card's own cap is measured against. */
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
   width: 100%;
-  min-height: 100%;
   padding: 32px 24px;
 }
 
@@ -19,12 +33,36 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  box-sizing: border-box;
   width: 100%;
   max-width: 560px;
+  /* A cap, not a height: the card is its content until the content outgrows the layer. */
+  max-height: 100%;
+  /* Overrides the automatic minimum size a flex item otherwise takes from its content, which
+     would hold the card at its full height and put the rows below the window back where they
+     were. What the card may shrink to is set by the rows themselves (see the rule below). */
+  min-height: 0;
+  /* Centred while the walk fits, top-aligned when it does not: an auto margin takes the free
+     space that exists and none that does not. */
+  margin-block: auto;
   padding: 24px;
   border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: var(--dsw-radius-xl, var(--dsw-radius-lg));
   background: var(--dsw-alias-bg-layer-1);
+  /* A window shorter than the header, the trail, the body's minimum, and the actions together
+     is the one case the body's deficit cannot pay for; scrolling the card keeps the footer's
+     controls inside it instead of painted past its edge. Its bar stays drawn, unlike the step
+     body's: this region is the one that holds the actions themselves. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Everything but the step body keeps its height: a short window spends its whole deficit on
+   the one region that can scroll, so the trail stays whole and the actions stay put. */
+.header,
+.trail,
+.actions {
+  flex: none;
 }
 
 .header {
@@ -99,7 +137,25 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* Two jobs, the second of which is why the card can hold its actions: the floor keeps a
+     one-line step from resizing the card between steps, and the same value is the end of the
+     card's shrink — past it the step's own content scrolls here rather than pushing the
+     footer down. */
   min-height: 148px;
+  overflow-y: auto;
+  /* Scrolling without a drawn bar. The step body carries the declaration form, which is taller
+     than any window it is filled in: the operator moves through it as they fill it, the last
+     field is cut at the region's edge, and the actions sit pinned below — so a thumb inside the
+     card's own padding would repeat what the cut field already says. Wheel, trackpad, and
+     keyboard are untouched. */
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+
+/* The other engine: Chromium honours `scrollbar-width` above and drops this rule, older WebKit
+   builds drop that property instead and need the pseudo-element. */
+.body::-webkit-scrollbar {
+  display: none;
 }
 
 .hint {
@@ -131,6 +187,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
+  box-sizing: border-box;
   width: 100%;
   padding: 7px 10px;
   border: 0.5px solid transparent;
@@ -303,6 +360,7 @@
 
 /* A labelled text field. */
 .text {
+  box-sizing: border-box;
   width: 100%;
   padding: 7px 10px;
   border: 0.5px solid var(--dsw-alias-border-l3);
