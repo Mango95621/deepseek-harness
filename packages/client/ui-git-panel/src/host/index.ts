@@ -4,7 +4,9 @@
  * `GitPanelService` binds the `dbGitPanel` namespace and exposes seven @Remote
  * endpoints (snapshot / run / query / suggest / version / openFile / writeFile) that
  * delegate to the framework-neutral command layer. Host services (subprocess / sessions / sessionPersistence)
- * are adapted into a structural `SnapshotDeps` face.
+ * are adapted into a structural `SnapshotDeps` face; the workspace registry is
+ * read optionally, so a session's project roots join the repository list where
+ * the deployment composes one.
  */
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import type { Context } from '@deepseek-ai/cordis'
@@ -22,6 +24,8 @@ import { runSuggest } from './suggest.ts'
 import type { AgentDefaultModelFace, LlmFace } from './llm-face.ts'
 import { sessionModelReader } from './session-model.ts'
 import type { CodeWorkspaceCacheEntry } from './code-workspace.ts'
+import { projectRootsFor } from './project-roots.ts'
+import type { ConfiguredProject } from './project-roots.ts'
 import { checkLatestVersion, readVersionInfo } from './version.ts'
 import type { GitActionRequest, GitActionResult, GitOpenFileRequest, GitOpenFileResult, GitQueryRequest, GitQueryResponse, GitSnapshotRequest, GitSnapshotResult, GitSuggestRequest, GitSuggestResult, GitVersionInfo, GitVersionRequest, GitWriteFileRequest, GitWriteFileResult, MarkerStyle } from '../types.ts'
 import { EDITABLE_EXTENSIONS, EDITABLE_FILENAMES, MARKER_STYLES } from '../types.ts'
@@ -104,6 +108,12 @@ interface SessionsService {
 /** Structural slice of the sessionPersistence service (persisted cwd). */
 interface SessionPersistenceLike {
   stat(id: string): Promise<{ readonly header?: { readonly cwd?: string } } | undefined>
+}
+
+/** Structural slice of the workspace registry: the projects a deployment
+ * configures, each with the repository roots it declares. */
+interface WorkspaceRegistryLike {
+  list(): readonly ConfiguredProject[]
 }
 
 /** Cordis service key; also the Typert wire namespace the client calls. */
@@ -257,6 +267,28 @@ export class GitPanelService extends TypertRemoteService {
             return undefined
           }
         },
+      },
+      // The harness project's configured repository roots. Read per request and
+      // out of `static inject`: a deployment that composes no workspace
+      // registry (headless, acp) has no configured roots at all, which is a
+      // different answer from "the registry could not be read" — the latter
+      // keeps the list and the door from reading absence into a broken lookup.
+      projectRoots: async (cwd) => {
+        const registry = get('workspaceRegistry') as WorkspaceRegistryLike | undefined
+        if (registry === undefined) return []
+        let projects: readonly ConfiguredProject[]
+        try {
+          projects = registry.list()
+        } catch {
+          // A registry whose durable order and loaded records disagree throws
+          // rather than answering, and an answer is what this call owes: `null`
+          // says the projects are unknown, not that there are none.
+          return null
+        }
+        // The canonical spelling first: roots are stored as realpaths, so a
+        // session directory reached through a symlink must still find the
+        // project that declares it.
+        return [...(projectRootsFor(await fs.realpath(cwd).catch(() => cwd), projects) ?? [])]
       },
       rootCache,
       rootNegCache,

@@ -390,11 +390,13 @@ it('one incomplete-list predicate guards partial workspace discovery and failed 
 it('a truncated list keeps picks but does not read as a failed probe', () => {
   const failed: GitRepoList = { cwd: '/w', repos: [], worktrees: 'failed' }
   const truncated: GitRepoList = { cwd: '/w', repos: [], worktrees: 'ok', worktreesTruncated: true }
+  const rootsTruncated: GitRepoList = { cwd: '/w', repos: [], worktrees: 'ok', rootsTruncated: true }
   const partial: GitRepoList = { cwd: '/w', repos: [], codeWorkspace: { state: 'applied', roots: 1, partial: true } }
   const complete: GitRepoList = { cwd: '/w', repos: [] }
   // "There may be more rows" is one answer for the pick repair: a remembered
-  // selector missing here is not proof it is gone.
-  for (const list of [failed, truncated, partial]) {
+  // selector missing here is not proof it is gone. The project's configured
+  // roots have their own ceiling and it means the same thing.
+  for (const list of [failed, truncated, rootsTruncated, partial]) {
     expect(repoListIncomplete(list), JSON.stringify(list)).toBe(true)
   }
   expect(repoListIncomplete(complete)).toBe(false)
@@ -404,7 +406,19 @@ it('a truncated list keeps picks but does not read as a failed probe', () => {
   expect(repoProbeFailed(failed)).toBe(true)
   expect(repoProbeFailed(partial)).toBe(true)
   expect(repoProbeFailed(truncated)).toBe(false)
+  expect(repoProbeFailed(rootsTruncated), 'a ceiling is not a failed probe either').toBe(false)
   expect(repoProbeFailed(complete)).toBe(false)
   expect(repoListIncomplete(null)).toBe(false)
   expect(repoProbeFailed(undefined)).toBe(false)
+})
+
+it('carries the configuration that certified an external row, for display', () => {
+  const rows = repoChoices([
+    { path: '../api', name: 'api', kind: 'external', root: '/w/api', certifiedBy: 'project' },
+    { path: '../ui', name: 'ui', kind: 'external', root: '/w/ui', certifiedBy: 'code-workspace' },
+    // An older host sends no provenance: the row stays a plain external root.
+    { path: '../old', name: 'old', kind: 'external', root: '/w/old' },
+  ])
+  expect(rows.map(row => row.certifiedBy)).toEqual(['project', 'code-workspace', undefined])
+  expect(rows.map(row => row.kind), 'provenance is display only and does not move a row').toEqual(['external', 'external', 'external'])
 })

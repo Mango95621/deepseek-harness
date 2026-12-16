@@ -17,9 +17,9 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 // far longer than the 5 s default.
 vi.setConfig({ testTimeout: 60_000 })
 
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 
@@ -60,6 +60,9 @@ const subprocess: SubprocessLike = {
 
 let repo = ''
 
+/** A repository beside `repo`, declared by the project the registry answers with. */
+let other = ''
+
 /** The bytes one fixture file holds right now. */
 function fixtureBytes (path: string): Buffer {
   return readFileSync(join(repo, path))
@@ -75,10 +78,19 @@ beforeAll(async () => {
   writeFileSync(join(repo, 'index.html'), '<html><body>hi</body></html>\n')
   await runGit(repo, ['add', '--all'])
   await runGit(repo, ['commit', '-qm', 'test: baseline'])
+
+  // A second repository beside the first: the project a deployment configures
+  // spans both, and only the configured one is reachable by selector.
+  other = realpathSync.native(mkdtempSync(join(tmpdir(), 'gp-endpoints-other-')))
+  await runGit(other, ['init', '-q', '-b', 'main'])
+  await runGit(other, ['config', 'user.name', 'Panel Tester'])
+  await runGit(other, ['config', 'user.email', 'panel@example.invalid'])
+  await runGit(other, ['commit', '--allow-empty', '-qm', 'test: sibling'])
 })
 
 afterAll(() => {
   rmSync(repo, { recursive: true, force: true })
+  rmSync(other, { recursive: true, force: true })
 })
 
 /** A mounted host half plus the teardown that unregisters it. */
@@ -102,6 +114,8 @@ interface MountOptions {
   readonly persistence?: { stat(id: string): Promise<{ readonly header?: { readonly cwd?: string } } | undefined> }
   readonly llm?: LlmFace
   readonly agentDefaultModel?: AgentDefaultModelFace
+  /** The workspace registry a profile composes, absent on headless hosts. */
+  readonly workspaceRegistry?: { list(): readonly { readonly roots: readonly string[] }[] }
 }
 
 /**
@@ -118,6 +132,7 @@ async function mount (options: MountOptions = {}): Promise<Mounted> {
   }
   if (options.llm !== undefined) ctx.provide('llm', options.llm)
   if (options.agentDefaultModel !== undefined) ctx.provide('agentDefaultModel', options.agentDefaultModel)
+  if (options.workspaceRegistry !== undefined) ctx.provide('workspaceRegistry', options.workspaceRegistry)
   // The class constructor is the registration step `apply` performs; entering
   // it directly is what makes the absent-service arms reachable, because the
   // plugin object's `static inject` never activates without them.
@@ -207,6 +222,76 @@ it('query answers a bounded read over the mounted service', async () => {
   const { service, dispose } = await mount()
   const result = succeeded(await service.query({ sessionId: SID, query: { kind: 'branches' } }))
   expect(result.value.kind).toBe('branches')
+  await dispose()
+})
+
+it('repo-list carries the repositories the workspace registry declares for the session project', async () => {
+  // The registry is the deployment's own configuration: the project that owns
+  // the session directory declares both that directory and one beside it.
+  const listed = await mount({ workspaceRegistry: { list: () => [{ roots: [repo, other] }] } })
+  const result = succeeded(await listed.service.query({ sessionId: SID, query: { kind: 'repo-list' } }))
+  expect(result.value.kind).toBe('repo-list')
+  const rows = result.value.kind === 'repo-list' ? result.value.repos : []
+  const row = rows.find(entry => entry.root === other)
+  expect(row, 'the second repository is a row: ' + JSON.stringify(rows.map(entry => entry.path))).toBeTruthy()
+  expect(row?.certifiedBy).toBe('project')
+  expect(row?.path, 'the selector leaves the cwd through the parent').toBe(`../${basename(other)}`)
+  expect(rows.find(entry => entry.root === repo)?.path, 'the primary root stays the workspace row').toBe('')
+  await listed.dispose()
+})
+
+it('a session inside a declared root still finds its project', async () => {
+  // The registry declares directories, and a session may be working anywhere
+  // below one: a package directory, or a checkout the model moved into.
+  const below = join(repo, 'packages')
+  mkdirSync(below, { recursive: true })
+  const listed = await mount({
+    sessions: { get: () => ({ header: { cwd: below } }) },
+    workspaceRegistry: { list: () => [{ roots: [repo, other] }] },
+  })
+  const result = succeeded(await listed.service.query({ sessionId: SID, query: { kind: 'repo-list' } }))
+  const rows = result.value.kind === 'repo-list' ? result.value.repos : []
+  expect(rows.find(entry => entry.root === repo)?.path, 'the enclosing repository is still the workspace row').toBe('')
+  expect(rows.find(entry => entry.root === other)?.certifiedBy, 'the project is found by containment').toBe('project')
+  await listed.dispose()
+  rmSync(below, { recursive: true, force: true })
+})
+
+it('a session directory that cannot be canonicalized is still placed by its spelling', async () => {
+  // The directory is gone (or unreadable); the session header still says where
+  // it was, and the project that spans it is the honest answer.
+  const listed = await mount({
+    sessions: { get: () => ({ header: { cwd: join(repo, 'ghost') } }) },
+    workspaceRegistry: { list: () => [{ roots: [repo, other] }] },
+  })
+  const result = succeeded(await listed.service.query({ sessionId: SID, query: { kind: 'repo-list' } }))
+  const rows = result.value.kind === 'repo-list' ? result.value.repos : []
+  expect(rows.find(entry => entry.root === other)?.certifiedBy, 'the project is found without realpath').toBe('project')
+  await listed.dispose()
+})
+
+it('repo-list is unchanged on a host that composes no workspace registry', async () => {
+  const { service, dispose } = await mount()
+  const result = succeeded(await service.query({ sessionId: SID, query: { kind: 'repo-list' } }))
+  expect(result.value.kind === 'repo-list' ? result.value.repos.map(entry => entry.path) : []).toEqual([''])
+  await dispose()
+})
+
+it('a registry that knows no project for the directory leaves the list as it was', async () => {
+  // A directory outside every project is not a failure: the panel answers with
+  // the repository it already had, and says the answer is complete.
+  const { service, dispose } = await mount({ workspaceRegistry: { list: () => [] } })
+  const result = succeeded(await service.query({ sessionId: SID, query: { kind: 'repo-list' } }))
+  expect(result.value.kind === 'repo-list' ? result.value.repos.map(entry => entry.path) : []).toEqual([''])
+  expect(result.value.kind === 'repo-list' ? result.value.worktrees : undefined).toBe('ok')
+  await dispose()
+})
+
+it('a registry that cannot answer still leaves the session list usable', async () => {
+  const { service, dispose } = await mount({ workspaceRegistry: { list: () => { throw new Error('registry is not ready') } } })
+  const result = succeeded(await service.query({ sessionId: SID, query: { kind: 'repo-list' } }))
+  expect(result.value.kind).toBe('repo-list')
+  expect(result.value.kind === 'repo-list' ? result.value.worktrees : undefined, 'a repository may exist that this list does not carry').toBe('failed')
   await dispose()
 })
 

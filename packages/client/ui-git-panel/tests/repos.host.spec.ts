@@ -19,6 +19,7 @@ import { createFsDeps } from '../src/host/fs-deps.ts'
 import { listSessionRepos, resolveBrowseRoot, resolveWorkspace } from '../src/host/core.ts'
 import type { SnapshotDeps, WorktreeCertCacheEntry } from '../src/host/core.ts'
 import { repoDirCertified, repoDirExternal, repoDirFor, scanRepos } from '../src/host/repos.ts'
+import { PROJECT_ROOTS_MAX } from '../src/host/project-roots.ts'
 import { DEFAULT_CONFIG, normalizeConfig, runAction, runQuery, snapshotForSession } from '../src/host/index.ts'
 import { failed, succeeded } from './result-helpers.ts'
 import type { GitFailure, GitQueryResponse, GitQueryResult, GitRepoEntry } from '../src/types.ts'
@@ -547,6 +548,50 @@ it('checkouts do not use up the repository ceiling the scan needs', async () => 
   // that fits, and every checkout of it is still listed.
   const tight = await listSessionRepos(depsAt(repo), SID, true, 1)
   expect(succeeded(tight).value.repos.map(r => r.path), 'a checkout is not a repository and is not counted against the ceiling').toEqual(['', 'a-wt', 'b-wt', 'c-wt'])
+})
+
+// ── repository roots the session's project configures ─────────────────────
+
+/** The hub session over a project that declares `outer` one of its repositories. */
+function projectDeps (): TestDeps {
+  return { ...depsAt(hub), projectRoots: async () => [realpathSync.native(outer)] }
+}
+
+it('lists a repository the project configures and admits its selector with no workspace file', async () => {
+  const deps = projectDeps()
+  const listed = await listSessionRepos(deps, SID, true, undefined, 'off')
+  expect(listed.ok).toBe(true)
+  const row = rowWhere(succeeded(listed).value.repos, entry => entry.root === realpathSync.native(outer))
+  expect(row.kind, 'it is outside the cwd, which is what external means').toBe('external')
+  expect(row.certifiedBy, 'the row says which configuration put it there').toBe('project')
+  expect(row.path).toBe('../outer')
+  expect(row.disabled).toBe(undefined)
+
+  const snap = await snapshotForSession(deps, DEFAULT_CONFIG, SID, { repo: row.path })
+  expect(snap.ok, JSON.stringify(snap)).toBe(true)
+  expect(succeeded(snap).value.root).toBe(realpathSync.native(outer))
+
+  // The same selector without the project: the configuration is what certifies
+  // it, not the layout.
+  const bare = await snapshotForSession(depsAt(hub), DEFAULT_CONFIG, SID, { repo: '../outer' })
+  expect(bare.ok).toBe(false)
+  expect(failed(bare).error.code).toBe('invalid-repo')
+})
+
+it('lists the workspace file roots with their own provenance', async () => {
+  const listed = await listSessionRepos(projectDeps(), SID, true, undefined, 'auto')
+  expect(listed.ok).toBe(true)
+  const rows = succeeded(listed).value.repos
+  expect(rowWhere(rows, entry => entry.root === realpathSync.native(outer)).certifiedBy, 'the project claims it first').toBe('project')
+  expect(rowWhere(rows, entry => entry.root === realpathSync.native(wtRepo)).certifiedBy, 'only the file names this one').toBe('code-workspace')
+})
+
+it('reports a project that declares more roots than the list carries', async () => {
+  const declared = Array.from({ length: PROJECT_ROOTS_MAX + 1 }, (_, index) => join(tmp, 'absent', String(index)))
+  const listed = await listSessionRepos({ ...depsAt(hub), projectRoots: async () => declared }, SID, true, undefined, 'off')
+  expect(listed.ok).toBe(true)
+  expect(succeeded(listed).value.rootsTruncated, 'a ceiling, not a failed probe').toBe(true)
+  expect(succeeded(listed).value.worktrees).toBe('ok')
 })
 
 // ── external roots from a .code-workspace file (issue #121, ADR-0030) ──────

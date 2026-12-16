@@ -27,6 +27,8 @@ Use `dsh-client-ui-git-panel` to work a project's Git history from the conversat
 
 Start `dsh --profile web` and open the Git tab: the panel reads the repositories of the Session's working directory, and its first read needs no configuration.
 
+Where the deployment composes the harness workspace registry, the repositories of the Session's **project** join that list too: a project declares the directories it spans, and a Session working at or anywhere below one of them — a package directory, a checkout the model moved into — can switch to any other repository of that project without a `.code-workspace` file. When several projects cover the directory, the nearest declared root wins. That list is the project's own durable record, not a plugin setting — there is no config field for repository paths — so a deployment without the registry (headless, acp) sees exactly the repositories of the working directory. Expect a longer list than before on a session that works inside a multi-repository project: those rows are the project's other repositories, which the panel previously did not read.
+
 ### When to choose it
 
 Choose it when the operator commits, reviews, and pushes from the harness rather than a separate terminal, and when a delivery's checkouts are known to the Session. A deployment that keeps Git entirely in the operator's own tools loses nothing by removing the bundle from its profile; the agent's own `bash` tool still runs Git.
@@ -108,7 +110,8 @@ No effect on a Session's cached prefix: the request is not part of a Session rou
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Git runs as subprocess commands, one plan at a time** — the panel is not a Git library binding: each gesture plans commands and runs them, so a repository whose state changes between the read and the write is reported rather than merged.
-- **The panel's repositories come from the Session** — a checkout the Session's working directory does not cover is offered only when `detectCheckouts` finds it and the operator selects it.
+- **The panel's repositories come from the Session** — its working directory's own repository, the repositories `detectCheckouts` scans below it, the roots the Session's project declares, and the folders a `.code-workspace` file names. Nothing else is offered, and a declared root that is not a work-tree top or no longer exists yields no row.
+- **A project is resolved by directory, not by Session ownership** — the Session's working directory must sit at or below one of the project's declared roots; a directory outside every root keeps the single-repository behaviour, and a Session that was moved into a directory no project spans does not follow the project it started in.
 - **The suggestion is outside the agent loop** — its request and answer are not part of a Session's transcript; the panel shows the draft it received.
 - **Editor and diagram chunks load on demand** — the CodeMirror editor and the Mermaid previews are separate chunks, so a first use costs a fetch before it renders.
 

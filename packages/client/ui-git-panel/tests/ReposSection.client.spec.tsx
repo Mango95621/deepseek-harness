@@ -196,6 +196,16 @@ it('tags the main worktree and a locked checkout', () => {
   expect(tags).toEqual([en['repos.mainTag'], en['repos.lockedTag']])
 })
 
+it('tags a repository the session project configures', () => {
+  // The row comes from the deployment's configuration rather than from
+  // anything under the workspace, which the path line alone cannot say.
+  open({ choices: [WS, { ...EXT, certifiedBy: 'project' }, { ...EXT, path: '../file', name: 'file', root: '/work/file', certifiedBy: 'code-workspace' }] })
+  const tags = [...document.querySelectorAll('.gp-repolist__tag')].map(n => n.textContent)
+  expect(tags, 'only the project-certified row is tagged').toEqual([en['repos.mainTag'], en['repos.projectTag']])
+  expect(rowFor('outside').querySelector('.gp-repolist__tag')?.textContent).toBe(en['repos.projectTag'])
+  expect(rowFor('file').querySelector('.gp-repolist__tag'), 'the workspace file speaks for itself').toBeNull()
+})
+
 it('badges the checked row with its uncommitted file count', () => {
   open({ choices: [WS, WT], current: '', snapshot: snapshot({ staged: 2, modified: 1, untracked: 3 }) })
   const count = document.querySelector('.gp-repolist__count')

@@ -65,6 +65,7 @@
 | [ADR-0045](0045-files-git-status-decoration.md) | 文件浏览的 Git 状态装饰只读共享快照，不新增状态查询 | UI |
 | [ADR-0046](0046-file-source-line-changes.md) | 文件源码行旁只读标记相对 HEAD 的净变更 | 数据流 |
 | [ADR-0047](0047-explicit-single-tag-push.md) | 从标签行显式推送单个标签，不依赖分支状态 | 安全 |
+| [ADR-0048](0048-project-configured-repository-roots.md) | 会话所属项目声明的仓库根成为第四个已认证来源 | 安全 |
 
 ## 有效期
 

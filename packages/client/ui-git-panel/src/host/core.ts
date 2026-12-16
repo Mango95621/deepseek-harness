@@ -12,6 +12,8 @@ import { isSafeBranchName, isSafePath, isSafeRemoteName } from './validate.ts'
 import { isMissingPathError, isOutwardSelector, isWithin, repoDirCertified, repoDirExternal, repoDirFor, scanRepos, samePath, type RepoFs } from './repos.ts'
 import { listWorkspaceFiles, scanCodeWorkspace } from './code-workspace.ts'
 import type { CodeWorkspaceCacheEntry, CodeWorkspaceScan } from './code-workspace.ts'
+import { configuredRoots } from './project-roots.ts'
+import type { ConfiguredRoots } from './project-roots.ts'
 import { checkoutGitDir, isOwnCheckout, parseWorktreePorcelain, worktreeCheckouts } from './worktrees.ts'
 import type { WorktreeCheckout, WorktreeInfo } from './worktrees.ts'
 import { FLOW_WORKTREE_POOL, MAX_BYTES_LIMITS, REPO_LIMITS, SUGGEST_LANGUAGE_DEFAULT, SUGGEST_LANGUAGES, SUGGEST_LIMITS, SUGGEST_PROMPT_MAX_BYTES, FULL_CHANGES_MAX } from '../types.ts'
@@ -391,6 +393,17 @@ export interface SnapshotDeps {
     liveCwd(sessionId: string): string | undefined
     persistedMeta(sessionId: string): Promise<{ cwd?: string } | undefined>
   }
+  /**
+   * Optional repository roots the session's project declares: the `roots` of
+   * the harness project that owns the given directory (the workspace registry),
+   * primary first. Resolved per request, never captured, so a project whose
+   * roots were edited is picked up. Absent in deployments that compose no
+   * workspace configuration (headless, acp), where the list is exactly what the
+   * filesystem scan and the `.code-workspace` file produce. `null` = the source
+   * could not answer: the list then reports itself incomplete and a refusal by
+   * that door is not read as "the selector is gone".
+   */
+  readonly projectRoots?: (cwd: string) => Promise<readonly string[] | null>
   readonly signal?: AbortSignal
   /**
    * Optional cwd+selector→root cache. Resolving the work-tree root runs a
@@ -645,6 +658,54 @@ export async function sessionExternalRoots(
 }
 
 /**
+ * External repository roots the session's project configures, resolved through
+ * the same work-tree probe the workspace-file scan uses so both sources certify
+ * a root identically.
+ *
+ * The registry holds the operator's declaration, not the repository list of the
+ * moment: the roots are re-probed per request (each one costs a realpath and a
+ * `.git` stat, plus a `rev-parse` when it is a repository), which is what keeps
+ * a root that was just cloned or deleted from becoming a phantom row or a
+ * vanished one.
+ * @param deps - the filesystem, the configured-root source, and the signal.
+ * @param cwd - the session's working directory the selectors are relative to.
+ * @returns the configured repositories, whether every probe answered, and whether the declared list was capped.
+ */
+export async function sessionProjectRoots(deps: SnapshotDeps, cwd: string): Promise<ConfiguredRoots> {
+  return configuredRoots(deps, cwd, dir => gitToplevel(deps, dir))
+}
+
+/**
+ * The session's configured project roots, with cancellation mapped to the
+ * endpoint's coded failure the way the workspace-file scan is: a request the
+ * client abandoned must answer `cancelled`, not reject with an abort.
+ * @param deps - the filesystem, configuration, and signal the resolution reads.
+ * @param cwd - the session's working directory.
+ * @returns the configured roots, or null when the request was cancelled while they were probed.
+ */
+async function projectRootsOrCancel(deps: SnapshotDeps, cwd: string): Promise<ConfiguredRoots | null> {
+  try {
+    return await sessionProjectRoots(deps, cwd)
+  } catch (error) {
+    if (deps.signal?.aborted === true) return null
+    throw error
+  }
+}
+
+/**
+ * The absolute roots a selector outside the cwd may address, in the order the
+ * doors are consulted: the project's configured roots, then the folders the
+ * `.code-workspace` file names. Both are the operator's own declaration and
+ * both are admitted by realpath membership alone.
+ * @param project - the resolved project roots.
+ * @param scan - the workspace-file scan, or null when the setting is `off`.
+ * @returns the absolute roots behind the outward door.
+ */
+function externalAllowList(project: ConfiguredRoots, scan: CodeWorkspaceScan | null): string[] {
+  return [...project.roots.map(root => root.root), ...(scan?.roots ?? []).map(root => root.root)]
+}
+
+/**
  * Whether the session's cwd belongs to a repository at all. The certified door
  * (ADR-0035) speaks for the cwd's own repository, so its refusal is evidence
  * only where there is one; in a plain directory (the hub layout) there are no
@@ -797,6 +858,11 @@ export async function resolveWorkspace(
     const nested = await repoDirFor(deps.fs, cwd, rel)
     if (nested.ok) start = nested.dir
     else {
+      // The configured roots first: they are the cheaper source (no file to
+      // read) and a cancellation should surface from the first probe that
+      // notices it.
+      const project = await projectRootsOrCancel(deps, cwd)
+      if (project === null) return { ok: false, failure: { ok: false, error: { code: 'cancelled' } } }
       let external: CodeWorkspaceScan
       try {
         external = await sessionExternalRoots(deps, cwd, codeWorkspace)
@@ -806,14 +872,15 @@ export async function resolveWorkspace(
         }
         throw error
       }
-      const admitted = await repoDirExternal(deps.fs, cwd, rel, external.roots.map(root => root.root))
-      // The allow-list the workspace file would build is unavailable when the
-      // setting names a file that is missing, unreadable (or still being
-      // written), when several candidates leave the choice open, or a folder
-      // probe could not answer. A folder that file certifies may still exist,
-      // so a refusal then is not evidence
-      // that the selector is gone - only that this door could not answer.
-      const allowListUnknown = external.partial === true || external.state === 'missing' || external.state === 'invalid' || external.state === 'ambiguous'
+      const admitted = await repoDirExternal(deps.fs, cwd, rel, externalAllowList(project, external))
+      // The allow-list the two configured sources would build is unavailable
+      // when the setting names a file that is missing, unreadable (or still
+      // being written), when several candidates leave the choice open, when a
+      // folder probe could not answer, or when the project's own roots could
+      // not be resolved. A root either source certifies may still exist, so a
+      // refusal then is not evidence that the selector is gone - only that
+      // this door could not answer.
+      const allowListUnknown = !project.answered || external.partial === true || external.state === 'missing' || external.state === 'invalid' || external.state === 'ambiguous'
       if (admitted.ok) start = admitted.dir
       else {
         const reachable = await admittedCheckouts(deps, cwd, codeWorkspace)
@@ -878,7 +945,8 @@ export async function resolveWorkspace(
 /**
  * One repository a session's list is built from, in switcher order: the cwd's
  * own (or enclosing) repository, a repository the filesystem scan found inside
- * the cwd, or a root the session's `.code-workspace` file certifies.
+ * the cwd, a root the session's project configures, or a root the session's
+ * `.code-workspace` file certifies.
  *
  * Every anchor contributes its own worktree family. Git Flow creates branches
  * under their repository's `.agents/worktrees/<branch>`, so a nested or
@@ -892,6 +960,12 @@ interface RepoAnchor {
   readonly path: string
   /** Absolute realpath of the anchor's work-tree top. */
   readonly root: string
+  /** Which configuration certified an `external` anchor; absent otherwise. */
+  readonly certifiedBy?: 'project' | 'code-workspace'
+  /** Why the anchor itself cannot be chosen: `outside` = the selector is an
+   * absolute path, which only a root on another drive produces. Absent =
+   * selectable. */
+  readonly disabled?: 'outside'
 }
 
 /** One anchor's worktree rows, split from the anchor's own checkout. */
@@ -1167,15 +1241,15 @@ async function buildCheckouts(
  * answered for all of them.
  *
  * The set is the union of the repositories another door already admitted: the
- * cwd's own repository (ADR-0035) and each root the session's
- * `.code-workspace` file certifies (ADR-0030). The second half is what makes a
- * flow worktree of an external repository addressable — its pool sits under
- * that repository, outside the cwd, so neither the cwd-containment door nor the
- * exact-member allow-list reaches inside it. The anchor is certified before its
- * family is built and every checkout still proves its own membership
- * (`isOwnCheckout` against the checkout's own common dir), so this admits no
- * path the user did not already name through a setting or a workspace file
- * (ADR-0035).
+ * cwd's own repository (ADR-0035), each root the session's `.code-workspace`
+ * file certifies (ADR-0030), and each repository the session's project
+ * configures. The rest is what makes a flow worktree of an external repository
+ * addressable — its pool sits under that repository, outside the cwd, so neither
+ * the cwd-containment door nor the exact-member allow-list reaches inside it.
+ * The anchor is certified before its family is built and every checkout still
+ * proves its own membership (`isOwnCheckout` against the checkout's own common
+ * dir), so this admits no path the user did not already name through a setting,
+ * a workspace file, or a project (ADR-0035).
  *
  * A record is not evidence on its own — git replays the path written in
  * `.git/worktrees/<id>/gitdir`, a plain writable file — so membership is
@@ -1192,12 +1266,14 @@ async function admittedCheckouts(
   options: { readonly fresh?: boolean } = {},
 ): Promise<{ readonly checkouts: readonly WorktreeCertCheckout[]; readonly answered: boolean }> {
   const key = (await deps.fs.realpath(cwd).catch(() => cwd)) + '\u0000' + codeWorkspace
-  // Which roots the workspace file certifies right now. Reading it is cheap — the
-  // scan cache is keyed by its file stamp — and a cached set built from a
-  // different allow-list must not answer: removing a folder has to withdraw its
-  // whole family at once (ADR-0035).
+  // Which roots the two configured sources certify right now. The workspace
+  // file is cheap to read (its scan cache is keyed by file stamp); the project
+  // roots cost one probe per declared root. A cached set built from a different
+  // allow-list must not answer: removing a folder, or a root, has to withdraw
+  // its whole family at once (ADR-0035).
   const scan = codeWorkspace === 'off' ? null : await sessionExternalRoots(deps, cwd, codeWorkspace)
-  const anchors = scan === null ? [] : scan.roots.map(root => root.root)
+  const project = await sessionProjectRoots(deps, cwd)
+  const anchors = externalAllowList(project, scan)
   if (options.fresh !== true) {
     const cached = deps.worktreeCache?.get(key)
     if (cached !== undefined && Date.now() - cached.at < WORKTREE_CERT_CACHE_MS && sameAnchors(cached.anchors, anchors)) {
@@ -1217,10 +1293,13 @@ async function admittedCheckouts(
   const own = answer.kind === 'ok'
     ? await ownCheckouts(deps, cwd, answer.infos)
     : answer.kind === 'not-a-repo' ? [] : null
-  const external = scan === null
+  const external = anchors.length === 0
     ? { checkouts: [], answered: true }
-    : await externalCheckouts(deps, cwd, codeWorkspace, scan, anchors, options.fresh === true)
-  const answered = own !== null && external.answered
+    : await externalCheckouts(deps, cwd, codeWorkspace, anchors, options.fresh === true)
+  // A configured root that could not be probed leaves a repository this set
+  // cannot speak for, so the union stays incomplete (and uncached) rather than
+  // presenting a family it never read as the whole answer.
+  const answered = own !== null && external.answered && project.answered
   const checkouts: WorktreeCertCheckout[] = []
   for (const checkout of [...(own ?? []), ...external.checkouts]) {
     if (!checkouts.some(entry => samePath(entry.root, checkout.root))) checkouts.push(checkout)
@@ -1246,10 +1325,10 @@ async function ownCheckouts(
 /**
  * Whether this session can address a checkout *under* `path`: the path is inside
  * the cwd (the containment door reaches everything below it), or its realpath is
- * a checkout of a repository the session already reaches — its own, or one the
- * workspace file certifies. A Git Flow worktree is created under a repository's
- * primary checkout, so this is what tells a `worktree` start whether the row it
- * is about to add can lead back anywhere.
+ * a checkout of a repository the session already reaches — its own, one the
+ * workspace file certifies, or one the project configures. A Git Flow worktree
+ * is created under a repository's primary checkout, so this is what tells a
+ * `worktree` start whether the row it is about to add can lead back anywhere.
  * @param deps - the filesystem, session, and cache services the check reads.
  * @param cwd - the session's working directory; everything below it is reachable.
  * @param codeWorkspace - the `.code-workspace` setting that certifies external roots.
@@ -1266,16 +1345,17 @@ export async function canAddressCheckout(
   const real = await deps.fs.realpath(path).catch(() => path)
   if (isWithin(base, real)) return true
   // The certified anchor and its primary are reachable before the first pool
-  // exists. A workspace file may name a linked checkout, so exact membership
-  // alone misses the primary. Prove its own `.git` points at that anchor's
-  // common dir, as the certified family does, without requiring a pool first.
-  if (codeWorkspace !== 'off') {
-    const external = await sessionExternalRoots(deps, cwd, codeWorkspace)
-    if (external.roots.some(root => samePath(root.root, real))) return true
-    for (const root of external.roots) {
-      const common = await gitCommonDir(deps, root.root)
-      if (common !== null && await isOwnCheckout(deps.fs, common, real, true)) return true
-    }
+  // exists. A workspace file or a project may name a linked checkout, so exact
+  // membership alone misses the primary. Prove its own `.git` points at that
+  // anchor's common dir, as the certified family does, without requiring a pool
+  // first.
+  const project = await sessionProjectRoots(deps, cwd)
+  const scan = codeWorkspace === 'off' ? null : await sessionExternalRoots(deps, cwd, codeWorkspace)
+  const anchors = externalAllowList(project, scan)
+  if (anchors.some(root => samePath(root, real))) return true
+  for (const root of anchors) {
+    const common = await gitCommonDir(deps, root)
+    if (common !== null && await isOwnCheckout(deps.fs, common, real, true)) return true
   }
   const reachable = await admittedCheckouts(deps, cwd, codeWorkspace)
   return reachable.checkouts.some(entry => samePath(entry.root, real))
@@ -1294,20 +1374,20 @@ async function reusableCertification(
 }
 
 /**
- * The verified checkouts of every repository the session's `.code-workspace`
- * file certifies. Best-effort: a repository that does not answer makes the
- * answer incomplete (`answered: false`) rather than dropping the others, and a
- * repository without a worktree pool is settled by one `stat`.
+ * The verified checkouts of every repository the session's configuration
+ * certifies — the project's declared roots and the workspace file's folders.
+ * Best-effort: a repository that does not answer makes the answer incomplete
+ * (`answered: false`) rather than dropping the others, and a repository without
+ * a worktree pool is settled by one `stat`.
  */
 async function externalCheckouts(
   deps: SnapshotDeps,
   cwd: string,
   codeWorkspace: string,
-  scan: CodeWorkspaceScan,
   anchors: readonly string[],
   fresh = false,
 ): Promise<{ readonly checkouts: readonly WorktreeCertCheckout[]; readonly answered: boolean }> {
-  // Its own entry: the answer depends on the workspace file and on each root's
+  // Its own entry: the answer depends on the certified roots and on each root's
   // records, not on whether the cwd is a repository, so it stays cacheable even
   // when the union above cannot be (a hub's own half is legitimately unknown).
   // A `fresh` read skips it as well: the list re-reads records on every request,
@@ -1322,11 +1402,11 @@ async function externalCheckouts(
   if (cached !== undefined) deps.worktreeCache?.delete(key)
   const checkouts: WorktreeCertCheckout[] = []
   let answered = true
-  for (const anchor of scan.roots) {
-    const probe = await anchorProbe(deps, { kind: 'external', path: anchor.path, root: anchor.root })
+  for (const root of anchors) {
+    const probe = await anchorProbe(deps, { kind: 'external', path: '', root })
     if (!probe.read) continue
-    const infos = await readWorktreeInfos(deps, anchor.root)
-    const commonDir = infos === null ? null : await gitCommonDir(deps, anchor.root)
+    const infos = await readWorktreeInfos(deps, root)
+    const commonDir = infos === null ? null : await gitCommonDir(deps, root)
     if (infos === null || commonDir === null) {
       answered = false
       continue
@@ -1354,20 +1434,24 @@ function bySelectabilityThenPath(a: WorktreeCheckout, b: WorktreeCheckout): numb
 
 /**
  * Repositories a session's cwd offers: the repository the cwd belongs to (when
- * it does), the nested repositories a filesystem scan finds, and the roots the
- * session's `.code-workspace` file certifies. Every one of them is an anchor
- * whose worktree family is listed under it (ADR-0035) — the checkouts `git
- * worktree list` reports and this repository owns, which is how a flow
- * worktree of a nested or external repository becomes a row the user can pick.
+ * it does), the nested repositories a filesystem scan finds, the roots the
+ * session's project configures, and the roots its `.code-workspace` file
+ * certifies. Every one of them is an anchor whose worktree family is listed
+ * under it (ADR-0035) — the checkouts `git worktree list` reports and this
+ * repository owns, which is how a flow worktree of a nested or external
+ * repository becomes a row the user can pick.
  *
  * The scan is filesystem-only — a '.git' entry is the marker — so it still
  * works when git cannot run at all. With `detectCheckouts` off neither the scan
  * nor any worktree probe runs: the list is the cwd's own repository (and the
- * explicit workspace-file roots) alone. `resultLimit` is the switcher's ceiling
- * for repositories (config `repoLimit`, clamped by normalizeConfig; tests
- * shrink it to exercise the truncation paths); worktree rows belong to the
- * repository they are listed under and are bounded by `REPO_WORKTREE_ROWS_MAX`.
- * @param deps - the filesystem, session, and cache services the list reads.
+ * explicit configured roots) alone. `resultLimit` is the switcher's ceiling for
+ * repositories (config `repoLimit`, clamped by normalizeConfig; tests shrink it
+ * to exercise the truncation paths); worktree rows belong to the repository
+ * they are listed under and are bounded by `REPO_WORKTREE_ROWS_MAX`, and the
+ * configured roots are explicit rather than detected, so they sit beyond
+ * `resultLimit` and are bounded by `PROJECT_ROOTS_MAX` and
+ * `CODE_WORKSPACE_MAX_ROOTS` (ADR-0030).
+ * @param deps - the filesystem, session, configuration, and cache services the list reads.
  * @param sessionId - the session whose cwd anchors the list.
  * @param detectCheckouts - whether to scan for nested repositories and probe worktrees.
  * @param resultLimit - ceiling on repository rows; tests shrink it to exercise truncation.
@@ -1391,7 +1475,11 @@ export async function listSessionRepos(
   // A cancelled request must not surface as an unexplained empty list (#172),
   // so the workspace file's own cancellation is the endpoint's error.
   if (state === null) return { ok: false, error: { code: 'cancelled' } }
-  const plan = await collectAnchors(deps, sessionId, cwd, detectCheckouts, resultLimit, codeWorkspace, state.external)
+  const project = await projectRootsOrCancel(deps, cwd)
+  // Same rule for the configured roots: a cancelled probe is the endpoint's
+  // error, not an empty list that reads as "this project has no repositories".
+  if (project === null) return { ok: false, error: { code: 'cancelled' } }
+  const plan = await collectAnchors(deps, sessionId, cwd, detectCheckouts, resultLimit, codeWorkspace, state.external, project)
   // Every family is read once, concurrently: they are independent git runs and
   // a workspace of many projects should not pay for them in series. The row
   // order still comes from `plan.anchors`, never from the completion order.
@@ -1402,8 +1490,11 @@ export async function listSessionRepos(
     value: {
       cwd,
       repos,
-      worktrees: answered ? 'ok' : 'failed',
+      // A configured root that could not be probed is a repository that may
+      // exist and is not in this list, which is what `failed` states.
+      worktrees: answered && project.answered ? 'ok' : 'failed',
       ...(truncated ? { worktreesTruncated: true } : {}),
+      ...(project.truncated ? { rootsTruncated: true } : {}),
       ...(state.recognition !== undefined ? { codeWorkspace: state.recognition } : {}),
     },
   }
@@ -1485,7 +1576,7 @@ async function workspaceState(
 /** One list's anchors and the family reads behind them. */
 interface AnchorPlan {
   /** In switcher order: the cwd's own repository, the scanned ones, then the
-   * roots the workspace file certifies. */
+   * roots the session's project and its workspace file certify. */
   readonly anchors: readonly RepoAnchor[]
   /** One read per repository, shared by the collection (which needs the
    * checkouts to keep them out of the scan) and the row emission. */
@@ -1498,8 +1589,9 @@ interface AnchorPlan {
 
 /**
  * Collect the repositories one list is built from: the cwd's own (or
- * enclosing) repository, the nested ones the filesystem scan finds, and the
- * roots the workspace file certifies — each once, in switcher order.
+ * enclosing) repository, the nested ones the filesystem scan finds, the roots
+ * the session's project configures, and the roots the workspace file certifies
+ * — each once, in switcher order.
  */
 async function collectAnchors(
   deps: SnapshotDeps,
@@ -1509,6 +1601,7 @@ async function collectAnchors(
   resultLimit: number,
   codeWorkspace: string,
   external: CodeWorkspaceScan | null,
+  project: ConfiguredRoots,
 ): Promise<AnchorPlan> {
   const families = new Map<string, AnchorFamily>()
   const familyFor = async (anchor: RepoAnchor): Promise<AnchorFamily> => {
@@ -1524,7 +1617,7 @@ async function collectAnchors(
 
   const anchors: RepoAnchor[] = []
   // Every realpath the list already speaks for: an anchor root or one of its
-  // worktree rows. The scan and the workspace file both consult it, so one
+  // worktree rows. The scan and both configured sources consult it, so one
   // directory never gets two rows (or a second, pointless family probe).
   const known = new Set<string>()
   const workspace = await resolveWorkspace(deps, sessionId, undefined, codeWorkspace)
@@ -1558,6 +1651,24 @@ async function collectAnchors(
       nested += 1
     }
   }
+  // The project's configured roots come before the workspace file's: both are
+  // explicit declarations that sit beyond `repoLimit`, and the project is the
+  // session's own configuration rather than a file the user happens to keep in
+  // the cwd. A root the list already carries (the project's primary root is
+  // normally the cwd's own repository) is skipped: the row exists, and a second
+  // anchor would only repeat its family.
+  for (const root of project.roots) {
+    const key = rootKey(root.root)
+    if (known.has(key)) continue
+    known.add(key)
+    anchors.push({
+      kind: 'external',
+      path: root.path,
+      root: root.root,
+      certifiedBy: 'project',
+      ...(root.disabled !== undefined ? { disabled: root.disabled } : {}),
+    })
+  }
   for (const root of external?.roots ?? []) {
     // The file may name a checkout the list already carries (a worktree of the
     // session's own repository): its `folders[].name` is the label the user
@@ -1567,7 +1678,7 @@ async function collectAnchors(
     const key = rootKey(root.root)
     if (known.has(key)) continue
     known.add(key)
-    anchors.push({ kind: 'external', path: root.path, root: root.root })
+    anchors.push({ kind: 'external', path: root.path, root: root.root, certifiedBy: 'code-workspace' })
   }
   return {
     anchors,
@@ -1636,10 +1747,12 @@ async function emitRepoRows(
         root: anchor.root,
         name: basename(anchor.root),
         kind: anchor.kind,
+        ...(anchor.certifiedBy !== undefined ? { certifiedBy: anchor.certifiedBy } : {}),
         role: 'repo',
         ...(family.self !== null ? { branch: family.self.branch } : {}),
         ...primary,
         ...(label !== undefined ? { label } : {}),
+        ...(anchor.disabled !== undefined ? { disabled: anchor.disabled } : {}),
       })
     }
     for (const row of [...family.rows].sort(bySelectabilityThenPath)) {

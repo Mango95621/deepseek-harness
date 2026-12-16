@@ -13,12 +13,13 @@ import type { GitRepoEntry, GitRepoList } from './types.ts'
 
 /** Unanswered discovery is not evidence against a remembered selector: a
  * failed probe, an unanswered workspace folder, or a list that stopped at the
- * worktree row ceiling all mean "there may be more rows", so a remembered pick
- * missing from this answer must not be pruned (ADR-0038).
+ * worktree row ceiling or at the project's configured-root ceiling all mean
+ * "there may be more rows", so a remembered pick missing from this answer must
+ * not be pruned (ADR-0038).
  * @param list - a repo-list answer, or null/undefined when none arrived.
  * @returns whether that answer may be missing checkouts that exist. */
 export function repoListIncomplete(list: GitRepoList | null | undefined): boolean {
-  return list?.worktrees === 'failed' || list?.worktreesTruncated === true || list?.codeWorkspace?.partial === true
+  return list?.worktrees === 'failed' || list?.worktreesTruncated === true || list?.rootsTruncated === true || list?.codeWorkspace?.partial === true
 }
 
 /** Whether the probe itself failed, as opposed to merely being cut short. Only
@@ -47,6 +48,10 @@ export interface RepoChoice {
    * file certifies outside the cwd, `repo` = a repository of its own inside
    * the cwd. */
   readonly kind: 'workspace' | 'worktree' | 'external' | 'repo'
+  /** What certified this root when it is not the session's own repository: a
+   * project's configured root, or a folder the workspace file names. Absent on
+   * an older host and on every other row. */
+  readonly certifiedBy?: 'project' | 'code-workspace'
   /** Display name the workspace file chose for this root; absent → use `name`. */
   readonly label?: string
   /** Identity inside a repository family (see GitRepoEntry.role); absent on an
@@ -100,6 +105,7 @@ export function repoChoices(repos: readonly GitRepoEntry[]): readonly RepoChoice
     name: entry.name,
     root: entry.root,
     kind: kindOf(entry),
+    ...(entry.certifiedBy !== undefined ? { certifiedBy: entry.certifiedBy } : {}),
     ...(entry.label !== undefined ? { label: entry.label } : {}),
     ...(entry.role !== undefined ? { role: entry.role } : {}),
     ...(entry.branch !== undefined ? { branch: entry.branch } : {}),

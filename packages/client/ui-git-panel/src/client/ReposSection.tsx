@@ -230,6 +230,11 @@ export function ReposSection({ choices, current, snapshot, onChoose, t, collapse
     const tags: string[] = []
     if (choice.role === 'main') tags.push(t('repos.mainTag'))
     if (choice.locked === true) tags.push(t('repos.lockedTag'))
+    // Only the project's own roots are tagged. Its rows are new and carry no
+    // other trace of why a directory outside the workspace is in this list;
+    // the workspace file's rows predate the tag and the block's own hint row
+    // already states that file's role, so they keep their wording.
+    if (choice.certifiedBy === 'project') tags.push(t('repos.projectTag'))
     const itemClass = 'gp-repolist__item'
       + (active ? ' gp-repolist__item--active' : '')
       + (disabledKey !== null ? ' gp-repolist__item--disabled' : '')

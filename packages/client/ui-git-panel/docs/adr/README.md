@@ -65,6 +65,7 @@ These decisions were previously scattered across `AGENTS.md`, `README.md`, code 
 | [ADR-0045](0045-files-git-status-decoration.md) | The files browser's Git status decoration reads the shared snapshot only and adds no status query | UI |
 | [ADR-0046](0046-file-source-line-changes.md) | A read-only marker beside a file's source lines for the net change against HEAD | Data flow |
 | [ADR-0047](0047-explicit-single-tag-push.md) | Push a single tag explicitly from the tag row, independent of branch state | Security |
+| [ADR-0048](0048-project-configured-repository-roots.md) | The repository roots a Session's project declares are a fourth certified source | Security |
 
 ## Validity
 

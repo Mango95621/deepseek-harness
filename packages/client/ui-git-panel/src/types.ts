@@ -847,10 +847,17 @@ export interface GitRepoEntry {
   /** Display name: the work-tree top's basename. */
   readonly name: string
   /** 'workspace' = the cwd's own (or enclosing) repository; 'nested' = a
-   * repository found inside the cwd; 'external' = a repository the session's
-   * `.code-workspace` file names outside the cwd (ADR-0030; absent on older
-   * hosts). */
+   * repository found inside the cwd; 'external' = a repository outside the cwd
+   * that the session's configuration certifies — a folder the `.code-workspace`
+   * file names (ADR-0030), or a repository the session's project declares
+   * (absent on older hosts). */
   readonly kind: 'workspace' | 'nested' | 'external'
+  /** What certified an `external` row, for display: `project` = a repository
+   * root the session's project declares in the workspace configuration;
+   * `code-workspace` = a folder the `.code-workspace` file names. Every door
+   * admits both alike, so this decides wording only. Absent on older hosts and
+   * on rows that are not external. */
+  readonly certifiedBy?: 'project' | 'code-workspace'
   /** Display override from the workspace file's `folders[].name`; absent when
    * the file has none (or the host predates the field). */
   readonly label?: string
@@ -901,26 +908,29 @@ export type WorkspaceInvalidReason = 'name' | 'link' | 'not-file' | 'size' | 're
 export interface GitRepoList {
   readonly cwd: string
   /** The workspace repository first (when the cwd is inside one), then nested
-   * ones by path, then the roots a `.code-workspace` file certifies. Empty
-   * outside any repository with nothing to scan or certify.
+   * ones by path, then the roots the session's project declares, then the roots
+   * a `.code-workspace` file certifies. Empty outside any repository with
+   * nothing to scan or certify.
    *
    * The list has two independent ceilings, one per kind of row: `repoLimit`
    * (default 50, user configurable 10–100) bounds the repository rows — the
    * cwd's own repository and the repositories the filesystem scan finds — and
    * 128 worktree rows are listed under them in total. A checkout is not a
    * repository, so a repository with many of them does not use up the scan's
-   * slots. The workspace file adds at most `CODE_WORKSPACE_MAX_ROOTS` (50)
-   * certified roots on top of that: they are not probed by that scan, so they
-   * are not counted against its cap. */
+   * slots. The roots a session's configuration adds on top of that — the
+   * project's declared roots, at most `PROJECT_ROOTS_MAX` (50), and the
+   * workspace file's folders, at most `CODE_WORKSPACE_MAX_ROOTS` (50) — are not
+   * probed by that scan, so they are not counted against its cap. */
   readonly repos: readonly GitRepoEntry[]
   /** Whether the worktree probe answered. `failed` = git could not list or
-   * certify **one of the listed repositories'** checkouts, or could not resolve
-   * the workspace repository itself (timeout, cancelled, git missing), so a
-   * checkout missing from `repos` (or marked `uncertified`) may still exist and
-   * must not be read as gone. `ok` also covers a probe that did not run: the
-   * setting turned it off, the cwd belongs to no repository, or a repository had
-   * no pool to probe. Rows the total ceiling could not carry are reported by
-   * `worktreesTruncated` instead. Absent on older hosts. */
+   * certify **one of the listed repositories'** checkouts, could not resolve
+   * the workspace repository itself, or could not resolve one of the session
+   * project's declared roots (timeout, cancelled, git missing), so a checkout
+   * or a repository missing from `repos` (or marked `uncertified`) may still
+   * exist and must not be read as gone. `ok` also covers a probe that did not
+   * run: the setting turned it off, the cwd belongs to no repository, or a
+   * repository had no pool to probe. Rows the total ceiling could not carry are
+   * reported by `worktreesTruncated` instead. Absent on older hosts. */
   readonly worktrees?: 'ok' | 'failed'
   /** The list stopped at the worktree row ceiling (`REPO_WORKTREE_ROWS_MAX`,
    * 128) and there are more rows than it carries. Unlike `worktrees: 'failed'`
@@ -929,6 +939,12 @@ export interface GitRepoList {
    * follow and the first-mount auto-pick keep working. Absent on older hosts and
    * when the list fit. */
   readonly worktreesTruncated?: boolean
+  /** The session's project declares more repository roots than
+   * `PROJECT_ROOTS_MAX` (50) and the rest are not listed. Same contract as
+   * `worktreesTruncated`: a ceiling, not a failed probe. Absent on older hosts,
+   * on deployments that compose no workspace configuration, and when the roots
+   * fit. */
+  readonly rootsTruncated?: boolean
   /**
    * Recognition state of the session's `.code-workspace` file (ADR-0030,
    * ADR-0035). Absent when the setting is `off` and the cwd holds no candidate

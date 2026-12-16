@@ -966,7 +966,7 @@ export function Panel({ ctx, sessionId, t, host = 'conversation', visible, useCo
       workspaceWorking: checkoutWorking,
       query: repoQuery,
       onQueryChange: setRepoQuery,
-      truncated: checkoutList?.worktreesTruncated === true,
+      truncated: checkoutList?.worktreesTruncated === true || checkoutList?.rootsTruncated === true,
     }
     : undefined
 

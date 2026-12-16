@@ -196,6 +196,53 @@ it('a flow worktree of an external root is reachable while the workspace file na
   }
 })
 
+it('a flow worktree of a project-configured repository is listed under it and can be chosen', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'gp-multi-project-'))
+  try {
+    const cwd = join(base, 'ws')
+    mkdirSync(cwd, { recursive: true })
+    const project = realpathSync.native(await repoAt(join(base, 'projects', 'proj-a')))
+    const config = normalizeConfig({})
+    // The deployment's project declares that repository; no workspace file is
+    // involved, so the configuration alone is what certifies it.
+    const deps = (): SeededDeps => ({ ...depsAt(cwd), projectRoots: async () => [project] })
+
+    const started = await runFlowAction(deps(), config, {
+      sessionId: SID,
+      repo: '../projects/proj-a',
+      action: { kind: 'flow-start', flow: 'feature', branch: 'feature/api', base: 'main', worktree: true },
+    })
+    expect(started.ok, JSON.stringify(started)).toBe(true)
+    expect(checkoutOf(started)?.selector, 'the pool sits under the configured repository').toBe('../projects/proj-a/.agents/worktrees/feature/api')
+
+    // The list and the door agree for every row, the configured family included.
+    const rows = await assertListAndDoorAgree(cwd, config, deps())
+    const anchor = rows.find(entry => entry.root === project)
+    expect(anchor?.path).toBe('../projects/proj-a')
+    expect(anchor?.kind).toBe('external')
+    expect(anchor?.certifiedBy).toBe('project')
+    const row = rows.find(entry => entry.path === '../projects/proj-a/.agents/worktrees/feature/api')
+    expect(row, 'the configured family is listed: ' + JSON.stringify(rows.map(entry => entry.path))).toBeTruthy()
+    expect(row?.anchorPath).toBe('../projects/proj-a')
+    expect(row?.primaryRoot).toBe(project)
+    expect(row?.disabled).toBe(undefined)
+    const sample = await snapshotForSession(deps(), config, SID, { repo: row?.path ?? '' })
+    expect(sample.ok).toBe(true)
+    expect(succeeded(sample).value.branch).toBe('feature/api')
+
+    // Without the project's configuration the same directory is as unreachable
+    // as any other directory outside the cwd.
+    const bare = depsAt(cwd)
+    const unconfigured = rowsOf(await listSessionRepos(bare, SID, true, undefined, config.codeWorkspace))
+    expect(unconfigured.some(entry => entry.root === project)).toBe(false)
+    const refused = await resolveWorkspace(bare, SID, '../projects/proj-a', config.codeWorkspace)
+    expect(refused.ok).toBe(false)
+    expect(failed(refused).failure.error.code).toBe('invalid-repo')
+  } finally {
+    rmSync(base, { recursive: true, force: true })
+  }
+})
+
 it('an external repository the workspace file does not name keeps its checkouts refused', async () => {
   const base = mkdtempSync(join(tmpdir(), 'gp-multi-unlisted-'))
   try {
@@ -266,10 +313,13 @@ it('a nested family that cannot be read marks the list incomplete instead of dro
  * resolve, and every row it marks unchoosable must be refused. Two rules that
  * only agree for the layouts someone happened to try is how issue #162 started.
  */
-async function assertListAndDoorAgree (cwd: string, config: GitPanelConfig): Promise<readonly GitRepoEntry[]> {
+async function assertListAndDoorAgree (
+  cwd: string,
+  config: GitPanelConfig,
+  deps: SeededDeps = depsAt(cwd),
+): Promise<readonly GitRepoEntry[]> {
   // One deps face: the list warms the certification windows the user's click
   // then reads, which is exactly where "row says yes, door says no" lived.
-  const deps = depsAt(cwd)
   const listed = await listSessionRepos(deps, SID, true, undefined, config.codeWorkspace)
   const rows = rowsOf(listed)
   expect(rows.length > 0, 'the list is not empty').toBeTruthy()
