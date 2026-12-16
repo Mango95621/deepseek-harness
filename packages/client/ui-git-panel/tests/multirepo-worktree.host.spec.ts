@@ -29,7 +29,8 @@ import { failed, succeeded } from './result-helpers.ts'
 import { linkOrSkip } from './fs-helpers.ts'
 import type { GitPanelConfig, SnapshotDeps } from '../src/host/core.ts'
 import type { GitRunner } from '../src/host/git.ts'
-import type { GitActionResult, GitCreatedCheckout, GitRepoEntry, GitSnapshot } from '../src/types.ts'
+import type { AbsoluteRepoRoot, GitActionResult, GitCreatedCheckout, GitRepoEntry, GitSnapshot } from '../src/types.ts'
+import { isAbsoluteRepoPath } from '../src/types.ts'
 import { flowRepoContext } from '../src/client/flow-repo.ts'
 
 const SID = 'multi-repo'
@@ -205,7 +206,7 @@ it('a flow worktree of a project-configured repository is listed under it and ca
     const config = normalizeConfig({})
     // The deployment's project declares that repository; no workspace file is
     // involved, so the configuration alone is what certifies it.
-    const deps = (): SeededDeps => ({ ...depsAt(cwd), projectRoots: async () => [project] })
+    const deps = (): SeededDeps => ({ ...depsAt(cwd), projectRoots: async () => ({ roots: [project] }) })
 
     const started = await runFlowAction(deps(), config, {
       sessionId: SID,
@@ -312,6 +313,12 @@ it('a nested family that cannot be read marks the list incomplete instead of dro
  * The list is the door's advertisement: every row it calls selectable must
  * resolve, and every row it marks unchoosable must be refused. Two rules that
  * only agree for the layouts someone happened to try is how issue #162 started.
+ *
+ * A row is asked the question its own spelling implies: a relative path rides
+ * `repo`, and a row addressed by its absolute root (`readonly path` of a root no
+ * relative selector reaches, ADR-0048) rides `repoRoot`. Both are the field a
+ * click sends, so this compares the door's answer with the row's promise rather
+ * than with a second notion of validity.
  */
 async function assertListAndDoorAgree (
   cwd: string,
@@ -324,10 +331,9 @@ async function assertListAndDoorAgree (
   const rows = rowsOf(listed)
   expect(rows.length > 0, 'the list is not empty').toBeTruthy()
   for (const row of rows) {
-    // `outside` is a row with no relative selector (another Windows drive): the
-    // door is never asked, so there is nothing to compare.
-    if (row.disabled === 'outside') continue
-    const resolved = await resolveWorkspace(deps, SID, row.path, config.codeWorkspace)
+    const resolved = isAbsoluteRepoPath(row.path)
+      ? await resolveWorkspace(deps, SID, undefined, config.codeWorkspace, row.path as AbsoluteRepoRoot)
+      : await resolveWorkspace(deps, SID, row.path, config.codeWorkspace)
     const where = JSON.stringify(row.path) + ' disabled=' + String(row.disabled)
     if (row.disabled === undefined) expect(resolved.ok, 'the list says selectable: ' + where).toBe(true)
     else expect(resolved.ok, 'the list says ' + row.disabled + ': ' + where).toBe(false)

@@ -8,7 +8,7 @@
  * row may repeat the branch git reported for free, and a scanned foreign
  * repository says nothing until it is checked.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ReposSection } from '../src/client/ReposSection.tsx'
 import type { RepoChoice } from '../src/client/repo-list.ts'
@@ -48,6 +48,12 @@ const PLAIN_WS: RepoChoice = { path: '', name: 'app', root: '/work/app', kind: '
 const WT: RepoChoice = { path: '.agents/worktrees/fix', name: 'fix', root: '/work/app/.agents/worktrees/fix', kind: 'worktree', role: 'linked', branch: 'fix/pill' }
 const NESTED: RepoChoice = { path: 'packages/other', name: 'other', root: '/work/app/packages/other', kind: 'repo', branch: 'main' }
 const EXT: RepoChoice = { path: '../outside', name: 'outside', root: '/work/outside', kind: 'external', branch: null }
+/** A root the session's project declares: an absolute row, as the host lists a
+ * root no relative selector reaches (ADR-0048). */
+const PROJECT: RepoChoice = { path: '\\\\10.10.30.6\\work\\lib', name: 'lib', root: '\\\\10.10.30.6\\work\\lib', kind: 'external', certifiedBy: 'project', branch: 'main' }
+/** The same directory as a list anchored at it carries it: a workspace row
+ * addressed by its root, with no provenance left on the row (ADR-0048). */
+const ANCHORED: RepoChoice = { path: '\\\\10.10.30.6\\work\\lib', name: 'lib', root: '\\\\10.10.30.6\\work\\lib', kind: 'workspace', branch: 'main' }
 const GONE: RepoChoice = { path: 'gone', name: 'gone', root: '/work/gone', kind: 'repo', disabled: 'stale' }
 const LOCKED: RepoChoice = { path: 'packages/locked', name: 'locked', root: '/work/app/packages/locked', kind: 'repo', role: 'linked', branch: 'topic', locked: true }
 
@@ -138,24 +144,60 @@ it('says several workspace files at once without offering one', () => {
   expect(screen.getByText(en['repos.workspaceMany'].replace('{n}', '3'))).not.toBeNull()
 })
 
-it('lists one group flat and both groups with their counts', () => {
-  const { view } = open({ choices: [WS, WT] })
-  expect(view.container.querySelector('.gp-repolist__groups')).toBeNull()
+it('lists one section flat and both sections with their counts', () => {
+  const { view } = open({ choices: [WS, PROJECT] })
+  expect(view.container.querySelector('.gp-repolist__groups'), 'roots need no heading over them').toBeNull()
   expect(screen.getByRole('list', { name: en['tab.repos'] })).not.toBeNull()
   cleanup()
   const grouped = open({ choices: FAMILY, current: '' })
   expect(grouped.view.container.querySelector('.gp-repolist__groups')).not.toBeNull()
-  expect(screen.getByRole('group', { name: en['repos.group.own'] })).not.toBeNull()
-  expect(screen.getByRole('group', { name: en['repos.group.foreign'] })).not.toBeNull()
-  expect(screen.getByRole('list', { name: en['repos.group.own'] })).not.toBeNull()
+  expect(screen.getByRole('group', { name: en['repos.group.roots'] })).not.toBeNull()
+  expect(screen.getByRole('group', { name: en['repos.group.checkouts'] })).not.toBeNull()
+  expect(screen.getByRole('list', { name: en['repos.group.roots'] })).not.toBeNull()
 })
 
-it('counts the selectable rows of a group that holds a disabled one', () => {
+it('counts the selectable rows of a section that holds a disabled one', () => {
   open({ choices: MANY })
-  const foreign = screen.getByRole('group', { name: en['repos.group.foreign'] })
-  const badge = foreign.querySelector('.gp-repolist__groupcount')
-  expect(badge?.textContent, 'two of the three foreign rows can be chosen').toBe('2/3')
-  expect(badge?.getAttribute('aria-label')).toBe(en['repos.countAria'].replace('{n}', '2').replace('{m}', '3'))
+  const checkouts = screen.getByRole('group', { name: en['repos.group.checkouts'] })
+  const badge = checkouts.querySelector('.gp-repolist__groupcount')
+  expect(badge?.textContent, 'three of the four checkouts can be chosen').toBe('3/4')
+  expect(badge?.getAttribute('aria-label')).toBe(en['repos.countAria'].replace('{n}', '3').replace('{m}', '4'))
+})
+
+it('lifts a project root beside the session root, one click away', () => {
+  // The layout rule: the roots the panel switches between share one section,
+  // and picking a project root switches the panes to it in one click instead of
+  // the click it took to reach the root's own row under the checkouts.
+  const { onChoose } = open({ choices: [WS, PROJECT, NESTED], current: '' })
+  const roots = screen.getByRole('group', { name: en['repos.group.roots'] })
+  const rootRows = within(roots).getAllByRole('button')
+  expect(within(rootRows[0]!).getByText('app'), 'the session checkout leads, in the host order').not.toBeNull()
+  expect(within(rootRows[1]!).getByText('lib'), 'and the project root is its peer').not.toBeNull()
+  expect(within(rootRows[0]!).getByText(en['repos.sessionTag']), 'the row the Session works in says so').not.toBeNull()
+  expect(within(rootRows[1]!).getByText(en['repos.projectTag']), 'a declared root says what declares it').not.toBeNull()
+  expect(within(rootRows[0]!).getByText(en['repos.mainTag'])).not.toBeNull()
+  fireEvent.click(rootRows[1]!)
+  expect(onChoose).toHaveBeenCalledExactlyOnceWith(PROJECT.path)
+  // The checkout the session root carries sits below, under its own heading.
+  const checkouts = screen.getByRole('group', { name: en['repos.group.checkouts'] })
+  expect(within(checkouts).getAllByRole('button')).toHaveLength(1)
+  expect(within(checkouts).getByText('other (packages/other)')).not.toBeNull()
+})
+
+it('keeps an anchored root beside the session root instead of dropping it into the checkouts', () => {
+  // A list anchored at a project root lists that root as a workspace row
+  // addressed by its own path, and the row carries no `certifiedBy` any more
+  // (ADR-0048). It stays where the same directory sat before the pick, so
+  // switching to a root never moves its row into another section.
+  open({ choices: [WS, ANCHORED, NESTED], current: ANCHORED.path })
+  const roots = screen.getByRole('group', { name: en['repos.group.roots'] })
+  const rootRows = within(roots).getAllByRole('button')
+  expect(rootRows).toHaveLength(2)
+  expect(within(rootRows[0]!).getByText('app'), 'the session root the anchored list still carries').not.toBeNull()
+  expect(rootRows[1]!.getAttribute('aria-current'), 'the anchored root is the one the panes act on').toBe('true')
+  expect(within(rootRows[1]!).getByText('lib')).not.toBeNull()
+  const checkouts = screen.getByRole('group', { name: en['repos.group.checkouts'] })
+  expect(within(checkouts).getAllByRole('button'), 'and what the anchored root carries sits below it').toHaveLength(1)
 })
 
 it('marks the checked row and picks another one on click', () => {
@@ -190,10 +232,10 @@ it('reports the checked row from its snapshot, not from the scan', () => {
   expect(rowFor('fix/pill').querySelector('.gp-repolist__branch')).toBeNull()
 })
 
-it('tags the main worktree and a locked checkout', () => {
+it('tags the session root, the main worktree and a locked checkout', () => {
   open({ choices: [WS, LOCKED] })
   const tags = [...document.querySelectorAll('.gp-repolist__tag')].map(n => n.textContent)
-  expect(tags).toEqual([en['repos.mainTag'], en['repos.lockedTag']])
+  expect(tags, 'the row the Session works in says so beside its other facts').toEqual([en['repos.sessionTag'], en['repos.mainTag'], en['repos.lockedTag']])
 })
 
 it('tags a repository the session project configures', () => {
@@ -201,7 +243,7 @@ it('tags a repository the session project configures', () => {
   // anything under the workspace, which the path line alone cannot say.
   open({ choices: [WS, { ...EXT, certifiedBy: 'project' }, { ...EXT, path: '../file', name: 'file', root: '/work/file', certifiedBy: 'code-workspace' }] })
   const tags = [...document.querySelectorAll('.gp-repolist__tag')].map(n => n.textContent)
-  expect(tags, 'only the project-certified row is tagged').toEqual([en['repos.mainTag'], en['repos.projectTag']])
+  expect(tags, 'only the project-certified row is tagged').toEqual([en['repos.sessionTag'], en['repos.mainTag'], en['repos.projectTag']])
   expect(rowFor('outside').querySelector('.gp-repolist__tag')?.textContent).toBe(en['repos.projectTag'])
   expect(rowFor('file').querySelector('.gp-repolist__tag'), 'the workspace file speaks for itself').toBeNull()
 })
@@ -219,9 +261,10 @@ it('leaves the count off every unchecked row', () => {
   expect(rowFor('fix/pill').querySelector('.gp-repolist__count'), 'only the sampled checkout may report a count').toBeNull()
 })
 
-it('omits the meta line when a row has neither a tag nor a detail', () => {
+it('states the session tag on the one row with no path line', () => {
   open({ choices: [PLAIN_WS, WT] })
-  expect(rowFor('app').querySelector('.gp-repolist__meta')).toBeNull()
+  expect(rowFor('app').querySelector('.gp-repolist__meta')?.textContent).toBe(en['repos.sessionTag'])
+  expect(rowFor('app').querySelector('.gp-repolist__path')).toBeNull()
   expect(rowFor('fix/pill').querySelector('.gp-repolist__path')?.textContent).toBe('.agents/worktrees/fix')
 })
 
@@ -257,10 +300,12 @@ it('filters the rows, highlights the terms and counts the matches', () => {
   expect(screen.getByRole('button', { name: en['repos.searchClear'] })).not.toBeNull()
 })
 
-it('keeps both groups while the query leaves a row in each', () => {
+it('keeps both sections while the query leaves a row in each', () => {
   open({ choices: MANY, query: 'work', onQueryChange: () => {} })
-  const badge = screen.getByRole('group', { name: en['repos.group.foreign'] }).querySelector('.gp-repolist__groupcount')
-  expect(badge?.textContent, 'each header counts what the query left').toBe('2/3')
+  const roots = screen.getByRole('group', { name: en['repos.group.roots'] }).querySelector('.gp-repolist__groupcount')
+  expect(roots?.textContent, 'the session root survived the query').toBe('1')
+  const badge = screen.getByRole('group', { name: en['repos.group.checkouts'] }).querySelector('.gp-repolist__groupcount')
+  expect(badge?.textContent, 'each header counts what the query left').toBe('3/4')
   expect(rowButtons()).toHaveLength(5)
 })
 

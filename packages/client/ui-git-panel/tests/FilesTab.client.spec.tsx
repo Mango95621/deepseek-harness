@@ -611,9 +611,9 @@ it('reads the root again when the tab becomes visible', async () => {
 const ROOT_MENU: FilesRootMenu = {
   followActive: false,
   rows: [
-    { selector: '', active: false, kind: 'project', root: ROOT, name: '', path: '' },
-    { selector: 'worktree', active: true, kind: 'repo', name: 'feature', root: '/work/feature', path: '/work/feature' },
-    { selector: 'gone', disabled: 'stale', kind: 'repo', name: 'gone', root: '/gone', path: '/gone', active: false },
+    { selector: '', active: false, kind: 'project', root: ROOT, name: '', path: '', section: 'roots' },
+    { selector: 'worktree', active: true, kind: 'repo', name: 'feature', root: '/work/feature', path: '/work/feature', section: 'checkouts' },
+    { selector: 'gone', disabled: 'stale', kind: 'repo', name: 'gone', root: '/gone', path: '/gone', active: false, section: 'checkouts' },
   ],
 }
 
@@ -637,6 +637,45 @@ it('offers the candidate roots and reports the one that was picked', async () =>
   fireEvent.click(within(list).getByRole('option', { name: /feature/ }))
   expect(onPickRoot).toHaveBeenCalledExactlyOnceWith('worktree')
   expect(screen.queryByRole('listbox')).toBeNull()
+})
+
+it('heads the root rows with the sections the repository list draws', async () => {
+  // The address menu is the second face of the same list, so a root that the
+  // switcher files under one heading must sit under that heading here too.
+  const h = host()
+  h.dirs.set('', dirList('', [file('a.ts')]))
+  const projectRow = ROOT_MENU.rows[0]!
+  const { container } = await mount(h, {
+    rootMenu: {
+      followActive: false,
+      rows: [
+        projectRow,
+        { selector: '..\\lib', active: false, kind: 'repo', name: 'lib', root: 'D:\\work\\lib', path: '..\\lib', section: 'roots' },
+        ROOT_MENU.rows[1]!,
+      ],
+    },
+    onPickRoot: () => {},
+  })
+  fireEvent.click(button(container, 'Choose the browse root'))
+  const list = screen.getByRole('listbox', { name: 'Browse root list' })
+  const roots = within(list).getByRole('group', { name: en['repos.group.roots'] })
+  const checkouts = within(list).getByRole('group', { name: en['repos.group.checkouts'] })
+  expect(within(roots).getAllByRole('option').map(o => o.getAttribute('aria-selected'))).toEqual(['false', 'false'])
+  expect(within(checkouts).getAllByRole('option')).toHaveLength(1)
+  expect(within(list).getByRole('option', { name: /Follow Git switches/ }), 'the follow row belongs to no section').not.toBeNull()
+  cleanup()
+
+  // One section needs no heading, exactly as the switcher omits its own.
+  const solo = host()
+  solo.dirs.set('', dirList('', [file('a.ts')]))
+  const libRow = { selector: '..\\lib', active: false, kind: 'repo' as const, name: 'lib', root: 'D:\\work\\lib', path: '..\\lib', section: 'roots' as const }
+  const second = await mount(solo, { rootMenu: { followActive: false, rows: [projectRow, libRow] }, onPickRoot: () => {} })
+  fireEvent.click(button(second.container, 'Choose the browse root'))
+  expect(second.container.querySelector('.gp-files__rootmenu__grouphead')).toBeNull()
+  const soloList = screen.getByRole('listbox', { name: 'Browse root list' })
+  expect(within(soloList).queryAllByRole('group'), 'one section is one flat list').toHaveLength(0)
+  expect(within(soloList).getByRole('option', { name: /Project root/ })).not.toBeNull()
+  expect(within(soloList).getByRole('option', { name: /lib/ })).not.toBeNull()
 })
 
 it('resumes following the switched repository from the list', async () => {

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, sep } from 'node:path'
 import type { SnapshotDeps, GitPanelConfig } from './core.ts'
-import { mapWorkspaceFailure, resolveWorkspace, runCommand, snapshotForSession } from './core.ts'
+import { mapWorkspaceFailure, repoSelectionOf, resolveWorkspace, runCommand, snapshotForSession } from './core.ts'
 import { parseStatus } from './parser.ts'
 import { classifyPushFailure, PUSH_OUTPUT_MAX_BYTES } from './push-result.ts'
 import { classifyActionFailure, mergeIsOurs, planAction, planRemoteBranchDelete, splitRemoteTrackingRef, scrubCredentials, type MergeCleanup, type PlanResult } from './actions.ts'
@@ -491,9 +491,7 @@ async function runPullMerge(
     }
   }
 
-  const snapshot = await snapshotForSession(deps, config, request.sessionId, {
-    ...(request.repo === undefined ? {} : { repo: request.repo }),
-  })
+  const snapshot = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
   if (!snapshot.ok) return { ok: false, error: { code: 'git-error', message: 'snapshot after action failed' } }
   return { ok: true, snapshot: snapshot.value, output: output.trim() }
 }
@@ -574,9 +572,7 @@ async function runSetUpstream(
     return { ok: false, error: classifyActionFailure(res.run.stdout, res.run.stderr, res.run.exitCode ?? -1) }
   }
 
-  const snapshot = await snapshotForSession(deps, config, request.sessionId, {
-    ...(request.repo === undefined ? {} : { repo: request.repo }),
-  })
+  const snapshot = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
   if (!snapshot.ok) return { ok: false, error: { code: 'git-error', message: 'snapshot after action failed' } }
   return { ok: true, snapshot: snapshot.value, output: res.run.stdout.trim() }
 }
@@ -595,7 +591,7 @@ export async function runAction(
   config: GitPanelConfig,
   request: GitActionRequest,
 ): Promise<GitActionResult> {
-  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace)
+  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace, request.repoRoot)
   if (!workspace.ok) return { ok: false, error: mapWorkspaceFailure(workspace.failure) }
   const root = workspace.root
 
@@ -671,9 +667,7 @@ export async function runAction(
     // contract as the picked batch), so `:w` picks are the whole target set.
     const paths = [...new Set(all.filter(c => !c.staged).map(c => c.path))].sort()
     if (paths.length === 0) {
-      const snapshot = await snapshotForSession(deps, config, request.sessionId, {
-        ...(request.repo === undefined ? {} : { repo: request.repo }),
-      })
+      const snapshot = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
       if (!snapshot.ok) return { ok: false, error: { code: 'git-error', message: 'snapshot after action failed' } }
       return { ok: true, snapshot: snapshot.value, output: '' }
     }
@@ -684,13 +678,11 @@ export async function runAction(
   // not match a known file); delete those from the work tree directly, with a
   // realpath-containment check, and let git restore only the tracked ones.
   if (request.action.kind === 'discard') {
-    const removed = await discardUntracked(deps, config, root, request.sessionId, request.repo, request.action.paths)
+    const removed = await discardUntracked(deps, config, root, request, request.action.paths)
     if (removed !== null) {
       if (!removed.ok) return removed.result
       if (removed.remainingTracked.length === 0) {
-        const snapshot = await snapshotForSession(deps, config, request.sessionId, {
-          ...(request.repo === undefined ? {} : { repo: request.repo }),
-        })
+        const snapshot = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
         if (!snapshot.ok) return { ok: false, error: { code: 'git-error', message: 'snapshot after action failed' } }
         return { ok: true, snapshot: snapshot.value, output: '' }
       }
@@ -704,9 +696,7 @@ export async function runAction(
   if (request.action.kind === 'commit' && (request.action.indexOnly?.length ?? 0) > 0) {
     const committed = await runIndexOnlyCommit(deps, root, request.action, unborn, deps.signal)
     if (!committed.ok) return committed
-    const snap = await snapshotForSession(deps, config, request.sessionId, {
-      ...(request.repo === undefined ? {} : { repo: request.repo }),
-    })
+    const snap = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
     if (!snap.ok) return { ok: false, error: { code: 'git-error', message: 'snapshot after action failed' } }
     return { ok: true, snapshot: snap.value, output: committed.output }
   }
@@ -830,9 +820,7 @@ export async function runAction(
     }
   }
 
-  const snapshot = await snapshotForSession(deps, config, request.sessionId, {
-    ...(request.repo === undefined ? {} : { repo: request.repo }),
-  })
+  const snapshot = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
   if (!snapshot.ok) {
     return { ok: false, error: { code: 'git-error', message: 'snapshot after action failed' } }
   }
@@ -903,11 +891,10 @@ async function discardUntracked(
   deps: SnapshotDeps,
   config: GitPanelConfig,
   root: string,
-  sessionId: string,
-  repo: string | undefined,
+  request: GitActionRequest,
   paths: readonly string[],
 ): Promise<null | { ok: true; remainingTracked: readonly string[] } | { ok: false; result: GitActionResult }> {
-  const snap = await snapshotForSession(deps, config, sessionId, { ...(repo === undefined ? {} : { repo }) })
+  const snap = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
   if (!snap.ok) return null
   const untrackedSet = new Set(snap.value.changes.filter(c => c.status === 'untracked').map(c => c.path))
   const untracked = paths.filter(p => untrackedSet.has(p))

@@ -19,7 +19,7 @@
  * nothing happened would be false.
  */
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
-import { canAddressCheckout, gitCommonDir, mapWorkspaceFailure, primaryCheckout, readWorktreeInfos, resolveSessionCwd, resolveWorkspace, runCommand, snapshotForSession, type GitPanelConfig, type SnapshotDeps } from './core.ts'
+import { canAddressCheckout, gitCommonDir, mapWorkspaceFailure, primaryCheckout, readWorktreeInfos, repoSelectionOf, resolveSessionCwd, resolveWorkspace, runCommand, snapshotForSession, type GitPanelConfig, type SnapshotDeps } from './core.ts'
 import { classifyActionFailure, splitRemoteTrackingRef } from './actions.ts'
 import { isSafeBranchName, isSafeRemoteName } from './validate.ts'
 import { isWithin, samePath } from './repos.ts'
@@ -452,7 +452,7 @@ async function planFlowWorktree(
   if (!primary.ok) return primary
   const cwd = await resolveSessionCwd(deps, request.sessionId)
   if (!cwd.ok) return { ok: false, error: mapWorkspaceFailure(cwd.failure) }
-  if (!(await canAddressCheckout(deps, cwd.cwd, config.codeWorkspace, primary.path))) {
+  if (!(await canAddressCheckout(deps, cwd.cwd, config.codeWorkspace, primary.path, request.repoRoot))) {
     // The message is the primary checkout this session could not list: the
     // dialog's sentence wraps it, and that path is what tells the user which
     // repository to open the session in.
@@ -673,9 +673,7 @@ async function snapshotResult(
   failureCode: GitErrorCode = 'git-error',
   createdCheckout?: GitCreatedCheckout,
 ): Promise<GitActionResult> {
-  const snapshot = await snapshotForSession(deps, config, request.sessionId, {
-    ...(request.repo === undefined ? {} : { repo: request.repo }),
-  })
+  const snapshot = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
   if (!snapshot.ok) return fail(failureCode, 'snapshot after action failed')
   return { ok: true, snapshot: snapshot.value, output, ...(createdCheckout !== undefined ? { createdCheckout } : {}) }
 }
@@ -1260,7 +1258,7 @@ export async function runFlowAction(
 ): Promise<GitActionResult> {
   const action = request.action
   if (!isFlowAction(action)) return fail('invalid-name', `not a flow action: ${action.kind}`)
-  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace)
+  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace, request.repoRoot)
   if (!workspace.ok) return { ok: false, error: mapWorkspaceFailure(workspace.failure) }
   const root = workspace.root
   const lockKey = await gitCommonDir(deps, root) ?? root

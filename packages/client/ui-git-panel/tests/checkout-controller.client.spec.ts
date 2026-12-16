@@ -23,6 +23,10 @@ const C = row('.agents/worktrees/c', '/repo/.agents/worktrees/c')
 const D = row('.agents/worktrees/d', '/repo/.agents/worktrees/d')
 const SITE = row('site', '/repo/site', 'repo')
 const ROWS = [MAIN, A, B, SITE]
+/** A project's declared root that no relative selector reaches: the row states
+ * its own absolute path, and a pick of it anchors the list there (ADR-0048). */
+const UNC = String.raw`\\10.10.30.6\work\app`
+const FAR = row(UNC, UNC, 'repo', { kind: 'external', certifiedBy: 'project' })
 
 /** The list fields a case varies on top of what `listed` fills in. */
 type RepoListExtra = Pick<GitRepoList, 'codeWorkspace' | 'worktrees' | 'worktreesTruncated'>
@@ -134,7 +138,12 @@ function setup (config: SnapshotConfig = {}, { installStorage = true, signalRead
   const unused = async (): Promise<never> => { throw new Error('this spec only reaches query') }
   const remote: GitPanelRemote = {
     query (request: GitQueryRequest, signal: AbortSignal): Promise<GitQueryResponse> {
-      expect(request, 'discovery is session-scoped, not tagged with the selected checkout').toEqual({ sessionId, query: { kind: 'repo-list' } })
+      // Discovery is session-scoped. A relative selection adds nothing to it —
+      // the one list already covers every checkout that selection can name —
+      // and a row no relative selector reaches adds the root it is anchored at.
+      expect(request.sessionId).toBe(sessionId)
+      expect(request.query).toEqual({ kind: 'repo-list' })
+      expect(request.repo, 'the discovery read is never tagged with a relative selector').toBe(undefined)
       return new Promise<GitQueryResponse>((resolve, reject) => {
         // See WireReply: rpc.ts asserts its own transport failures through this face too.
         requests.push({ request, signal, resolve: answer => resolve(answer as GitQueryResponse), reject })
@@ -211,6 +220,41 @@ it('pill and multiple panels share one initial list and repeated views do not re
   expect(f.checkout.getSnapshot().list).toBe(list)
   expect(hasRepoPick(f.sessionId), 'automatic following is not a manual pick').toBe(false)
   expect(f.record, 'following never writes the tab record').toBe(undefined)
+})
+
+it('picking a root no relative selector reaches reads the list it anchors', async () => {
+  // The anchored view is a different tree, not another row of the same one: the
+  // switcher has to offer the repositories below that root, so the read follows
+  // the selection (ADR-0048). A relative switch does not: the one scan already
+  // covers every checkout such a selector can name.
+  const f = setup(), panel = Symbol('panel')
+  f.observe(panel, MAIN.root)
+  await f.answer(0, [...ROWS, FAR])
+  expect(f.requests.length, 'the first read is the session view').toBe(1)
+  f.pick(FAR.path)
+  await drain()
+  expect(f.requests.length, 'the anchored view needs a list of its own').toBeGreaterThan(1)
+  expect(f.requests.at(-1)!.request.repoRoot, 'and it carries the root the row states').toBe(UNC)
+  expect(f.requests.every(call => call.request.repo === undefined), 'never as a relative selector').toBe(true)
+  // The anchored rows are addressed absolutely in turn, so picking one of them
+  // is a new anchor and reads again.
+  const inner = row(`${UNC}\\site`, `${UNC}\\site`, 'repo', { kind: 'nested' })
+  await f.answer(f.requests.length - 1, [D, inner, SITE])
+  f.pick(inner.path)
+  await drain()
+  expect(f.requests.at(-1)!.request.repoRoot).toBe(inner.path)
+  // Leaving the anchored tree for a relative selector is a move back to the
+  // session's own view, so it reads that list again.
+  f.pick(SITE.path)
+  await drain()
+  expect(f.requests.at(-1)!.request.repoRoot, 'back to the session view, so no root').toBe(undefined)
+  await f.answer(f.requests.length - 1)
+  // A relative pick inside that view keeps the rows on screen: the tree is the
+  // same one, so a second scan would only repeat it.
+  const reads = f.requests.length
+  f.pick(A.path)
+  await drain()
+  expect(f.requests.length, 'a relative pick does not move the anchor').toBe(reads)
 })
 
 it('exact known checkout enter and exit change selectors without rescanning', async () => {

@@ -13,11 +13,11 @@ import { isMissingPathError, isOutwardSelector, isWithin, repoDirCertified, repo
 import { listWorkspaceFiles, scanCodeWorkspace } from './code-workspace.ts'
 import type { CodeWorkspaceCacheEntry, CodeWorkspaceScan } from './code-workspace.ts'
 import { configuredRoots } from './project-roots.ts'
-import type { ConfiguredRoots } from './project-roots.ts'
+import type { ConfiguredProject, ConfiguredRoots } from './project-roots.ts'
 import { checkoutGitDir, isOwnCheckout, parseWorktreePorcelain, worktreeCheckouts } from './worktrees.ts'
 import type { WorktreeCheckout, WorktreeInfo } from './worktrees.ts'
 import { FLOW_WORKTREE_POOL, MAX_BYTES_LIMITS, REPO_LIMITS, SUGGEST_LANGUAGE_DEFAULT, SUGGEST_LANGUAGES, SUGGEST_LIMITS, SUGGEST_PROMPT_MAX_BYTES, FULL_CHANGES_MAX } from '../types.ts'
-import type { ChangesViewMode, DiffViewMode, FontDelta, GraphStyle, GitChange, GitCommit, GitErrorCode, GitPanelPlacement, GitRemote, GitRepoEntry, GitRepoList, GitSnapshot, GitSnapshotResult, MarkerStyle, SuggestLanguage, TruncationReason, WorktreeStats } from '../types.ts'
+import type { AbsoluteRepoRoot, ChangesViewMode, DiffViewMode, FontDelta, GraphStyle, GitChange, GitCommit, GitErrorCode, GitPanelPlacement, GitRemote, GitRepoEntry, GitRepoList, GitSnapshot, GitSnapshotResult, MarkerStyle, SuggestLanguage, TruncationReason, WorktreeStats } from '../types.ts'
 import { isMarkerStyle } from '../types.ts'
 
 /**
@@ -394,16 +394,17 @@ export interface SnapshotDeps {
     persistedMeta(sessionId: string): Promise<{ cwd?: string } | undefined>
   }
   /**
-   * Optional repository roots the session's project declares: the `roots` of
-   * the harness project that owns the given directory (the workspace registry),
-   * primary first. Resolved per request, never captured, so a project whose
+   * Optional project the session's project declares: the harness workspace
+   * project that owns the given directory (the workspace registry), whose
+   * `roots` are its canonical repository directories, primary first, and whose
+   * `title` names it. Resolved per request, never captured, so a project whose
    * roots were edited is picked up. Absent in deployments that compose no
    * workspace configuration (headless, acp), where the list is exactly what the
    * filesystem scan and the `.code-workspace` file produce. `null` = the source
    * could not answer: the list then reports itself incomplete and a refusal by
    * that door is not read as "the selector is gone".
    */
-  readonly projectRoots?: (cwd: string) => Promise<readonly string[] | null>
+  readonly projectRoots?: (cwd: string) => Promise<ConfiguredProject | null>
   readonly signal?: AbortSignal
   /**
    * Optional cwd+selector→root cache. Resolving the work-tree root runs a
@@ -570,6 +571,24 @@ export type WorkspaceResolution =
   | { readonly ok: false; readonly failure: GitSnapshotResult & { ok: false } }
 
 /**
+ * The repository one request names, as the fields the resolutions take: the
+ * cwd-relative selector it addressed, the absolute root it is anchored at
+ * ({@link AbsoluteRepoRoot}), or neither for the session's own repository. Every
+ * repository-scoped request carries that same pair, so this is the one place
+ * that decides what travels on to the resolution.
+ * @param request - a repository-scoped request: its `repo` and/or `repoRoot`.
+ * @returns both fields, with the absent ones omitted.
+ */
+export function repoSelectionOf(
+  request: { readonly repo?: string; readonly repoRoot?: AbsoluteRepoRoot },
+): { readonly repo?: string; readonly repoRoot?: AbsoluteRepoRoot } {
+  return {
+    ...(request.repo === undefined ? {} : { repo: request.repo }),
+    ...(request.repoRoot === undefined ? {} : { repoRoot: request.repoRoot }),
+  }
+}
+
+/**
  * Resolve a directory root for the file browser, which must work outside a git
  * repository too. Inside a repo it is the work-tree top; otherwise it falls
  * back to the session's cwd (realpath'd) so directory listing / file preview
@@ -581,8 +600,9 @@ export type WorkspaceResolution =
  * fallback: every listing would fail otherwise, with no way back to the default.
  * @param deps - the filesystem and session services the resolution reads.
  * @param sessionId - the session whose cwd and repository selector are resolved.
- * @param repo - the selected repository; absent or empty means the cwd's own repository.
+ * @param repo - the selected repository; absent or empty means the anchor's own repository.
  * @param codeWorkspace - the `.code-workspace` setting that certifies roots outside the cwd.
+ * @param repoRoot - the absolute root this request is anchored at ({@link AbsoluteRepoRoot}); absent = the session's cwd.
  * @returns the resolved root and whether it is inside a repository, or the coded error.
  */
 export async function resolveBrowseRoot(
@@ -590,8 +610,9 @@ export async function resolveBrowseRoot(
   sessionId: string,
   repo?: string,
   codeWorkspace: string = 'off',
+  repoRoot?: AbsoluteRepoRoot,
 ): Promise<{ ok: true; root: string; isGitRepo: boolean } | { ok: false; error: { code: GitErrorCode; message?: string } }> {
-  const ws = await resolveWorkspace(deps, sessionId, repo, codeWorkspace)
+  const ws = await resolveWorkspace(deps, sessionId, repo, codeWorkspace, repoRoot)
   if (ws.ok) return { ok: true, root: ws.root, isGitRepo: true }
   const err = ws.failure.error
   // A selector the host cannot resolve is the picker's own stale state: browsing
@@ -633,6 +654,75 @@ async function probeToplevel(deps: SnapshotDeps, dir: string): Promise<string | 
   // Only git's own "not a repository" answer is definitive. Permission errors,
   // dubious ownership and an unreadable .git are unanswered, not absence.
   return /not a git repository/i.test(probe.run.stderr) ? false : null
+}
+
+/** What anchoring one request produced: the directory to work from, or why the
+ * request's absolute root was refused — `cancelled` when the request was
+ * abandoned while the project was read, `unverified` when the refusal rests on
+ * a probe that could not answer rather than on the project's declaration. */
+type AnchorAdmission =
+  | { readonly ok: true; readonly cwd: string }
+  | { readonly ok: false; readonly cancelled: true }
+  | { readonly ok: false; readonly cancelled: false; readonly unverified: boolean }
+
+/**
+ * The directory one request is anchored at: the session's working directory, or
+ * the absolute root the request carries, once it is admitted against the
+ * project's own declaration of its repository roots.
+ *
+ * The project's `roots` are the allow-list, and it is the whole of it: the
+ * realpath of the requested directory must be one of them or lie below one, so
+ * a wire value can make the host read no directory outside what the operator
+ * declared for this project. Containment is what makes the sub-repositories
+ * under a root reachable at all — nothing inside a root the session did not
+ * start in has a cwd-relative selector — and the certification below is what
+ * keeps it to real repositories: the directory must exist, must carry a `.git`
+ * entry, and must be the very directory `git rev-parse --show-toplevel`
+ * answers, the same check every other certified root passes.
+ *
+ * This is a deliberate, bounded exception to "a repository is addressed by a
+ * cwd-relative selector, never by an absolute path"; a relative string is
+ * refused here so that the field can never be used to name the host process's
+ * own working directory, and an unknown or unreadable project refuses instead
+ * of admitting anything (ADR-0048).
+ * @param deps - the filesystem, project source, and signal the admission reads.
+ * @param cwd - the session's working directory, which resolves the project.
+ * @param root - the absolute root the request carries; absent anchors at `cwd`.
+ * @returns the directory the request works from, or why the carried root was refused.
+ */
+async function anchoredCwd(
+  deps: SnapshotDeps,
+  cwd: string,
+  root: AbsoluteRepoRoot | undefined,
+): Promise<AnchorAdmission> {
+  if (root === undefined) return { ok: true, cwd }
+  if (!isAbsolute(root) || root.includes('\0')) return { ok: false, cancelled: false, unverified: false }
+  let project: ConfiguredRoots
+  try {
+    project = await sessionProjectRoots(deps, cwd)
+  } catch (error) {
+    if (deps.signal?.aborted === true) return { ok: false, cancelled: true }
+    throw error
+  }
+  // A refusal while a declared root or every root went unprobed is not evidence
+  // that the requested directory is gone: the client keeps its pick for this
+  // load and tries again (ADR-0038).
+  const unverified = !project.answered
+  const real = await deps.fs.realpath(root).catch((error: unknown) => isMissingPathError(error) ? false as const : null)
+  if (real === null) return { ok: false, cancelled: false, unverified: true }
+  if (real === false) return { ok: false, cancelled: false, unverified }
+  if (!project.allowed.some(declared => isWithin(declared, real))) return { ok: false, cancelled: false, unverified }
+  if (basename(real) === '.git') return { ok: false, cancelled: false, unverified: false }
+  try {
+    await deps.fs.stat(join(real, '.git'))
+  } catch (error) {
+    if (isMissingPathError(error)) return { ok: false, cancelled: false, unverified: false }
+    return { ok: false, cancelled: false, unverified: true }
+  }
+  const top = await gitToplevel(deps, real)
+  if (top === null) return { ok: false, cancelled: false, unverified: true }
+  if (top === false || !samePath(top, real)) return { ok: false, cancelled: false, unverified: false }
+  return { ok: true, cwd: real }
 }
 
 /**
@@ -801,10 +891,15 @@ function rootKey(path: string): string {
  * inside the cwd: an ordinary subdirectory of a repository is rejected rather
  * than silently resolving to its parent, because the repository list only ever
  * offers tops.
+ *
+ * A carried `repoRoot` replaces the session's working directory for this call:
+ * the anchor it admits is where the selector is relative to and where git runs,
+ * so a repository no cwd-relative selector reaches is read on its own terms.
  * @param deps - the filesystem, session, and cache services the resolution reads.
  * @param sessionId - the session whose cwd is the starting point.
- * @param repo - the selected repository; absent or empty keeps the cwd's enclosing top.
+ * @param repo - the selected repository; absent or empty keeps the anchor's own top.
  * @param codeWorkspace - the `.code-workspace` setting that certifies roots outside the cwd.
+ * @param repoRoot - the absolute root this request is anchored at ({@link AbsoluteRepoRoot}); absent = the session's cwd.
  * @returns the work-tree root, or the failure naming why the selector was refused.
  */
 export async function resolveWorkspace(
@@ -812,10 +907,44 @@ export async function resolveWorkspace(
   sessionId: string,
   repo?: string,
   codeWorkspace: string = 'off',
+  repoRoot?: AbsoluteRepoRoot,
 ): Promise<WorkspaceResolution> {
   const resolved = await resolveSessionCwd(deps, sessionId)
   if (!resolved.ok) return resolved
-  const cwd = resolved.cwd
+  const anchored = await anchoredCwd(deps, resolved.cwd, repoRoot)
+  if (!anchored.ok) {
+    if (anchored.cancelled) return { ok: false, failure: { ok: false, error: { code: 'cancelled' } } }
+    return {
+      ok: false,
+      failure: {
+        ok: false,
+        error: { code: 'invalid-repo', cwd: resolved.cwd, ...(anchored.unverified ? { unverified: true as const } : {}) },
+      },
+    }
+  }
+  return await workspaceAt(deps, anchored.cwd, repo, codeWorkspace)
+}
+
+/**
+ * The work-tree root a working directory offers for one repository selector.
+ *
+ * The doors and the caches read `cwd` as the directory the selector is relative
+ * to and as the one git runs in — the session's own working directory for an
+ * ordinary request, the carried root for an anchored one, whose selectors are
+ * therefore relative to that root and whose containment door covers that root's
+ * tree (ADR-0048).
+ * @param deps - the filesystem, runner, and cache services the resolution reads.
+ * @param cwd - the directory the selector is relative to.
+ * @param repo - the selected repository; absent or empty keeps `cwd`'s enclosing top.
+ * @param codeWorkspace - the `.code-workspace` setting that certifies roots outside the cwd.
+ * @returns the work-tree root, or the failure naming why the selector was refused.
+ */
+async function workspaceAt(
+  deps: SnapshotDeps,
+  cwd: string,
+  repo: string | undefined,
+  codeWorkspace: string,
+): Promise<WorkspaceResolution> {
   const rel = repo ?? ''
   const key = rootCacheKey(cwd, rel)
   const outward = isOutwardSelector(rel)
@@ -956,16 +1085,20 @@ export async function resolveWorkspace(
  */
 interface RepoAnchor {
   readonly kind: 'workspace' | 'nested' | 'external'
-  /** cwd-relative selector of the anchor root; '' for the cwd's own repository. */
+  /** Selector of the anchor root relative to the request's directory — the
+   * session's working directory, or the carried root; for a root on another
+   * drive `configuredRoots` answers with its absolute realpath. */
   readonly path: string
   /** Absolute realpath of the anchor's work-tree top. */
   readonly root: string
   /** Which configuration certified an `external` anchor; absent otherwise. */
   readonly certifiedBy?: 'project' | 'code-workspace'
-  /** Why the anchor itself cannot be chosen: `outside` = the selector is an
-   * absolute path, which only a root on another drive produces. Absent =
-   * selectable. */
-  readonly disabled?: 'outside'
+  /** This anchor is the session's own repository, not the directory the list is
+   * anchored at. An anchored list carries both, and this one keeps the empty
+   * selector: it is what a request sends to leave the anchor behind, so
+   * re-addressing it by its absolute path would make the default view
+   * unreachable. */
+  readonly session?: true
 }
 
 /** One anchor's worktree rows, split from the anchor's own checkout. */
@@ -1330,9 +1463,12 @@ async function ownCheckouts(
  * is created under a repository's primary checkout, so this is what tells a
  * `worktree` start whether the row it is about to add can lead back anywhere.
  * @param deps - the filesystem, session, and cache services the check reads.
- * @param cwd - the session's working directory; everything below it is reachable.
+ * @param cwd - the session's working directory; everything below the anchor is reachable.
  * @param codeWorkspace - the `.code-workspace` setting that certifies external roots.
  * @param path - the directory the proposed checkout would be created under (a repository's primary checkout).
+ * @param repoRoot - the absolute root this request is anchored at ({@link AbsoluteRepoRoot});
+ * absent = the session's cwd. The answer follows the anchor, because that is the tree
+ * the panel is listing: a start the anchored view cannot list back is refused like any other.
  * @returns true when the session can address a checkout under `path`.
  */
 export async function canAddressCheckout(
@@ -1340,8 +1476,13 @@ export async function canAddressCheckout(
   cwd: string,
   codeWorkspace: string,
   path: string,
+  repoRoot?: AbsoluteRepoRoot,
 ): Promise<boolean> {
-  const base = await deps.fs.realpath(cwd).catch(() => cwd)
+  const anchored = await anchoredCwd(deps, cwd, repoRoot)
+  // A refused anchor leaves the session's own directory as the baseline: the
+  // answer is then about the tree the panel would fall back to, and that tree
+  // still holds everything the caller may already address.
+  const base = await deps.fs.realpath(anchored.ok ? anchored.cwd : cwd).catch(() => cwd)
   const real = await deps.fs.realpath(path).catch(() => path)
   if (isWithin(base, real)) return true
   // The certified anchor and its primary are reachable before the first pool
@@ -1349,15 +1490,15 @@ export async function canAddressCheckout(
   // membership alone misses the primary. Prove its own `.git` points at that
   // anchor's common dir, as the certified family does, without requiring a pool
   // first.
-  const project = await sessionProjectRoots(deps, cwd)
-  const scan = codeWorkspace === 'off' ? null : await sessionExternalRoots(deps, cwd, codeWorkspace)
+  const project = await sessionProjectRoots(deps, base)
+  const scan = codeWorkspace === 'off' ? null : await sessionExternalRoots(deps, base, codeWorkspace)
   const anchors = externalAllowList(project, scan)
   if (anchors.some(root => samePath(root, real))) return true
   for (const root of anchors) {
     const common = await gitCommonDir(deps, root)
     if (common !== null && await isOwnCheckout(deps.fs, common, real, true)) return true
   }
-  const reachable = await admittedCheckouts(deps, cwd, codeWorkspace)
+  const reachable = await admittedCheckouts(deps, base, codeWorkspace)
   return reachable.checkouts.some(entry => samePath(entry.root, real))
 }
 
@@ -1451,12 +1592,22 @@ function bySelectabilityThenPath(a: WorktreeCheckout, b: WorktreeCheckout): numb
  * configured roots are explicit rather than detected, so they sit beyond
  * `resultLimit` and are bounded by `PROJECT_ROOTS_MAX` and
  * `CODE_WORKSPACE_MAX_ROOTS` (ADR-0030).
+ *
+ * A carried `repoRoot` re-anchors the whole list: the root is the directory the
+ * workspace row, the scan and the configured roots are read from, so the
+ * repositories *below* it are what the switcher offers, and every row is
+ * addressed by its absolute path — the relative selectors this view computes
+ * are relative to the anchor, not to the session's working directory, so they
+ * are not what a request carries. The one row that comes from anywhere else is
+ * the session's own repository, kept as the list's `path: ''` row because that
+ * empty selector is how a request returns to the default view (ADR-0048).
  * @param deps - the filesystem, session, configuration, and cache services the list reads.
- * @param sessionId - the session whose cwd anchors the list.
+ * @param sessionId - the session whose cwd anchors the list, unless `repoRoot` re-anchors it.
  * @param detectCheckouts - whether to scan for nested repositories and probe worktrees.
  * @param resultLimit - ceiling on repository rows; tests shrink it to exercise truncation.
  * @param codeWorkspace - the `.code-workspace` setting that certifies roots outside the cwd.
- * @returns the list with the cwd it was built from, or the coded error.
+ * @param repoRoot - the absolute root this request is anchored at ({@link AbsoluteRepoRoot}); absent = the session's cwd.
+ * @returns the list with the directory it was built from, or the coded error.
  */
 export async function listSessionRepos(
   deps: SnapshotDeps,
@@ -1464,13 +1615,19 @@ export async function listSessionRepos(
   detectCheckouts: boolean,
   resultLimit: number = REPO_LIMITS.default,
   codeWorkspace: string = 'off',
+  repoRoot?: AbsoluteRepoRoot,
 ): Promise<
   | { readonly ok: true; readonly value: GitRepoList }
   | { readonly ok: false; readonly error: { readonly code: GitErrorCode; readonly message?: string } }
 > {
   const resolved = await resolveSessionCwd(deps, sessionId)
   if (!resolved.ok) return { ok: false, error: mapWorkspaceFailure(resolved.failure) }
-  const cwd = await deps.fs.realpath(resolved.cwd).catch(() => resolved.cwd)
+  const anchored = await anchoredCwd(deps, resolved.cwd, repoRoot)
+  if (!anchored.ok) {
+    if (anchored.cancelled) return { ok: false, error: { code: 'cancelled' } }
+    return { ok: false, error: { code: 'invalid-repo' } }
+  }
+  const cwd = await deps.fs.realpath(anchored.cwd).catch(() => anchored.cwd)
   const state = await workspaceState(deps, cwd, codeWorkspace)
   // A cancelled request must not surface as an unexplained empty list (#172),
   // so the workspace file's own cancellation is the endpoint's error.
@@ -1479,12 +1636,16 @@ export async function listSessionRepos(
   // Same rule for the configured roots: a cancelled probe is the endpoint's
   // error, not an empty list that reads as "this project has no repositories".
   if (project === null) return { ok: false, error: { code: 'cancelled' } }
-  const plan = await collectAnchors(deps, sessionId, cwd, detectCheckouts, resultLimit, codeWorkspace, state.external, project)
+  const plan = await collectAnchors(
+    deps, resolved.cwd, cwd, detectCheckouts, resultLimit, codeWorkspace, state.external, project, repoRoot !== undefined,
+  )
   // Every family is read once, concurrently: they are independent git runs and
   // a workspace of many projects should not pay for them in series. The row
   // order still comes from `plan.anchors`, never from the completion order.
   await Promise.all(plan.anchors.map(anchor => plan.familyFor(anchor)))
-  const { repos, answered, truncated } = await emitRepoRows(plan, root => workspaceLabel(state.external, root))
+  const { repos, answered, truncated } = await emitRepoRows(
+    plan, root => workspaceLabel(state.external, root) ?? primaryLabel(project, root),
+  )
   return {
     ok: true,
     value: {
@@ -1503,6 +1664,16 @@ export async function listSessionRepos(
 /** The label a workspace file's `folders[]` gives `root`, when it names it. */
 function workspaceLabel(external: CodeWorkspaceScan | null, root: string): string | undefined {
   return external?.roots.find(entry => entry.label !== undefined && samePath(entry.root, root))?.label
+}
+
+/** The project's own name for `root`: the title of the project whose primary
+ * root that directory is. It follows the directory rather than the row's source,
+ * so whichever row carries the primary root — the workspace row, the session's
+ * own row in an anchored view, or the configured root itself — is named by it
+ * (ADR-0048). */
+function primaryLabel(project: ConfiguredRoots, root: string): string | undefined {
+  const primary = project.primary
+  return primary !== undefined && samePath(primary.root, root) ? primary.title : undefined
 }
 
 /**
@@ -1575,8 +1746,8 @@ async function workspaceState(
 
 /** One list's anchors and the family reads behind them. */
 interface AnchorPlan {
-  /** In switcher order: the cwd's own repository, the scanned ones, then the
-   * roots the session's project and its workspace file certify. */
+  /** In switcher order: the anchor directory's own repository, the scanned
+   * ones, then the roots the session's project and its workspace file certify. */
   readonly anchors: readonly RepoAnchor[]
   /** One read per repository, shared by the collection (which needs the
    * checkouts to keep them out of the scan) and the row emission. */
@@ -1585,23 +1756,33 @@ interface AnchorPlan {
    * timed out, cancelled) may still hold checkouts no probe reached; "not a
    * repository" is an answer, a broken run is not. */
   readonly answered: boolean
+  /** Whether the rows are addressed by their absolute roots, because the list
+   * was computed from a carried root and its selectors are relative to that
+   * root rather than to the session's working directory. */
+  readonly absolute: boolean
 }
 
 /**
- * Collect the repositories one list is built from: the cwd's own (or
- * enclosing) repository, the nested ones the filesystem scan finds, the roots
- * the session's project configures, and the roots the workspace file certifies
- * — each once, in switcher order.
+ * Collect the repositories one list is built from: the anchor directory's own
+ * (or enclosing) repository, the nested ones the filesystem scan finds, the
+ * roots the session's project configures, and the roots the workspace file
+ * certifies — each once, in switcher order.
+ *
+ * `absolute` marks a list computed from a carried project root: its rows are
+ * addressed by their own absolute paths, and it carries one row the anchor
+ * itself cannot produce — see below (ADR-0048). `sessionCwd` is the session's
+ * own working directory, which that one row is read from.
  */
 async function collectAnchors(
   deps: SnapshotDeps,
-  sessionId: string,
+  sessionCwd: string,
   cwd: string,
   detectCheckouts: boolean,
   resultLimit: number,
   codeWorkspace: string,
   external: CodeWorkspaceScan | null,
   project: ConfiguredRoots,
+  absolute: boolean = false,
 ): Promise<AnchorPlan> {
   const families = new Map<string, AnchorFamily>()
   const familyFor = async (anchor: RepoAnchor): Promise<AnchorFamily> => {
@@ -1620,10 +1801,28 @@ async function collectAnchors(
   // worktree rows. The scan and both configured sources consult it, so one
   // directory never gets two rows (or a second, pointless family probe).
   const known = new Set<string>()
-  const workspace = await resolveWorkspace(deps, sessionId, undefined, codeWorkspace)
+  // The anchor directory itself: the session's working directory, or the
+  // carried root. `workspaceAt` is the doors' own resolution, so the workspace
+  // row is the repository this directory offers exactly as a request would see
+  // it — no second notion of "the repository here".
+  const workspace = await workspaceAt(deps, cwd, undefined, codeWorkspace)
   if (workspace.ok) {
     anchors.push({ kind: 'workspace', path: '', root: workspace.root })
     known.add(rootKey(workspace.root))
+  }
+  if (absolute) {
+    // An anchored view still carries the session's own repository as its `path:
+    // ''` row — the one row it reads from the session directory, and the only
+    // selector a request uses to leave the anchor behind: without it the default
+    // view would be unreachable from the anchored one. It is skipped when the
+    // session's own directory is no repository at all (the hub layout, where the
+    // empty selector names the browser root and no checkout), and when the
+    // anchor already speaks for that directory.
+    const own = await workspaceAt(deps, sessionCwd, undefined, codeWorkspace)
+    if (own.ok && !known.has(rootKey(own.root))) {
+      known.add(rootKey(own.root))
+      anchors.push({ kind: 'workspace', path: '', root: own.root, session: true })
+    }
   }
   if (detectCheckouts) {
     // A directory git already claimed as a checkout is that checkout's row, not
@@ -1661,13 +1860,7 @@ async function collectAnchors(
     const key = rootKey(root.root)
     if (known.has(key)) continue
     known.add(key)
-    anchors.push({
-      kind: 'external',
-      path: root.path,
-      root: root.root,
-      certifiedBy: 'project',
-      ...(root.disabled !== undefined ? { disabled: root.disabled } : {}),
-    })
+    anchors.push({ kind: 'external', path: root.path, root: root.root, certifiedBy: 'project' })
   }
   for (const root of external?.roots ?? []) {
     // The file may name a checkout the list already carries (a worktree of the
@@ -1684,6 +1877,7 @@ async function collectAnchors(
     anchors,
     familyFor,
     answered: !detectCheckouts || workspace.ok || workspace.failure.error.code === 'not-a-git-repo',
+    absolute,
   }
 }
 
@@ -1692,6 +1886,14 @@ async function collectAnchors(
  * the selectable ones come first. Rows the total ceiling cannot carry are
  * unknown rather than absent, so a truncated answer reports the list incomplete
  * (ADR-0038).
+ *
+ * Each row states how a request reaches it. A list computed from the session's
+ * working directory keeps the cwd-relative selector ('', for the repository that
+ * directory itself offers). A list computed from a carried root is addressed by
+ * absolute path instead: the selectors it computes are relative to that root,
+ * and the wire's `repo` is always relative to the session's working directory,
+ * so those strings could not be sent back — the row's own realpath is what the
+ * request carries as `repoRoot` ({@link AbsoluteRepoRoot}, ADR-0048).
  */
 async function emitRepoRows(
   plan: AnchorPlan,
@@ -1702,6 +1904,11 @@ async function emitRepoRows(
   let familyBudget = REPO_WORKTREE_ROWS_MAX
   let answered = plan.answered
   let truncated = false
+  /** The address a row carries; see this function's contract. The session's own
+   * row keeps the empty selector even here: that is the selector which leaves
+   * the anchor behind. */
+  const address = (row: { readonly path: string; readonly root: string; readonly session?: true }): string =>
+    plan.absolute && row.session !== true ? row.root : row.path
   // Anchors are emitted in switcher order (workspace → nested → external). The
   // same repository can be reached through two of them — a nested anchor whose
   // checkout is also certified by the workspace file — and then its outside
@@ -1731,7 +1938,7 @@ async function emitRepoRows(
     if (anchor.kind === 'workspace') {
       const own = family.self
       pushRow({
-        path: '',
+        path: address({ ...anchor, path: '' }),
         root: anchor.root,
         name: basename(anchor.root),
         kind: 'workspace',
@@ -1743,7 +1950,7 @@ async function emitRepoRows(
       })
     } else {
       pushRow({
-        path: anchor.path,
+        path: address(anchor),
         root: anchor.root,
         name: basename(anchor.root),
         kind: anchor.kind,
@@ -1752,7 +1959,6 @@ async function emitRepoRows(
         ...(family.self !== null ? { branch: family.self.branch } : {}),
         ...primary,
         ...(label !== undefined ? { label } : {}),
-        ...(anchor.disabled !== undefined ? { disabled: anchor.disabled } : {}),
       })
     }
     for (const row of [...family.rows].sort(bySelectabilityThenPath)) {
@@ -1770,13 +1976,13 @@ async function emitRepoRows(
       // chose in the editor, so it follows the row here too.
       const rowLabel = labelFor(row.root)
       const added = pushRow({
-        path: row.path,
+        path: address(row),
         root: row.root,
         name: row.name,
         kind: 'nested',
         role: row.role,
         branch: row.branch,
-        anchorPath: anchor.path,
+        anchorPath: address(anchor),
         ...(rowLabel !== undefined ? { label: rowLabel } : {}),
         ...primary,
         ...(row.disabled !== undefined ? { disabled: row.disabled } : {}),
@@ -1934,20 +2140,21 @@ function checkoutRoleOf(
  * @param deps - the filesystem, git runner, session, and cache services the snapshot reads.
  * @param config - the resolved panel configuration bounding the sample.
  * @param sessionId - the session to sample.
- * @param opts - `fullChanges` lifts the change-list cap, `repo` selects another repository.
+ * @param opts - `fullChanges` lifts the change-list cap, `repo` selects another
+ * repository, `repoRoot` anchors the sample at a carried root.
  * @returns the snapshot, or the failure that explains why none was produced.
  */
 export async function snapshotForSession(
   deps: SnapshotDeps,
   config: GitPanelConfig,
   sessionId: string,
-  opts?: { readonly fullChanges?: boolean; readonly repo?: string },
+  opts?: { readonly fullChanges?: boolean; readonly repo?: string; readonly repoRoot?: AbsoluteRepoRoot },
 ): Promise<GitSnapshotResult> {
   // A `fullChanges` request (the client's "expand all") lifts the list cap to
   // FULL_CHANGES_MAX so a big-but-sane change set arrives complete; everything
   // else (counts, stats fan-out, status fallback) keeps its normal bounds.
   const changeLimit = opts?.fullChanges === true ? Math.max(config.maxChanges, FULL_CHANGES_MAX) : config.maxChanges
-  const workspace = await resolveWorkspace(deps, sessionId, opts?.repo, config.codeWorkspace)
+  const workspace = await resolveWorkspace(deps, sessionId, opts?.repo, config.codeWorkspace, opts?.repoRoot)
   if (!workspace.ok) {
     // Every failure carries the appearance preference, so the degraded marker
     // can pick its style without a snapshot. It only styles — nothing here

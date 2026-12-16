@@ -92,7 +92,7 @@ function setup(options: { response?: Response; repo?: string; visibility?: Visib
   let id = 0
   let calls = 0
   let notifications = 0
-  const requests: { repo?: string; fullChanges?: boolean }[] = []
+  const requests: { repo?: string; repoRoot?: string; fullChanges?: boolean }[] = []
   const timers = new Map<number, Timer>()
   const originalSet = globalThis.setTimeout
   const originalClear = globalThis.clearTimeout
@@ -283,6 +283,18 @@ it('a host that reports no polling interval falls back to the default cadence', 
   expect(h.calls, 'the default interval is a cadence, not a stop').toBe(1)
   await h.advance(1)
   expect(h.calls).toBe(2)
+})
+
+it('a checkout no relative selector reaches rides the sample as its absolute root', async () => {
+  // The host refuses an absolute path in `repo` by design, so a selection the
+  // list states by its absolute root has to reach the sample in the field that
+  // admits one (ADR-0048).
+  const root = String.raw`\\10.10.30.6\work\app`
+  const h = setup({ repo: root, response: () => ok(snapshot({ root })) })
+  h.controller.ensure()
+  await drain()
+  expect(h.requests[0]).toEqual({ sessionId: 's', repoRoot: root })
+  expect(h.requests[0]?.repo, 'never as a relative selector').toBe(undefined)
 })
 
 it('a checkout read before is republished at once when it is selected again', async () => {

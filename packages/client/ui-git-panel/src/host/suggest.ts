@@ -387,7 +387,7 @@ export async function runSuggest(
   if (config.suggestPromptInvalid) {
     return { ok: false, error: { code: 'suggest-prompt-invalid', message: `custom commit writing rules must be a string within the ${SUGGEST_PROMPT_MAX_BYTES / 1024} KiB UTF-8 limit` } }
   }
-  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace)
+  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace, request.repoRoot)
   if (!workspace.ok) return { ok: false, error: mapWorkspaceFailure(workspace.failure) }
   const root = workspace.root
 

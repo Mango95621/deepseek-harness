@@ -18,15 +18,18 @@ import type {
 import { repoPickRevision, subscribeRepoSelection, selectedRepo, selectRepo, followRepo, hasRepoPick, clearRepoPick, filesRootSelector, filesRootPick, pickFilesRoot, resumeFilesRootFollow, resetFilesRootPicks, syncFilesFollowConfig, knownFilesFollowConfig, pinnedFilesRoot, clearFilesRootPin, withRepo } from '../src/client/testkit.ts'
 
 /** One request carrying every field the repository-scoped endpoints require;
- * the wrapper only adds `repo`, so one object can be sent to all of them. */
+ * the wrapper only adds `repo` (or `repoRoot`), so one object can be sent to
+ * all of them. */
 type TaggedRequest = GitSnapshotRequest & GitActionRequest & GitQueryRequest & GitSuggestRequest & GitOpenFileRequest
 
 /** A request as the double recorded it: the session it belonged to and the
- * repository the wrapper added. `check` keeps a host-scoped version request
- * assignable here — that endpoint is recorded too, and carries no session. */
+ * repository field the wrapper added. `check` keeps a host-scoped version
+ * request assignable here — that endpoint is recorded too, and carries no
+ * session. */
 interface RecordedRequest {
   readonly sessionId?: string
   readonly repo?: string
+  readonly repoRoot?: string
   readonly check?: boolean
 }
 
@@ -125,6 +128,27 @@ it('the wrapper tags every repository-scoped request and leaves the caller\'s ob
   }
   expect(request.repo, 'the caller\'s request object is not mutated').toBe(undefined)
   expect(request.sessionId).toBe('s')
+})
+
+it('a row no relative selector reaches is tagged with its absolute root', async () => {
+  const { calls, remote } = recordingRemote()
+  // A UNC share and a directory on another Windows drive: neither has a
+  // relative spelling, so the row is addressed by its own absolute path — sent
+  // as `repoRoot`, the one field the host admits an absolute path in.
+  for (const root of ['\\\\10.10.30.6\\work\\app', 'D:\\work\\app']) {
+    calls.length = 0
+    const tagged = withRepo(remote, root)
+    const request: TaggedRequest = { sessionId: 's', action: { kind: 'fetch' }, query: { kind: 'branches' }, path: 'a.txt' }
+    await tagged.snapshot(request)
+    await tagged.run(request)
+    await tagged.query(request)
+    await tagged.openFile(request)
+    expect(calls.map(c => c.kind)).toEqual(['snapshot', 'run', 'query', 'openFile'])
+    for (const call of calls) {
+      expect(call.request.repoRoot, `${call.kind} carries the absolute root`).toBe(root)
+      expect(call.request.repo, `${call.kind} must not send an absolute path as a relative selector`).toBe(undefined)
+    }
+  }
 })
 
 it('a version lookup is host-scoped and is never tagged', async () => {

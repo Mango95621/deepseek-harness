@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import type { SnapshotDeps, GitPanelConfig } from './core.ts'
-import { listSessionRepos, mapWorkspaceFailure, resolveBrowseRoot, resolveWorkspace, runCommand, snapshotForSession } from './core.ts'
+import { listSessionRepos, mapWorkspaceFailure, repoSelectionOf, resolveBrowseRoot, resolveWorkspace, runCommand, snapshotForSession } from './core.ts'
 import { exactPathspec, historyPathspec, isGitInternalPath, isSafePath, isSafeRev, validateHistoryPathSearch } from './validate.ts'
 import { walkHistoryTopology } from './history-topology.ts'
 import { commitFromFields, parseBranches, parseGraphLog, parseNameStatus, parseStashList, parseTags, sumNumstat } from './parser.ts'
@@ -99,7 +99,9 @@ export async function runQuery(
   // worktrees and nested repositories below it — which is what lets the panel
   // offer a repository picker before anything is selected.
   if (q.kind === 'repo-list') {
-    const listed = await listSessionRepos(deps, request.sessionId, config.detectCheckouts, config.repoLimit, config.codeWorkspace)
+    const listed = await listSessionRepos(
+      deps, request.sessionId, config.detectCheckouts, config.repoLimit, config.codeWorkspace, request.repoRoot,
+    )
     if (!listed.ok) return { ok: false, error: listed.error }
     // Spread rather than rebuild: the value carries the workspace-file
     // recognition state, and rebuilding it here silently dropped that state
@@ -112,7 +114,7 @@ export async function runQuery(
   // dir-list / file-content still function; every git-backed query keeps
   // requiring a real work tree.
   if (q.kind === 'dir-list' || q.kind === 'file-content') {
-    const browse = await resolveBrowseRoot(deps, request.sessionId, request.repo, config.codeWorkspace)
+    const browse = await resolveBrowseRoot(deps, request.sessionId, request.repo, config.codeWorkspace, request.repoRoot)
     if (!browse.ok) return { ok: false, error: browse.error }
     try {
       return q.kind === 'dir-list'
@@ -123,7 +125,7 @@ export async function runQuery(
     }
   }
 
-  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace)
+  const workspace = await resolveWorkspace(deps, request.sessionId, request.repo, config.codeWorkspace, request.repoRoot)
   if (!workspace.ok) return { ok: false, error: mapWorkspaceFailure(workspace.failure) }
   const root = workspace.root
 
@@ -140,7 +142,7 @@ export async function runQuery(
       case 'stash-list': return await queryStashList(deps, root)
       case 'authors': return await queryAuthors(deps, root)
       case 'last-commit-message': return await queryLastCommitMessage(deps, root)
-      case 'worktree-stats': return await queryWorktreeStats(deps, config, request.sessionId, request.repo)
+      case 'worktree-stats': return await queryWorktreeStats(deps, config, request)
       case 'pull-preview': return await queryPullPreview(deps, root)
       case 'push-preview': return await queryPushPreview(deps, root)
     }
@@ -1607,12 +1609,11 @@ async function queryPushPreview(deps: SnapshotDeps, root: string): Promise<GitQu
 async function queryWorktreeStats(
   deps: SnapshotDeps,
   config: GitPanelConfig,
-  sessionId: string,
-  repo: string | undefined,
+  request: GitQueryRequest,
 ): Promise<GitQueryResponse> {
   // The worktree stats now live on the snapshot (single source of git spawns);
   // this endpoint just reads them so a bare stats request stays cheap.
-  const snapshot = await snapshotForSession(deps, config, sessionId, { ...(repo === undefined ? {} : { repo }) })
+  const snapshot = await snapshotForSession(deps, config, request.sessionId, repoSelectionOf(request))
   if (!snapshot.ok) return { ok: false, error: { code: 'git-error', message: 'snapshot failed' } }
   return { ok: true, value: { kind: 'worktree-stats', stats: snapshot.value.stats } }
 }

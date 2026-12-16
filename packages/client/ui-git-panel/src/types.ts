@@ -3,6 +3,7 @@
  * The client half (src/client/rpc.ts) reuses these types directly, so the
  * wire contract has a single definition and cannot drift.
  */
+import type { Branded } from '@deepseek-ai/dsh-brand'
 
 // ── endpoints ────────────────────────────────────────────────────────────
 
@@ -23,6 +24,50 @@ export const REMOTE_METHODS = [
 
 /** One endpoint name from {@link REMOTE_METHODS}. */
 export type RemoteMethod = (typeof REMOTE_METHODS)[number]
+
+// ── repository addressing ────────────────────────────────────────────────
+
+/**
+ * A repository root a request is anchored at, by its absolute path.
+ *
+ * Every repository request addresses its repository with `repo`, a path
+ * relative to the session's working directory, so a wire value can never name
+ * an arbitrary directory on the host. A project's declared root that no
+ * relative selector reaches — a UNC share, a directory on another Windows
+ * drive — has no `repo` to be named by, which is what leaves such a repository
+ * unreachable rather than merely awkwardly named. Such a root is addressed by
+ * its absolute path instead, through this field.
+ *
+ * The project's own declaration is the allow-list: the host admits this path
+ * only when it lies inside one of the repository roots the session's project
+ * declares in the harness workspace configuration, and the path passes the
+ * certification every other repository root passes (it exists, it has a `.git`
+ * entry, `git rev-parse --show-toplevel` equals the directory itself, and its
+ * realpath is stable). A client therefore still cannot make the host read a
+ * directory the project never declared. This is a deliberate, bounded exception
+ * to "a repository is never addressed by an absolute path on the wire"; every
+ * other request keeps `repo`, and nothing else about the rule changes.
+ */
+export type AbsoluteRepoRoot = Branded<'git-panel-absolute-repo-root'>
+
+/**
+ * Whether a repository row's `path` is an absolute path rather than a
+ * cwd-relative selector.
+ *
+ * A row no relative selector reaches (see {@link AbsoluteRepoRoot}) is listed
+ * by that absolute path and addressed with it, so the two spellings have to be
+ * told apart on both halves: the client fills `repoRoot` instead of `repo`, and
+ * a test comparing a row against the door resolves it the same way. Both
+ * spellings the host emits are covered — a POSIX path (`/a/b`), a drive path
+ * (`C:\a`, `C:/a`), and a UNC share in either separator (`\\host\share`,
+ * `//host/share`) — while a relative selector never begins with a separator or
+ * a drive letter.
+ * @param path - a repository row's path, as it appears on the wire.
+ * @returns true when the path is an absolute one.
+ */
+export function isAbsoluteRepoPath(path: string): boolean {
+  return path.startsWith('/') || path.startsWith('\\') || /^[A-Za-z]:[/\\]/.test(path)
+}
 
 // ── snapshot ─────────────────────────────────────────────────────────────
 
@@ -135,6 +180,11 @@ export interface GitSnapshotRequest {
   /** Which repository to sample (GitRepoEntry.path); absent = the default one,
    * i.e. what the cwd's own `git rev-parse` resolves. */
   readonly repo?: string
+  /** Absolute root this request is anchored at (GitRepoEntry.path of a row no
+   * relative selector reaches); admitted only against the project's declared
+   * roots ({@link AbsoluteRepoRoot}). Absent = the session's working directory
+   * anchors the request. */
+  readonly repoRoot?: AbsoluteRepoRoot
 }
 
 /** Answer to a `snapshot` request: the sampled repository state, or the failure that prevented it. */
@@ -801,6 +851,9 @@ export interface GitActionRequest {
   readonly action: GitAction
   /** Repository the action runs in (GitRepoEntry.path); absent = the default. */
   readonly repo?: string
+  /** Absolute root the action is anchored at ({@link AbsoluteRepoRoot}); absent =
+   * the session's working directory. */
+  readonly repoRoot?: AbsoluteRepoRoot
 }
 
 // ── queries (read-only endpoint) ──────────────────────────────────────────
@@ -835,12 +888,19 @@ export function isHistoryFiltered(query: Pick<Extract<GitQuery, { kind: 'history
  *
  * The wire addresses a repository by 'path', a path *relative to the session
  * cwd* (POSIX separators, '' = the repository the cwd itself belongs to) —
- * never an absolute path: the cwd is the only directory the browser may reach,
- * so a relative path plus the host's containment check is the whole trust
- * boundary (issue #83).
+ * or, for a root the session's project declares and no relative selector
+ * reaches, by that root's absolute path (issue #83, {@link AbsoluteRepoRoot}).
+ * The relative spelling is the rule and the absolute one is the bounded
+ * exception: a relative path plus the host's containment check is the trust
+ * boundary, and an absolute path is admitted only against the project's own
+ * declaration of its roots.
  */
 export interface GitRepoEntry {
-  /** cwd-relative path; '' when the cwd belongs to a repository. */
+  /** cwd-relative path; '' when the cwd belongs to a repository. For a row no
+   * relative selector reaches — a project-declared root on another Windows
+   * drive or a UNC share — this is that root's absolute realpath, which the
+   * request carries as `repoRoot` instead of `repo` (isAbsoluteRepoPath tells
+   * the two apart). */
   readonly path: string
   /** Absolute realpath of the work-tree top (display only). */
   readonly root: string
@@ -858,8 +918,9 @@ export interface GitRepoEntry {
    * admits both alike, so this decides wording only. Absent on older hosts and
    * on rows that are not external. */
   readonly certifiedBy?: 'project' | 'code-workspace'
-  /** Display override from the workspace file's `folders[].name`; absent when
-   * the file has none (or the host predates the field). */
+  /** Display override: the name the workspace file's `folders[]` gives this
+   * root, or the project's title for the primary root of the project that
+   * declares it. Absent when neither names it (or the host predates the field). */
   readonly label?: string
   /** Which checkout this row is inside a repository family: `main` = the
    * primary work tree, `linked` = a worktree of a repository, `repo` = a
@@ -869,10 +930,12 @@ export interface GitRepoEntry {
    * Absent = unknown (an older host, or a repository with no worktree data). */
   readonly branch?: string | null
   /** Why the row cannot be chosen: `outside` = the checkout sits outside the
-   * session cwd and no relative selector reaches it (only a checkout on another
+   * session cwd and no relative selector reaches it (a checkout on another
    * Windows drive), `uncertified` = this repository does not own it (the record
    * is a copy or a leftover, or it falls past the certified ceiling, ADR-0035),
-   * `stale` = its directory is gone. Absent = selectable. */
+   * `stale` = its directory is gone. Absent = selectable. A root the session's
+   * project declares is never `outside`: it is addressed by its absolute path
+   * ({@link AbsoluteRepoRoot}), so the row switches like any other. */
   readonly disabled?: 'outside' | 'uncertified' | 'stale'
   /** git's `locked` flag on this worktree (display only). */
   readonly locked?: boolean
@@ -906,6 +969,9 @@ export type WorkspaceInvalidReason = 'name' | 'link' | 'not-file' | 'size' | 're
 
 /** Repositories a session's cwd offers, ordered for the switcher. */
 export interface GitRepoList {
+  /** The directory this list was computed from: the session's working directory,
+   * or the absolute root the request carried (a request that carries one
+   * re-anchors the whole list, {@link AbsoluteRepoRoot}). */
   readonly cwd: string
   /** The workspace repository first (when the cwd is inside one), then nested
    * ones by path, then the roots the session's project declares, then the roots
@@ -1451,6 +1517,11 @@ export interface GitQueryRequest {
   /** Repository the query reads (GitRepoEntry.path); absent = the default.
    * Ignored by `repo-list`, which discovers repositories instead. */
   readonly repo?: string
+  /** Absolute root the query is anchored at ({@link AbsoluteRepoRoot}); absent =
+   * the session's working directory. `repo-list` carries it instead of ignoring
+   * the request: the list is then computed from that root, so the repositories
+   * below it are what the switcher offers. */
+  readonly repoRoot?: AbsoluteRepoRoot
 }
 
 // ── AI commit-message suggestion ─────────────────────────────────────────
@@ -1530,6 +1601,9 @@ export interface GitSuggestRequest {
   readonly paths?: readonly string[]
   /** Repository whose uncommitted changes feed the model (GitRepoEntry.path). */
   readonly repo?: string
+  /** Absolute root the request is anchored at ({@link AbsoluteRepoRoot}); absent =
+   * the session's working directory. */
+  readonly repoRoot?: AbsoluteRepoRoot
 }
 
 /** Answer to a `suggest` request: the generated message, or the failure that ended the call. */
@@ -1587,6 +1661,9 @@ export interface GitOpenFileRequest {
   readonly path: string
   /** Repository whose browse root contains the file (GitRepoEntry.path). */
   readonly repo?: string
+  /** Absolute root the request is anchored at ({@link AbsoluteRepoRoot}); absent =
+   * the session's working directory. */
+  readonly repoRoot?: AbsoluteRepoRoot
 }
 
 /** Answer to an `openFile` request: the absolute path handed to the OS, or the failure. */
@@ -1605,6 +1682,9 @@ export interface GitWriteFileRequest {
   readonly sessionId: string
   /** Repository whose browse root contains the file (same tag as file-content). */
   readonly repo?: string
+  /** Absolute root the write is anchored at ({@link AbsoluteRepoRoot}); absent =
+   * the session's working directory. */
+  readonly repoRoot?: AbsoluteRepoRoot
   /** The root the draft was read from. A precondition, never a selector. */
   readonly expectedRoot?: string
   /** Browse-root-relative path (untrusted). */

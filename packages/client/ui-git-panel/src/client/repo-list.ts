@@ -5,10 +5,12 @@
  * repository and its worktrees, plus the repositories a scan found. A cwd that
  * owns no checkout lists only what the scan found: the root itself is not a
  * checkout and gets no row, so a non-git root never offers a "workspace root"
- * choice. Kept pure so the group split (the repository family vs the unrelated
- * repositories of the workspace) and the label rules are unit-tested instead
- * of living in render code.
+ * choice. Kept pure so the section split (the roots the panel switches between
+ * vs the checkouts the selected one carries) and the label rules are
+ * unit-tested instead of living in render code.
  */
+import { isAbsoluteRepoPath } from '../types.ts'
+import type { GitKey } from './locales.ts'
 import type { GitRepoEntry, GitRepoList } from './types.ts'
 
 /** Unanswered discovery is not evidence against a remembered selector: a
@@ -37,7 +39,9 @@ export function repoProbeFailed(list: GitRepoList | null | undefined): boolean {
  * a linked worktree of it, or a repository a scan or `.code-workspace` file
  * certified. */
 export interface RepoChoice {
-  /** Request tag for the host: '' is the session cwd itself. */
+  /** Request tag for the host: '' is the session cwd itself, a relative path is
+   * a selector under it, and an absolute path is a row no relative selector
+   * reaches — `withRepo` sends the last one as the request's `repoRoot`. */
   readonly path: string
   /** Repository basename. */
   readonly name: string
@@ -52,7 +56,9 @@ export interface RepoChoice {
    * project's configured root, or a folder the workspace file names. Absent on
    * an older host and on every other row. */
   readonly certifiedBy?: 'project' | 'code-workspace'
-  /** Display name the workspace file chose for this root; absent → use `name`. */
+  /** Display name the configuration chose for this root (the workspace file's
+   * `folders[].name`, or a project's title for its primary root); absent → use
+   * `name`. */
   readonly label?: string
   /** Identity inside a repository family (see GitRepoEntry.role); absent on an
    * older host that predates the field. */
@@ -60,8 +66,9 @@ export interface RepoChoice {
   /** HEAD branch of this checkout; null = detached, absent = unknown. */
   readonly branch?: string | null
   /** Why the row cannot be chosen: `outside` = outside the session cwd with no
-   * relative selector (another Windows drive), `uncertified` = not a checkout
-   * this repository owns, or `stale` = its directory is gone. */
+   * relative selector (another Windows drive, for a checkout that is not one of
+   * the project's declared roots), `uncertified` = not a checkout this
+   * repository owns, or `stale` = its directory is gone. */
   readonly disabled?: 'outside' | 'uncertified' | 'stale'
   /** git's `locked` flag on this worktree. */
   readonly locked?: boolean
@@ -171,13 +178,39 @@ export function autoPickRepo(choices: readonly RepoChoice[], ready: boolean, att
   return target === undefined ? null : target.path
 }
 
-/** Which group a choice belongs to: `own` is the repository family the session
- * cwd itself sits in (its main checkout and worktrees), `foreign` is
- * everything else the workspace offers. */
-export type RepoGroupKey = 'own' | 'foreign'
+/** Which section of the switcher a row belongs to: `roots` holds the rows that
+ * are a root the panel can be anchored at, `checkouts` holds everything the
+ * selected root carries. */
+export type RepoGroupKey = 'roots' | 'checkouts'
 
-/** One heading of the switcher list: the session's own repository family or
- * the repositories unrelated to it. */
+/**
+ * The section one row belongs to.
+ *
+ * A root row is a row the panel can be anchored at, and the list says which
+ * rows those are. The wire marks them two ways: `kind: 'workspace'` is a root
+ * the list is computed from — the session's own checkout, which keeps the empty
+ * selector, or the root an absolute pick re-anchored the list at, which the
+ * host emits as its own workspace row addressed by that root (ADR-0048) — and
+ * `certifiedBy` is a root the session's configuration declares, the project's
+ * roots and the `.code-workspace` folders alike. Every other row — a
+ * repository a scan found, a `git worktree` checkout — is one of those roots'
+ * checkouts.
+ *
+ * A root the list is anchored at is a declared root whether or not its row
+ * still carries `certifiedBy`: the host admits an absolute root against the
+ * project's roots and the workspace file's folders, and nothing else, so the
+ * anchored row is one of them even though the row itself no longer says so.
+ * It therefore stays in `roots` beside the session's own root and the project's
+ * other roots, and the section a row lives in does not change when it becomes
+ * the anchor.
+ * @param choice - the row to place.
+ * @returns the section the row belongs to. */
+export function repoGroupOf(choice: RepoChoice): RepoGroupKey {
+  return choice.kind === 'workspace' || choice.certifiedBy !== undefined ? 'roots' : 'checkouts'
+}
+
+/** One section of the switcher list: the roots the panel switches between, or
+ * the checkouts under the selected one. */
 export interface RepoGroup {
   readonly key: RepoGroupKey
   readonly items: readonly RepoChoice[]
@@ -187,19 +220,31 @@ export interface RepoGroup {
 }
 
 /**
- * Split the rows into the two groups, own first, dropping empty ones. A single
- * group means the caller renders no group header at all: a "Worktrees" heading
- * over one family, or the flat list of an unrelated-repositories workspace, is
- * noise — the header earns its line only when there is something to separate.
+ * Split the rows into the two sections, roots first, dropping empty ones. A
+ * single section means the caller renders no header at all: a "Roots" heading
+ * over a list that is all roots, or the flat list of a root that carries
+ * nothing, is noise — the header earns its line only when there is something to
+ * separate.
  * @param choices - rows of the list in force.
- * @returns the non-empty groups, own first. */
+ * @returns the non-empty sections, roots first. */
 export function repoGroups(choices: readonly RepoChoice[]): readonly RepoGroup[] {
-  const own = choices.filter(c => c.kind === 'workspace' || c.kind === 'worktree')
-  const foreign = choices.filter(c => c.kind === 'repo' || c.kind === 'external')
+  const roots = choices.filter(c => repoGroupOf(c) === 'roots')
+  const checkouts = choices.filter(c => repoGroupOf(c) === 'checkouts')
   const groups: RepoGroup[] = []
-  if (own.length > 0) groups.push({ key: 'own', items: own, selectable: own.filter(c => c.disabled === undefined).length })
-  if (foreign.length > 0) groups.push({ key: 'foreign', items: foreign, selectable: foreign.filter(c => c.disabled === undefined).length })
+  if (roots.length > 0) groups.push({ key: 'roots', items: roots, selectable: roots.filter(c => c.disabled === undefined).length })
+  if (checkouts.length > 0) groups.push({ key: 'checkouts', items: checkouts, selectable: checkouts.filter(c => c.disabled === undefined).length })
   return groups
+}
+
+/**
+ * The heading of one section, in the reader's language. The switcher and the
+ * browse-root menu both render sections, and two surfaces of one list must not
+ * name a section differently.
+ * @param key - the section.
+ * @param t - the dictionary lookup.
+ * @returns the heading of that section. */
+export function repoGroupTitle(key: RepoGroupKey, t: (key: GitKey) => string): string {
+  return t(key === 'roots' ? 'repos.group.roots' : 'repos.group.checkouts')
 }
 
 /**
@@ -234,9 +279,15 @@ export function repoLabel(choice: RepoChoice): string {
   // name alone is all that fits. `repoRowName` also lets a workspace-file name
   // win over the branch.
   if (choice.kind === 'worktree' || choice.role === 'linked') return repoRowName(choice)
-  // A workspace file can name a root (`folders[].name`); that name is the one
-  // the user sees in their editor, so it wins over the basename/path pair.
+  // A workspace file can name a root (`folders[].name`), and a project names
+  // its primary root by its own title; that name is the one the user sees in
+  // their editor, so it wins over the basename/path pair.
   if (choice.label !== undefined) return choice.label
+  // A row addressed by its absolute root is labelled by its basename: the
+  // absolute path is the row's detail line already, and a label repeated in a
+  // column narrow enough that the name alone is all that fits only pushes out
+  // what the reader needs.
+  if (isAbsoluteRepoPath(choice.path)) return choice.name
   // The cwd's own checkout carries an empty path — the repository is the
   // workspace, so there is nothing to disambiguate.
   if (choice.path === '' || choice.name === choice.path) return choice.name
@@ -330,6 +381,11 @@ export interface FilesRootRow {
   /** Row the manual pick marks; `pick` null (following) marks none — the
    * follow row is the caller's own and highlights then. */
   readonly active: boolean
+  /** The switcher section this root would sit in (see repoGroupOf): the menu
+   * splits its rows the same way, so two faces of one list cannot disagree
+   * about which section a root lives in. The project row the menu
+   * synthesises is always a root. */
+  readonly section: RepoGroupKey
 }
 
 /** The browse-root dropdown as Panel hands it to the files pane. */
@@ -337,6 +393,28 @@ export interface FilesRootMenu {
   readonly rows: readonly FilesRootRow[]
   /** The follow row highlights while no manual pick is active. */
   readonly followActive: boolean
+}
+
+/** One section of the browse-root dropdown. */
+export interface FilesRootGroup {
+  readonly key: RepoGroupKey
+  readonly rows: readonly FilesRootRow[]
+}
+
+/**
+ * Split the menu's rows into its sections, roots first, dropping empty ones —
+ * the same split the switcher makes, so the two surfaces never disagree about
+ * which section a root lives in. One section means the caller renders no
+ * heading, exactly as the switcher omits its own.
+ * @param rows - the menu's root rows, in the order the menu was rendered from.
+ * @returns the non-empty sections, roots first. */
+export function filesRootGroups(rows: readonly FilesRootRow[]): readonly FilesRootGroup[] {
+  const roots = rows.filter(row => row.section === 'roots')
+  const checkouts = rows.filter(row => row.section === 'checkouts')
+  const groups: FilesRootGroup[] = []
+  if (roots.length > 0) groups.push({ key: 'roots', rows: roots })
+  if (checkouts.length > 0) groups.push({ key: 'checkouts', rows: checkouts })
+  return groups
 }
 
 /**
@@ -358,8 +436,9 @@ export function gitRepoForFilesRoot(
 
 /**
  * Candidate roots behind the browse-root dropdown: the project root first,
- * then every checkout; disabled entries stay listed and marked, mirroring the
- * switcher. `pick` is the manual pick ('' = project root, null = following).
+ * then every checkout; disabled entries stay listed and marked, and each row
+ * states the section it belongs to, mirroring the switcher. `pick` is the
+ * manual pick ('' = project root, null = following).
  * @param projectRoot - absolute path of the project root, the dropdown's first row.
  * @param choices - the switcher's rows, which supply the remaining rows.
  * @param pick - the manual pick; '' marks the project row, null marks none.
@@ -372,6 +451,7 @@ export function filesRootRows(projectRoot: string, choices: readonly RepoChoice[
     name: '',
     path: '',
     active: pick === '',
+    section: 'roots',
   }]
   for (const c of choices) {
     if (c.path === '') continue
@@ -386,6 +466,7 @@ export function filesRootRows(projectRoot: string, choices: readonly RepoChoice[
       path: repoDetail(c),
       ...(c.disabled !== undefined ? { disabled: c.disabled } : {}),
       active: pick === c.path,
+      section: repoGroupOf(c),
     })
   }
   return rows

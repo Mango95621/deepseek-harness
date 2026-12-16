@@ -2,10 +2,12 @@
  * Per-session repository selection.
  *
  * The panel can follow a nested repository below the workspace instead of the
- * repository the workspace lives in. A selection is that repository's path
- * relative to the session cwd — '' means "the repository the cwd belongs to",
- * which is the historical behavior. State is module-level so the pill, all
- * three tabs and every RPC share one choice per session.
+ * repository the workspace lives in, and a project's own repository root that
+ * no relative selector reaches. A selection is that row's tag — its path
+ * relative to the session cwd, or its absolute root (see `withRepo`); '' means
+ * "the repository the cwd belongs to", which is the historical behavior. State
+ * is module-level so the pill, all three tabs and every RPC share one choice
+ * per session.
  *
  * The module is the only reader and writer of the tab's pick record
  * (pick-store.ts): a session's record is read once, on its first lookup after
@@ -14,6 +16,7 @@
  * module load tries it again) or forgets the record too (the host answered
  * that the selector is gone).
  */
+import { isAbsoluteRepoPath, type AbsoluteRepoRoot } from '../types.ts'
 import type { GitPanelRemote } from './rpc.ts'
 import { readPick, updatePicks, type FilesPick, type PickRecord } from './pick-store.ts'
 
@@ -464,18 +467,29 @@ export function syncFilesFollowConfig(value: boolean, checkedAt: number): boolea
 }
 
 /**
- * A remote face that tags every repository-scoped request with `repo`. The tabs
- * and their hooks stay unaware of the selection: they keep calling
+ * A remote face that tags every repository-scoped request with the selection.
+ * The tabs and their hooks stay unaware of the selection: they keep calling
  * `remote.query({ sessionId, query })` and this wrapper fills the field in.
  *
+ * The tag is the row's `path`, which is a cwd-relative selector for every
+ * repository the session can reach that way and the row's absolute root for the
+ * one kind that no relative selector reaches — a project-declared root on
+ * another drive or a UNC share. The two are told apart by their own spelling
+ * ({@link isAbsoluteRepoPath}) because that is what decides the field: an
+ * absolute tag rides `repoRoot`, where the host admits it against the project's
+ * declaration of its roots, and everything else keeps `repo`. A row addressed
+ * absolutely is never sent as `repo` — the host refuses an absolute selector
+ * there by design, so sending both spellings would only make the pick fail.
+ *
  * @param remote - The remote to tag.
- * @param repo - The selected repository's cwd-relative path; '' returns the
- * remote unchanged.
- * @returns A remote that tags every repository-scoped request with `repo`.
+ * @param repo - The selected row's tag; '' returns the remote unchanged.
+ * @returns A remote that tags every repository-scoped request with the selection.
  */
 export function withRepo(remote: GitPanelRemote, repo: string): GitPanelRemote {
   if (repo === '') return remote
-  const tag = <T extends { readonly sessionId: string }>(request: T): T => ({ ...request, repo }) as T
+  const tag = isAbsoluteRepoPath(repo)
+    ? <T extends { readonly sessionId: string }>(request: T): T => ({ ...request, repoRoot: repo as AbsoluteRepoRoot }) as T
+    : <T extends { readonly sessionId: string }>(request: T): T => ({ ...request, repo }) as T
   return {
     snapshot: (request, signal) => remote.snapshot(tag(request), signal),
     run: (request, signal) => remote.run(tag(request), signal),

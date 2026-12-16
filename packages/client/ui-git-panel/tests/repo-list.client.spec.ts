@@ -5,16 +5,19 @@
  * The load-bearing properties: an empty scan yields no tab at all (an older
  * host must keep the three-pane panel), a cwd that owns no checkout still gets
  * no synthetic "workspace root" row — only what the scan found — labels never
- * repeat a basename that already is the path, and the two checkout families
- * (the workspace's own worktrees vs unrelated repositories) split into groups
- * only when both are present — a lone group must not render a header that
- * restates the block title. The browse-root dropdown (filesRootRows) is the
- * one deliberate exception: it synthesises the project root as its first row,
- * because the browser can be rooted there even when the cwd owns no checkout.
+ * repeat a basename that already is the path, and the roots the panel switches
+ * between (the session's own checkout, the root an absolute pick anchored the
+ * list at, and the roots the configuration declares) split from the checkouts
+ * under them only when both are present — a lone section must not render a
+ * header that restates the block title. The browse-root dropdown
+ * (filesRootRows) is the one deliberate exception: it synthesises the project
+ * root as its first row, because the browser can be rooted there even when the
+ * cwd owns no checkout.
  */
 import { expect, it } from 'vitest'
 
-import { autoPickRepo, repoListIncomplete, repoProbeFailed, repoChoices, repoChoicesWithBranch, repoRowName, repoLabel, repoDetail, repoBranchChip, repoGroups, repoDisabledKey, repoRowTip, filesRootRows, gitRepoForFilesRoot } from '../src/client/testkit.ts'
+import { autoPickRepo, repoListIncomplete, repoProbeFailed, repoChoices, repoChoicesWithBranch, repoRowName, repoLabel, repoDetail, repoBranchChip, repoGroupOf, repoGroups, repoGroupTitle, repoDisabledKey, repoRowTip, filesRootRows, filesRootGroups, gitRepoForFilesRoot } from '../src/client/testkit.ts'
+import { en } from '../src/client/locales.ts'
 import type { RepoChoice, RepoTipLine } from '../src/client/repo-list.ts'
 import type { GitQueryResult, GitRepoEntry, GitRepoList } from '../src/types.ts'
 
@@ -66,19 +69,49 @@ it('a linked worktree row keeps its wire fields and becomes the worktree kind', 
   expect(legacy[1]!.disabled).toBe(undefined)
 })
 
-it('a workspace-file root is external, groups with foreign repositories, and keeps its label', () => {
+it('a workspace-file root is external, joins the roots, and keeps its label', () => {
   const rows = repoChoices([
     { path: '', name: 'hub', kind: 'workspace', root: '/hub' },
     { path: 'inner', name: 'inner', kind: 'nested', root: '/hub/inner', role: 'repo' },
-    { path: '../service-a', name: 'service-a', kind: 'external', root: '/service-a', role: 'repo', label: 'API' },
-    { path: '../service-b', name: 'service-b', kind: 'external', root: '/service-b', role: 'repo' },
+    { path: '../service-a', name: 'service-a', kind: 'external', root: '/service-a', role: 'repo', label: 'API', certifiedBy: 'code-workspace' },
+    { path: '../service-b', name: 'service-b', kind: 'external', root: '/service-b', role: 'repo', certifiedBy: 'code-workspace' },
   ])
   expect(rows.map(r => r.kind)).toEqual(['workspace', 'repo', 'external', 'external'])
   expect(repoLabel(rows[2]!), 'folders[].name wins over the basename/path pair').toBe('API')
   expect(repoLabel(rows[3]!), 'without a label the path disambiguates').toBe('service-b (../service-b)')
   const groups = repoGroups(rows)
-  expect(groups.map(g => g.key)).toEqual(['own', 'foreign'])
-  expect(groups[1]!.items.map(r => r.path)).toEqual(['inner', '../service-a', '../service-b'])
+  expect(groups.map(g => g.key)).toEqual(['roots', 'checkouts'])
+  expect(groups[0]!.items.map(r => r.path), 'a folder the workspace file names is a root like a project root').toEqual(['', '../service-a', '../service-b'])
+  expect(groups[1]!.items.map(r => r.path), 'the scan found this one inside the session root').toEqual(['inner'])
+})
+
+it('a root is a root whichever door certified it, and whichever one anchored the list', () => {
+  // The section decides where a row sits, so it must not depend on which root
+  // the list happens to be anchored at: a project root stays where it is when
+  // picking it re-anchors the list, and its row then carries no provenance
+  // (ADR-0048, item 9). Every row the host admits as `repoRoot` is a declared
+  // root, which is what that row is.
+  const session: RepoChoice = { path: '', name: 'hub', kind: 'workspace', root: '/hub' }
+  const project: RepoChoice = { path: 'D:\\work\\app', name: 'app', kind: 'external', root: 'D:\\work\\app', certifiedBy: 'project' }
+  const workspaceFile: RepoChoice = { path: '../api', name: 'api', kind: 'external', root: '/api', certifiedBy: 'code-workspace' }
+  const anchored: RepoChoice = { path: 'D:\\work\\app', name: 'app', kind: 'workspace', root: 'D:\\work\\app' }
+  const nested: RepoChoice = { path: 'D:\\work\\app\\site', name: 'site', kind: 'repo', root: 'D:\\work\\app\\site' }
+  const linked: RepoChoice = { path: 'site/.agents/worktrees/x', name: 'x', kind: 'worktree', root: '/hub/site/.agents/worktrees/x', branch: 'feat/x' }
+  const plainExternal: RepoChoice = { path: '../old', name: 'old', kind: 'external', root: '/old' }
+
+  expect(repoGroupOf(session), "the session's own checkout is the root its list is computed from").toBe('roots')
+  expect(repoGroupOf(project)).toBe('roots')
+  expect(repoGroupOf(workspaceFile), 'the workspace file declares its folders the way a project declares its roots').toBe('roots')
+  expect(repoGroupOf(anchored), 'and the anchored root keeps its section when it stops carrying the tag').toBe('roots')
+  expect(repoGroupOf(nested), 'a repository inside a root is not a root').toBe('checkouts')
+  expect(repoGroupOf(linked), 'nor is a checkout of one').toBe('checkouts')
+  expect(repoGroupOf(plainExternal), 'a host older than the provenance field leaves its roots where they were').toBe('checkouts')
+})
+
+it('the two surfaces name a section the same way', () => {
+  const t = (key: keyof typeof en): string => en[key]
+  expect(repoGroupTitle('roots', t)).toBe(en['repos.group.roots'])
+  expect(repoGroupTitle('checkouts', t)).toBe(en['repos.group.checkouts'])
 })
 
 it('a family row groups with the repository it belongs to, not with this checkout', () => {
@@ -95,7 +128,7 @@ it('a family row groups with the repository it belongs to, not with this checkou
   ])
   expect(rows.map(r => r.kind)).toEqual(['workspace', 'repo', 'repo', 'external', 'external'])
   const groups = repoGroups(rows)
-  expect(groups.map(g => g.key)).toEqual(['own', 'foreign'])
+  expect(groups.map(g => g.key)).toEqual(['roots', 'checkouts'])
   expect(groups[1]!.items.map(r => r.path), 'each family stays next to its repository').toEqual(['lib-a', 'lib-a/.agents/worktrees/feature/x', '../proj', '../proj/.agents/worktrees/feature/y'])
   // A row whose anchor is this checkout is still its own worktree.
   const own = repoChoices([
@@ -109,6 +142,17 @@ it('labels drop the path when it is the basename and keep it otherwise', () => {
   expect(repoLabel(choiceOf('site', 'site'))).toBe('site')
   expect(repoLabel(choiceOf('apps/web', 'web'))).toBe('web (apps/web)')
   expect(repoLabel(choiceOf('', 'workspace', 'workspace'))).toBe('workspace')
+})
+
+it('a row addressed by its absolute root is labelled by its basename', () => {
+  // The absolute path is on the detail line already; printing it in the label
+  // too would push the name out of a column that has room for the name alone.
+  expect(repoLabel({ ...choiceOf('\\\\10.10.30.6\\work\\app', 'app'), root: '\\\\10.10.30.6\\work\\app' })).toBe('app')
+  expect(repoLabel({ ...choiceOf('D:\\work\\app', 'app'), root: 'D:\\work\\app' })).toBe('app')
+  // The configuration's own name still wins, as it does for every other row.
+  expect(repoLabel({ ...choiceOf('D:\\work\\app', 'app'), root: 'D:\\work\\app', label: 'baseline' }), 'the project title names its primary root').toBe('baseline')
+  const project: RepoChoice = { path: 'D:\\work\\app', name: 'app', kind: 'external', root: 'D:\\work\\app', certifiedBy: 'project' }
+  expect(filesRootRows('/w', [project], null).map(row => row.selector), 'and the browser menu offers the same row').toEqual(['', 'D:\\work\\app'])
 })
 
 it('the detail line is the relative path, on every row but the workspace itself', () => {
@@ -184,27 +228,28 @@ it('the branch chip claims only a branch the label does not already state', () =
   expect(repoBranchChip('anything', null), 'a detached HEAD is stated by its own chip, never this one').toBe(null)
 })
 
-it('groups split the family from the workspace; a single group stays alone', () => {
-  const own: RepoChoice = { path: '', name: 'repo', kind: 'workspace', root: '/r' }
-  const wt: RepoChoice = { path: 'wts/a', name: 'a', kind: 'worktree', root: '/a', branch: 'a' }
-  const foreign: RepoChoice = { path: 'site', name: 'site', kind: 'repo', root: '/s' }
+it('sections split the roots from the checkouts under them; a single one stays alone', () => {
+  const session: RepoChoice = { path: '', name: 'repo', kind: 'workspace', root: '/r' }
+  const project: RepoChoice = { path: '../app', name: 'app', kind: 'external', root: '/a', certifiedBy: 'project' }
+  const wt: RepoChoice = { path: 'wts/a', name: 'a', kind: 'worktree', root: '/w/a', branch: 'a' }
+  const nested: RepoChoice = { path: 'site', name: 'site', kind: 'repo', root: '/s' }
 
-  const one = repoGroups([own, wt])
-  expect(one.length, 'one family earns no header').toBe(1)
-  expect(one[0]!.key).toBe('own')
-  expect(one[0]!.selectable).toBe(2)
+  const one = repoGroups([session, project, nested])
+  expect(one.map(g => g.key), 'the roots lead, what they carry follows').toEqual(['roots', 'checkouts'])
+  expect(one.map(g => g.items.length)).toEqual([2, 1])
+  expect(one[1]!.selectable).toBe(1)
 
-  const both = repoGroups([own, wt, foreign])
-  expect(both.map(g => g.key), 'the family leads, the workspace follows').toEqual(['own', 'foreign'])
-  expect(both.map(g => g.items.length)).toEqual([2, 1])
+  const rootsOnly = repoGroups([session, project])
+  expect(rootsOnly.length, 'roots alone earn no header').toBe(1)
+  expect(rootsOnly[0]!.key).toBe('roots')
 
-  const onlyForeign = repoGroups([foreign])
-  expect(onlyForeign.length, 'a non-checkout workspace is one flat list, as before').toBe(1)
-  expect(onlyForeign[0]!.key).toBe('foreign')
+  const checkoutsOnly = repoGroups([wt, nested])
+  expect(checkoutsOnly.length, 'so does a root that carries nothing to separate').toBe(1)
+  expect(checkoutsOnly[0]!.key).toBe('checkouts')
   expect(repoGroups([]).length).toBe(0)
 })
 
-it('disabled rows count in the group but not as selectable', () => {
+it('disabled rows count in the section but not as selectable', () => {
   const rows: RepoChoice[] = [
     { path: '', name: 'repo', kind: 'workspace', root: '/r' },
     { path: 'wt/out', name: 'out', kind: 'worktree', root: '/o', disabled: 'outside' },
@@ -212,8 +257,8 @@ it('disabled rows count in the group but not as selectable', () => {
     { path: '../copy', name: 'copy', kind: 'worktree', root: '/c', disabled: 'uncertified' },
   ]
   const groups = repoGroups(rows)
-  expect(groups[0]!.items.length).toBe(4)
-  expect(groups[0]!.selectable, 'the count badge must show both numbers').toBe(1)
+  expect(groups[1]!.items.length).toBe(3)
+  expect(groups[1]!.selectable, 'the count badge must show both numbers').toBe(0)
   expect(repoDisabledKey(rows[1]!)).toBe('repos.disabled.outside')
   expect(repoDisabledKey(rows[2]!)).toBe('repos.disabled.stale')
   // A record this repository does not own states that, not "outside the cwd":
@@ -224,18 +269,17 @@ it('disabled rows count in the group but not as selectable', () => {
 
 it('the main checkout of a worktree session reads as family, not as a foreign repo', () => {
   // A session that moved into a linked worktree gets the main work tree as a
-  // row with `role: 'main'`. It belongs to the same family, so it groups with
-  // the worktrees and is labelled by name with the relative path beneath — a
-  // `repo` kind would file it under the unrelated repositories instead.
+  // row with `role: 'main'`. It belongs to the same family, so it is labelled
+  // by name with the relative path beneath — a `repo` kind would name it by
+  // path like an unrelated repository instead.
   const choices = repoChoices([
     { path: '', root: '/r/.agents/worktrees/x', name: 'x', kind: 'workspace', role: 'linked', branch: 'feat/x' },
     { path: '../../../..', root: '/r', name: 'r', kind: 'nested', role: 'main', branch: 'main' },
   ])
   expect(choices.map(c => c.kind)).toEqual(['workspace', 'worktree'])
   const groups = repoGroups(choices)
-  expect(groups.length, 'one family means one group, no foreign header').toBe(1)
-  expect(groups[0]!.key).toBe('own')
-  expect(groups[0]!.selectable, 'the main checkout outside the cwd is selectable').toBe(2)
+  expect(groups.map(g => g.key), 'the session checkout is the root; the main work tree is a checkout of that family').toEqual(['roots', 'checkouts'])
+  expect(groups[1]!.selectable, 'the main checkout outside the cwd is selectable').toBe(1)
   expect(repoLabel(choices[1]!), 'the name leads').toBe('r')
   expect(repoDetail(choices[1]!), 'and the relative path is the detail line').toBe('../../../..')
   expect(repoDisabledKey(choices[1]!), 'no reason to show').toBe(null)
@@ -254,6 +298,22 @@ it('the browse-root menu leads with the project root, then every checkout', () =
   expect(rows[1]!.name, 'the branch names the root here too').toBe('feat/a')
   expect(rows[1]!.path, 'the grey line repeats the switcher\'s detail rule').toBe('wts/a')
   expect(rows[2]!.path, 'a first-level repository keeps its own path').toBe('site')
+  expect(rows.map(r => r.section), 'and each row carries the section the switcher would put it in').toEqual(['roots', 'checkouts', 'checkouts'])
+})
+
+it('the browse-root menu splits its rows into the switcher\'s sections', () => {
+  const rows = filesRootRows('/hub', [
+    { path: '', name: 'hub', kind: 'workspace', root: '/hub' },
+    { path: 'site', name: 'site', kind: 'repo', root: '/hub/site', role: 'repo' },
+    { path: '..\\other', name: 'other', kind: 'external', root: 'C:\\other', role: 'repo', certifiedBy: 'project' },
+  ], null)
+  const groups = filesRootGroups(rows)
+  expect(groups.map(g => g.key)).toEqual(['roots', 'checkouts'])
+  expect(groups[0]!.rows.map(r => r.selector), 'the synthesised project row is a root').toEqual(['', '..\\other'])
+  expect(groups[1]!.rows.map(r => r.selector)).toEqual(['site'])
+  expect(filesRootGroups(rows.slice(1, 2)), 'checkouts alone carry no section header').toEqual([{ key: 'checkouts', rows: [rows[1]] }])
+  expect(filesRootGroups([rows[0]!, rows[2]!]), 'nor do roots alone').toEqual([{ key: 'roots', rows: [rows[0], rows[2]] }])
+  expect(filesRootGroups([]), 'and an empty menu has nothing to head').toEqual([])
 })
 
 it('the browse-root menu names an external root the way the switcher does', () => {

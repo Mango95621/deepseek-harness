@@ -6,9 +6,10 @@
 import type { GitController } from './controller.ts'
 import { planFollow, type FollowPlanState } from './follow-checkout.ts'
 import { listVerdict, repoListIncomplete, repoProbeFailed, sampleVerdict } from './repo-list.ts'
-import { clearRepoPick, followRepo, hasRepoPick, repoPickRevision, selectedRepo, subscribeRepoSelection } from './repo-select.ts'
+import { clearRepoPick, followRepo, hasRepoPick, repoPickRevision, selectedRepo, subscribeRepoSelection, withRepo } from './repo-select.ts'
 import { queryAs, type GitPanelRemote } from './rpc.ts'
 import { REPO_LIMITS, type GitRepoList } from './types.ts'
+import { isAbsoluteRepoPath } from '../types.ts'
 
 interface Observer {
   readonly active: boolean
@@ -36,6 +37,20 @@ interface CheckoutConfig {
 // restore an older value after another session confirmed a newer setting.
 let latestConfig: CheckoutConfig | undefined
 const liveCheckouts = new Set<CheckoutController>()
+
+/** The tree one selection derives its list from: '' for the session's working
+ * directory, or the absolute root the selection is anchored at.
+ *
+ * Only an absolute selection re-anchors the list (`listSessionRepos`); every
+ * relative selector is a checkout inside the same session tree, which the one
+ * scan already covers. Comparing anchors rather than selections is what keeps a
+ * relative switch from paying for a second scan.
+ * @param repo - the selected row's tag.
+ * @returns the anchor the list is read from for that tag.
+ */
+function listAnchorOf(repo: string): string {
+  return isAbsoluteRepoPath(repo) ? repo : ''
+}
 
 /** The per-session owner of checkout discovery: it samples the repository list
  * on behalf of the surfaces registered with it, adopts the host-wide discovery
@@ -66,6 +81,10 @@ export class CheckoutController {
   private readQueued = false
   private disposed = false
   private reconciling = false
+  /** The anchor the published list was read from (`listAnchorOf`). A selection
+   * that changes it needs a list of its own; one that does not keeps the rows
+   * on screen. */
+  private listAnchor = ''
   private readonly stopView: () => void
   private readonly stopQueries: () => void
   private readonly stopSelection: () => void
@@ -81,7 +100,7 @@ export class CheckoutController {
     // A same-fingerprint sample advances query ticks without publishing a new
     // business view; resync must still release the configuration fence.
     this.stopQueries = git.subscribeQueries(() => this.updateObservers(this.readConfig()))
-    this.stopSelection = subscribeRepoSelection(() => this.reconcile())
+    this.stopSelection = subscribeRepoSelection(() => this.selectionChanged())
   }
 
   /** The state published right now: the list read, whether it is the current
@@ -200,7 +219,13 @@ export class CheckoutController {
       const abort = new AbortController()
       this.abort = abort
       this.reading = true
-      void this.remote.query({ sessionId: this.sessionId, query: { kind: 'repo-list' } }, abort.signal)
+      // The list is the selection's own tree: a row no relative selector reaches
+      // anchors it at that root, so the switcher then offers the repositories
+      // below it. Only that selection is sent — a relative one keeps the
+      // session's own list, which already covers every checkout it can name,
+      // and `repo-list` ignores `repo` by design (ADR-0048).
+      this.listAnchor = listAnchorOf(selectedRepo(this.sessionId))
+      void withRepo(this.remote, this.listAnchor).query({ sessionId: this.sessionId, query: { kind: 'repo-list' } }, abort.signal)
         .then((result) => {
           if (this.disposed || generation !== this.generation || !this.active) return
           const listed = queryAs(result, 'repo-list')
@@ -232,6 +257,15 @@ export class CheckoutController {
     this.abort = undefined
     this.reading = false
     if (notify && (this.snapshot.ready || this.snapshot.working)) this.publish(this.snapshot.list, false)
+  }
+
+  /** One selection change: repair the pick, plan the follow, and read a list of
+   * its own when the selection moved the anchor. */
+  private selectionChanged(): void {
+    this.reconcile()
+    // A read in flight was asked for the anchor it recorded, so this compares
+    // against that one, not against what just arrived.
+    if (listAnchorOf(selectedRepo(this.sessionId)) !== this.listAnchor) this.refetch()
   }
 
   private reconcile(): void {

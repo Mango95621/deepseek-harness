@@ -13,7 +13,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
 import { createGitRunner, type SubprocessLike } from './git.ts'
 import { createFsDeps } from './fs-deps.ts'
-import { normalizeConfig, resolveBrowseRoot, snapshotForSession, DEFAULT_CONFIG, type GitPanelConfig, type SnapshotDeps, type WorktreeCertCacheEntry } from './core.ts'
+import { normalizeConfig, repoSelectionOf, resolveBrowseRoot, snapshotForSession, DEFAULT_CONFIG, type GitPanelConfig, type SnapshotDeps, type WorktreeCertCacheEntry } from './core.ts'
 import { canOpenWithSystem } from './open-file.ts'
 import { openWithSystem } from './open-with-system.ts'
 import { writeWorkspaceFile } from './write-file.ts'
@@ -24,7 +24,7 @@ import { runSuggest } from './suggest.ts'
 import type { AgentDefaultModelFace, LlmFace } from './llm-face.ts'
 import { sessionModelReader } from './session-model.ts'
 import type { CodeWorkspaceCacheEntry } from './code-workspace.ts'
-import { projectRootsFor } from './project-roots.ts'
+import { projectFor } from './project-roots.ts'
 import type { ConfiguredProject } from './project-roots.ts'
 import { checkLatestVersion, readVersionInfo } from './version.ts'
 import type { GitActionRequest, GitActionResult, GitOpenFileRequest, GitOpenFileResult, GitQueryRequest, GitQueryResponse, GitSnapshotRequest, GitSnapshotResult, GitSuggestRequest, GitSuggestResult, GitVersionInfo, GitVersionRequest, GitWriteFileRequest, GitWriteFileResult, MarkerStyle } from '../types.ts'
@@ -115,6 +115,11 @@ interface SessionPersistenceLike {
 interface WorkspaceRegistryLike {
   list(): readonly ConfiguredProject[]
 }
+
+/** No project covers this directory, or the deployment composes no registry at
+ * all: "the configuration declares no root here", which is an answer — not the
+ * `null` that says the configuration could not be read. */
+const NO_PROJECT: ConfiguredProject = { roots: [] }
 
 /** Cordis service key; also the Typert wire namespace the client calls. */
 // The service key is written where it is used rather than through a constant: the typert
@@ -268,14 +273,15 @@ export class GitPanelService extends TypertRemoteService {
           }
         },
       },
-      // The harness project's configured repository roots. Read per request and
-      // out of `static inject`: a deployment that composes no workspace
-      // registry (headless, acp) has no configured roots at all, which is a
-      // different answer from "the registry could not be read" — the latter
-      // keeps the list and the door from reading absence into a broken lookup.
+      // The harness project that owns the session directory: its declared
+      // repository roots and its title. Read per request and out of
+      // `static inject`: a deployment that composes no workspace registry
+      // (headless, acp) has no configured roots at all, which is a different
+      // answer from "the registry could not be read" — the latter keeps the
+      // list and the door from reading absence into a broken lookup.
       projectRoots: async (cwd) => {
         const registry = get('workspaceRegistry') as WorkspaceRegistryLike | undefined
-        if (registry === undefined) return []
+        if (registry === undefined) return NO_PROJECT
         let projects: readonly ConfiguredProject[]
         try {
           projects = registry.list()
@@ -288,7 +294,7 @@ export class GitPanelService extends TypertRemoteService {
         // The canonical spelling first: roots are stored as realpaths, so a
         // session directory reached through a symlink must still find the
         // project that declares it.
-        return [...(projectRootsFor(await fs.realpath(cwd).catch(() => cwd), projects) ?? [])]
+        return projectFor(await fs.realpath(cwd).catch(() => cwd), projects) ?? NO_PROJECT
       },
       rootCache,
       rootNegCache,
@@ -319,7 +325,7 @@ export class GitPanelService extends TypertRemoteService {
   async snapshot(request: GitSnapshotRequest, signal?: AbortSignal): Promise<GitSnapshotResult> {
     return snapshotForSession(this.withSignal(signal), this.liveConfig(), request.sessionId, {
       fullChanges: request.fullChanges === true,
-      ...(request.repo === undefined ? {} : { repo: request.repo }),
+      ...repoSelectionOf(request),
     })
   }
 
@@ -393,7 +399,9 @@ export class GitPanelService extends TypertRemoteService {
       return { ok: false, error: { code: 'git-error', message: 'subprocess service unavailable' } }
     }
     const config = this.liveConfig()
-    const browse = await resolveBrowseRoot(this.withSignal(undefined), request.sessionId, request.repo, config.codeWorkspace)
+    const browse = await resolveBrowseRoot(
+      this.withSignal(undefined), request.sessionId, request.repo, config.codeWorkspace, request.repoRoot,
+    )
     if (!browse.ok) return { ok: false, error: browse.error }
     try {
       return await openWithSystem(this.deps, browse.root, request.path, this.spawnOpener)
@@ -416,7 +424,9 @@ export class GitPanelService extends TypertRemoteService {
   async writeFile(request: GitWriteFileRequest): Promise<GitWriteFileResult> {
     const config = this.liveConfig()
     if (!config.allowFileEdit) return { ok: false, error: { code: 'edit-disabled' } }
-    const browse = await resolveBrowseRoot(this.withSignal(undefined), request.sessionId, request.repo, config.codeWorkspace)
+    const browse = await resolveBrowseRoot(
+      this.withSignal(undefined), request.sessionId, request.repo, config.codeWorkspace, request.repoRoot,
+    )
     if (!browse.ok) return { ok: false, error: browse.error }
     try {
       return await writeWorkspaceFile(this.deps, config, browse.root, request)

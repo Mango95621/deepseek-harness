@@ -554,7 +554,7 @@ it('checkouts do not use up the repository ceiling the scan needs', async () => 
 
 /** The hub session over a project that declares `outer` one of its repositories. */
 function projectDeps (): TestDeps {
-  return { ...depsAt(hub), projectRoots: async () => [realpathSync.native(outer)] }
+  return { ...depsAt(hub), projectRoots: async () => ({ roots: [realpathSync.native(outer)] }) }
 }
 
 it('lists a repository the project configures and admits its selector with no workspace file', async () => {
@@ -588,7 +588,7 @@ it('lists the workspace file roots with their own provenance', async () => {
 
 it('reports a project that declares more roots than the list carries', async () => {
   const declared = Array.from({ length: PROJECT_ROOTS_MAX + 1 }, (_, index) => join(tmp, 'absent', String(index)))
-  const listed = await listSessionRepos({ ...depsAt(hub), projectRoots: async () => declared }, SID, true, undefined, 'off')
+  const listed = await listSessionRepos({ ...depsAt(hub), projectRoots: async () => ({ roots: declared }) }, SID, true, undefined, 'off')
   expect(listed.ok).toBe(true)
   expect(succeeded(listed).value.rootsTruncated, 'a ceiling, not a failed probe').toBe(true)
   expect(succeeded(listed).value.worktrees).toBe('ok')

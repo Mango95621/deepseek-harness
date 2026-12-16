@@ -13,6 +13,13 @@
  * state, and the absolute root — one line each. The block boots collapsed; its
  * head line names the checkout in use.
  *
+ * The block has two sections. The first holds the roots the panel switches
+ * between — the Session's own checkout, the root the list is anchored at, and
+ * the roots the Session's project and `.code-workspace` file declare — so a
+ * project root is reached in one click instead of two. The second holds what
+ * the selected root carries: nested repositories and `git worktree` checkouts.
+ * A header appears only when both sections have rows.
+ *
  * One rule governs what a row prints: **state on a row may only come from data
  * that row itself was sampled with.** The one snapshot the panel holds belongs
  * to the checked row; every other row may show only what the repository list
@@ -23,7 +30,7 @@ import { createElement as h, useId, useMemo, useRef } from 'react'
 import type { JSX } from 'react'
 import { BranchIcon, CheckIcon, ChevronIcon, CloseIcon, CopyIcon, RepoIcon, SearchIcon, SparkleIcon, WorktreeIcon } from './icons.tsx'
 import type { RepoChoice, RepoGroup } from './repo-list.ts'
-import { repoBranchChip, repoDetail, repoDisabledKey, repoGroups, repoLabel, repoRowTip } from './repo-list.ts'
+import { repoBranchChip, repoDetail, repoDisabledKey, repoGroupTitle, repoGroups, repoLabel, repoRowTip } from './repo-list.ts'
 import { REPO_SEARCH_MAX_QUERY, REPO_SEARCH_MIN_ROWS, filterRepoChoices, repoSearchDetail, repoSearchHighlight, repoSearchTokens } from './repo-search.ts'
 import type { RepoSearchSegment } from './repo-search.ts'
 import { repoTipText } from './repo-tip.ts'
@@ -193,15 +200,16 @@ export function ReposSection({ choices, current, snapshot, onChoose, t, collapse
   if (choices.length < 2 && hintRow === null) return null
   const branch = snapshot === null ? undefined : snapshot.branch
   const changed = snapshot === null ? 0 : snapshot.staged + snapshot.modified + snapshot.untracked
-  // The groups are cut from the filtered rows: a family with no match earns no
+  // The groups are cut from the filtered rows: a section with no match earns no
   // header, and each header counts what the query left. Without a query
-  // `visible` IS `choices`, so the unfiltered block is byte-for-byte today's.
+  // `visible` IS `choices`, so an unfiltered one-section block renders its rows
+  // with no header at all.
   const groups = repoGroups(visible)
   const grouped = groups.length > 1
   // The head badge stays the list's total — a query narrows what you see, not
   // what the workspace holds, and the count is how you notice a scan cap.
   const disabledCount = choices.filter(c => c.disabled !== undefined).length
-  const groupTitle = (group: RepoGroup): string => (group.key === 'own' ? t('repos.group.own') : t('repos.group.foreign'))
+  const groupTitle = (group: RepoGroup): string => repoGroupTitle(group.key, t)
 
   const row = (choice: RepoChoice): JSX.Element => {
     const active = choice.path === current
@@ -228,6 +236,10 @@ export function ReposSection({ choices, current, snapshot, onChoose, t, collapse
     // branch, the workspace checkout rarely is.
     const branchChip = repoBranchChip(label, knownBranch)
     const tags: string[] = []
+    // The Session's own root sits among the project's roots now, and the fill
+    // marks the checked row rather than the Session's: once another root is
+    // selected, nothing else on the row says where the Session works.
+    if (choice.path === '') tags.push(t('repos.sessionTag'))
     if (choice.role === 'main') tags.push(t('repos.mainTag'))
     if (choice.locked === true) tags.push(t('repos.lockedTag'))
     // Only the project's own roots are tagged. Its rows are new and carry no
@@ -282,12 +294,12 @@ export function ReposSection({ choices, current, snapshot, onChoose, t, collapse
                 ? h('span', { key: 'count', className: 'gp-repolist__count', role: 'img', 'aria-label': t('repos.changedCount', { n: changed }) }, String(changed))
                 : null,
             ]),
-            tags.length === 0 && detail === ''
-              ? null
-              : h('span', { key: 'meta', className: 'gp-repolist__meta' }, [
-                ...tags.map(tag => h('span', { key: tag, className: 'gp-repolist__tag' }, tag)),
-                detail === '' ? null : h('span', { key: 'path', className: 'gp-repolist__path' }, renderRuns(detail, detailRuns)),
-              ]),
+            h('span', { key: 'meta', className: 'gp-repolist__meta' }, [
+              ...tags.map(tag => h('span', { key: tag, className: 'gp-repolist__tag' }, tag)),
+              // The Session's own checkout is the one row with no path to
+              // state: its tag stands where every other row's path does.
+              detail === '' ? null : h('span', { key: 'path', className: 'gp-repolist__path' }, renderRuns(detail, detailRuns)),
+            ]),
           ]),
         ]),
       }))

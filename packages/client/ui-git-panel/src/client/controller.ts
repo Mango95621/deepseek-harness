@@ -9,7 +9,7 @@
 import type { GitPanelRemote } from './rpc.ts'
 import type { GitSnapshot, MarkerStyle } from './types.ts'
 import { pageVisibility, type VisibilitySource } from './visibility.ts'
-import { selectedRepo } from './repo-select.ts'
+import { selectedRepo, withRepo } from './repo-select.ts'
 
 /** The published state every subscriber renders from: the cold/loading start,
  * a checkout with no cwd to read, the last good snapshot, or the failure the
@@ -172,10 +172,13 @@ export class GitController {
     // the new read does not queue behind it.
     const abort = new AbortController()
     this.abort = abort
-    this.inflight = this.remote.snapshot({
+    // The selection travels through the same tagging face every other request
+    // uses (`repo-select.ts`): it decides whether this repository is named by a
+    // cwd-relative selector or by an absolute root, which is a field, not a
+    // spelling, on the request.
+    this.inflight = withRepo(this.remote, this.repo).snapshot({
       sessionId: this.sessionId,
       ...(this.fullChanges ? { fullChanges: true } : {}),
-      ...(this.repo !== '' ? { repo: this.repo } : {}),
     }, abort.signal)
       .then((result) => {
         if (this.disposed || requestGeneration !== this.requestGeneration) return

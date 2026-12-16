@@ -45,7 +45,8 @@ import type { Loaded } from './files-types.ts'
 import { wrapCapOk } from './wrap-cap.ts'
 import { isSvgPath } from './diff.ts'
 import { screenFailKeyOf, SCREEN_TIMEOUT_MS } from './screen-full.ts'
-import type { FilesRootMenu } from './repo-list.ts'
+import { filesRootGroups, repoGroupTitle } from './repo-list.ts'
+import type { FilesRootMenu, FilesRootRow } from './repo-list.ts'
 import type { GitQueryResult } from './types.ts'
 import { useFileEdit } from './use-file-edit.ts'
 import { hasStashedUnsavedEdit, stashDraft } from './edit-store.ts'
@@ -758,6 +759,30 @@ export function FilesTab({
     }
   }, [rootMenuOpen])
 
+  // The menu's rows carry the switcher's sections, so a root that sits under
+  // one heading on the repository list cannot sit under another here. One
+  // section renders flat, exactly as the switcher drops its own header.
+  const menuGroups = filesRootGroups(rootMenu?.rows ?? [])
+  const rootRow = (row: FilesRootRow): JSX.Element => h('button', {
+    key: row.selector === '' ? 'project' : `repo:${row.selector}`,
+    type: 'button', role: 'option', 'aria-selected': row.active,
+    ...(row.disabled !== undefined ? { 'aria-disabled': true as const } : {}),
+    className: `gp-files__rootmenu__item${row.active ? ' gp-files__rootmenu__item--active' : ''}${row.disabled !== undefined ? ' gp-files__rootmenu__item--disabled' : ''}`,
+    onClick: () => {
+      if (row.disabled !== undefined) return
+      setRootMenuOpen(false)
+      guardEdit(() => onPickRoot?.(row.selector))
+    },
+  }, [
+    h('span', { key: 'i', className: 'gp-files__rootmenu__icon' }, row.kind === 'project' ? h(FolderIcon, { size: 13 }) : h(RepoIcon, { size: 13 })),
+    h('span', { key: 't', className: 'gp-files__rootmenu__text' }, [
+      h('span', { key: 'n', className: 'gp-files__rootmenu__name' }, row.kind === 'project' ? t('files.rootProject') : row.name),
+      h('span', {
+        key: 'p',
+        className: row.kind === 'project' ? 'gp-files__rootmenu__path gp-files__rootmenu__path--abs' : 'gp-files__rootmenu__path',
+      }, row.kind === 'project' ? rtlPathText(row.root) : row.path),
+    ]),
+  ])
   const rootMenuNode = !menuable || !rootMenuOpen || rootMenu === null || rootMenu === undefined
     ? null
     : h('div', { key: 'rootmenu', ref: rootMenuRef, className: 'gp-files__rootmenu', role: 'listbox', 'aria-label': t('files.rootMenuLabel') }, [
@@ -769,26 +794,20 @@ export function FilesTab({
         h('span', { key: 'i', className: 'gp-files__rootmenu__icon' }, h(SyncIcon, { size: 13 })),
         h('span', { key: 'n', className: 'gp-files__rootmenu__name' }, t('files.rootFollowGit')),
       ]),
-      ...rootMenu.rows.map(row => h('button', {
-        key: row.selector === '' ? 'project' : `repo:${row.selector}`,
-        type: 'button', role: 'option', 'aria-selected': row.active,
-        ...(row.disabled !== undefined ? { 'aria-disabled': true as const } : {}),
-        className: `gp-files__rootmenu__item${row.active ? ' gp-files__rootmenu__item--active' : ''}${row.disabled !== undefined ? ' gp-files__rootmenu__item--disabled' : ''}`,
-        onClick: () => {
-          if (row.disabled !== undefined) return
-          setRootMenuOpen(false)
-          guardEdit(() => onPickRoot?.(row.selector))
-        },
-      }, [
-        h('span', { key: 'i', className: 'gp-files__rootmenu__icon' }, row.kind === 'project' ? h(FolderIcon, { size: 13 }) : h(RepoIcon, { size: 13 })),
-        h('span', { key: 't', className: 'gp-files__rootmenu__text' }, [
-          h('span', { key: 'n', className: 'gp-files__rootmenu__name' }, row.kind === 'project' ? t('files.rootProject') : row.name),
-          h('span', {
-            key: 'p',
-            className: row.kind === 'project' ? 'gp-files__rootmenu__path gp-files__rootmenu__path--abs' : 'gp-files__rootmenu__path',
-          }, row.kind === 'project' ? rtlPathText(row.root) : row.path),
-        ]),
-      ])),
+      ...(menuGroups.length > 1
+        ? menuGroups.map((group) => {
+          const title = repoGroupTitle(group.key, t)
+          return h('div', {
+            key: group.key,
+            className: 'gp-files__rootmenu__group',
+            role: 'group',
+            'aria-label': title,
+          }, [
+            h('div', { key: 'head', className: 'gp-files__rootmenu__grouphead' }, title),
+            ...group.rows.map(rootRow),
+          ])
+        })
+        : rootMenu.rows.map(rootRow)),
       browseRoot === null ? null : h('button', {
         key: 'copy', type: 'button', className: 'gp-files__rootmenu__item gp-files__rootmenu__copy',
         onClick: () => { setRootMenuOpen(false); rootCopy.copy(browseRoot) },

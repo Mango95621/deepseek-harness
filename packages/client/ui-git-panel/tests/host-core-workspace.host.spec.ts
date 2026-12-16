@@ -285,12 +285,12 @@ describe('resolveWorkspace: nested and outward selectors', () => {
 
 describe('resolveWorkspace: the session project as a source of roots', () => {
   it('admits a root the project configures with no workspace file involved', async () => {
-    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => [ext] })
+    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => ({ roots: [ext] }) })
     expect(await resolveWorkspace(deps, 's', '../ext', 'off')).toEqual({ ok: true, root: ext })
   })
 
   it('refuses a directory the project does not declare', async () => {
-    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => [ext] })
+    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => ({ roots: [ext] }) })
     const res = await resolveWorkspace(deps, 's', '../plainout', 'off')
     expect(res.ok ? undefined : res.failure.error).toEqual({ code: 'invalid-repo', cwd: hub })
   })
@@ -306,14 +306,14 @@ describe('resolveWorkspace: the session project as a source of roots', () => {
     // even though the pool (and so the certified set built from it) does not
     // exist yet. Without the project nothing names that repository.
     const runner = (): RecordingRunner => familyRunner({ [hubrepoWt]: { 'rev-parse --git-common-dir': result(0, `${join(hubrepo, '.git')}\n`) } })
-    const declared = depsAt(runner(), hub, { projectRoots: async () => [hubrepoWt] })
+    const declared = depsAt(runner(), hub, { projectRoots: async () => ({ roots: [hubrepoWt] }) })
     expect(await canAddressCheckout(declared, hub, 'off', hubrepo)).toBe(true)
     expect(await canAddressCheckout(declared, hub, 'off', plainout)).toBe(false)
     expect(await canAddressCheckout(depsAt(runner(), hub), hub, 'off', hubrepo)).toBe(false)
   })
 
   it('lists the configured root as an external row the project certified', async () => {
-    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => [ext] })
+    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => ({ roots: [ext] }) })
     const listed = await listSessionRepos(deps, 's', true, undefined, 'off')
     expect(listed.ok).toBe(true)
     const rows = listed.ok ? listed.value.repos : []
@@ -332,7 +332,7 @@ describe('resolveWorkspace: the session project as a source of roots', () => {
 
   it('reports more configured roots than the list carries', async () => {
     const declared = Array.from({ length: PROJECT_ROOTS_MAX + 1 }, (_, index) => join(tmp, 'absent', String(index)))
-    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => declared })
+    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => ({ roots: declared }) })
     const listed = await listSessionRepos(deps, 's', true, undefined, 'off')
     expect(listed.ok).toBe(true)
     expect(listed.ok ? listed.value.rootsTruncated : undefined, 'a ceiling, not a failed probe').toBe(true)
@@ -342,7 +342,7 @@ describe('resolveWorkspace: the session project as a source of roots', () => {
   it('reports a cancelled root probe as cancelled on both endpoints', async () => {
     const controller = new AbortController()
     controller.abort()
-    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => [ext], signal: controller.signal })
+    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => ({ roots: [ext] }), signal: controller.signal })
     const resolved = await resolveWorkspace(deps, 's', '../ext', 'off')
     expect(resolved).toEqual({ ok: false, failure: { ok: false, error: { code: 'cancelled' } } })
     expect(await listSessionRepos(deps, 's', true, undefined, 'off')).toEqual({ ok: false, error: { code: 'cancelled' } })
@@ -353,7 +353,7 @@ describe('resolveWorkspace: the session project as a source of roots', () => {
     Object.defineProperty(controller.signal, 'throwIfAborted', {
       value: () => { throw new Error('unexpected probe failure') },
     })
-    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => [ext], signal: controller.signal })
+    const deps = depsAt(familyRunner(), hub, { projectRoots: async () => ({ roots: [ext] }), signal: controller.signal })
     await expect(resolveWorkspace(deps, 's', '../ext', 'off')).rejects.toThrow('unexpected probe failure')
   })
 })
