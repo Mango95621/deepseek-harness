@@ -1,0 +1,410 @@
+/**
+ * Repository list model: which rows exist, what each row says, and how
+ * they group.
+ *
+ * The load-bearing properties: an empty scan yields no tab at all (an older
+ * host must keep the three-pane panel), a cwd that owns no checkout still gets
+ * no synthetic "workspace root" row — only what the scan found — labels never
+ * repeat a basename that already is the path, and the two checkout families
+ * (the workspace's own worktrees vs unrelated repositories) split into groups
+ * only when both are present — a lone group must not render a header that
+ * restates the block title. The browse-root dropdown (filesRootRows) is the
+ * one deliberate exception: it synthesises the project root as its first row,
+ * because the browser can be rooted there even when the cwd owns no checkout.
+ */
+import { expect, it } from 'vitest'
+
+import { autoPickRepo, repoListIncomplete, repoProbeFailed, repoChoices, repoChoicesWithBranch, repoRowName, repoLabel, repoDetail, repoBranchChip, repoGroups, repoDisabledKey, repoRowTip, filesRootRows, gitRepoForFilesRoot } from '../src/client/testkit.ts'
+import type { RepoChoice, RepoTipLine } from '../src/client/repo-list.ts'
+import type { GitQueryResult, GitRepoEntry, GitRepoList } from '../src/types.ts'
+
+/** One repo-list reply as the client's setup discovers it. */
+type RepoListReply = Extract<GitQueryResult, { kind: 'repo-list' }>
+
+/** A scan entry; only the fields the list reads. */
+function entry (path: string, name: string, kind: GitRepoEntry['kind']): GitRepoEntry {
+  return { path, name, kind, root: `/w/${path}` }
+}
+
+/** The same row as the list models it: the scan's `nested` entry is a
+ * repository of its own, which is the kind every choice it produces carries. */
+function choiceOf (path: string, name: string, kind: RepoChoice['kind'] = 'repo'): RepoChoice {
+  return { path, name, kind, root: `/w/${path}` }
+}
+
+it('an empty scan yields no rows, so the panel keeps its three tabs', () => {
+  expect(repoChoices([])).toEqual([])
+})
+
+it('a checkout that owns the cwd is listed as-is', () => {
+  const rows = repoChoices([entry('', 'workspace', 'workspace'), entry('site', 'site', 'nested')])
+  expect(rows.map(r => r.path)).toEqual(['', 'site'])
+  expect(rows.map(r => r.kind)).toEqual(['workspace', 'repo'])
+})
+
+it('a cwd with no checkout of its own lists only the scanned repositories', () => {
+  const rows = repoChoices([entry('alpha', 'alpha', 'nested')])
+  expect(rows.map(r => r.path), 'no synthetic root row').toEqual(['alpha'])
+  expect(rows.map(r => r.kind)).toEqual(['repo'])
+})
+
+it('a linked worktree row keeps its wire fields and becomes the worktree kind', () => {
+  const rows = repoChoices([
+    { path: '', name: 'repo', kind: 'workspace', root: '/r', role: 'main', branch: 'main' },
+    { path: '.agents/worktrees/feat/x', name: 'x', kind: 'nested', root: '/x', role: 'linked', branch: 'feat/x', locked: true },
+    { path: 'site', name: 'site', kind: 'nested', root: '/s', role: 'repo' },
+  ])
+  expect(rows.map(r => r.kind)).toEqual(['workspace', 'worktree', 'repo'])
+  expect(rows[0]!.role).toBe('main')
+  expect(rows[1]!.branch).toBe('feat/x')
+  expect(rows[1]!.locked).toBe(true)
+  // An older host sends none of the new fields: the row still lands in the
+  // repository group instead of crashing or inventing a branch.
+  const legacy = repoChoices([entry('', 'workspace', 'workspace'), entry('site', 'site', 'nested')])
+  expect(legacy[1]!.kind).toBe('repo')
+  expect(legacy[1]!.branch).toBe(undefined)
+  expect(legacy[1]!.disabled).toBe(undefined)
+})
+
+it('a workspace-file root is external, groups with foreign repositories, and keeps its label', () => {
+  const rows = repoChoices([
+    { path: '', name: 'hub', kind: 'workspace', root: '/hub' },
+    { path: 'inner', name: 'inner', kind: 'nested', root: '/hub/inner', role: 'repo' },
+    { path: '../service-a', name: 'service-a', kind: 'external', root: '/service-a', role: 'repo', label: 'API' },
+    { path: '../service-b', name: 'service-b', kind: 'external', root: '/service-b', role: 'repo' },
+  ])
+  expect(rows.map(r => r.kind)).toEqual(['workspace', 'repo', 'external', 'external'])
+  expect(repoLabel(rows[2]!), 'folders[].name wins over the basename/path pair').toBe('API')
+  expect(repoLabel(rows[3]!), 'without a label the path disambiguates').toBe('service-b (../service-b)')
+  const groups = repoGroups(rows)
+  expect(groups.map(g => g.key)).toEqual(['own', 'foreign'])
+  expect(groups[1]!.items.map(r => r.path)).toEqual(['inner', '../service-a', '../service-b'])
+})
+
+it('a family row groups with the repository it belongs to, not with this checkout', () => {
+  // A nested repository can hold flow worktrees, and an external root can too.
+  // Both arrive as `nested` rows with an anchor; grouping them by wire kind
+  // would put them under "this checkout's worktrees" while their repository sits
+  // under "other repositories" (ADR-0035).
+  const rows = repoChoices([
+    { path: '', name: 'hub', kind: 'workspace', root: '/hub' },
+    { path: 'lib-a', name: 'lib-a', kind: 'nested', root: '/hub/lib-a', role: 'repo' },
+    { path: 'lib-a/.agents/worktrees/feature/x', name: 'feature/x', kind: 'nested', root: '/hub/lib-a/.agents/worktrees/feature/x', role: 'linked', branch: 'feature/x', anchorPath: 'lib-a' },
+    { path: '../proj', name: 'proj', kind: 'external', root: '/proj', role: 'repo' },
+    { path: '../proj/.agents/worktrees/feature/y', name: 'feature/y', kind: 'nested', root: '/proj/.agents/worktrees/feature/y', role: 'linked', branch: 'feature/y', anchorPath: '../proj' },
+  ])
+  expect(rows.map(r => r.kind)).toEqual(['workspace', 'repo', 'repo', 'external', 'external'])
+  const groups = repoGroups(rows)
+  expect(groups.map(g => g.key)).toEqual(['own', 'foreign'])
+  expect(groups[1]!.items.map(r => r.path), 'each family stays next to its repository').toEqual(['lib-a', 'lib-a/.agents/worktrees/feature/x', '../proj', '../proj/.agents/worktrees/feature/y'])
+  // A row whose anchor is this checkout is still its own worktree.
+  const own = repoChoices([
+    { path: '', name: 'repo', kind: 'workspace', root: '/r', role: 'main' },
+    { path: '.agents/worktrees/feat/z', name: 'z', kind: 'nested', root: '/r/.agents/worktrees/feat/z', role: 'linked', anchorPath: '' },
+  ])
+  expect(own.map(r => r.kind)).toEqual(['workspace', 'worktree'])
+})
+
+it('labels drop the path when it is the basename and keep it otherwise', () => {
+  expect(repoLabel(choiceOf('site', 'site'))).toBe('site')
+  expect(repoLabel(choiceOf('apps/web', 'web'))).toBe('web (apps/web)')
+  expect(repoLabel(choiceOf('', 'workspace', 'workspace'))).toBe('workspace')
+})
+
+it('the detail line is the relative path, on every row but the workspace itself', () => {
+  expect(repoDetail(choiceOf('apps/web', 'web'))).toBe('apps/web')
+  expect(repoDetail(choiceOf('alpha', 'alpha')), 'a first-level directory states its path beside its name').toBe('alpha')
+  expect(repoDetail(choiceOf('', 'workspace', 'workspace'))).toBe('')
+})
+
+it('a linked worktree leads with its branch and states its whole path beneath', () => {
+  const wt: RepoChoice = { path: '.agents/worktrees/review/pr-85', name: 'pr-85', kind: 'worktree', root: '/r', role: 'linked', branch: 'review/pr-85' }
+  expect(repoLabel(wt), 'the branch is what the reader looks for; the directory is the same name flattened').toBe('review/pr-85')
+  expect(repoDetail(wt), 'and the branch cannot reconstruct where the checkout lives').toBe('.agents/worktrees/review/pr-85')
+  expect(repoBranchChip(repoLabel(wt), wt.branch), 'so the chip has nothing left to say').toBe(null)
+  // A session that moved into a linked worktree lists its own cwd as
+  // `kind: 'workspace'` with `role: 'linked'`: same branch name, no path.
+  const own: RepoChoice = { path: '', name: 'fix-icode-review', kind: 'workspace', root: '/r/.agents/worktrees/fix-icode-review', role: 'linked', branch: 'fix/icode-review' }
+  expect(repoLabel(own), 'the checkout in use is named by its branch too').toBe('fix/icode-review')
+  expect(repoDetail(own), 'the workspace row states no path').toBe('')
+})
+
+it('a worktree with no branch keeps its directory, and the main checkout its repository name', () => {
+  const base: RepoChoice = { path: '.agents/worktrees/a', name: 'a', kind: 'worktree', root: '/a' }
+  expect(repoLabel({ ...base, role: 'linked', branch: null }), 'a detached HEAD has no branch to print').toBe('a')
+  expect(repoLabel({ ...base, role: 'linked' }), 'an unreported branch keeps the directory').toBe('a')
+  expect(repoLabel({ ...base, role: 'linked', branch: '' }), 'an empty branch claims nothing').toBe('a')
+  expect(repoLabel({ ...base, role: 'main', branch: 'main' }), 'the main checkout is the repository, not a branch of it').toBe('a')
+  expect(repoLabel({ ...base, role: 'linked', branch: 'feat/a', label: 'Sidebar' }), "the workspace file's name still wins").toBe('Sidebar')
+})
+
+it('a live branch renames the checkout it was sampled in, and only that one', () => {
+  const choices = repoChoices([
+    { path: '', root: '/r/.agents/worktrees/feat/a', name: 'a', kind: 'workspace', role: 'linked', branch: 'feat/a' },
+    { path: 'wts/b', root: '/r/.agents/worktrees/feat/b', name: 'b', kind: 'nested', role: 'linked', branch: 'feat/b' },
+    { path: 'site', root: '/r/site', name: 'site', kind: 'nested', role: 'repo' },
+  ])
+  const live = repoChoicesWithBranch(choices, '/r/.agents/worktrees/feat/a', 'feat/next')
+  // The three places that name the checked row read the same field: the row
+  // label, the chip's dedupe and the collapsed head's label.
+  expect(live[0]!.branch, 'the checked row takes the live HEAD').toBe('feat/next')
+  expect(repoRowName(live[0]!)).toBe('feat/next')
+  expect(repoLabel(live[0]!), 'the collapsed head reads the same label').toBe('feat/next')
+  expect(repoBranchChip(repoLabel(live[0]!), live[0]!.branch), 'and the chip has nothing stale to add').toBe(null)
+  expect(live[1], 'another checkout keeps the branch its scan reported').toBe(choices[1])
+  expect(live[2], 'a repository nobody sampled is untouched').toBe(choices[2])
+  // Roots, not request tags, identify a checkout: the matched row is the one
+  // whose absolute root the sample was taken in.
+  const other = repoChoicesWithBranch(choices, '/r/.agents/worktrees/feat/b', 'feat/moved')
+  expect(other[0], 'the first checkout keeps its scan value').toBe(choices[0])
+  expect(other[1]!.branch).toBe('feat/moved')
+})
+
+it('a live detached HEAD drops the branch name; no sample changes nothing', () => {
+  const own = repoChoices([{
+    path: '', name: 'sidebar', kind: 'workspace', role: 'linked', branch: 'feat/sidebar', root: '/r/wt',
+  }])[0]!
+  const detached = repoChoicesWithBranch([own], '/r/wt', null)
+  expect(detached[0]!.branch, 'detached is a state, not an absence').toBe(null)
+  expect(repoRowName(detached[0]!), 'with no branch the directory names the row').toBe('sidebar')
+  expect(repoBranchChip(repoLabel(detached[0]!), detached[0]!.branch), 'a detached HEAD never prints a branch name where the row renders it').toBe(null)
+  // A switch in flight has no live sample; an older host reports no branch:
+  // neither may rewrite a row.
+  const rows = [own]
+  expect(repoChoicesWithBranch(rows, null, 'feat/next'), 'no live sample returns the list as-is').toBe(rows)
+  expect(repoChoicesWithBranch(rows, '/r/wt', undefined), 'an unreported branch claims nothing').toBe(rows)
+  expect(repoChoicesWithBranch(rows, '', 'feat/next'), 'an unknown checkout root is no anchor').toBe(rows)
+})
+
+it('the branch chip claims only a branch the label does not already state', () => {
+  expect(repoBranchChip('feat-issue161-repo-search', 'feat-issue161-repo-search'), 'a directory that is its own branch prints the name once').toBe(null)
+  expect(repoBranchChip('sidebar', 'feat/sidebar'), 'a branch the name cannot guess still earns the chip').toBe('feat/sidebar')
+  expect(repoBranchChip('fixture-repo', 'main'), 'so does a workspace checkout whose HEAD differs from its name').toBe('main')
+  expect(repoBranchChip('anything', undefined), 'an unknown branch claims nothing').toBe(null)
+  expect(repoBranchChip('anything', null), 'a detached HEAD is stated by its own chip, never this one').toBe(null)
+})
+
+it('groups split the family from the workspace; a single group stays alone', () => {
+  const own: RepoChoice = { path: '', name: 'repo', kind: 'workspace', root: '/r' }
+  const wt: RepoChoice = { path: 'wts/a', name: 'a', kind: 'worktree', root: '/a', branch: 'a' }
+  const foreign: RepoChoice = { path: 'site', name: 'site', kind: 'repo', root: '/s' }
+
+  const one = repoGroups([own, wt])
+  expect(one.length, 'one family earns no header').toBe(1)
+  expect(one[0]!.key).toBe('own')
+  expect(one[0]!.selectable).toBe(2)
+
+  const both = repoGroups([own, wt, foreign])
+  expect(both.map(g => g.key), 'the family leads, the workspace follows').toEqual(['own', 'foreign'])
+  expect(both.map(g => g.items.length)).toEqual([2, 1])
+
+  const onlyForeign = repoGroups([foreign])
+  expect(onlyForeign.length, 'a non-checkout workspace is one flat list, as before').toBe(1)
+  expect(onlyForeign[0]!.key).toBe('foreign')
+  expect(repoGroups([]).length).toBe(0)
+})
+
+it('disabled rows count in the group but not as selectable', () => {
+  const rows: RepoChoice[] = [
+    { path: '', name: 'repo', kind: 'workspace', root: '/r' },
+    { path: 'wt/out', name: 'out', kind: 'worktree', root: '/o', disabled: 'outside' },
+    { path: 'wt/gone', name: 'gone', kind: 'worktree', root: '/g', disabled: 'stale' },
+    { path: '../copy', name: 'copy', kind: 'worktree', root: '/c', disabled: 'uncertified' },
+  ]
+  const groups = repoGroups(rows)
+  expect(groups[0]!.items.length).toBe(4)
+  expect(groups[0]!.selectable, 'the count badge must show both numbers').toBe(1)
+  expect(repoDisabledKey(rows[1]!)).toBe('repos.disabled.outside')
+  expect(repoDisabledKey(rows[2]!)).toBe('repos.disabled.stale')
+  // A record this repository does not own states that, not "outside the cwd":
+  // the row is outside precisely because the certification check failed.
+  expect(repoDisabledKey(rows[3]!)).toBe('repos.disabled.uncertified')
+  expect(repoDisabledKey(rows[0]!), 'an ordinary row carries no reason').toBe(null)
+})
+
+it('the main checkout of a worktree session reads as family, not as a foreign repo', () => {
+  // A session that moved into a linked worktree gets the main work tree as a
+  // row with `role: 'main'`. It belongs to the same family, so it groups with
+  // the worktrees and is labelled by name with the relative path beneath — a
+  // `repo` kind would file it under the unrelated repositories instead.
+  const choices = repoChoices([
+    { path: '', root: '/r/.agents/worktrees/x', name: 'x', kind: 'workspace', role: 'linked', branch: 'feat/x' },
+    { path: '../../../..', root: '/r', name: 'r', kind: 'nested', role: 'main', branch: 'main' },
+  ])
+  expect(choices.map(c => c.kind)).toEqual(['workspace', 'worktree'])
+  const groups = repoGroups(choices)
+  expect(groups.length, 'one family means one group, no foreign header').toBe(1)
+  expect(groups[0]!.key).toBe('own')
+  expect(groups[0]!.selectable, 'the main checkout outside the cwd is selectable').toBe(2)
+  expect(repoLabel(choices[1]!), 'the name leads').toBe('r')
+  expect(repoDetail(choices[1]!), 'and the relative path is the detail line').toBe('../../../..')
+  expect(repoDisabledKey(choices[1]!), 'no reason to show').toBe(null)
+})
+
+it('the browse-root menu leads with the project root, then every checkout', () => {
+  const rows = filesRootRows('/r', [
+    { path: '', name: 'repo', kind: 'workspace', root: '/r' },
+    { path: 'wts/a', name: 'a', kind: 'worktree', root: '/a', role: 'linked', branch: 'feat/a' },
+    { path: 'site', name: 'site', kind: 'repo', root: '/s' },
+  ], null)
+  expect(rows.map(r => r.selector), 'the workspace row collapses into the project root').toEqual(['', 'wts/a', 'site'])
+  expect(rows[0]!.kind).toBe('project')
+  expect(rows[0]!.root).toBe('/r')
+  expect(rows[0]!.active, 'following marks no root row — the follow row is the caller\'s').toBe(false)
+  expect(rows[1]!.name, 'the branch names the root here too').toBe('feat/a')
+  expect(rows[1]!.path, 'the grey line repeats the switcher\'s detail rule').toBe('wts/a')
+  expect(rows[2]!.path, 'a first-level repository keeps its own path').toBe('site')
+})
+
+it('the browse-root menu names an external root the way the switcher does', () => {
+  // `folders[].name` is the name the user sees in their editor; two menus must
+  // not show two different names for one root.
+  const rows = filesRootRows('/hub', [
+    { path: '', name: 'hub', kind: 'workspace', root: '/hub' },
+    { path: '../service-a', name: 'service-a', kind: 'external', root: '/service-a', role: 'repo', label: 'API' },
+    { path: '../service-b', name: 'service-b', kind: 'external', root: '/service-b', role: 'repo' },
+  ], null)
+  expect(rows[1]!.name, 'the workspace file\'s label wins here too').toBe('API')
+  expect(rows[1]!.path, 'the selector stays on the grey line').toBe('../service-a')
+  expect(rows[2]!.name, 'without a label the basename leads').toBe('service-b')
+})
+
+it('the browse-root menu marks the manual pick and keeps disabled rows listed', () => {
+  const rows = filesRootRows('/p', [
+    { path: '', name: 'p', kind: 'workspace', root: '/p' },
+    { path: 'site', name: 'site', kind: 'repo', root: '/s' },
+    { path: 'gone', name: 'gone', kind: 'repo', root: '/g', disabled: 'stale' },
+  ], 'site')
+  expect(rows[0]!.active, 'the project root is not the pick').toBe(false)
+  expect(rows[1]!.active, 'the picked checkout is marked').toBe(true)
+  expect(rows[2]!.disabled, 'disabled entries stay visible and marked').toBe('stale')
+  expect(rows[2]!.active).toBe(false)
+
+  const project = filesRootRows('/p', [], '')
+  expect(project.length, 'a workspace without checkouts still offers the project root').toBe(1)
+  expect(project[0]!.active, "'' is the project-root pick itself").toBe(true)
+  expect(project[0]!.root).toBe('/p')
+})
+
+it('a browse-root pick that lands on a checkout drags Git along', () => {
+  const entries = [
+    { path: '', name: 'p', kind: 'workspace', root: '/p' },
+    { path: 'site', name: 'site', kind: 'nested', root: '/p/site' },
+    { path: 'gone', name: 'gone', kind: 'nested', root: '/p/gone', disabled: 'stale' },
+  ]
+  expect(gitRepoForFilesRoot('site', entries), 'a checkout root switches Git to it').toBe('site')
+  expect(gitRepoForFilesRoot('', entries), 'a project root that is a checkout switches Git back to it').toBe('')
+  expect(gitRepoForFilesRoot(null, entries), 'the follow row moves the browser, not Git').toBe(null)
+  expect(gitRepoForFilesRoot('gone', entries), 'a disabled row cannot be switched to').toBe(null)
+  expect(gitRepoForFilesRoot('elsewhere', entries), 'a root the list does not offer is no checkout').toBe(null)
+  const nonGit = entries.slice(1)
+  expect(gitRepoForFilesRoot('', nonGit), 'a project root that is no repository leaves Git where it is').toBe(null)
+  expect(gitRepoForFilesRoot('site', nonGit)).toBe('site')
+})
+
+const tipText = (lines: readonly RepoTipLine[]): string => lines.map(line => line.text).join('\n')
+const tipKinds = (lines: readonly RepoTipLine[]): readonly string[] => lines.map(line => line.kind)
+
+it('the row hover tip stacks branch over absolute root, one per line', () => {
+  const ws: RepoChoice = { path: '', name: 'fixture-repo', kind: 'workspace', root: '/r/wts/a', branch: 'main' }
+  const lines = repoRowTip(ws, 'main', { detached: 'HEAD is detached', disabled: null })
+  expect(tipText(lines)).toBe('main\n/r/wts/a')
+  expect(tipKinds(lines), 'the path line is last so the renderer can rule above it').toEqual(['branch', 'path'])
+  // A worktree's label *is* the branch; restating it on the tip is the same
+  // duplication the chip refuses.
+  const wt = repoChoices([{ path: 'wts/a', name: 'a', kind: 'nested', role: 'linked', branch: 'feat/x', root: '/r/wts/a' }])[0]!
+  expect(tipText(repoRowTip(wt, 'feat/x', { detached: 'HEAD is detached', disabled: null })), 'the label already prints the branch').toBe('/r/wts/a')
+})
+
+it('the hover tip leads with the disabled reason when the row cannot be chosen', () => {
+  const gone = repoChoices([{ path: 'gone', name: 'gone', kind: 'nested', root: '/r/gone', disabled: 'stale' }])[0]!
+  const lines = repoRowTip(gone, 'old', { detached: 'HEAD is detached', disabled: 'directory is gone' })
+  expect(tipText(lines), 'reason, then branch, then path').toBe('directory is gone\nold\n/r/gone')
+  expect(tipKinds(lines), 'the reason keeps its own kind: it earns no branch icon').toEqual(['reason', 'branch', 'path'])
+})
+
+it('the hover tip states a detached HEAD as its own line and skips an unknown branch', () => {
+  const entry: GitRepoEntry = { path: 'site', name: 'site', kind: 'nested', root: '/r/site' }
+  const detached = repoChoices([{ ...entry, branch: null }])[0]!
+  const lines = repoRowTip(detached, null, { detached: 'HEAD is detached', disabled: null })
+  expect(tipText(lines)).toBe('HEAD is detached\n/r/site')
+  expect(tipKinds(lines), 'a detached HEAD is still the branch line').toEqual(['branch', 'path'])
+  const unsampled = repoChoices([entry])[0]!
+  expect(tipText(repoRowTip(unsampled, undefined, { detached: 'HEAD is detached', disabled: null })), 'a foreign row nobody sampled claims no branch').toBe('/r/site')
+  expect(tipText(repoRowTip(unsampled, '', { detached: 'HEAD is detached', disabled: null })), 'an empty branch is not a claim either').toBe('/r/site')
+})
+
+it('the hover tip falls back to the label when the checkout reports no root', () => {
+  const ws: RepoChoice = { path: '', name: 'ws', root: '', kind: 'workspace' }
+  const lines = repoRowTip(ws, 'main', { detached: 'HEAD is detached', disabled: null })
+  expect(tipText(lines)).toBe('main\nws')
+  expect(tipKinds(lines), 'the label sits on the path line').toEqual(['branch', 'path'])
+})
+
+// A files-only session opens its first sub-repository on its own. The rows are
+// only evidence while the list is the current successful read: a scan in
+// flight still shows the previous rows, and the one attempt per session is not
+// repeated, so a pick made from stale rows would strand the session at its
+// project root.
+it('the automatic first pick reads a ready list and spends one attempt', () => {
+  const rows = repoChoices([entry('', 'workspace', 'workspace'), entry('site', 'site', 'nested'), entry('api', 'api', 'nested')])
+  expect(autoPickRepo(rows, true, false), 'the first selectable sub-repository').toBe('site')
+  expect(autoPickRepo(rows, false, false), 'rows of a scan in flight are not evidence').toBe(null)
+  expect(autoPickRepo(rows, true, true), 'a spent attempt is not retried from the same rows').toBe(null)
+  expect(autoPickRepo(repoChoices([entry('', 'workspace', 'workspace')]), true, false), 'a root with no sub-repository has nothing to open').toBe(null)
+})
+
+it('the automatic first pick skips rows it cannot choose', () => {
+  const rows = repoChoices([
+    entry('', 'workspace', 'workspace'),
+    { ...entry('gone', 'gone', 'nested'), disabled: 'stale' },
+    entry('site', 'site', 'nested'),
+  ])
+  expect(autoPickRepo(rows, true, false), 'a stale row is not a landing spot').toBe('site')
+})
+
+it('one incomplete-list predicate guards partial workspace discovery and failed worktrees', () => {
+  const rows = repoChoices([entry('site', 'site', 'nested')])
+  const states: ReadonlyArray<GitRepoList['codeWorkspace']> = [undefined, { state: 'applied', roots: 0 }, { state: 'applied', roots: 1 }]
+  for (const codeWorkspace of states) {
+    const complete: RepoListReply = {
+      kind: 'repo-list', repos: [], cwd: '/w', ...(codeWorkspace === undefined ? {} : { codeWorkspace }),
+    }
+    expect(repoListIncomplete(complete), 'old hosts and complete empty lists are authoritative').toBe(false)
+    const failed: RepoListReply = { ...complete, worktrees: 'failed' }
+    expect(repoListIncomplete(failed)).toBe(true)
+  }
+  const rootCounts: ReadonlyArray<number | undefined> = [0, 1, undefined]
+  for (const roots of rootCounts) {
+    const partial: RepoListReply = {
+      kind: 'repo-list', repos: [], cwd: '/w', worktrees: 'ok',
+      codeWorkspace: { state: 'applied', ...(roots === undefined ? {} : { roots }), partial: true },
+    }
+    expect(repoListIncomplete(partial), 'partial is independent of root count').toBe(true)
+    expect(autoPickRepo(rows, !repoListIncomplete(partial), false), 'unanswered folders cannot trigger an automatic selection').toBe(null)
+  }
+  expect(repoListIncomplete(null)).toBe(false)
+  expect(repoListIncomplete(undefined)).toBe(false)
+})
+
+it('a truncated list keeps picks but does not read as a failed probe', () => {
+  const failed: GitRepoList = { cwd: '/w', repos: [], worktrees: 'failed' }
+  const truncated: GitRepoList = { cwd: '/w', repos: [], worktrees: 'ok', worktreesTruncated: true }
+  const partial: GitRepoList = { cwd: '/w', repos: [], codeWorkspace: { state: 'applied', roots: 1, partial: true } }
+  const complete: GitRepoList = { cwd: '/w', repos: [] }
+  // "There may be more rows" is one answer for the pick repair: a remembered
+  // selector missing here is not proof it is gone.
+  for (const list of [failed, truncated, partial]) {
+    expect(repoListIncomplete(list), JSON.stringify(list)).toBe(true)
+  }
+  expect(repoListIncomplete(complete)).toBe(false)
+  // Following the session's checkout and the first-mount auto-pick ask a
+  // different question: did the probe fail? A list cut at its row ceiling still
+  // names the rows it carries, so it must not silently switch those off.
+  expect(repoProbeFailed(failed)).toBe(true)
+  expect(repoProbeFailed(partial)).toBe(true)
+  expect(repoProbeFailed(truncated)).toBe(false)
+  expect(repoProbeFailed(complete)).toBe(false)
+  expect(repoListIncomplete(null)).toBe(false)
+  expect(repoProbeFailed(undefined)).toBe(false)
+})

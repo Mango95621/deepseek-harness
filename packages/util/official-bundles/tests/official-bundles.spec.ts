@@ -26,7 +26,12 @@ describe('Shipped profile templates', () => {
       // The Web template carries the market bundle as well: the market ships with the
       // installation, so a profile created from this template has it without an install.
       web: {
-        bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-market'],
+        bundles: [
+          '@deepseek-ai/dsh-base',
+          '@deepseek-ai/dsh-web-app',
+          '@deepseek-ai/dsh-market',
+          '@deepseek-ai/dsh-client-ui-git-panel',
+        ],
       },
       headless: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'] },
       sdk: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-sdk-app'] },

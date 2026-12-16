@@ -1,0 +1,52 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-git-panel/README.md
+/:
+  en: 59341dfa03718efe
+  zh: 27acb24f058042c2
+/deepseek-ai-dsh-client-ui-git-panel:
+  en: 17206787b11197f9
+  zh: 552860ea30d63666
+/deepseek-ai-dsh-client-ui-git-panel/summary:
+  en: a49e4d15374fec4c
+  zh: 91c6970f46312103
+/deepseek-ai-dsh-client-ui-git-panel/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: fb27c73e137e5b20
+/deepseek-ai-dsh-client-ui-git-panel/use-this-package:
+  en: ae0ca99f9472d291
+  zh: 036faaf00d4f66b0
+/deepseek-ai-dsh-client-ui-git-panel/use-this-package/when-to-choose-it:
+  en: 3f255fad5508ff13
+  zh: af2c7f50f86d1f59
+/deepseek-ai-dsh-client-ui-git-panel/use-this-package/minimal-configuration:
+  en: e237e56e7e55ad2c
+  zh: 21e67e22c360d71d
+/deepseek-ai-dsh-client-ui-git-panel/understand-the-implementation:
+  en: 5b5984eaa85c100b
+  zh: ae98116a3f54c69e
+/deepseek-ai-dsh-client-ui-git-panel/further-exploration:
+  en: b47a44ca5690a577
+  zh: 50cd5c44355c8a8d
+/deepseek-ai-dsh-client-ui-git-panel/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-client-ui-git-panel/model-experience/commit-message-suggestion:
+  en: 1bff987c97942ccb
+  zh: c313a79895b0fe1a
+/deepseek-ai-dsh-client-ui-git-panel/model-experience/commit-message-suggestion/what-the-model-sees:
+  en: 8df56ddd00289675
+  zh: c2036b7f916b5e57
+/deepseek-ai-dsh-client-ui-git-panel/model-experience/commit-message-suggestion/token-effect:
+  en: 0f533292bf8fc18c
+  zh: b24236a2cf1ba094
+/deepseek-ai-dsh-client-ui-git-panel/model-experience/commit-message-suggestion/kv-cache-effect:
+  en: 6d7a22768fa9a6b8
+  zh: b313465c01eb4c83
+/deepseek-ai-dsh-client-ui-git-panel/known-limitations-and-deferred-work:
+  en: b24ccb005ba79ebe
+  zh: 8a881ba501f8e595
+/deepseek-ai-dsh-client-ui-git-panel/known-limitations-and-deferred-work/dev-note:
+  en: 19b4043963183586
+  zh: 4b7450b80d13d7fd

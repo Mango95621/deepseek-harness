@@ -114,6 +114,7 @@
     { "path": "./packages/client/shortcuts/tsconfig.client.json" },
     { "path": "./packages/client/ui-shortcuts" },
     { "path": "./packages/client/ui-context-menu" },
+    { "path": "./packages/client/ui-git-panel/tsconfig.client.json" },
     { "path": "./packages/client/ui-file-actions" },
     { "path": "./packages/client/ui-layout" },
     { "path": "./packages/client/ui-sidebar" },

@@ -12,9 +12,14 @@ export const PROFILE_TEMPLATES: Record<string, ProfileTemplate> = {
     bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-acp-app'],
   },
   web: {
-    // The market bundle is last so a Web deployment gets the Plugins page's market
-    // without a per-profile install; a later layer can still drop the row it inserts.
-    bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepseek-ai/dsh-market'],
+    // The market bundle and the Git panel come last so a Web deployment offers both
+    // without a per-profile install; a later layer can still drop the rows they insert.
+    bundles: [
+      '@deepseek-ai/dsh-base',
+      '@deepseek-ai/dsh-web-app',
+      '@deepseek-ai/dsh-market',
+      '@deepseek-ai/dsh-client-ui-git-panel',
+    ],
   },
   headless: {
     bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-headless'],

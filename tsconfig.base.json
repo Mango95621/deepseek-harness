@@ -58,6 +58,9 @@
       "@deepseek-ai/dsh-client-ui-settings-account/client": ["./packages/client/ui-settings-account/src/client/index.ts"],
       "@deepseek-ai/dsh-client-ui-yxspec": ["./packages/client/ui-yxspec/src/index.ts"],
       "@deepseek-ai/dsh-client-ui-yxspec/client": ["./packages/client/ui-yxspec/src/client/index.ts"],
+      "@deepseek-ai/dsh-client-ui-git-panel": ["./packages/client/ui-git-panel/src/index.ts"],
+      "@deepseek-ai/dsh-client-ui-git-panel/client": ["./packages/client/ui-git-panel/src/client/index.ts"],
+      "@deepseek-ai/dsh-client-ui-git-panel/types": ["./packages/client/ui-git-panel/src/types.ts"],
       // The YXSpec host packages' subpath exports resolve to real source files, so they need
       // hand-written aliases exactly like every other `/types` subpath in this file. The
       // generated region below covers bare specifiers only: without these, a consumer's

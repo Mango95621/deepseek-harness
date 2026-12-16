@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-git-panel/docs/adr/README.md
+/architecture-decision-records-adr:
+  en: 595d5f6589484c47
+  zh: 8f8f8442b79fe8b0
+/architecture-decision-records-adr/conventions:
+  en: d5f5bee63f06439f
+  zh: bf6eb68c8a289f8a
+/architecture-decision-records-adr/index:
+  en: 521bca97757b70d1
+  zh: fc54758b06044ef1
+/architecture-decision-records-adr/validity:
+  en: 195fb7d48553ea80
+  zh: eb99c3652b6f474d
+/architecture-decision-records-adr/adding-an-adr:
+  en: 9902295cdd08ecb6
+  zh: a028e61cd247ac5f

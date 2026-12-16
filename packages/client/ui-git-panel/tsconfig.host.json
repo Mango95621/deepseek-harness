@@ -1,0 +1,36 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types",
+    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
+  },
+  "include": [
+    "src/index.ts",
+    "src/types.ts",
+    "src/host",
+    // Two host-face specs assert these client-side readers against values the host produces,
+    // so the readers must be in this program. All three are pure logic over types — no DOM,
+    // no cordis, no CSS — which is what keeps the face split meaningful here.
+    "src/client/flow-repo.ts",
+    "src/client/suggest-prompt-config.ts",
+    "src/client/types.ts"
+  ],
+  "references": [
+    {
+      "path": "../../../vendor/cordis"
+    },
+    {
+      "path": "../../../vendor/schemastery"
+    },
+    {
+      "path": "../../llm/llm"
+    },
+    {
+      "path": "../../subprocess/subprocess"
+    },
+    {
+      "path": "../../typert/protocol"
+    }
+  ]
+}
