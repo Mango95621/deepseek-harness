@@ -41,7 +41,7 @@ const REV_TARGET = { path: 'src/app.ts', rev: 'HEAD~2', label: 'HEAD~2' }
 function remoteStub(): GitPanelRemote {
   return {
     snapshot: vi.fn(), run: vi.fn(), query: vi.fn(), suggest: vi.fn(),
-    version: vi.fn(), openFile: vi.fn(), writeFile: vi.fn(),
+    openFile: vi.fn(), writeFile: vi.fn(),
   }
 }
 

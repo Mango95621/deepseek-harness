@@ -125,7 +125,7 @@ function mountPreview (start: {
     query: (request) => { control.reads.push(request.query); return control.reply(request) as Promise<GitQueryResponse> },
 
     openFile: (request) => { control.opens.push(request); return Promise.resolve(control.open) },
-    snapshot: unused, run: unused, suggest: unused, version: unused, writeFile: unused,
+    snapshot: unused, run: unused, suggest: unused, writeFile: unused,
   }
   const mounted = renderHook(() => {
     const [renderMarkdown, setRenderMarkdown] = React.useState(control.renderMarkdown)

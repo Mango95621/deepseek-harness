@@ -73,7 +73,7 @@ An ADR records **the decision and how long it holds**, not a snapshot of the cur
 
 - **ADR-0003**'s stable invariants (zero build at install time, no install-time scripts, install identity consistent in three places, an artifact freshness gate) remain in force; its "`lib/` committed" clause has been retired and is superseded by **ADR-0018** (`lib/` has left main).
 - **ADR-0018** is in force: `lib/` is no longer committed to main, and a GitHub install goes through the Release asset tgz.
-- **ADR-0001**'s two-half boundary and endpoint semantics remain in force; its namespace name and endpoint count were updated by **ADR-0029** and by the implementation (`dbGitPanel`, seven endpoints).
+- **ADR-0001**'s two-half boundary and endpoint semantics remain in force; its namespace name and endpoint count were updated by **ADR-0029** and by the implementation (`dbGitPanel`; six endpoints, after the standalone version check left with the package's own version row).
 - **ADR-0022**'s "platform package dependency" decision remains in force; its gloss of `dsh.client.inject` as the platform seed packages was clarified by **ADR-0032** (seeds are not declared in that table).
 - **ADR-0007**'s clause that neither push nor pull is offered while diverged is superseded by **ADR-0036** (2026-11-19): a merge-style sync is offered while diverged. Its other bounds (never forcing, `pull-ff` fast-forwarding only, fixed literals for remote references) remain in force.
 

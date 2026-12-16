@@ -120,7 +120,7 @@ function remoteStub(overrides: Partial<GitPanelRemote> = {}): GitPanelRemote {
   return {
     snapshot: async (): Promise<GitSnapshotResult> => ({ ok: false, error: { code: 'not-a-git-repo' } }),
     run: refuse, query: refuse, suggest: refuse,
-    version: refuse, openFile: refuse, writeFile: refuse,
+    openFile: refuse, writeFile: refuse,
     ...overrides,
   }
 }

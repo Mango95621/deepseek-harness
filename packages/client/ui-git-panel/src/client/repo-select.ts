@@ -495,8 +495,6 @@ export function withRepo(remote: GitPanelRemote, repo: string): GitPanelRemote {
     run: (request, signal) => remote.run(tag(request), signal),
     query: (request, signal) => remote.query(tag(request), signal),
     suggest: (request, signal) => remote.suggest(tag(request), signal),
-    // Version lookup is host-scoped, never repository-scoped.
-    version: (request, signal) => remote.version(request, signal),
     openFile: (request, signal) => remote.openFile(tag(request), signal),
     writeFile: (request, signal) => remote.writeFile(tag(request), signal),
   }

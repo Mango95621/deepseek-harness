@@ -39,7 +39,7 @@ type HistoryQuery = Extract<GitQuery, { kind: 'history' }>
 /** A remote whose only live endpoint is `query`, as these hooks use it. */
 function remoteOf (query: GitPanelRemote['query']): GitPanelRemote {
   const unused = (): never => { throw new Error('the history hooks reach only query') }
-  return { query, snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { query, snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /** A reply for a query kind this fixture does not model; the hooks here read

@@ -80,7 +80,7 @@ const identityOf = (configuredPrompt: string, languageSetting: SuggestLanguage):
 /** A remote whose one read the test scripts; every other method is unused. */
 function remoteWith (query: GitPanelRemote['query']): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('the preview only queries') }
-  return { query, snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { query, snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 interface PreviewProps {

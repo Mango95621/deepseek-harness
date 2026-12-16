@@ -10,7 +10,7 @@
 import type {
   GitActionRequest, GitActionResult, GitQueryRequest, GitQueryResponse, GitQueryResult,
   GitSnapshotRequest, GitSnapshotResult, GitSuggestRequest, GitSuggestResult,
-  GitOpenFileRequest, GitOpenFileResult, GitVersionInfo, GitVersionRequest,
+  GitOpenFileRequest, GitOpenFileResult,
   GitWriteFileRequest, GitWriteFileResult, RemoteMethod,
 } from './types.ts'
 import { NS } from './namespace.ts'
@@ -121,7 +121,6 @@ export interface GitPanelRemote {
   run(request: GitActionRequest, signal?: AbortSignal): Promise<GitActionResult>
   query(request: GitQueryRequest, signal?: AbortSignal): Promise<GitQueryResponse>
   suggest(request: GitSuggestRequest, signal?: AbortSignal): Promise<GitSuggestResult>
-  version(request: GitVersionRequest, signal?: AbortSignal): Promise<GitVersionInfo | RemoteFailure>
   openFile(request: GitOpenFileRequest, signal?: AbortSignal): Promise<GitOpenFileResult>
   writeFile(request: GitWriteFileRequest, signal?: AbortSignal): Promise<GitWriteFileResult>
 }
@@ -189,7 +188,6 @@ export function gitPanelRemoteOf(ctx: ClientCtx): GitPanelRemote {
     run: (request, signal) => invoke<GitActionResult>('run', request, signal) as Promise<GitActionResult>,
     query: (request, signal) => invoke<GitQueryResponse>('query', request, signal) as Promise<GitQueryResponse>,
     suggest: (request, signal) => invoke<GitSuggestResult>('suggest', request, signal) as Promise<GitSuggestResult>,
-    version: (request, signal) => invoke<GitVersionInfo>('version', request, signal),
     openFile: (request, signal) => invoke<GitOpenFileResult>('openFile', request, signal) as Promise<GitOpenFileResult>,
     writeFile: (request, signal) => invoke<GitWriteFileResult>('writeFile', request, signal) as Promise<GitWriteFileResult>,
   }

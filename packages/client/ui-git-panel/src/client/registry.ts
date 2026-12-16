@@ -97,7 +97,7 @@ function failingRemote(): GitPanelRemote {
   const fail = async () => ({ ok: false as const, error: { code: 'transport' as const } })
   return {
     snapshot: fail as never, run: fail as never, query: fail as never, suggest: fail as never,
-    version: fail as never, openFile: fail as never, writeFile: fail as never,
+    openFile: fail as never, writeFile: fail as never,
   }
 }
 

@@ -37,7 +37,7 @@ function snap(): GitSnapshot {
 /** The tab is mounted hidden here, so the host face is never reached. */
 function unusedRemote(): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('the shortcuts spec mounts the tab hidden') }
-  return { snapshot: unused, run: unused, query: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run: unused, query: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 it('spells the accelerator with the command key on a Mac', async () => {

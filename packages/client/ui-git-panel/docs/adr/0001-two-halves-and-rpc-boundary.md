@@ -16,7 +16,7 @@
 
 插件分 host / client 两半，边界是 `gitPanel` 命名空间上的**五个语义化端点**：`snapshot` / `run` / `query` / `suggest` / `version`。
 
-> 命名空间名与端点数量已由 ADR-0029 与实现更新（现为 `dbGitPanel` 上的七个端点）；双半边界与端点语义不变。
+> 命名空间名与端点数量已由 ADR-0029 与实现更新（`dbGitPanel`；`version` 端点随独立插件的版本条一并移除，现为六个端点）；双半边界与端点语义不变。
 
 - host 是 Cordis 服务（`GitPanelService`），只做端点委托与生命周期接线；它不 import React、不 import `@deepseek-ai/dsh-client-*`、不 import client 的任何模块。
 - client 是 React bundle，只经 RPC 取数据；它不 import `node:*`、不自己拼 git 命令、不各自发快照。

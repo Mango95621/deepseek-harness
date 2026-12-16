@@ -124,7 +124,7 @@ function contentReply (response: GitQueryResponse): Extract<GitQueryResult, { ki
 
 /** A complete remote whose unused methods fail loudly. */
 const remoteOf = (query: GitPanelRemote['query'], writeFile: GitPanelRemote['writeFile']): GitPanelRemote =>
-  ({ query, writeFile, snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused })
+  ({ query, writeFile, snapshot: unused, run: unused, suggest: unused, openFile: unused })
 
 /** A handle standing in for the mounted editor's buffer. */
 function fakeHandle (text: string, selection = { anchor: 2, head: 5 }) {

@@ -621,6 +621,10 @@ describe('snapshotForSession: degraded answers', () => {
     expect(value.changes).toHaveLength(1)
     expect(value.stats.untracked, 'the counts stay exact although the list is clipped').toBe(2)
     expect(value.stats.insertions, 'a line-count probe that never ran adds nothing').toBe(0)
+    // The collapse fallback above never answered either, so the untracked
+    // entries stayed file-level and this fan-out is the only line-count pass:
+    // its missing probes must not read as a complete total.
+    expect(value.stats.partial, 'the lines could not be read, so the stats are a lower bound').toBe(true)
   })
 
   it('reports a clipped status stream as the truncation reason', async () => {

@@ -23,7 +23,7 @@ const COMMIT: GitAction = { kind: 'commit', message: 'feat: x' }
 /** A remote whose `run` is the only reachable endpoint; the rest refuse. */
 function remoteWith(run: GitPanelRemote['run']): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('this spec only reaches run') }
-  return { snapshot: unused, run, query: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run, query: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 function env(): { state: { busy: boolean; error: string | null }; env: OpEnv } {

@@ -146,12 +146,11 @@ describe('the remote face', () => {
     await remote.run({ sessionId: 's', action: { kind: 'fetch' } })
     await remote.query({ sessionId: 's', query: { kind: 'history', limit: 1, skip: 0 } } satisfies GitQueryRequest)
     await remote.suggest({ sessionId: 's' })
-    await remote.version({})
     await remote.openFile({ sessionId: 's', path: 'a.txt' })
     await remote.writeFile({ sessionId: 's', path: 'a.txt', content: 'x', baseSha256: 'beef' })
     expect(seen).toEqual([
       'dbGitPanel/snapshot', 'dbGitPanel/run', 'dbGitPanel/query', 'dbGitPanel/suggest',
-      'dbGitPanel/version', 'dbGitPanel/openFile', 'dbGitPanel/writeFile',
+      'dbGitPanel/openFile', 'dbGitPanel/writeFile',
     ])
   })
 

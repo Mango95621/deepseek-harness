@@ -11,6 +11,8 @@
 
 ## Decision
 
+> 面板并入本仓库成为官方包后，独立的版本条（及其 `version` 端点与 `version.ts`）已移除；本 ADR 中依据「版本条」作出的两处判断只记录当年的取舍，不再是现有实现的一部分。
+
 - **发布说明随发版提交入库**：`docs/releases/v<版本>.md`，格式以 **`.github/RELEASE_TEMPLATE.md` 为唯一来源**，在发版 PR 里与代码一起 review。**不再去翻历史 Release 反推格式。**（本条后由 ADR-0021 收窄：只有正式版入库，rc / alpha 不写正文。）
 - **正文固定四段双语**：`## 主要变更` / `## 验证`，`---` 分隔，`## English` / `## Verification`；两段都以 `<PREV>...<TAG>` 的 compare 链接收尾。**不使用 GitHub 自动生成的 `## What's Changed`，也不使用 `gh release create --generate-notes`**（自动生成只列 PR 标题，会破坏结构）。
 - **「验证」写当次 `npm run check` 的真实输出**（单测数、e2e runner 数、产物一致性），数字**不得沿用上一版**；再写 1–3 条最有判别力的回归（去掉修复后哪条测试转红）。

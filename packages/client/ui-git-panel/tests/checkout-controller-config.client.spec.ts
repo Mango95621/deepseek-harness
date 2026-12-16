@@ -55,7 +55,7 @@ function harness (): Harness {
   const replies: Array<(reply: GitQueryResponse) => void> = []
   const unused = (): never => { throw new Error('the coordinator only queries') }
   const remote: GitPanelRemote = {
-    snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused,
+    snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused,
     query: (request) => {
       asked.push(request)
       return new Promise<GitQueryResponse>((resolve) => { replies.push(resolve) })

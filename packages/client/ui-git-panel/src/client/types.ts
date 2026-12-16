@@ -7,7 +7,7 @@ export type {
   GitSnapshot, GitSnapshotResult, GitSnapshotRequest, GitFailure, GitCommit, GraphCommit, GitGraphNode, GitRef,
   GitChange, GitChangeStatus, GitAction, GitActionRequest, GitActionResult, GitErrorCode, FlowKind, FlowStrategy,
   GitQuery, GitQueryRequest, GitQueryResponse, GitQueryResult, GitBranch, GitFileStat, WorktreeStats, StashEntry,
-  GitVersionRequest, GitVersionInfo, DiffViewMode, ChangesViewMode, GraphStyle, FontDelta, DirEntry, ResetMode,
+  DiffViewMode, ChangesViewMode, GraphStyle, FontDelta, DirEntry, ResetMode,
   GitPanelPlacement, MarkerStyle,
   GitOpenFileRequest, GitOpenFileResult, GitRepoEntry, GitRepoList, WorkspaceInvalidReason,
   GitWriteFileRequest, GitWriteFileResult, FileEditInfo, FileEditBlock, FileLineChange,

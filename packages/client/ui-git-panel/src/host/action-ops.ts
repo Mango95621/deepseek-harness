@@ -10,28 +10,52 @@ import { parseStatus } from './parser.ts'
 import { classifyPushFailure, PUSH_OUTPUT_MAX_BYTES } from './push-result.ts'
 import { classifyActionFailure, mergeIsOurs, planAction, planRemoteBranchDelete, splitRemoteTrackingRef, scrubCredentials, type MergeCleanup, type PlanResult } from './actions.ts'
 import { isSafeBranchName, isSafePath, isSafeRemoteName, isSafeRev } from './validate.ts'
+import type { GitRunResult } from './git.ts'
 import type { GitAction, GitActionRequest, GitActionResult, GitErrorCode } from '../types.ts'
 
+/** One probe's outcome, exactly as `runCommand` answers it. */
+type ProbeOutcome = Awaited<ReturnType<typeof runCommand>>
+
+/** A probe run that ended without a result: it was cancelled, or it timed out. */
+type BrokenRun = GitRunResult & ({ readonly cancelled: true } | { readonly timedOut: true })
+
+/** A probe that produced no result, because its spawn failed or its run never finished. */
+type BrokenProbe = { readonly failure: unknown } | { readonly run: BrokenRun }
+
+/** The coded error a broken probe reports. */
+type ProbeError = Extract<GitActionResult, { ok: false }>['error']
+
 /** True when a command outcome failed specifically on the git index lock. */
-function isIndexBusy(outcome: Awaited<ReturnType<typeof runCommand>>): boolean {
+function isIndexBusy(outcome: ProbeOutcome): boolean {
   if (!('run' in outcome) || outcome.run.exitCode === 0) return false
   return /index\.lock|Unable to create.*index|another git process/i.test(outcome.run.stderr + outcome.run.stdout)
 }
 
 /**
- * The wire error for a probe that never ran (spawn failure) or never finished
- * (timeout / cancellation); null when it produced a result. A probe that broke
- * says nothing about the repository state it was meant to observe, so folding
- * it into the action's own verdict would report a condition that was never
- * established — e.g. a timed-out `symbolic-ref` is not a detached HEAD.
+ * Whether a probe produced no result: it never ran (spawn failure) or never
+ * finished (timeout / cancellation). A probe that broke says nothing about the
+ * repository state it was meant to observe, so folding it into the action's own
+ * verdict would report a condition that was never established — e.g. a
+ * timed-out `symbolic-ref` is not a detached HEAD. A false answer also narrows
+ * the outcome to the run, so no caller re-checks for one.
+ * @param outcome - the outcome `runCommand` answered for one probe.
+ * @returns true when the probe produced no result.
  */
-function probeFailure(outcome: Awaited<ReturnType<typeof runCommand>>): Extract<GitActionResult, { ok: false }> | null {
+function probeFailure(outcome: ProbeOutcome): outcome is BrokenProbe {
+  if (!('run' in outcome)) return true
+  return outcome.run.cancelled || outcome.run.timedOut
+}
+
+/**
+ * The wire error for a probe {@link probeFailure} reports as broken.
+ * @param outcome - the broken outcome.
+ * @returns the coded error the caller answers with.
+ */
+function probeError(outcome: BrokenProbe): ProbeError {
   if ('failure' in outcome) {
-    return { ok: false, error: { code: 'git-unavailable', message: outcome.failure instanceof Error ? outcome.failure.message : String(outcome.failure) } }
+    return { code: 'git-unavailable', message: outcome.failure instanceof Error ? outcome.failure.message : String(outcome.failure) }
   }
-  if (outcome.run.cancelled) return { ok: false, error: { code: 'cancelled' } }
-  if (outcome.run.timedOut) return { ok: false, error: { code: 'timeout' } }
-  return null
+  return outcome.run.cancelled ? { code: 'cancelled' } : { code: 'timeout' }
 }
 
 const PUSH_ENV = { env: { LC_ALL: 'C' } }
@@ -58,24 +82,22 @@ async function planTagPush(
   }
   const ref = `refs/tags/${action.name}`
   const tag = await runCommand(deps.run, ['git', 'show-ref', '--verify', '--hash', '--', ref], root, 'tag-push-ref', deps.signal)
-  const tagFailure = probeFailure(tag)
-  if (tagFailure !== null) {
-    const { code, message } = tagFailure.error
+  if (probeFailure(tag)) {
+    const { code, message } = probeError(tag)
     return { error: code, ...(message === undefined ? {} : { message }) }
   }
-  const oid = 'run' in tag && tag.run.exitCode === 0 && !tag.run.stdoutLossy ? tag.run.stdout.trim() : ''
+  const oid = tag.run.exitCode === 0 && !tag.run.stdoutLossy ? tag.run.stdout.trim() : ''
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(oid)) return { error: 'not-found', message: 'the local tag no longer exists' }
   // Git 2.55+ can interpret a named destination as a group before looking up
   // the remote of the same name. Refuse that ambiguity rather than fan out.
   const remoteNamePattern = action.remote.replace(/\./g, '\\.')
   const groupKey = `^remotes\\.${remoteNamePattern}$`
   const group = await runCommand(deps.run, ['git', 'config', '--null', '--name-only', '--get-regexp', groupKey], root, 'tag-push-group', deps.signal, PUSH_CONFIG_ENV, PUSH_READ)
-  const groupFailure = probeFailure(group)
-  if (groupFailure !== null) {
-    const { code, message } = groupFailure.error
+  if (probeFailure(group)) {
+    const { code, message } = probeError(group)
     return { error: code, ...(message === undefined ? {} : { message }) }
   }
-  if (!('run' in group) || group.run.stdoutLossy || (group.run.exitCode !== 0 && group.run.exitCode !== 1)
+  if (group.run.stdoutLossy || (group.run.exitCode !== 0 && group.run.exitCode !== 1)
     || (group.run.exitCode === 1 && group.run.stdout !== '')) {
     return { error: 'git-error', message: 'could not verify that the destination is not a remote group' }
   }
@@ -83,9 +105,11 @@ async function planTagPush(
   // Non-verbose output contains names only, not free-form push URLs.
   // https://git-scm.com/docs/git-remote#_commands
   const remote = await runCommand(deps.run, ['git', 'remote'], root, 'tag-push-remote', deps.signal, undefined, PUSH_READ)
-  const remoteFailure = probeFailure(remote)
-  if (remoteFailure !== null) return { error: remoteFailure.error.code, message: scrubCredentials(remoteFailure.error.message ?? '') }
-  if (!('run' in remote) || remote.run.exitCode !== 0 || remote.run.stdoutLossy
+  if (probeFailure(remote)) {
+    const { code, message } = probeError(remote)
+    return { error: code, message: scrubCredentials(message ?? '') }
+  }
+  if (remote.run.exitCode !== 0 || remote.run.stdoutLossy
     || (remote.run.stdout !== '' && !remote.run.stdout.endsWith('\n'))) {
     return { error: 'git-error', message: 'could not verify the configured push destinations' }
   }
@@ -97,9 +121,11 @@ async function planTagPush(
   // check effective url/pushurl entries without ever using the values as argv.
   const key = `^remote\\.${remoteNamePattern}\\.(url|pushurl)$`
   const address = await runCommand(deps.run, ['git', 'config', '--null', '--get-regexp', key], root, 'tag-push-address', deps.signal, PUSH_CONFIG_ENV, PUSH_READ)
-  const addressFailure = probeFailure(address)
-  if (addressFailure !== null) return { error: addressFailure.error.code, message: scrubCredentials(addressFailure.error.message ?? '') }
-  if (!('run' in address) || address.run.stdoutLossy) {
+  if (probeFailure(address)) {
+    const { code, message } = probeError(address)
+    return { error: code, message: scrubCredentials(message ?? '') }
+  }
+  if (address.run.stdoutLossy) {
     return { error: 'git-error', message: 'could not verify the configured push address' }
   }
   const { stdout, exitCode } = address.run
@@ -127,14 +153,11 @@ async function runTagPush(deps: SnapshotDeps, root: string, action: Extract<GitA
   if ('error' in plan) return { ok: false, error: { code: plan.error, ...(plan.message ? { message: plan.message } : {}) } }
   const [argv = []] = plan.argv
   const outcome = await runCommand(deps.run, argv, root, 'tag-push', deps.signal, PUSH_ENV, PUSH_READ)
-  const broke = probeFailure(outcome)
-  if (broke !== null) {
-    if (broke.error.message === undefined) return broke
-    return { ok: false, error: { code: broke.error.code, message: scrubCredentials(broke.error.message) } }
+  if (probeFailure(outcome)) {
+    const { code, message } = probeError(outcome)
+    if (message === undefined) return { ok: false, error: { code } }
+    return { ok: false, error: { code, message: scrubCredentials(message) } }
   }
-  /* v8 ignore next -- probeFailure answered null, so the outcome is runCommand's
-     `{ run }` member; the test only narrows the type. */
-  if (!('run' in outcome)) return { ok: false, error: { code: 'git-unavailable' } }
   if (outcome.run.exitCode !== 0) return { ok: false, error: classifyPushFailure(outcome.run, `refs/tags/${action.name}`) }
   // Git already reported success. A fresh snapshot is neither required to
   // establish that result nor allowed to turn it into a retryable failure.
@@ -296,17 +319,15 @@ async function repositoryBusy(
 ): Promise<{ readonly busy: boolean } | { readonly error: Extract<GitActionResult, { ok: false }>['error'] }> {
   for (const marker of ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD']) {
     const probe = await runCommand(deps.run, ['git', 'rev-parse', '--quiet', '--verify', marker], root, 'merge-busy', deps.signal)
-    const broke = probeFailure(probe)
-    if (broke !== null) return { error: broke.error }
-    if ('run' in probe && probe.run.exitCode === 0) return { busy: true }
+    if (probeFailure(probe)) return { error: probeError(probe) }
+    if (probe.run.exitCode === 0) return { busy: true }
   }
   // A rebase keeps no ref that `rev-parse --verify` can address in every phase,
   // so the sequencer directories are the reliable signal.
   for (const dir of ['rebase-merge', 'rebase-apply']) {
     const pathProbe = await runCommand(deps.run, ['git', 'rev-parse', '--git-path', dir], root, 'merge-busy', deps.signal)
-    const broke = probeFailure(pathProbe)
-    if (broke !== null) return { error: broke.error }
-    if (!('run' in pathProbe) || pathProbe.run.exitCode !== 0) continue
+    if (probeFailure(pathProbe)) return { error: probeError(pathProbe) }
+    if (pathProbe.run.exitCode !== 0) continue
     const reported = pathProbe.run.stdout.trim()
     if (reported === '') continue
     const absolute = isAbsolute(reported) ? reported : join(root, reported)
@@ -359,25 +380,21 @@ async function runPullMerge(
   config: GitPanelConfig,
   request: GitActionRequest,
   root: string,
-  headProbe: Awaited<ReturnType<typeof runCommand>>,
+  headProbe: ProbeOutcome,
   unborn: boolean,
 ): Promise<GitActionResult> {
   const fail = (code: GitErrorCode, message: string): GitActionResult => ({ ok: false, error: { code, message } })
 
-  const headBroke = probeFailure(headProbe)
-  if (headBroke !== null) return headBroke
+  if (probeFailure(headProbe)) return { ok: false, error: probeError(headProbe) }
   if (unborn) return fail('no-branch', 'no commits to merge')
   // The ownership witness for a later cleanup: a merge is ours only while HEAD
-  // still points at the commit this action saw before it started.
-  /* v8 ignore next -- a probe that broke, was cancelled or timed out returned
-     above, and `unborn` is derived from this same probe, so a non-zero exit
-     cannot reach here. */
-  const headBefore = 'run' in headProbe && headProbe.run.exitCode === 0 ? headProbe.run.stdout.trim() : ''
+  // still points at the commit this action saw before it started. `unborn` is
+  // derived from this same probe, so a zero exit is the only way here.
+  const headBefore = headProbe.run.stdout.trim()
 
   const branchProbe = await runCommand(deps.run, ['git', 'symbolic-ref', '--quiet', '--short', 'HEAD'], root, 'merge-branch', deps.signal)
-  const branchBroke = probeFailure(branchProbe)
-  if (branchBroke !== null) return branchBroke
-  const branch = 'run' in branchProbe && branchProbe.run.exitCode === 0 ? branchProbe.run.stdout.trim() : ''
+  if (probeFailure(branchProbe)) return { ok: false, error: probeError(branchProbe) }
+  const branch = branchProbe.run.exitCode === 0 ? branchProbe.run.stdout.trim() : ''
   if (branch === '') return fail('no-branch', 'detached HEAD: no branch to sync')
   if (!isSafeBranchName(branch)) return fail('invalid-name', 'HEAD names an unsafe branch')
 
@@ -388,9 +405,8 @@ async function runPullMerge(
   // The upstream ref is resolved here, never taken from the wire. `@{upstream}`
   // is a fixed literal (ADR-0007); only the resolved full ref reaches argv.
   const upstreamProbe = await runCommand(deps.run, ['git', 'rev-parse', '--symbolic-full-name', '@{upstream}'], root, 'merge-upstream', deps.signal)
-  const upstreamBroke = probeFailure(upstreamProbe)
-  if (upstreamBroke !== null) return upstreamBroke
-  if (!('run' in upstreamProbe) || upstreamProbe.run.exitCode !== 0) return fail('no-upstream', 'the current branch has no upstream')
+  if (probeFailure(upstreamProbe)) return { ok: false, error: probeError(upstreamProbe) }
+  if (upstreamProbe.run.exitCode !== 0) return fail('no-upstream', 'the current branch has no upstream')
   const upstreamRef = upstreamProbe.run.stdout.trim()
   if (!isSafeRev(upstreamRef)) return fail('invalid-name', 'the upstream ref is unsafe to pass to git')
   if (!upstreamRef.startsWith('refs/remotes/') && !upstreamRef.startsWith('refs/heads/')) {
@@ -402,13 +418,9 @@ async function runPullMerge(
   // which half failed. A local upstream (branch.<name>.remote = .) needs none.
   if (upstreamRef.startsWith('refs/remotes/')) {
     const remotesProbe = await runCommand(deps.run, ['git', 'remote'], root, 'merge-remotes', deps.signal)
-    const remotesBroke = probeFailure(remotesProbe)
-    if (remotesBroke !== null) return remotesBroke
-    if (!('run' in remotesProbe) || remotesProbe.run.exitCode !== 0) {
-      /* v8 ignore next -- probeFailure answered null, so remotesProbe is
-         runCommand's `{ run }` member; the test only narrows the type. */
-      const detail = 'run' in remotesProbe ? scrubCredentials(remotesProbe.run.stderr.trim()) : ''
-      return fail('git-error', detail || 'git remote failed')
+    if (probeFailure(remotesProbe)) return { ok: false, error: probeError(remotesProbe) }
+    if (remotesProbe.run.exitCode !== 0) {
+      return fail('git-error', scrubCredentials(remotesProbe.run.stderr.trim()) || 'git remote failed')
     }
     const remotes = remotesProbe.run.stdout.split('\n').map((line: string) => line.trim()).filter((line: string) => line !== '')
     const target = splitRemoteTrackingRef(upstreamRef, remotes)
@@ -430,9 +442,8 @@ async function runPullMerge(
   // between the snapshot and now leaves nothing to merge. The resolved hash is
   // also the ownership witness for a later cleanup.
   const tipProbe = await runCommand(deps.run, ['git', 'rev-parse', '--quiet', '--verify', upstreamRef], root, 'merge-upstream-verify', deps.signal)
-  const tipBroke = probeFailure(tipProbe)
-  if (tipBroke !== null) return tipBroke
-  if (!('run' in tipProbe) || tipProbe.run.exitCode !== 0) return fail('upstream-missing', 'the upstream branch no longer exists')
+  if (probeFailure(tipProbe)) return { ok: false, error: probeError(tipProbe) }
+  if (tipProbe.run.exitCode !== 0) return fail('upstream-missing', 'the upstream branch no longer exists')
   const upstreamTip = tipProbe.run.stdout.trim()
   if (!/^[0-9a-f]{40,64}$/i.test(upstreamTip)) return fail('git-error', 'cannot resolve the upstream tip')
 
@@ -447,9 +458,8 @@ async function runPullMerge(
   // required: a behind-only branch merges as a fast-forward, which is still a
   // safe additive step (the client only offers sync when both counts are > 0).
   const counts = await runCommand(deps.run, ['git', 'rev-list', '--count', `HEAD..${upstreamTip}`], root, 'merge-counts', deps.signal)
-  const countsBroke = probeFailure(counts)
-  if (countsBroke !== null) return countsBroke
-  if (!('run' in counts) || counts.run.exitCode !== 0) return fail('git-error', 'cannot count the upstream commits')
+  if (probeFailure(counts)) return { ok: false, error: probeError(counts) }
+  if (counts.run.exitCode !== 0) return fail('git-error', 'cannot count the upstream commits')
   const behind = Number(counts.run.stdout.trim())
   if (!Number.isSafeInteger(behind) || behind < 0) return fail('git-error', 'cannot count the upstream commits')
 
@@ -513,29 +523,26 @@ async function runSetUpstream(
   request: GitActionRequest,
   action: Extract<GitAction, { kind: 'set-upstream' }>,
   root: string,
-  headProbe: Awaited<ReturnType<typeof runCommand>>,
+  headProbe: ProbeOutcome,
   unborn: boolean,
 ): Promise<GitActionResult> {
   if (!isSafeRemoteName(action.remote)) {
     return { ok: false, error: { code: 'invalid-name', message: `unsafe remote name: ${String(action.remote)}` } }
   }
-  const headBroke = probeFailure(headProbe)
-  if (headBroke !== null) return headBroke
+  if (probeFailure(headProbe)) return { ok: false, error: probeError(headProbe) }
   if (unborn) return { ok: false, error: { code: 'no-branch', message: 'no commits to set an upstream on' } }
 
   const branchProbe = await runCommand(deps.run, ['git', 'symbolic-ref', '--quiet', '--short', 'HEAD'], root, 'set-upstream-branch', deps.signal)
-  const branchBroke = probeFailure(branchProbe)
-  if (branchBroke !== null) return branchBroke
-  const branch = 'run' in branchProbe && branchProbe.run.exitCode === 0 ? branchProbe.run.stdout.trim() : ''
+  if (probeFailure(branchProbe)) return { ok: false, error: probeError(branchProbe) }
+  const branch = branchProbe.run.exitCode === 0 ? branchProbe.run.stdout.trim() : ''
   if (branch === '') return { ok: false, error: { code: 'no-branch', message: 'detached HEAD: no branch to attach' } }
   if (!isSafeBranchName(branch)) return { ok: false, error: { code: 'invalid-name', message: 'HEAD names an unsafe branch' } }
 
   // Non-zero means `@{upstream}` does not resolve (the expected "no upstream");
   // exit 0 means another actor configured one after the snapshot.
   const upstreamProbe = await runCommand(deps.run, ['git', 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'], root, 'set-upstream-existing', deps.signal)
-  const upstreamBroke = probeFailure(upstreamProbe)
-  if (upstreamBroke !== null) return upstreamBroke
-  if ('run' in upstreamProbe && upstreamProbe.run.exitCode === 0) {
+  if (probeFailure(upstreamProbe)) return { ok: false, error: probeError(upstreamProbe) }
+  if (upstreamProbe.run.exitCode === 0) {
     return { ok: false, error: { code: 'has-upstream', message: 'branch already has an upstream' } }
   }
 
@@ -544,9 +551,8 @@ async function runSetUpstream(
   // unconfigured remote anyway, but checking here reports a localized condition
   // and never reaches the config write.
   const remotesProbe = await runCommand(deps.run, ['git', 'remote'], root, 'set-upstream-remotes', deps.signal)
-  const remotesBroke = probeFailure(remotesProbe)
-  if (remotesBroke !== null) return remotesBroke
-  if (!('run' in remotesProbe) || remotesProbe.run.exitCode !== 0) {
+  if (probeFailure(remotesProbe)) return { ok: false, error: probeError(remotesProbe) }
+  if (remotesProbe.run.exitCode !== 0) {
     return { ok: false, error: { code: 'git-error', message: 'git remote failed' } }
   }
   const remotes = remotesProbe.run.stdout.split('\n').map(line => line.trim()).filter(line => line !== '')
@@ -556,9 +562,8 @@ async function runSetUpstream(
 
   const ref = `refs/remotes/${action.remote}/${branch}`
   const existsProbe = await runCommand(deps.run, ['git', 'rev-parse', '--verify', '--quiet', '--end-of-options', ref], root, 'set-upstream-ref', deps.signal)
-  const existsBroke = probeFailure(existsProbe)
-  if (existsBroke !== null) return existsBroke
-  if (!('run' in existsProbe) || existsProbe.run.exitCode !== 0) {
+  if (probeFailure(existsProbe)) return { ok: false, error: probeError(existsProbe) }
+  if (existsProbe.run.exitCode !== 0) {
     return { ok: false, error: { code: 'upstream-missing', message: 'the same-named remote branch no longer exists' } }
   }
 
@@ -610,13 +615,11 @@ export async function runAction(
   // ran or never finished reports its own condition: it established nothing
   // about the branch, so it must not be read as a detached HEAD.
   if (request.action.kind === 'publish') {
-    const headBroke = probeFailure(headProbe)
-    if (headBroke !== null) return headBroke
+    if (probeFailure(headProbe)) return { ok: false, error: probeError(headProbe) }
     if (unborn) return { ok: false, error: { code: 'no-branch', message: 'no commits to publish' } }
     const branchProbe = await runCommand(deps.run, ['git', 'symbolic-ref', '--quiet', '--short', 'HEAD'], root, 'publish-branch', deps.signal)
-    const branchBroke = probeFailure(branchProbe)
-    if (branchBroke !== null) return branchBroke
-    const branch = 'run' in branchProbe && branchProbe.run.exitCode === 0 ? branchProbe.run.stdout.trim() : ''
+    if (probeFailure(branchProbe)) return { ok: false, error: probeError(branchProbe) }
+    const branch = branchProbe.run.exitCode === 0 ? branchProbe.run.stdout.trim() : ''
     if (branch === '') return { ok: false, error: { code: 'no-branch', message: 'detached HEAD: no branch to publish' } }
   }
 

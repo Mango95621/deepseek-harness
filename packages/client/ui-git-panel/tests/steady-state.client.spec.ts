@@ -38,7 +38,7 @@ const deferred = () => {
 function remoteOf (overrides: Partial<GitPanelRemote>): GitPanelRemote {
   const unused = (): never => { throw new Error('unexpected remote call') }
   return Object.assign({
-    snapshot: unused, run: unused, query: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused,
+    snapshot: unused, run: unused, query: unused, suggest: unused, openFile: unused, writeFile: unused,
   }, overrides)
 }
 

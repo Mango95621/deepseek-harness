@@ -14,12 +14,12 @@ import type { Branded } from '@deepseek-ai/dsh-brand'
  * reflection: the Gateway reads each host method's parameter list from its
  * source text, so the parameter NAMES are the wire argument keys. The client
  * therefore sends every request as `{ args: { request } }`, and this list is
- * what keeps the two halves naming the same seven endpoints — a client method
+ * what keeps the two halves naming the same six endpoints — a client method
  * outside it fails typecheck, and `test/unit/plugin-contract.test.mjs` pins
  * one host method (with a `request` first parameter) per entry.
  */
 export const REMOTE_METHODS = [
-  'snapshot', 'run', 'query', 'suggest', 'version', 'openFile', 'writeFile',
+  'snapshot', 'run', 'query', 'suggest', 'openFile', 'writeFile',
 ] as const
 
 /** One endpoint name from {@link REMOTE_METHODS}. */
@@ -1232,10 +1232,14 @@ export interface WorktreeStats {
   /** HEAD commit time ISO; null when unborn. */
   readonly headCommittedAt: string | null
   /**
-   * True when the per-file fan-outs were skipped because the change set was too
-   * large (issue #16): `insertions` then omits untracked lines and
-   * `lastChangeAt` is null. Counts (fileCount/staged/modified/untracked) and
-   * tracked insertions/deletions stay exact.
+   * True when the line counts are a lower bound rather than the whole answer,
+   * so a consumer must not present them as complete: a per-file fan-out was
+   * skipped because the change set was too large (issue #16), an untracked
+   * entry was collapsed into one directory row, or a per-file probe produced no
+   * result at all. `insertions` then omits the untracked lines that could not
+   * be read, and `lastChangeAt` is null when the mtime fan-out was skipped.
+   * Counts (fileCount/staged/modified/untracked) and tracked
+   * insertions/deletions stay exact.
    */
   readonly partial: boolean
 }
@@ -1716,25 +1720,3 @@ export type GitWriteFileResult =
       readonly reason?: FileEditBlock
     }
   }
-
-// ── version (update check) ────────────────────────────────────────────────
-
-/** One version query: whether the check may reach the GitHub releases API. */
-export interface GitVersionRequest {
-  /** True → query the GitHub releases API; false/absent → local view only. */
-  readonly check?: boolean
-}
-
-/**
- * Version state behind the panel's update row: the running version plus the
- * latest release, present only when the remote check ran and found one.
- */
-export interface GitVersionInfo {
-  readonly current: string
-  readonly repositoryUrl?: string
-  readonly latest?: string
-  readonly updateAvailable: boolean
-  readonly releaseUrl?: string
-  readonly checkedRemote: boolean
-  readonly error?: string
-}

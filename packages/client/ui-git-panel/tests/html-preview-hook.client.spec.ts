@@ -94,7 +94,7 @@ function mountPreview (initial: PreviewInput): { h: HookDriver<HtmlPreviewResult
   const remote: GitPanelRemote = {
     openFile: async (req) => { ctx.openCalls = [...ctx.openCalls, req]; return ctx.openResult },
     query: async (req) => { ctx.queryCalls.push(req.query); return ctx.remote.query(req) },
-    snapshot: unused, run: unused, suggest: unused, version: unused, writeFile: unused,
+    snapshot: unused, run: unused, suggest: unused, writeFile: unused,
   }
   const h = mount(() => {
     const [renderMarkdown, setRenderMarkdown] = React.useState(ctx.renderMarkdown)

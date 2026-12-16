@@ -34,7 +34,6 @@ import { workspaceHintMessage } from './workspace-hint.ts'
 import { flowRepoContext } from './flow-repo.ts'
 import { discardUnsavedEdit, hasUnsavedEdit } from './edit-store.ts'
 import { NoticeBar } from './notice.tsx'
-import { VersionBar } from './version-bar.tsx'
 import { usePageVisibility } from './use-page-visibility.ts'
 import { clearFilesRootPin, filesRootPick, filesRootSelector, filesRootVersion, hasRepoPick, pickFilesRoot, knownFilesFollowConfig, resumeFilesRootFollow, selectedRepo, selectRepo, pinnedFilesRoot, subscribeRepoSelection, syncFilesFollowConfig, withRepo } from './repo-select.ts'
 import type { UseProjection } from './follow-checkout.ts'
@@ -1159,12 +1158,11 @@ export function Panel({ ctx, sessionId, t, host = 'conversation', visible, useCo
             if (picked !== undefined && hasSession(sessionId)) setSelection({ sessionId, tab: picked.key })
           },
         }),
-        // Trailing cluster (font stepper + version bar). `display:contents` in the
-        // wide layout keeps it transparent to the tab-bar flex (identical to the
-        // flat layout). Compact drops both: the font step lives on the plugin
-        // config page, and the version cluster would cost a second tab-bar row.
-        // The stepper also requires the settings form (configForms) to write
-        // back; without it the control would silently no-op.
+        // Trailing cluster (font stepper). `display:contents` in the wide layout
+        // keeps it transparent to the tab-bar flex (identical to the flat
+        // layout). Compact drops it: the font step lives on the plugin config
+        // page. The stepper also requires the settings form (configForms) to
+        // write back; without it the control would silently no-op.
         h('div', { key: 'trailing', className: 'gp-tabbar__trailing' }, [
         // The body keeps the previous sample while a switch is in flight; this
         // badge is what tells the dimmed panes apart from a stuck panel.
@@ -1181,12 +1179,6 @@ export function Panel({ ctx, sessionId, t, host = 'conversation', visible, useCo
               h('button', { key: 'reset', type: 'button', className: 'gp-font__reset', 'aria-pressed': fontDelta === 0, onClick: () => adjustFont(0), 'aria-label': t('panel.fontReset') }, 'A'),
               h('button', { key: 'inc', type: 'button', className: 'gp-font__increase', 'aria-pressed': fontDelta === 1, onClick: () => adjustFont(1), 'aria-label': t('panel.fontIncrease') }, 'A+'),
             ]),
-          // The version cluster needs the wide bar's horizontal room, so every
-          // narrow mode drops it. Compact has no spare row at all; stacked spends
-          // its row on the tabs plus the font stepper, and an icon-only pill there
-          // reads as "refresh this panel" rather than "check for a new version".
-          // The check therefore stays a wide-layout control.
-          compact || stacked ? null : h(VersionBar, { key: 'ver', remote, t }),
         ]),
       ]),
       // Inert while a switch is in flight: the panes still show the previous

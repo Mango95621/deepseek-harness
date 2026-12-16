@@ -15,6 +15,8 @@ description: "Web profile 现在从安装包加载 Git 面板，因此自己装�
 
 自己装过 `@xbzbing/dsh-git-panel` 的 profile 现在有两个 bundle 以同一个行 id `git-panel` 声明面板：后一层覆盖前一层，面板照常工作，只是来源变了。旧包保留着已有设置——新包读取同一个设置命名空间——但 profile 不该再携带它。
 
+独立插件有一处能力没有随移植一起过来。它尾部的版本条——版本名、「检查新版本」按钮与仓库星标——已经移除，其背后的 `version` 端点也一并删除：本包不再读自己的 `package.json`，也不再访问任何远端注册表，因此从旧包迁移过来的 profile 会失去这一行。标签栏尾部保留下来的是字号步进器。
+
 ## 迁移
 
 1. 启动 `dsh --profile web` 并打开对话区的 Git 标签页：profile 的 `dependencies` 里没有任何条目，面板也在。

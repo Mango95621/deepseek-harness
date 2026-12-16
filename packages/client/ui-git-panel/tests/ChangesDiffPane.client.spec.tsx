@@ -26,7 +26,7 @@ const t = (key: GitKey, params?: Record<string, string | number>): string => {
 /** The pane never queries; a call means the fixture is wrong, not the pane. */
 function unusedRemote(): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('the diff pane must not reach the host in this spec') }
-  return { snapshot: unused, run: unused, query: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run: unused, query: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 const DIFF = [

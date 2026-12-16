@@ -15,6 +15,8 @@ Now the panel is an official package, `@deepseek-ai/dsh-client-ui-git-panel`, a 
 
 A profile that installed `@xbzbing/dsh-git-panel` itself now composes the panel from two bundles under the same row id `git-panel`: the later layer overrides the earlier, so the panel keeps working and only its source changes. The old package keeps its stored settings — the new package reads the same settings namespace — but it is no longer the package the profile should carry.
 
+One affordance of the standalone plugin does not come with the port. Its trailing version row — the version name, the "check for updates" button, and the repository star — is gone, and with it the `version` endpoint behind it: the package reads no `package.json` of its own and reaches no registry, so a profile that moves off the old package loses that row. What stays in the tab bar's trailing cluster is the font stepper.
+
 ## Migration
 
 1. Start `dsh --profile web` and open the conversation's Git tab. The panel is offered with no entry in the profile's `dependencies`.

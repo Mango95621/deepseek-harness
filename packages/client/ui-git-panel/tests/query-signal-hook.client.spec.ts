@@ -52,7 +52,6 @@ function remote (root: string): GitPanelRemote {
     run: unused,
     query: unused,
     suggest: unused,
-    version: unused,
     openFile: unused,
     writeFile: unused,
   }

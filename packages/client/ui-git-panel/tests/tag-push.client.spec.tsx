@@ -88,7 +88,7 @@ function runRemote () {
   }
   const unused = (): never => { throw new Error('unexpected remote call') }
   const remote: GitPanelRemote = {
-    snapshot: unused, run, query: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused,
+    snapshot: unused, run, query: unused, suggest: unused, openFile: unused, writeFile: unused,
   }
   return { remote, calls, settles }
 }

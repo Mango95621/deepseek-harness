@@ -101,7 +101,6 @@ function setup (_t: unknown, handler: SnapshotHandler) {
     run: unused,
     query: unused,
     suggest: unused,
-    version: unused,
     openFile: unused,
     writeFile: unused,
   }

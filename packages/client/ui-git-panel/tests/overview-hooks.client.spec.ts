@@ -23,7 +23,7 @@ type ShowQuery = Extract<GitQuery, { kind: 'show' }>
 /** A remote whose `query` is scripted; every other endpoint refuses. */
 function remoteWith (query: GitPanelRemote['query']): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('this spec only reaches query') }
-  return { snapshot: unused, run: unused, query, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run: unused, query, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /** One scripted history page. */

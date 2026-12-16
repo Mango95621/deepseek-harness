@@ -132,7 +132,6 @@ function setup(options: { response?: Response; repo?: string; visibility?: Visib
     run: unused,
     query: unused,
     suggest: unused,
-    version: unused,
     openFile: unused,
     writeFile: unused,
   }

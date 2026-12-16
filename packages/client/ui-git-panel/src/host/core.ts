@@ -2305,6 +2305,10 @@ export async function snapshotForSession(
   const statsDetailed = allChanges.length <= STATS_FANOUT_LIMIT
   const untrackedPaths = allChanges.filter(c => c.status === 'untracked' && !c.isDirectory).map(c => c.path)
   const untrackedCountable = untrackedPaths.length <= UNTRACKED_NUMSTAT_LIMIT
+  // The untracked line total is exact only while every per-file probe answered:
+  // a probe that produced no result contributes nothing, so its file's lines
+  // are missing from the sum and the stats have to say so.
+  let untrackedLinesExact = untrackedCountable
   let untrackedInsertions = 0
   if (untrackedCountable) {
     const safeUntracked = untrackedPaths.filter(isSafePath)
@@ -2312,7 +2316,10 @@ export async function snapshotForSession(
       const perFile = await Promise.all(
         safeUntracked.map(p => runCommand(deps.run, ['git', 'diff', '--numstat', '--no-index', '--', '/dev/null', p], root, 'numstat-untracked', deps.signal)),
       )
-      for (const r of perFile) if ('run' in r) untrackedInsertions += sumNumstat(r.run.stdout).insertions
+      for (const r of perFile) {
+        if ('run' in r) untrackedInsertions += sumNumstat(r.run.stdout).insertions
+        else untrackedLinesExact = false
+      }
     }
   }
   const [lastChangeAt, worktreePathAliases] = await Promise.all([
@@ -2331,7 +2338,7 @@ export async function snapshotForSession(
     headCommittedAt: lastCommit?.dateIso ?? null,
     // Collapsed untracked directories have no per-file line counts and count as
     // one entry each, so the stats are an explicit lower bound there too.
-    partial: !statsDetailed || !untrackedCountable || untrackedCollapsed,
+    partial: !statsDetailed || !untrackedLinesExact || untrackedCollapsed,
   }
 
   const snapshot: GitSnapshot = {

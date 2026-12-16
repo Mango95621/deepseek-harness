@@ -1,5 +1,5 @@
 /**
- * The `dbGitPanel` service's seven wire endpoints, entered through the mounted
+ * The `dbGitPanel` service's six wire endpoints, entered through the mounted
  * plugin rather than through the free functions behind them.
  *
  * The endpoint bodies are what a remote caller actually reaches: each one
@@ -9,7 +9,7 @@
  * repository, which is the shape every refusal below shares — no git runs, so
  * the subprocess stub throws if it is ever reached.
  */
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 
 import * as plugin from '../src/host/index.ts'
@@ -89,33 +89,6 @@ it('suggest reports the absent model route rather than failing the call', async 
   const { service, dispose } = await mount()
   const result = await service.suggest({ sessionId: SID, paths: [] })
   expect(result.ok).toBe(false)
-  await dispose()
-})
-
-it('version answers locally, and checks the registry only when asked', async () => {
-  const { service, dispose } = await mount()
-  const local = await service.version({})
-  expect(local.current).not.toBe('0.0.0')
-  expect(local.checkedRemote).toBe(false)
-
-  // The remote check is the only endpoint that leaves the process; answer it
-  // here so the case stays offline and deterministic.
-  vi.stubGlobal('fetch', async () => ({
-    ok: true,
-    status: 200,
-    json: async () => ({
-      tag_name: 'v99.0.0',
-      html_url: 'https://github.com/deepseek-ai/deepseek-harness/releases/tag/v99.0.0',
-    }),
-  }))
-  try {
-    const remote = await service.version({ check: true })
-    expect(remote.checkedRemote).toBe(true)
-    expect(remote.latest).toBe('99.0.0')
-    expect(remote.updateAvailable).toBe(true)
-  } finally {
-    vi.unstubAllGlobals()
-  }
   await dispose()
 })
 

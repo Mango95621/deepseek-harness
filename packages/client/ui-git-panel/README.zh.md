@@ -75,7 +75,7 @@ kind: "package-bundle"
 <details>
 <summary>实现细节——点击展开</summary>
 
-Host 半边是一条 cordis 配置行：`GitPanelService` 绑定 `dbGitPanel` typert Remote 命名空间，暴露七个端点——`snapshot`、`run`、`query`、`suggest`、`version`、`openFile`、`writeFile`——并把宿主的 `subprocess`、`sessions`、`sessionPersistence` 适配成结构化的 `SnapshotDeps`。Git 本身以普通子进程命令运行；除了操作者要求的操作之外不写入仓库（`run` 执行一份已规划的动作，每份计划都要通过 `src/host/validate.ts` 里的路径、修订、分支与远端守卫）。
+Host 半边是一条 cordis 配置行：`GitPanelService` 绑定 `dbGitPanel` typert Remote 命名空间，暴露六个端点——`snapshot`、`run`、`query`、`suggest`、`openFile`、`writeFile`——并把宿主的 `subprocess`、`sessions`、`sessionPersistence` 适配成结构化的 `SnapshotDeps`。Git 本身以普通子进程命令运行；除了操作者要求的操作之外不写入仓库（`run` 执行一份已规划的动作，每份计划都要通过 `src/host/validate.ts` 里的路径、修订、分支与远端守卫）。
 
 规划与执行分开：`src/host/actions.ts` 与 `src/host/flow-ops.ts` 决定要跑什么，`src/host/action-ops.ts` 负责执行，`src/host/parser.ts` 里的解析器把 porcelain 输出变成 `src/types.ts` 声明的线上类型。浏览器半边注册三个槽位——对话视图、输入框标记、插件详情页自己的配置表单——文案都放在 `dbGitPanel` 命名空间下的多语言字典里。编辑器（CodeMirror）与图形预览（Mermaid）是包内 chunk，由客户端打包器产出在 `lib/client.js` 旁边，浏览器首次使用时通过 `require.async` 拉取。
 

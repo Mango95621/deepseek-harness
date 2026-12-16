@@ -1,5 +1,5 @@
 /**
- * The seven `dbGitPanel` endpoints entered through a mounted service whose
+ * The six `dbGitPanel` endpoints entered through a mounted service whose
  * subprocess service answers real git.
  *
  * `git-panel-service.spec.ts` reaches every endpoint's *refusal* path on a host
@@ -309,14 +309,6 @@ it('suggest generates a message through the mounted session route', async () => 
   expect(result.value.message).toBe('fix(notes): keep the trailing line')
   expect(result.value.provider).toBe('p1')
   expect(llm.calls.length).toBe(1)
-  await dispose()
-})
-
-it('version reads the local manifest without reaching the network', async () => {
-  const { service, dispose } = await mount()
-  const info = await service.version({})
-  expect(info.current).not.toBe('0.0.0')
-  expect(info.checkedRemote).toBe(false)
   await dispose()
 })
 

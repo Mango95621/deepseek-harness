@@ -4,15 +4,14 @@
  * The switcher's correctness rests on two properties that are cheap to pin and
  * expensive to lose: a session's pick never leaks into another session, and the
  * wrapper only ever adds `repo` to the requests that the host resolves per
- * repository. A version lookup must stay host-scoped — tagging it would make an
- * older host reject the call for an unknown field.
+ * repository, with the signal riding along for every one of them.
  */
 import { expect, it } from 'vitest'
 
 import type { GitPanelRemote } from '../src/client/rpc.ts'
 import type {
   GitActionRequest, GitActionResult, GitOpenFileRequest, GitOpenFileResult, GitQueryRequest, GitQueryResponse,
-  GitSnapshotRequest, GitSnapshotResult, GitSuggestRequest, GitSuggestResult, GitVersionInfo, GitVersionRequest,
+  GitSnapshotRequest, GitSnapshotResult, GitSuggestRequest, GitSuggestResult,
   GitWriteFileResult,
 } from '../src/types.ts'
 import { repoPickRevision, subscribeRepoSelection, selectedRepo, selectRepo, followRepo, hasRepoPick, clearRepoPick, filesRootSelector, filesRootPick, pickFilesRoot, resumeFilesRootFollow, resetFilesRootPicks, syncFilesFollowConfig, knownFilesFollowConfig, pinnedFilesRoot, clearFilesRootPin, withRepo } from '../src/client/testkit.ts'
@@ -23,14 +22,11 @@ import { repoPickRevision, subscribeRepoSelection, selectedRepo, selectRepo, fol
 type TaggedRequest = GitSnapshotRequest & GitActionRequest & GitQueryRequest & GitSuggestRequest & GitOpenFileRequest
 
 /** A request as the double recorded it: the session it belonged to and the
- * repository field the wrapper added. `check` keeps a host-scoped version
- * request assignable here — that endpoint is recorded too, and carries no
- * session. */
+ * repository field the wrapper added. */
 interface RecordedRequest {
   readonly sessionId?: string
   readonly repo?: string
   readonly repoRoot?: string
-  readonly check?: boolean
 }
 
 /** One recorded call: the method, the request it received, and its signal. */
@@ -57,7 +53,6 @@ function recordingRemote (): { calls: RecordedCall[]; remote: GitPanelRemote } {
       run: answer('run', CANCELLED satisfies GitActionResult),
       query: answer('query', CANCELLED satisfies GitQueryResponse),
       suggest: answer('suggest', CANCELLED satisfies GitSuggestResult),
-      version: answer('version', CANCELLED satisfies GitVersionInfo | { ok: false; error: { code: string; message?: string } }),
       openFile: answer('openFile', CANCELLED satisfies GitOpenFileResult),
       writeFile: answer('writeFile', CANCELLED satisfies GitWriteFileResult),
     },
@@ -149,18 +144,6 @@ it('a row no relative selector reaches is tagged with its absolute root', async 
       expect(call.request.repo, `${call.kind} must not send an absolute path as a relative selector`).toBe(undefined)
     }
   }
-})
-
-it('a version lookup is host-scoped and is never tagged', async () => {
-  const { calls, remote } = recordingRemote()
-  const tagged = withRepo(remote, 'site')
-  const signal = new AbortController().signal
-  const request: GitVersionRequest & { sessionId: string } = { sessionId: 's' }
-  await tagged.version(request, signal)
-  // The signal rides through the wrapper for every method, including this one.
-  expect(calls.map(c => c.kind)).toEqual(['version'])
-  expect(calls[0]!.request.repo, 'version must not carry a repository field').toBe(undefined)
-  expect(calls[0]!.signal).toBe(signal)
 })
 
 it('the config is only the default: an explicit pick applies in both modes', () => {

@@ -25,7 +25,7 @@ function remoteOf (answer: (request: GitQueryRequest) => GitQueryResponse): { re
   return {
     asked,
     remote: {
-      snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused,
+      snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused,
       query: (request) => { asked.push(request); return Promise.resolve(answer(request)) },
     },
   }

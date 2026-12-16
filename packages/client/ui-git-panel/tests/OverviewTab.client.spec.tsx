@@ -121,7 +121,7 @@ interface Harness {
 function remoteStub(overrides: Partial<GitPanelRemote> = {}): GitPanelRemote {
   return {
     snapshot: vi.fn(), run: vi.fn(), query: vi.fn(), suggest: vi.fn(),
-    version: vi.fn(), openFile: vi.fn(), writeFile: vi.fn(),
+    openFile: vi.fn(), writeFile: vi.fn(),
     ...overrides,
   }
 }

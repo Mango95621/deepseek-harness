@@ -64,7 +64,7 @@ function remoteFixture (respond: (query: GitQuery) => GitQueryResponse | Promise
   return {
     calls,
     query: async ({ query }: GitQueryRequest) => { calls.push(query); return respond(query) },
-    snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused,
+    snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused,
   }
 }
 

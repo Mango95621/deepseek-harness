@@ -18,7 +18,7 @@ import { rememberCommitMode } from '../src/client/commit-mode.ts'
 import type { ClientCtx, GitPanelRemote } from '../src/client/rpc.ts'
 import type { ActionReply } from '../src/client/op-runner.ts'
 import type { ChangesMenuCommands, ChangesMenuFacts } from '../src/client/changes-menu.ts'
-import type { GitAction, GitActionResult, GitChange, GitErrorCode, GitOpenFileResult, GitQueryRequest, GitQueryResponse, GitSnapshot, GitSnapshotResult, GitSuggestRequest, GitSuggestResult, GitVersionInfo, GitWriteFileResult, StashEntry } from '../src/client/types.ts'
+import type { GitAction, GitActionResult, GitChange, GitErrorCode, GitOpenFileResult, GitQueryRequest, GitQueryResponse, GitSnapshot, GitSnapshotResult, GitSuggestRequest, GitSuggestResult, GitWriteFileResult, StashEntry } from '../src/client/types.ts'
 import type { PanelMenu } from '../src/client/menu-bindings.ts'
 import type { MenuTriggerHandlers } from '../src/client/menu-types.ts'
 import { MENU_KIND } from '../src/client/menu-owners.ts'
@@ -95,7 +95,6 @@ function stubRemote(overrides: Partial<GitPanelRemote> = {}): GitPanelRemote {
     run: async (): Promise<GitActionResult> => ({ ok: true, snapshot: snap() }),
     query: queryStub({ ok: true, value: { kind: 'stash-list', entries: [] } }),
     suggest: suggestStub({ ok: true, value: { message: 'generated message' } }),
-    version: async (): Promise<GitVersionInfo> => ({ current: '0.0.0', updateAvailable: false, checkedRemote: false }),
     openFile: async (): Promise<GitOpenFileResult> => ({ ok: true, absolutePath: '/repo/src/mod.ts' }),
     writeFile: async (): Promise<GitWriteFileResult> => ({ ok: false, error: { code: 'not-editable' } }),
     ...overrides,

@@ -26,7 +26,6 @@ function queryOnly (query: GitPanelRemote['query']): GitPanelRemote {
     snapshot: unused,
     run: unused,
     suggest: unused,
-    version: unused,
     openFile: unused,
     writeFile: unused,
   }

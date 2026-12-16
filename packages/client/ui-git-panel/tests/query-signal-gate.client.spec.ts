@@ -72,7 +72,6 @@ function coldController (root: string): GitController {
     run: unused,
     query: unused,
     suggest: unused,
-    version: unused,
     openFile: unused,
     writeFile: unused,
   }

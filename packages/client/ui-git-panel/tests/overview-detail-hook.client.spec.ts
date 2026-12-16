@@ -24,7 +24,7 @@ type DiffQuery = Extract<GitQuery, { kind: 'diff' }>
 /** A remote whose only live endpoint is `query`, as this hook uses it. */
 function remoteOf (query: GitPanelRemote['query']): GitPanelRemote {
   const unused = (): never => { throw new Error('the detail hook reaches only query') }
-  return { query, snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { query, snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /** The commit a `show` reply carries. */

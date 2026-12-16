@@ -149,7 +149,7 @@ function setup (config: SnapshotConfig = {}, { installStorage = true, signalRead
         requests.push({ request, signal, resolve: answer => resolve(answer as GitQueryResponse), reject })
       })
     },
-    snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused,
+    snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused,
   }
   const git = new ScriptedGit(scripted, remote, sessionId)
   const checkout = new CheckoutController(remote, sessionId, git)

@@ -77,7 +77,6 @@ function remoteFixture (respond: (query: GitQuery) => GitQueryResponse | Promise
     snapshot: unused,
     run: unused,
     suggest: unused,
-    version: unused,
     openFile: unused,
     writeFile: unused,
   }

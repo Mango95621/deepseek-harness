@@ -28,7 +28,7 @@ const textState = (over: Partial<Extract<FileState, { kind: 'text' }>> = {}): Fi
 /** The draft's remote face; nothing in these cases reaches the host through it. */
 function unusedRemote (): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('the edit store never reaches the host') }
-  return { snapshot: unused, run: unused, query: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run: unused, query: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /** A node the parser reports; `checkXml` reads its namespace and its message. */

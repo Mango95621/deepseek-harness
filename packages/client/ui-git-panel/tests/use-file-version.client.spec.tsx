@@ -52,7 +52,7 @@ function stubClipboard (): { readonly writes: string[] } {
 /** A remote whose reads the test scripts; no other method is reachable. */
 function remoteOf (query: GitPanelRemote['query']): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('the version read only queries') }
-  return { snapshot: unused, run: unused, query, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run: unused, query, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /**

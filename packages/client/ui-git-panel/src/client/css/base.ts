@@ -32,23 +32,6 @@ export const CSS = `
 /* The sidebar has no composer floating over it, so the reserved height would
    be dead space at the bottom of every view. */
 .gp-panel[data-gp-host="sidebar"] .gp-body{padding-bottom:0}
-/* version + update-check cluster, pushed to the tab bar's trailing edge */
-.gp-verbar{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
-.gp-verbar__tag{font-size:11px;color:var(--dsw-alias-label-tertiary);font-family:var(--dsw-font-mono,ui-monospace,monospace)}
-.gp-verbar__btn{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer;white-space:nowrap}
-.gp-verbar__btn:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.gp-verbar__btn:disabled{opacity:.6;cursor:default}
-.gp-verbar__status{font-size:11px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gp-verbar__status--ok{color:var(--dsw-alias-state-success-primary)}
-.gp-verbar__status--new{color:var(--dsw-alias-state-warn-primary,var(--dsw-alias-state-business-primary))}
-.gp-verbar__status--err{color:var(--dsw-alias-state-error-primary)}
-.gp-verbar__link{color:var(--dsw-alias-state-business-primary);font-size:11px;text-decoration:none;white-space:nowrap}
-.gp-verbar__link:hover{text-decoration:underline}
-.gp-verbar__gh{color:var(--dsw-alias-label-secondary);text-decoration:none}
-.gp-verbar__gh:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
-/* star link: hollow by default, fills to a gold star on hover */
-.gp-verbar__gh--starred:hover{color:var(--dsw-alias-state-warn-primary,#e3b341)}
-.gp-verbar__gh--starred:hover svg{fill:currentColor}
 /* The sub-tab switcher is the platform SegmentedTabs primitive (official track,
  * pill and sliding indicator). We only place the tab list in our flex bar and
  * supply the icon/label spans inside each tab's label. */
@@ -65,10 +48,9 @@ export const CSS = `
  * holds each label at its bold width whatever the selection. */
 .gp-tab__label{display:inline-flex;flex-direction:column;align-items:center}
 .gp-tab__label::after{content:attr(data-label);height:0;overflow:hidden;visibility:hidden;font-weight:600;pointer-events:none;user-select:none}
-/* Trailing cluster (font stepper + version bar). display:contents makes it
- * transparent to the tab-bar flex in the wide layout — font sits after the
- * tabs, version bar floats right via its own margin-left:auto — identical to a
- * flat layout. The compact layout re-materializes it as a single trailing item. */
+/* Trailing cluster (font stepper). display:contents makes it transparent to the
+ * tab-bar flex in the wide layout — font sits after the tabs — identical to a
+ * flat layout. The compact layout re-materializes it as a trailing item. */
 .gp-tabbar__trailing{display:contents}
 /* A repository switch dims the body; this badge names the reason so the stale
  * panes are not read as the new checkout's state. */

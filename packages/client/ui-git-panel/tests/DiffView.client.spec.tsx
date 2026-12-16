@@ -49,7 +49,6 @@ function bench(handler: (query: GitQuery) => GitQueryResponse | Promise<GitQuery
     snapshot: async () => ({ ok: false, error: { code: 'cwd-unavailable', sessionId: '' } }),
     run: async () => ({ ok: false, error: { code: 'timeout' } }),
     suggest: async () => ({ ok: false, error: { code: 'timeout' } }),
-    version: async () => ({ ok: false, error: { code: 'timeout' } }),
     openFile: async () => ({ ok: false, error: { code: 'timeout' } }),
     writeFile: async () => ({ ok: false, error: { code: 'timeout' } }),
     query: async (request: GitQueryRequest) => {

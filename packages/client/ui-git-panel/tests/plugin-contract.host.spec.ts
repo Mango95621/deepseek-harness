@@ -34,9 +34,6 @@ it('host bundle exports the plugin object + GitPanelService', () => {
   expect(typeof plugin.runAction).toBe('function')
   expect(typeof plugin.runQuery).toBe('function')
   expect(typeof plugin.snapshotForSession).toBe('function')
-  expect(typeof plugin.readVersionInfo).toBe('function')
-  expect(typeof plugin.checkLatestVersion).toBe('function')
-  expect(typeof plugin.compareVersions).toBe('function')
 })
 
 it('hideComposer is declared volatile with an off default', () => {
@@ -68,7 +65,6 @@ it('host endpoints keep the typert SRC wire contract', () => {
     run: ['request', 'signal'],
     query: ['request', 'signal'],
     suggest: ['request', 'signal'],
-    version: ['request'],
     openFile: ['request'],
     writeFile: ['request'],
   }

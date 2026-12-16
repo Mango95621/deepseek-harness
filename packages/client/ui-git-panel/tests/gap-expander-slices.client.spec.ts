@@ -23,7 +23,7 @@ const TEXT = ['@@ -41,3 +41,3 @@', ' a41', '-b42', '+c42', ' a43'].join('\n')
 /** The remote stand-in: `query` answers, every other endpoint is a bug if reached. */
 function remoteOf(query: GitPanelRemote['query']): GitPanelRemote {
   const unused = (): never => { throw new Error('unexpected remote call') }
-  return { query, snapshot: unused, run: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { query, snapshot: unused, run: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /** The one query kind the expander issues; every log below records exactly it. */

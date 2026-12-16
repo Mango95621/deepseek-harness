@@ -17,7 +17,7 @@ import type { GitAction, GitSnapshot } from '../src/types.ts'
 /** A remote whose `run` is the only reachable endpoint; the rest refuse. */
 function remoteWith (run: GitPanelRemote['run']): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('this spec only reaches run') }
-  return { snapshot: unused, run, query: unused, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run, query: unused, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /** The sample a successful write replies with; the envelope here reads `ok` alone. */

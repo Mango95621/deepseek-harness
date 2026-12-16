@@ -1,25 +1,21 @@
 /**
  * The repository-tagged remote face: a panel pointed at a nested repository
- * sends every repository-scoped request with that tag, and a host-scoped one —
- * the version lookup — without it. The file write is the last of the tagged
- * endpoints, and an older host rejects an unknown `repo` field, so each one has
- * to be checked rather than assumed.
+ * sends every repository-scoped request with that tag. The file write is the
+ * last of the tagged endpoints, and an older host rejects an unknown `repo`
+ * field, so each one has to be checked rather than assumed.
  */
 import { expect, it } from 'vitest'
 
 import type { GitPanelRemote } from '../src/client/rpc.ts'
 import type {
   GitActionResult, GitOpenFileResult, GitQueryResponse, GitSnapshotResult, GitSuggestResult,
-  GitVersionInfo, GitWriteFileResult,
+  GitWriteFileResult,
 } from '../src/types.ts'
 import { withRepo } from '../src/client/testkit.ts'
 
-/** One request as the double recorded it: the tag the wrapper added. `check`
- * keeps the host-scoped version request assignable here — that endpoint is
- * recorded too, and carries no repository tag. */
+/** One request as the double recorded it: the tag the wrapper added. */
 interface RecordedRequest {
   readonly repo?: string
-  readonly check?: boolean
 }
 
 /** One recorded call. */
@@ -45,7 +41,6 @@ function recordingRemote (): { calls: RecordedCall[]; remote: GitPanelRemote } {
       run: answer('run', CANCELLED satisfies GitActionResult),
       query: answer('query', CANCELLED satisfies GitQueryResponse),
       suggest: answer('suggest', CANCELLED satisfies GitSuggestResult),
-      version: answer('version', CANCELLED satisfies GitVersionInfo | { ok: false; error: { code: string; message?: string } }),
       openFile: answer('openFile', CANCELLED satisfies GitOpenFileResult),
       writeFile: answer('writeFile', CANCELLED satisfies GitWriteFileResult),
     },

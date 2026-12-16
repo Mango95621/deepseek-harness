@@ -23,7 +23,7 @@ function deferred<T> () {
 /** A remote whose `query` is the only reachable endpoint; the rest refuse. */
 function remoteWith (query: GitPanelRemote['query']): GitPanelRemote {
   const unused = async (): Promise<never> => { throw new Error('this spec only reaches query') }
-  return { snapshot: unused, run: unused, query, suggest: unused, version: unused, openFile: unused, writeFile: unused }
+  return { snapshot: unused, run: unused, query, suggest: unused, openFile: unused, writeFile: unused }
 }
 
 /** One history query, as the client sent it. */

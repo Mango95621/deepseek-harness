@@ -190,15 +190,6 @@ export const zh = {
   'common.cancel': '取消',
   // write-op shared hint (shown in every confirm dialog)
   'ops.aiHint': '提示：给 AI 多一点信任，你可以尝试让 AI 直接执行 Git 操作。',
-  // version / update check
-  'version.check': '检查新版本',
-  'version.checking': '检查中…',
-  'version.upToDate': '已是最新（{current}）',
-  'version.updateAvailable': '有新版本 {latest}（当前 {current}）',
-  'version.viewRelease': '查看发布',
-  'version.error': '检查失败',
-  'version.noRepo': '未配置仓库地址',
-  'version.openRepo': '访问 GitHub 查看 @xbzbing/dsh-git-panel 项目，请为项目点亮一颗小星星吧 ⭐',
   // overview
   'overview.head': '全部分支',
   'overview.local': '本地',

@@ -17,6 +17,8 @@
 
 ## Decision
 
+> 面板并入本仓库成为官方包后，独立的版本条（及其 `version` 端点与 `version.ts`）已移除；本 ADR 中依据「版本条」作出的两处判断只记录当年的取舍，不再是现有实现的一部分。
+
 - **npm 是正式发布主渠道**：`dsh plugin --profile web add @xbzbing/dsh-git-panel@latest`。
 - **GitHub Release 附件是预发布渠道**：正式版与预发布版都把 `npm pack` 的 tgz 作为 Release 资产；`dsh plugin add <tgz URL>` 直接安装。预发布（版本号含 `-`，如 `1.8.0-rc.1`）**只发 GitHub、不发 npm**——GitHub 服务端的 `releases/latest` 本就排除 prerelease，版本条零改动。
 - **不再引入 `dist` 分支**。曾规划 CI 维护一个 `dist` 分支承载产物树，以便 `github:…#dist` / `#vX.Y.Z` 简写安装；已否决，理由见下。GitHub 安装路径统一为 Release 附件 URL。

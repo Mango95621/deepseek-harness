@@ -1,8 +1,8 @@
 /**
  * dsh-git-panel host half: Cordis + typert Remote service.
  *
- * `GitPanelService` binds the `dbGitPanel` namespace and exposes seven @Remote
- * endpoints (snapshot / run / query / suggest / version / openFile / writeFile) that
+ * `GitPanelService` binds the `dbGitPanel` namespace and exposes six @Remote
+ * endpoints (snapshot / run / query / suggest / openFile / writeFile) that
  * delegate to the framework-neutral command layer. Host services (subprocess / sessions / sessionPersistence)
  * are adapted into a structural `SnapshotDeps` face; the workspace registry is
  * read optionally, so a session's project roots join the repository list where
@@ -26,15 +26,14 @@ import { sessionModelReader } from './session-model.ts'
 import type { CodeWorkspaceCacheEntry } from './code-workspace.ts'
 import { projectFor } from './project-roots.ts'
 import type { ConfiguredProject } from './project-roots.ts'
-import { checkLatestVersion, readVersionInfo } from './version.ts'
-import type { GitActionRequest, GitActionResult, GitOpenFileRequest, GitOpenFileResult, GitQueryRequest, GitQueryResponse, GitSnapshotRequest, GitSnapshotResult, GitSuggestRequest, GitSuggestResult, GitVersionInfo, GitVersionRequest, GitWriteFileRequest, GitWriteFileResult, MarkerStyle } from '../types.ts'
+import type { GitActionRequest, GitActionResult, GitOpenFileRequest, GitOpenFileResult, GitQueryRequest, GitQueryResponse, GitSnapshotRequest, GitSnapshotResult, GitSuggestRequest, GitSuggestResult, GitWriteFileRequest, GitWriteFileResult, MarkerStyle } from '../types.ts'
 import { EDITABLE_EXTENSIONS, EDITABLE_FILENAMES, MARKER_STYLES } from '../types.ts'
 
 export type {
   GitSnapshot, GitSnapshotResult, GitSnapshotRequest, GitFailure, GitCommit, GraphCommit, GitRef,
   GitChange, GitChangeStatus, GitAction, GitActionRequest, GitActionResult, GitErrorCode, FlowKind, FlowStrategy,
   GitQuery, GitQueryRequest, GitQueryResponse, GitQueryResult, GitBranch, GitFileStat, WorktreeStats, StashEntry,
-  GitVersionRequest, GitVersionInfo, DiffViewMode, GraphStyle, DirEntry, ResetMode, GitPanelPlacement,
+  DiffViewMode, GraphStyle, DirEntry, ResetMode, GitPanelPlacement,
   GitSuggestRequest, GitSuggestResult, GitSuggestPromptView, GitSuggestPromptInstructions,
   GitSuggestPromptPreview, GitRemote, RemoteHostKind, SuggestLanguage, ResolvedLanguage,
   GitOpenFileRequest, GitOpenFileResult, GitRepoEntry, GitRepoList,
@@ -42,7 +41,7 @@ export type {
   SuggestCatalogGroup, SuggestCatalogModel, SuggestCatalogEffort, SuggestCatalogFailure, RemoteMethod,
 } from '../types.ts'
 
-/** The seven wire endpoints, exported so the contract test can pin them. */
+/** The six wire endpoints, exported so the contract test can pin them. */
 export { REMOTE_METHODS } from '../types.ts'
 
 /** The four appearances' notes in the Cordis Config schema: config metadata the
@@ -72,7 +71,6 @@ export { editInfo, encodeEdit, eolStyle, sha256Hex } from './edit-info.ts'
 export { runQuery } from './queries.ts'
 export { runSuggest, resolveSuggestLanguage, parseStyleHistory, isCjkText, compactLongLines, LONG_LINE_MAX_CHARS } from './suggest.ts'
 export { buildSuggestPrompt } from './suggest-prompt.ts'
-export { readVersionInfo, checkLatestVersion, compareVersions, parseRepository } from './version.ts'
 
 /**
  * Run one OS-opener argv through the host subprocess service.
@@ -130,8 +128,8 @@ const NO_PROJECT: ConfiguredProject = { roots: [] }
 const PLUGIN_NAME = 'git-panel'
 
 /**
- * The `dbGitPanel` remote service: seven `@Remote` endpoints (snapshot, run,
- * query, suggest, version, openFile, writeFile) that delegate to the
+ * The `dbGitPanel` remote service: six `@Remote` endpoints (snapshot, run,
+ * query, suggest, openFile, writeFile) that delegate to the
  * framework-neutral command layer. Host services reach them through the
  * structural {@link SnapshotDeps} face built once per instance.
  */
@@ -363,22 +361,6 @@ export class GitPanelService extends TypertRemoteService {
   @Remote('suggest')
   async suggest(request: GitSuggestRequest, signal?: AbortSignal): Promise<GitSuggestResult> {
     return runSuggest(this.withSignal(signal), this.liveConfig(), request)
-  }
-
-  /**
-   * The panel's own version, optionally compared against the latest GitHub release.
-   * @param request - whether the check may reach the GitHub releases API.
-   * @returns the version info; an unreadable manifest degrades to `0.0.0` with the error attached.
-   */
-  @Remote('version')
-  async version(request: GitVersionRequest): Promise<GitVersionInfo> {
-    // The only endpoint that reads/parses package.json; a missing or corrupt
-    // manifest must degrade to a typed value, not reject the RPC.
-    try {
-      return request.check === true ? await checkLatestVersion() : await readVersionInfo()
-    } catch (error) {
-      return { current: '0.0.0', updateAvailable: false, checkedRemote: false, error: error instanceof Error ? error.message : 'version unavailable' }
-    }
   }
 
   /** Runs one OS-opener argv; null when the host has no subprocess service. */

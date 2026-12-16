@@ -637,7 +637,6 @@ it('keeps the long labels and the whole trailing cluster while the panel is wide
   expect(h.container.querySelector('.gp-panel')?.getAttribute('data-layout')).toBe('wide')
   expect(tabsOf(h.container).map(b => b.textContent)).toEqual([t('tab.overview'), t('tab.changes'), t('tab.files')])
   expect(h.container.querySelector('.gp-font')).not.toBeNull()
-  expect(h.container.querySelector('.gp-verbar')).not.toBeNull()
 })
 
 it('drops to short labels and hides the trailing controls in a narrow panel', async () => {
@@ -648,7 +647,6 @@ it('drops to short labels and hides the trailing controls in a narrow panel', as
   expect(h.container.querySelector('.gp-panel')?.getAttribute('data-layout')).toBe('compact')
   expect(tabsOf(h.container).map(b => b.textContent)).toEqual([t('tab.overviewShort'), t('tab.changesShort'), t('tab.filesShort')])
   expect(h.container.querySelector('.gp-font')).toBeNull()
-  expect(h.container.querySelector('.gp-verbar')).toBeNull()
 })
 
 it('stacks a tall narrow sidebar, spending the height instead of drilling in', async () => {
@@ -659,7 +657,6 @@ it('stacks a tall narrow sidebar, spending the height instead of drilling in', a
   expect(h.container.querySelector('.gp-panel')?.getAttribute('data-layout')).toBe('stacked')
   expect(tabsOf(h.container).map(b => b.textContent)).toEqual([t('tab.overview'), t('tab.changes'), t('tab.files')])
   expect(h.container.querySelector('.gp-font')).not.toBeNull()
-  expect(h.container.querySelector('.gp-verbar')).toBeNull()
 })
 
 it('gives a minimum-width sidebar the phone treatment', async () => {
@@ -677,7 +674,6 @@ it('widens a sidebar back to three columns past its own breakpoint', async () =>
   await ready(h)
   await h.box(900, 900)
   expect(h.container.querySelector('.gp-panel')?.getAttribute('data-layout')).toBe('wide')
-  expect(h.container.querySelector('.gp-verbar')).not.toBeNull()
 })
 
 it('drills in when a sidebar is narrow and short at once', async () => {
