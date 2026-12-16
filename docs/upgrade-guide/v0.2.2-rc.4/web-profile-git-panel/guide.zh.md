@@ -18,6 +18,7 @@ description: "Web profile 现在从安装包加载 Git 面板，因此自己装�
 ## 迁移
 
 1. 启动 `dsh --profile web` 并打开对话区的 Git 标签页：profile 的 `dependencies` 里没有任何条目，面板也在。
-2. 自己装过面板的 profile：在 `$DSH_HOME/profiles/web/package.json` 里把 `dsh.profile.bundles` 中的 `@xbzbing/dsh-git-panel` 替换为 `@deepseek-ai/dsh-client-ui-git-panel`，并从 `dependencies` 中删除旧条目。运行 `dsh plugin --profile web install`，让 profile 的包项目与改后的清单一致。
-3. 不允许提供面板的部署：从该 profile 的 `dsh.profile.bundles` 中删除 `@deepseek-ai/dsh-client-ui-git-panel`。模板只在 profile 初始化或迁移时写入列表，因此该改动会保留。
-4. 确认：profile 里列的是 `@deepseek-ai/dsh-client-ui-git-panel`、没有 `@xbzbing/dsh-git-panel`，Git 标签页只出现一次。
+2. 定制过 `dsh.profile.bundles` 的 profile（列表里已有任何其它 bundle，例如市场）：模板只在列表恰好是 `["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]` 时才改写它，因此请在 `$DSH_HOME/profiles/web/package.json` 的该列表中补上 `@deepseek-ai/dsh-client-ui-git-panel`，然后重启 Web 应用（bundle 列表在启动时组合，刷新页面无效）。模板不会替你写这一行，因为一个被定制过的列表属于操作者。
+3. 自己装过面板的 profile：在 `$DSH_HOME/profiles/web/package.json` 里把 `dsh.profile.bundles` 中的 `@xbzbing/dsh-git-panel` 替换为 `@deepseek-ai/dsh-client-ui-git-panel`，并从 `dependencies` 中删除旧条目。运行 `dsh plugin --profile web install`，让 profile 的包项目与改后的清单一致。
+4. 不允许提供面板的部署：从该 profile 的 `dsh.profile.bundles` 中删除 `@deepseek-ai/dsh-client-ui-git-panel`。模板只在 profile 初始化或迁移时写入列表，因此该改动会保留。
+5. 确认：profile 里列的是 `@deepseek-ai/dsh-client-ui-git-panel`、没有 `@xbzbing/dsh-git-panel`，Git 标签页只出现一次。

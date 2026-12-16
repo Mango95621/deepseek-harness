@@ -18,6 +18,7 @@ A profile that installed `@xbzbing/dsh-git-panel` itself now composes the panel 
 ## Migration
 
 1. Start `dsh --profile web` and open the conversation's Git tab. The panel is offered with no entry in the profile's `dependencies`.
-2. A profile that installed the panel itself: in `$DSH_HOME/profiles/web/package.json`, replace `@xbzbing/dsh-git-panel` with `@deepseek-ai/dsh-client-ui-git-panel` in `dsh.profile.bundles`, and delete the old entry from `dependencies`. Run `dsh plugin --profile web install` to reconcile the profile's package project with the edited manifest.
-3. A deployment that must not offer the panel: delete `@deepseek-ai/dsh-client-ui-git-panel` from that profile's `dsh.profile.bundles`. The template writes a list only when the profile is initialized or migrates, so the edit stays.
-4. Confirm: the profile lists `@deepseek-ai/dsh-client-ui-git-panel` and no `@xbzbing/dsh-git-panel`, and the Git tab appears once.
+2. A profile whose `dsh.profile.bundles` was customized (it already lists any other bundle, the market for instance): the template rewrites that list only when it is exactly `["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"]`, so add `@deepseek-ai/dsh-client-ui-git-panel` to it in `$DSH_HOME/profiles/web/package.json` and restart the Web application — the list is composed at startup, so reloading the page does not help. The template will not write this line for you: a customized list belongs to the operator.
+3. A profile that installed the panel itself: in `$DSH_HOME/profiles/web/package.json`, replace `@xbzbing/dsh-git-panel` with `@deepseek-ai/dsh-client-ui-git-panel` in `dsh.profile.bundles`, and delete the old entry from `dependencies`. Run `dsh plugin --profile web install` to reconcile the profile's package project with the edited manifest.
+4. A deployment that must not offer the panel: delete `@deepseek-ai/dsh-client-ui-git-panel` from that profile's `dsh.profile.bundles`. The template writes a list only when the profile is initialized or migrates, so the edit stays.
+5. Confirm: the profile lists `@deepseek-ai/dsh-client-ui-git-panel` and no `@xbzbing/dsh-git-panel`, and the Git tab appears once.
