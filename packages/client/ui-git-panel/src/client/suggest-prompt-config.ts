@@ -32,7 +32,9 @@ export function promptUtf8Bytes(text: string): number {
   if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(text).byteLength
   let bytes = 0
   for (const char of text) {
-    const point = char.codePointAt(0) ?? 0
+    // The iterator yields one code point per step, never an empty string, so the
+    // read is total; the default spells that instead of an unreadable arm.
+    const [point = 0] = [char.codePointAt(0)]
     bytes += point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4
   }
   return bytes

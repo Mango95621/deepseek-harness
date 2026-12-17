@@ -66,7 +66,8 @@ export function readConfigValue(ctx: ClientCtx): Record<string, unknown> | undef
  * @param ctx - the client context.
  * @param onChange - called with the namespace value (undefined before the
  *   first answer or when the plugin namespace is absent).
- * @returns a function that stops following.
+ * @returns a function that stops following; no `onChange` call starts after it
+ *   returns, including the late first answer that `ensure()` promises.
  */
 export function watchConfigValue(
   ctx: ClientCtx,

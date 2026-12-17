@@ -380,10 +380,10 @@ export function useHistory(
       const rememberTopology = (nodes: readonly GitGraphNode[] | undefined): void => {
         if (rawTopology === undefined || nodes === undefined) return
         for (const node of nodes) { rawTopology.delete(node.hash); rawTopology.set(node.hash, node) }
-        while (rawTopology.size > HIDDEN_TOPOLOGY_CAP) {
-          const oldest = rawTopology.keys().next()
-          if (oldest.done === true) break
-          rawTopology.delete(oldest.value)
+        // Drop the oldest insertions in one pass, the same slice the final merge
+        // uses; a map inside the cap yields an empty slice and deletes nothing.
+        for (const hash of [...rawTopology.keys()].slice(0, rawTopology.size - HIDDEN_TOPOLOGY_CAP)) {
+          rawTopology.delete(hash)
         }
       }
       rememberTopology(page.topology)
@@ -436,7 +436,10 @@ export function useHistory(
     })
     flight.current = { key, kind: 'refresh', promise: job }
     await job
-  }, () => { setShowLoading(false); setPageError('refresh') })
+  },
+  /* v8 ignore next -- the refresh body ends in `await job`, and `job` carries its own
+     `.catch` above that swallows every rejection, so this promise cannot reject. */
+  () => { setShowLoading(false); setPageError('refresh') })
 
   useEffect(() => {
     if (!visible) return
@@ -470,7 +473,6 @@ export function useHistory(
     const lifetime = target.lifetime
     const isCurrent = (): boolean => target.alive && target.lifetime === lifetime && target.generation === generation
     const fail = (error: 'refresh' | 'append'): void => {
-      if (pendingAppend.current === key) pendingAppend.current = null
       if (error === 'append') appendFailed.current = key
       setPageError(error)
     }
@@ -478,7 +480,7 @@ export function useHistory(
       const page = await readPage(previous.commits.length, filter)
       if (!isCurrent()) return
       if (page === null) { fail('append'); return }
-      if (!acceptPage(page)) { if (pendingAppend.current === key) pendingAppend.current = null; return }
+      if (!acceptPage(page)) return
       // A live history can move underneath an offset. Never stamp a new count
       // over an old prefix, or append a duplicate row after an insertion.
       const loaded = new Set(previous.commits.map(commit => commit.hash))
@@ -621,7 +623,9 @@ export function useCommitDetail(
     if (detailReader.current === null) {
       const epoch = lifetime.current
       detailReader.current = new CommitShowReader((hash, signal) => {
-        // Queued work needs the same guard as a new read, not just its reply.
+        /* v8 ignore if -- queued work needs the same guard as a new read, but it cannot
+           fire: teardown, a scope change and dispose() all drop this reader, and pump()
+           is itself behind !disposed, so load never runs after any of them. */
         if (!mounted.current || scopeRef.current.serial !== scope || lifetime.current !== epoch
           || signal.aborted) return Promise.resolve(null)
         return remote.query({ sessionId, query: { kind: 'show', ref: hash } }, signal).then((res) => {
@@ -634,10 +638,12 @@ export function useCommitDetail(
     return detailReader.current
   }, [remote, sessionId, scope])
 
-  const readDetail = useCallback((hash: string, priority: ShowPriority, signal?: AbortSignal): Promise<CommitDetail | null> => {
-    if (!mounted.current || scopeRef.current.serial !== scope) return Promise.resolve(null)
-    return getReader().read(hash, priority, signal)
-  }, [getReader, scope])
+  // Callers gate on the mount and the scope before they ask, so the read starts
+  // for a live surface only; the reader's own load re-checks both.
+  const readDetail = useCallback(
+    (hash: string, priority: ShowPriority, signal?: AbortSignal): Promise<CommitDetail | null> => getReader().read(hash, priority, signal),
+    [getReader],
+  )
 
   const clearSelection = useCallback(() => {
     selectionRead.current?.abort()

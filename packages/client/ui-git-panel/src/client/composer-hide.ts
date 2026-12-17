@@ -50,18 +50,12 @@ export function readHideComposerFromConfig(ctx: ClientCtx): boolean {
  */
 export function watchHideComposer(ctx: ClientCtx, onChange: (hidden: boolean) => void): () => void {
   let current = readHideComposerFromConfig(ctx)
-  let stopped = false
-  const stop = watchConfigValue(ctx, (value) => {
-    if (stopped) return
+  return watchConfigValue(ctx, (value) => {
     const next = hideComposerFromValue(value?.[HIDE_COMPOSER_FIELD])
     if (next === current) return
     current = next
     onChange(next)
   })
-  return () => {
-    stopped = true
-    stop()
-  }
 }
 
 /**

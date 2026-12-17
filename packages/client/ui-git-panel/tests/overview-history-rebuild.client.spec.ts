@@ -62,6 +62,29 @@ function historyRemote (
   return { ...remote, requests }
 }
 
+it('a load-more whose rows already cover the history reads nothing', async () => {
+  let reads = 0
+  const remote = historyRemote(() => {
+    reads += 1
+    // The first read offers more; the retry that follows already covers the whole history.
+    return reads === 1 ? page([row('a')], 4) : page([row('a')], 1)
+  })
+  const h = mount(() => useHistory(remote, 's', F, [0], () => {}))
+  onTestFinished(() => h.unmount())
+  await h.settle()
+  expect(h.value.canLoadMore).toBe(true)
+  // The scroll handler of the render that still saw a longer history; the
+  // publication that arrived since already covers every row it could append.
+  const staleLoadMore = h.value.loadMore
+  await h.value.retry()
+  await h.settle()
+  expect(h.value.canLoadMore, 'the restored history has no page left').toBe(false)
+  const before = remote.requests.length
+  staleLoadMore()
+  await h.settle()
+  expect(remote.requests.length, 'the rows on screen are already the whole history').toBe(before)
+})
+
 it('an empty first page under a positive count is a refresh failure, not an empty history', async () => {
   const remote = historyRemote(() => page([], 5))
   const h = mount(() => useHistory(remote, 's', F, [0], () => {}))
@@ -367,6 +390,68 @@ it('a refresh that joins a running append stops when the panel is hidden in betw
   await h.settle()
   expect(h.value.commits.map(commit => commit.hash), 'the joined append lands; the refresh behind it does not run').toEqual(['a', 'b', 'c', 'd'])
   expect(h.value.showLoading, 'a refresh that never ran cannot leave the list loading').toBe(false)
+})
+
+it('an append superseded while its read is in flight reports nothing', async () => {
+  let fail: ((error: Error) => void) | undefined
+  const held = new Promise<GitQueryResponse>((_resolve, reject) => { fail = reject })
+  const remote = historyRemote(query => query.skip === 0 ? page([row('a')], 3) : held)
+  const props: { filter: typeof F; visible: boolean } = { filter: F, visible: true }
+  const h = mount(() => useHistory(remote, 's', props.filter, [0], () => {}, { visible: props.visible }))
+  onTestFinished(() => h.unmount())
+  await h.settle()
+  expect(h.value.canLoadMore).toBe(true)
+
+  h.value.loadMore()
+  await Promise.resolve()
+  // The panel is hidden and the toolbar moves on while the append's read is
+  // still out: its rows belong to a generation that is no longer on screen.
+  props.visible = false
+  props.filter = { ...F, search: 'x' }
+  h.rerender()
+  if (fail === undefined) throw new Error('expected the pending append read')
+  fail(new Error('the connection dropped'))
+  await h.settle()
+  expect(h.value.pageError, 'a superseded append reports no failure').toBe(null)
+  expect(h.value.commits.map(commit => commit.hash), 'and publishes none of its rows').toEqual(['a'])
+})
+
+it('a retry joins the read already in flight instead of forcing the spinner', async () => {
+  let openFirst: (() => void) | undefined
+  const firstRead = new Promise<void>((resolve) => { openFirst = resolve })
+  let openAppend: (() => void) | undefined
+  const appended = new Promise<void>((resolve) => { openAppend = resolve })
+  let calls = 0
+  const remote = historyRemote((query) => {
+    calls += 1
+    if (query.skip === 0) {
+      return calls === 1 ? page([row('a'), row('b')], 4) : firstRead.then(() => page([row('a'), row('b')], 4))
+    }
+    return appended.then(() => page([row('c'), row('d')], 4))
+  })
+  const props: { key: QueryKey } = { key: [0] }
+  const h = mount(() => useHistory(remote, 's', F, props.key, () => {}))
+  onTestFinished(() => h.unmount())
+  await h.settle()
+  expect(h.value.canLoadMore).toBe(true)
+
+  // A new query key restarts the read, and a scroll during it queues an append
+  // the refresh itself runs before it settles.
+  props.key = [1]
+  h.rerender()
+  h.value.loadMore()
+  openFirst?.()
+  await h.settle()
+  const reads = remote.requests.length
+  expect(h.value.showLoading, 'the queued append is reading').toBe(true)
+
+  const pending = h.value.retry()
+  expect(remote.requests.length, 'a retry joins the read in flight instead of starting one').toBe(reads)
+  expect(h.value.showLoading, 'the append it joined already owns the spinner').toBe(true)
+  openAppend?.()
+  await pending
+  await h.settle()
+  expect(h.value.commits.map(commit => commit.hash)).toEqual(['a', 'b', 'c', 'd'])
 })
 
 it('a rebuild stops at an older page the host cannot promise for this filter', async () => {

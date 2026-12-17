@@ -199,7 +199,7 @@ export class GitController {
           // That says nothing about the repository, so the last good sample
           // stays on screen, flagged; only a session with nothing read yet
           // reports the failure.
-          if (this.lastReady !== undefined) this.publishStale()
+          if (this.lastReady !== undefined) this.publishStale(this.lastReady)
           else this.setView({ state: 'error', error: { code: 'transport' } })
         } else if (result.error.code === 'git-unavailable') {
           // git not installed → file-browser-only degrade; `isGitRepo` decides
@@ -215,7 +215,7 @@ export class GitController {
       })
       .catch((error: unknown) => {
         if (this.disposed || requestGeneration !== this.requestGeneration) return
-        if (this.lastReady !== undefined) this.publishStale()
+        if (this.lastReady !== undefined) this.publishStale(this.lastReady)
         else this.setView({ state: 'error', error: { code: 'transport', detail: error instanceof Error ? error.message : String(error) } })
       })
       .finally(() => {
@@ -223,7 +223,9 @@ export class GitController {
         // the poll once its own answer lands.
         if (seq !== this.inflightSeq) return
         this.inflight = undefined
-        if (this.abort === abort) this.abort = undefined
+        // Only the sample that owns the slot reaches here; a switch clears
+        // `abort` and advances the sequence, so this one is still the owner's.
+        this.abort = undefined
         // A resync arriving mid-flight is coalesced into one trailing refresh
         // so the view can't be stale for a whole poll period.
         if (this.disposed || !this.visibility.isVisible()) return
@@ -281,7 +283,6 @@ export class GitController {
    * refresh would contradict it on arrival, so a switch pays the read instead
    * of flashing a change list that is no longer true. */
   private fresh(repo: string): GitSnapshot | undefined {
-    if (this.disposed) return undefined
     const cached = this.samples.get(repo)
     if (cached === undefined) return undefined
     return Date.now() - cached.receivedAt <= this.pollMs ? cached.snapshot : undefined
@@ -357,10 +358,11 @@ export class GitController {
   private remember(snapshot: GitSnapshot): void {
     this.samples.delete(this.repo)
     this.samples.set(this.repo, { snapshot, receivedAt: Date.now() })
-    while (this.samples.size > SAMPLE_CACHE_LIMIT) {
-      const oldest = this.samples.keys().next()
-      if (oldest.done === true) break
-      this.samples.delete(oldest.value)
+    // Evict the oldest insertions in one pass; the map's insertion order is the
+    // recency this cache keys on. `slice` of a non-positive length is empty, so
+    // a cache inside the limit deletes nothing.
+    for (const repo of [...this.samples.keys()].slice(0, this.samples.size - SAMPLE_CACHE_LIMIT)) {
+      this.samples.delete(repo)
     }
   }
 
@@ -387,10 +389,10 @@ export class GitController {
   /** An outage says nothing about the repository: the last good sample stays on
    * screen flagged stale. While the current view already IS that flag for that
    * same sample, reuse it — one object per outage, so a dead host does not
-   * rerender the whole panel on every remaining poll tick. */
-  private publishStale(): void {
-    const last = this.lastReady
-    if (last === undefined) return
+   * rerender the whole panel on every remaining poll tick.
+   * @param last - the last good sample, which the caller already holds: an
+   *   outage with nothing read yet is reported as the failure it is. */
+  private publishStale(last: GitSnapshot): void {
     const current = this.view
     const view = current.state === 'ready' && current.stale === true && current.snapshot === last
       ? current

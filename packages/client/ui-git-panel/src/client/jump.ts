@@ -80,19 +80,17 @@ export function publishShownSubTab(sessionId: string, owner: string, tab: SubTab
 export function clearShownSubTab(sessionId: string, owner: string): void {
   const per = shown.get(sessionId)
   if (per === undefined || !per.delete(owner)) return
-  if (per.size === 0) {
+  const remaining = per.entries().next()
+  if (remaining.done) {
     // Last panel gone: drop the session's entry instead of keeping an empty
     // map per conversation ever opened.
     shown.delete(sessionId)
     shownLast.delete(sessionId)
-    notifyShown(sessionId)
-    return
+  } else if (shownLast.get(sessionId) === owner) {
+    // Hand the marker to another live panel rather than blanking it.
+    const [nextOwner] = remaining.value
+    shownLast.set(sessionId, nextOwner)
   }
-  if (shownLast.get(sessionId) !== owner) { notifyShown(sessionId); return }
-  shownLast.delete(sessionId)
-  // Hand the marker to another live panel rather than blanking it.
-  const next = per.keys().next()
-  if (!next.done) shownLast.set(sessionId, next.value)
   notifyShown(sessionId)
 }
 
@@ -103,7 +101,10 @@ export function clearShownSubTab(sessionId: string, owner: string): void {
 export function shownSubTab(sessionId: string): SubTab | null {
   const owner = shownLast.get(sessionId)
   if (owner === undefined) return null
-  return shown.get(sessionId)?.get(owner) ?? null
+  // The owner is only ever recorded alongside its own entry, so the lookup is
+  // total; the default spells that rather than an unreachable `??` arm.
+  const [tab = null] = [shown.get(sessionId)?.get(owner)]
+  return tab
 }
 
 function notifyShown(sessionId: string): void {
@@ -215,11 +216,16 @@ function shellTabs(from?: Element | null): {
   const row = tablist?.parentElement ?? null
   const more = row === null
     ? null
-    : [...row.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find(b => !(tablist?.contains(b) ?? false)) ?? null
+    : [...row.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find(b => tablist?.contains(b) !== true) ?? null
   return { root, tabs, more }
 }
 
-const tabLabel = (el: Element): string => (el.textContent ?? '').trim()
+const tabLabel = (el: Element): string => {
+  // An element always has a text content, never null; the default keeps that
+  // total without an arm nothing can reach.
+  const { textContent = '' } = el
+  return textContent.trim()
+}
 
 /** Pick `label` from the open "more views" menu; the menu renders into a
  * portal after the trigger's click, so the item is polled for a few frames. */

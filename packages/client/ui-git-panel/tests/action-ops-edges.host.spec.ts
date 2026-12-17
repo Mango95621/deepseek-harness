@@ -410,6 +410,18 @@ describe('temp-index commit', () => {
     expect(script.calls.some(call => call.includes('add'))).toBe(false)
   })
 
+  it('an index listing with no record writes nothing back and drops the selection', async () => {
+    // A selection whose every path is a staged deletion: `ls-files` lists no
+    // record at all, so there is no record set to write into the temp index and
+    // every selected path has to be force-removed instead.
+    const script = steps(topThenVanish(root), { 'ls-files': okResult('') })
+    const res = await refusal(script, { kind: 'commit', message: 'only deletions', indexOnly: ['a.txt'] })
+    expect(res).toEqual({ code: 'git-error', message: 'snapshot after action failed' })
+    expect(script.calls.some(call => call.includes('--index-info')), 'nothing to write back').toBe(false)
+    expect(script.calls).toContainEqual(['git', 'update-index', '--force-remove', '--', 'a.txt'])
+    expect(script.calls).toContainEqual(['git', 'commit', '-m', 'only deletions'])
+  })
+
   it('an amend with no message reuses the previous one', async () => {
     const script = steps(topThenVanish(root))
     await refusal(script, commit({ amend: true, message: '  ' }))

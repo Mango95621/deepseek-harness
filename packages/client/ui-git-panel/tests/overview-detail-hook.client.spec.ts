@@ -219,6 +219,33 @@ it('a released panel opens neither a commit nor a file diff', async () => {
   expect(requests.length, 'a released panel cannot start a read').toBe(reads)
 })
 
+it('a card dismissed while its preview is still reading drops the late body', async () => {
+  let release: (() => void) | undefined
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const { remote, requests } = diffRemote()
+  const gated = remoteOf(async (request: GitQueryRequest) => {
+    if (request.query.kind === 'show') await gate
+    return remote.query(request)
+  })
+  const h = mount(() => useCommitDetail(gated, 's', 'unified'))
+  onTestFinished(() => h.unmount())
+  const row = document.createElement('div')
+  document.body.appendChild(row)
+  h.value.onHoverEnter(commitA, row)
+  await past()
+  await h.settle()
+  expect(h.value.hover?.commit.hash, 'the card is open and waiting for its body').toBe('a')
+  expect(h.value.hoverBody).toBe(null)
+
+  h.value.onHoverLeave()
+  await h.settle()
+  release?.()
+  await h.settle()
+  expect(h.value.hover, 'a card the reader dismissed stays dismissed').toBe(null)
+  expect(h.value.hoverBody, 'the body read for the dismissed card never lands').toBe(null)
+  expect(requests.filter(query => query.kind === 'show').length, 'the show was still read for the card').toBe(1)
+})
+
 it('the dwell reuses a show that is already cached instead of reading it again', async () => {
   const counter = { reads: 0 }
   const { remote } = diffRemote()
