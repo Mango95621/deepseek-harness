@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Contrôle d’architecture YXSpec",
+    "description": "Transforme les règles de couches de l’architecture de texte en interception au niveau de l’hôte avant l’exécution d’un outil."
+  }
+}

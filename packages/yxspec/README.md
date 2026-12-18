@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-The YXSpec package family turns an ASPICE software-process flow from prose each step asks the agent to honour into host-enforced interception. The domain service owns the stage model, the dual-track map, and spec identity; the other packages gate, advance, dispatch, and verify against it. Completion is read from artifacts on disk rather than from the agent's report, so a step whose outputs never landed cannot advance and a frozen artifact cannot be rewritten without a change request. Choose these packages when a project must leave an auditable trail; the browser panel renders the same model the gates enforce.
+The YXSpec package family turns an ASPICE software-process flow from prose each step asks the agent to honour into host-enforced interception. The domain service owns the stage model, the dual-track map, and spec identity; the other packages gate, advance, dispatch, and verify against it. Completion is read from disk, so a step whose outputs never landed cannot advance and a frozen artifact cannot be rewritten without a change request. The architecture gate carries a project's own layer table on the same seam, denying a dependency that would run upward. The browser panel renders the same model.
 
 ## Table of Contents
 
@@ -28,6 +28,7 @@ The YXSpec package family turns an ASPICE software-process flow from prose each 
 | [`yxspec-artifact/`](yxspec-artifact/README.md) | Answers whether a declared artifact has landed, re-statting on every query | `ctx.yxspecArtifacts` |
 | [`yxspec-step/`](yxspec-step/README.md) | Exposes `yxspec_status` and `yxspec_next`: one step at a time, refused while outputs are missing | registers on `ctx.tools` |
 | [`yxspec-gate/`](yxspec-gate/README.md) | Denies tool calls that would rewrite a frozen artifact or run with missing step inputs | registers on `ctx.tools` |
+| [`yxspec-arch-gate/`](yxspec-arch-gate/README.md) | Denies a source write that would make a lower layer depend on a higher one | registers on `ctx.tools` |
 | [`yxspec-freeze/`](yxspec-freeze/README.md) | Routes ❄ step calls through `ctx.approval`, failing closed when nobody answers | registers on `ctx.tools` |
 | [`yxspec-api/`](yxspec-api/README.md) | Publishes the stage model and build-server list to the desktop client | `ctx.yxspecController`, `ctx.yxspecRemoteController` |
 | [`yxspec-dispatch/`](yxspec-dispatch/README.md) | Renders and lands a worker prompt, returning a hash handle instead of the body | `ctx.yxspecDispatch` |

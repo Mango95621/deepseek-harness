@@ -572,6 +572,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 |---|---|---|
 | `@deepseek-ai/dsh-yxspec` | yes | YXSpec capability seam: ctx.yxspec service owning the ASPICE stage model, dual-track (MCU/MPU) map, and spec identity for gated automotive R&D flows |
 | `@deepseek-ai/dsh-yxspec-api` | no | Host Remote owner: exposes the YXSpec ASPICE stage model and stage status to the desktop client as the `yxspec` namespace |
+| `@deepseek-ai/dsh-yxspec-arch-gate` | yes | YXSpec architecture gate: denies a source write that makes a lower layer depend on a higher one, on tools/pre-execute |
 | `@deepseek-ai/dsh-yxspec-artifact` | yes | YXSpec artifact ledger: the on-disk completion criterion that decides whether a flow step finished, replacing agent self-report |
 | `@deepseek-ai/dsh-yxspec-dispatch` | yes | YXSpec blind dispatch: renders a worker role prompt, hashes it, and delegates via ctx.subagents without the controller reading the rendered body |
 | `@deepseek-ai/dsh-yxspec-freeze` | yes | YXSpec freeze points: routes the ASPICE ❄ human-signoff steps through ctx.approval so an unattended flow fails closed instead of self-signing |

@@ -1,0 +1,85 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-arch-gate/README.md
+/:
+  en: 1c961cf08dbc9b7f
+  zh: b9a3ec96120cbbf6
+/deepseek-ai-dsh-yxspec-arch-gate:
+  en: 0c9d66a3b8681d6e
+  zh: 92b3b131dee75b08
+/deepseek-ai-dsh-yxspec-arch-gate/summary:
+  en: e1659e9f6db6782d
+  zh: 7afd8a1259aa967b
+/deepseek-ai-dsh-yxspec-arch-gate/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-arch-gate/use-this-package:
+  en: 4738d48e9bbc25cb
+  zh: 55f54b9da4e16280
+/deepseek-ai-dsh-yxspec-arch-gate/use-this-package/when-to-choose-it:
+  en: 677b143234567b92
+  zh: f55a7cf9eb204c46
+/deepseek-ai-dsh-yxspec-arch-gate/use-this-package/minimal-configuration:
+  en: 37bd481d638c5ac7
+  zh: b5b4af351d101a64
+/deepseek-ai-dsh-yxspec-arch-gate/use-this-package/shipped-standards:
+  en: 08095eea855e6b5f
+  zh: fce065429e4c2d27
+/deepseek-ai-dsh-yxspec-arch-gate/use-this-package/what-the-check-does:
+  en: a515de18685157a8
+  zh: 6a0cd8b523acf16e
+/deepseek-ai-dsh-yxspec-arch-gate/understand-the-implementation:
+  en: 40bc655db0b30347
+  zh: 2d474d28c46f53d6
+/deepseek-ai-dsh-yxspec-arch-gate/understand-the-implementation/source-map:
+  en: f0b300b61a2352e6
+  zh: d71bdd48f229d64c
+/deepseek-ai-dsh-yxspec-arch-gate/further-exploration:
+  en: 858e04d24148d56a
+  zh: 462fbf45aa35ea57
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial:
+  en: 944bfce56817e7ad
+  zh: cc0602ced6ae917a
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial/what-the-model-sees:
+  en: 169a99a32e5b86f5
+  zh: bdbe65e053998991
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial/what-the-model-sees/reverse-dependency-denial:
+  en: 3a031f4a295ce9aa
+  zh: 097ecfb4e33a7498
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial/what-the-model-sees/tier-stop:
+  en: d7ecdd7d4063a842
+  zh: 80f6480c0bae412a
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial/what-the-model-sees/an-exclusive-reference-in-the-same-denial:
+  en: 85a09ce105d413bf
+  zh: ab1c984ec99821e6
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial/what-the-model-sees/unresolved-dependency-in-the-same-denial:
+  en: 289f3aa7d2434e93
+  zh: 487c69c2aeff7ac6
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial/token-effect:
+  en: 35b850c11e2e6541
+  zh: 2eb4225f1c3f9846
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/tool-call-denial/kv-cache-effect:
+  en: f0818615b37cdea5
+  zh: cf24fe77ad004560
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/operator-stop:
+  en: 7ffd7fc77e4ba278
+  zh: 5e66ea72f3d2a06c
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/operator-stop/what-the-model-sees:
+  en: 480c81c072a781d2
+  zh: c2c4b51733b19ecd
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/operator-stop/token-effect:
+  en: c47acd61f57a4c21
+  zh: b849b5bb23a0c2a7
+/deepseek-ai-dsh-yxspec-arch-gate/model-experience/operator-stop/kv-cache-effect:
+  en: a3ac14d2bf68710b
+  zh: 4b6c843474a9f72d
+/deepseek-ai-dsh-yxspec-arch-gate/known-limitations-and-deferred-work:
+  en: 90fe89ecd4749eba
+  zh: 67ffc0c850b7f649
+/deepseek-ai-dsh-yxspec-arch-gate/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: f8c523bd72e78e94

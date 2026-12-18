@@ -94,6 +94,7 @@ kind: "package-reference"
 | [`src/spec.ts`](src/spec.ts) | 保存已记录采纳的 `yxspec_adoption` 领域声明 |
 | [`src/conformance.ts`](src/conformance.ts) | 宿主可执行的标准规则：文档元数据、需求条目、测试用例 |
 | [`src/types.ts`](src/types.ts) | ASPICE 4.0 过程目录，以及消费方所读的阶段、步骤、标识、领域与状态词汇表 |
+| [`src/write-args.ts`](src/write-args.ts) | 写入族的工具名与参数键，以本组各门控读取待执行调用的同一种方式读取 |
 
 </details>
 

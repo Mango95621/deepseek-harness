@@ -30,6 +30,10 @@
       "types": "./lib/types/tool-output.d.ts",
       "default": "./lib/types/tool-output.js"
     },
+    "./write-args": {
+      "types": "./lib/types/write-args.d.ts",
+      "default": "./lib/types/write-args.js"
+    },
     "./src/*": "./src/*",
     "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json",

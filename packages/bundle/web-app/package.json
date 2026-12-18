@@ -206,6 +206,7 @@
     "@deepseek-ai/dsh-workspace-changes": "workspace:*",
     "@deepseek-ai/dsh-yxspec": "workspace:*",
     "@deepseek-ai/dsh-yxspec-api": "workspace:*",
+    "@deepseek-ai/dsh-yxspec-arch-gate": "workspace:*",
     "@deepseek-ai/dsh-yxspec-artifact": "workspace:*",
     "@deepseek-ai/dsh-yxspec-dispatch": "workspace:*",
     "@deepseek-ai/dsh-yxspec-freeze": "workspace:*",

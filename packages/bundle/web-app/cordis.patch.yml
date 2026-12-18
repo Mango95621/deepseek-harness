@@ -197,6 +197,11 @@
     - id: yxspec-gate
       name: '@deepseek-ai/dsh-yxspec-gate'
 
+    # Architecture-layer guard over `tools/pre-execute`. Mounted with no profiles, so it
+    # gates nothing until a deployment declares the layers it governs.
+    - id: yxspec-arch-gate
+      name: '@deepseek-ai/dsh-yxspec-arch-gate'
+
     # Fail-closed confirmation for writes that cross a frozen stage boundary.
     - id: yxspec-freeze
       name: '@deepseek-ai/dsh-yxspec-freeze'

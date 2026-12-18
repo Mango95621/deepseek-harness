@@ -5428,6 +5428,114 @@ export interface YxspecArtifact {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-yxspec -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-yxspec-arch-gate -->
+<a id="deepseek-aidsh-yxspec-arch-gate"></a>
+
+## `@deepseek-ai/dsh-yxspec-arch-gate`
+
+- `inject`: `tools` · `workingDirectory`
+- `source`: [`packages/yxspec/yxspec-arch-gate/src/index.ts:113`](../packages/yxspec/yxspec-arch-gate/src/index.ts)
+
+```ts config-catalog
+/** Plugin configuration. */
+export interface Config {
+  /**
+   * Tools whose calls may write files, and therefore may write a dependency. Defaults to the
+   * write/edit family; a deployment with a custom writer adds its name.
+   */
+  writeTools?: string[]
+  /**
+   * The architecture standards in force. Defaults to the standards this package ships; a
+   * deployment of another architecture declares its own, replacing them.
+   */
+  profiles?: ArchProfile[]
+  /**
+   * The most directory entries one layer walk may visit while resolving a header.
+   *
+   * A walk that cannot finish inside this budget reports the dependency as unresolved rather
+   * than as absent, and an unresolved dependency is denied like a reverse one, because a
+   * header the walk never reached is not proof that the edge is legal.
+   */
+  indexEntryBudget?: number
+  /**
+   * Whether to register the architecture skill an Agent reads, which carries what each
+   * standard's project documents say about modules, capability channels, and where new work
+   * lands.
+   *
+   * Named for the Agent's skill rather than for the project's, because the two are different
+   * things that share the word: a skill here is an instruction set a model loads into its
+   * context, while a project's own skill mechanism is application code the standard merely
+   * describes. Off by default: registering a bundled skill adds its name to every Session's
+   * catalog, which is context a deployment should choose to spend rather than inherit, so a
+   * deployment whose projects want the guidance in context turns this on.
+   */
+  agentSkill?: boolean
+}
+
+/**
+ * One architecture standard, and the project it governs.
+ *
+ * A standard is the project's own: two projects carry different layer names, different
+ * orders, and different directories, and each states its own. The shipped standards were
+ * distilled from the codebases they govern and checked against their trees.
+ */
+export interface ArchProfile {
+  /** Stable id, named in a denial so the operator knows which standard decided. */
+  readonly id: string
+  /** How the project this standard governs is recognized in the tree. */
+  readonly detect: ArchDetect
+  /** The layers. No order is required of them: {@link ArchLayer.rank} carries the order. */
+  readonly layers: ArchLayer[]
+}
+
+/**
+ * The markers that identify the project one standard governs.
+ *
+ * Detection is by the tree, not by a path on a machine: a directory holding every marker is
+ * that project, wherever the checkout sits, so one standard holds for a working copy, a
+ * second machine's clone, and the copy a platform tree vendors. Nothing here is absolute, and
+ * nothing has to exist anywhere else.
+ */
+export interface ArchDetect {
+  /** Workspace-relative paths a project root must hold to be governed by this standard. */
+  readonly markers: string[]
+}
+
+/**
+ * One layer of a project's architecture.
+ *
+ * `rank` orders the layers: a smaller rank is an upper layer, so a project's entry point and
+ * its business modules carry the smallest rank and the libraries they build on carry larger
+ * ones. `paths` are workspace-relative directories under the profile root, in POSIX form, and
+ * a file belongs to the deepest one that holds it.
+ */
+export interface ArchLayer {
+  /** The layer's name, as the project's own standard gives it. */
+  readonly name: string
+  /** The layer's position, where a smaller rank is an upper layer. */
+  readonly rank: number
+  /** Workspace-relative directories the layer owns. */
+  readonly paths: string[]
+  /**
+   * The layers allowed to depend on this one, when the standard is narrower than the
+   * direction. A layer the list leaves out may not reach this one however the ranks fall,
+   * which is how a standard states an exclusive reference — an SDK directory only its
+   * adaptation layer may include. Absent, every layer the direction allows may depend on it.
+   */
+  readonly onlyFrom?: string[] | undefined
+  /**
+   * The tier this layer's directories are held at, when the standard freezes anything.
+   *
+   * `closed` is a tier the project replaces as a whole rather than edits; `review` is one
+   * whose changes go through the project's own review. Either way a direct write stops on the
+   * operator, who is the only party that can say the change is the project's own process. A
+   * layer the field leaves out is ordinary development territory.
+   */
+  readonly freeze?: 'closed' | 'review' | undefined
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-yxspec-arch-gate -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-yxspec-artifact -->
 <a id="deepseek-aidsh-yxspec-artifact"></a>
 
@@ -5496,7 +5604,7 @@ export interface Config {
 ## `@deepseek-ai/dsh-yxspec-gate`
 
 - `inject`: `tools` · `yxspec` · `yxspecArtifacts` · `workingDirectory`
-- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:51`](../packages/yxspec/yxspec-gate/src/index.ts)
+- `source`: [`packages/yxspec/yxspec-gate/src/index.ts:52`](../packages/yxspec/yxspec-gate/src/index.ts)
 
 ```ts config-catalog
 /** Plugin configuration. */

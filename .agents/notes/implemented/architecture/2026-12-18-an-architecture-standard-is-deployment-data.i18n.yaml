@@ -1,0 +1,37 @@
+# Bilingual-pair consistency record for 2026-12-18-an-architecture-standard-is-deployment-data.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-18-an-architecture-standard-is-deployment-data.md
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical:
+  en: eabdd12379a9591e
+  zh: 74f3598fef0f6e54
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/problem:
+  en: 559eb421ef2de51a
+  zh: 65b232672f8d9f88
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/decision:
+  en: 9ec11c3041025b72
+  zh: 8eba76ffdd9049d5
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/decision/the-standard-ships-and-the-tree-decides-which-one:
+  en: b063840aeb9d0261
+  zh: 25667a4a63c3b13e
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/decision/direction-is-the-rule-every-standard-states-and-two-state-more:
+  en: 2bf202e9d652f551
+  zh: 6936a790188fbf32
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/decision/a-dependency-is-read-by-file-kind:
+  en: 97b9001d17ff9c1a
+  zh: 0df49ec2dfd81923
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/decision/only-the-layers-above-are-looked-up:
+  en: a7442b0b9a7488f7
+  zh: 6415c36a0548696d
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/decision/the-denial-ends-in-the-operator-s-answer:
+  en: 47972e232c2255a1
+  zh: 54d74c89606ce26a
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/decision/the-standard-reaches-the-agent-as-guidance-not-only-as-a-refusal:
+  en: de16f244bbad7ebd
+  zh: 5f6a46c31c08ee71
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/alternatives-considered:
+  en: 0a30b140aa9fd511
+  zh: c67b7d0a30132e33
+/agent-note-an-architecture-standard-is-deployment-data-and-only-its-direction-is-mechanical/consequences:
+  en: 61d55e290b1c88b2
+  zh: 54b251dd301aeb1b

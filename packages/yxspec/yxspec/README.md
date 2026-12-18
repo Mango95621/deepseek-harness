@@ -94,6 +94,7 @@ The service extends Cordis `Service` under the `yxspec` key and holds three piec
 | [`src/spec.ts`](src/spec.ts) | The `yxspec_adoption` domain declaration the recorded adoptions are held in |
 | [`src/conformance.ts`](src/conformance.ts) | The standard rules a host can check: document metadata, requirement entries, test cases |
 | [`src/types.ts`](src/types.ts) | The ASPICE 4.0 process catalog, and the stage, step, identity, domain, and status vocabulary consumers read |
+| [`src/write-args.ts`](src/write-args.ts) | The write family's tool names and argument keys, read the one way the group's gates read a pending call |
 
 </details>
 

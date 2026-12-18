@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Portão de arquitetura YXSpec",
+    "description": "Converte as regras de camadas da arquitetura de texto em interceptação no nível do host antes de a ferramenta executar."
+  }
+}

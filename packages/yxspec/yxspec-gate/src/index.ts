@@ -31,13 +31,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
-import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
+import type { PreToolDecision } from '@deepseek-ai/dsh-tools'
 import type { ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
 import { spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { YXSPEC_FLOW_TOOLS } from '@deepseek-ai/dsh-yxspec'
 import type {} from '@deepseek-ai/dsh-yxspec'
+import { DEFAULT_WRITE_TOOLS, writeTargets } from '@deepseek-ai/dsh-yxspec/write-args'
 import { checkDocumentMetadata, conformanceSidecarPath } from '@deepseek-ai/dsh-yxspec/conformance'
 import type { YxspecFinding } from '@deepseek-ai/dsh-yxspec/conformance'
 import type { YxspecArtifact, YxspecService, YxspecStage, YxspecStep } from '@deepseek-ai/dsh-yxspec'
@@ -76,9 +77,6 @@ export interface Config {
   /** Timeout for a gate-script invocation, in milliseconds. */
   gateTimeoutMs?: number
 }
-
-/** The built-in write-tool family the frozen check applies to. */
-const DEFAULT_WRITE_TOOLS = ['write', 'edit', 'multi_edit', 'apply_patch', 'str_replace']
 
 /**
  * The built-in command-tool family whose calls may complete an input no argument names.
@@ -148,22 +146,6 @@ function inputDenial(stage: YxspecStage, step: YxspecStep, missing: readonly str
   return `gate: 阶段 ${stage.id} 步骤 ${step.id}（${step.title}）的输入缺失 → ${missing.join(', ')}。`
     + '补齐由你完成，但每次都会先请操作者确认：把文件写到这些路径上、或写在缺失目录里面（写其中的文件即建出该目录），'
     + `或用命令建出它们；要跳到别的步骤或查看进度，用 ${YXSPEC_FLOW_TOOLS.next} / ${YXSPEC_FLOW_TOOLS.status}。`
-}
-
-/** Workspace-relative paths a tool call is about to write, if any. */
-function writeTargets(exec: ToolExecution, writeTools: readonly string[]): readonly string[] {
-  if (!writeTools.includes(exec.name)) return []
-  const args = exec.arguments
-  /* v8 ignore next -- the tool pipeline validates arguments against the tool's schema before
-   * dispatch, so a non-object can only arrive from a caller driving this hook directly; the
-   * guard repeats the pipeline's own precondition rather than trusting that. */
-  if (typeof args !== 'object' || args === null) return []
-  const out: string[] = []
-  for (const key of ['file_path', 'path', 'filePath', 'target']) {
-    const value = (args as Record<string, unknown>)[key]
-    if (typeof value === 'string' && value.length > 0) out.push(value)
-  }
-  return out
 }
 
 /** Normalize a possibly-absolute path to a workspace-relative POSIX path. */
@@ -281,7 +263,7 @@ export function apply(ctx: Context, config: Config = {}): void {
     const directory = agent === undefined ? undefined : ctx.workingDirectory.get(agent.session)
     const { root, domain, artifacts } = await agentProject(ctx, directory)
     // 1. Frozen-artifact protection: a signed-off artifact is not rewritten in place.
-    const targets = writeTargets(exec, writeTools)
+    const targets = writeTargets(exec.name, exec.arguments, writeTools)
     if (targets.length > 0) {
       const frozen = frozenPaths(domain)
       for (const target of targets) {

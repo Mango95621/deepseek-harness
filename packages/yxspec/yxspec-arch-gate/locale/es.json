@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Control de arquitectura YXSpec",
+    "description": "Convierte las reglas de capas de la arquitectura de texto en intercepción a nivel de host antes de ejecutar una herramienta."
+  }
+}

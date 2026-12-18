@@ -9,7 +9,7 @@ kind: "package-group"
 
 ## Summary
 
-YXSpec 包族把 ASPICE 软件流程从"每步请智能体自觉遵守"的文字约定，变成由宿主强制执行的拦截。领域服务持有阶段模型、双轨映射与规格标识；其余包据此进行门禁、推进、派发与验证。完成状态读自磁盘上的产物，而非智能体的汇报，因此产物从未落盘的步骤无法推进，已冻结的产物不经变更请求不得改写。项目需要留下可审计的过程轨迹时选用这些包；浏览器面板渲染的正是门禁所依据的同一份模型。
+YXSpec 包族把 ASPICE 软件流程从"每步请智能体自觉遵守"的文字约定，变成由宿主强制执行的拦截。领域服务持有阶段模型、双轨映射与规格标识；其余包据此进行门禁、推进、派发与验证。完成状态读自磁盘，而非智能体的汇报，因此产物从未落盘的步骤无法推进，已冻结的产物不经变更请求不得改写。架构门控在同一个 seam 上执行工程自己的层表，拒绝逆流而上的依赖。浏览器面板渲染的正是同一份模型。
 
 ## Table of Contents
 
@@ -28,6 +28,7 @@ YXSpec 包族把 ASPICE 软件流程从"每步请智能体自觉遵守"的文字
 | [`yxspec-artifact/`](yxspec-artifact/README.zh.md) | 回答声明的产物是否已落盘，每次查询都重新 stat | `ctx.yxspecArtifacts` |
 | [`yxspec-step/`](yxspec-step/README.zh.md) | 暴露 `yxspec_status` 与 `yxspec_next`：一次一步，产物缺失时拒绝推进 | registers on `ctx.tools` |
 | [`yxspec-gate/`](yxspec-gate/README.zh.md) | 拒绝会改写已冻结产物、或在步骤输入缺失时运行的工具调用 | registers on `ctx.tools` |
+| [`yxspec-arch-gate/`](yxspec-arch-gate/README.zh.md) | 拒绝会让下层依赖上层的源码写入 | registers on `ctx.tools` |
 | [`yxspec-freeze/`](yxspec-freeze/README.zh.md) | 将 ❄ 步骤的调用路由到 `ctx.approval`，无人应答即保持关闭 | registers on `ctx.tools` |
 | [`yxspec-api/`](yxspec-api/README.zh.md) | 向桌面客户端发布阶段模型与构建服务器列表 | `ctx.yxspecController`、`ctx.yxspecRemoteController` |
 | [`yxspec-dispatch/`](yxspec-dispatch/README.zh.md) | 渲染并落盘 worker 提示词，返回哈希句柄而非正文 | `ctx.yxspecDispatch` |
