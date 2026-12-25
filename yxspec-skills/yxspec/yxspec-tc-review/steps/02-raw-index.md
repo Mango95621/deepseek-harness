@@ -20,11 +20,8 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：map（原始文档源索引，旧 阶段 2）** —— 只读 `project/inputs/raw`，生成源地图与「被引用但缺失」清单：
 
-```bash
-python3 project/traceability/mounts/scripts/sources-map.py --raw project/inputs/raw --clq project/inputs/clarify/clq_index.json \
-  --out-map project/inputs/extracted/tc-review/raw-source-map.txt --out-missing project/inputs/extracted/tc-review/missing-sources.json \
-  --extensions 'md' --heading-max-level 6 \
-  --clq-source-field source_path --clq-status-field status --json
+```
+yxspec_sources_map { raw: 'project/inputs/raw', clq: 'project/inputs/clarify/clq_index.json', outMap: 'project/inputs/extracted/tc-review/raw-source-map.txt', outMissing: 'project/inputs/extracted/tc-review/missing-sources.json', extensions: 'md', headingMaxLevel: 6, clqSourceField: 'source_path', clqStatusField: 'status', json: true }
 ```
 
 1. **源地图**：递归 `project/inputs/raw` 下扩展名 ∈ `md` 的文件，逐文件抽 `#`~`######` 标题行 → `project/inputs/extracted/tc-review/raw-source-map.txt`，每行形如 `<文件> 行<N>: <标题文本>`（文件间以 `## <文件>` 分隔）。用途：逐条 TC 溯源时**先在地图里定位候选章节**，再跳原文行——**地图是定位辅助不是证据**，引用一律落具体文档行号。

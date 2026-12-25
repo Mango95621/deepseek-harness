@@ -51,13 +51,10 @@ echo "gate: 输入就绪（2 项）"
 - 18 项**逐项**写入（含 pass 与 na），禁只写偏离项。
 - 本步只写 `facts-{spec_id}.json` 与评分卡两件产物；被审产物与上游权威**全程只读**。
 
-**策略：weighted（100 分制评分卡，P1-1）** —— 确定性、无 LLM，**同输入必同输出**（gate JSON + facts JSON 存档即可复现）；评分口径常量在 `project/traceability/mounts/scripts/score-weighted.py` 头部（GATE 扣 40 / CHK Major 40 / Minor 10 / 板块权重 0.5 / 分档 90·80）。GATE 报告取本次 gate-scan 步回显的那条（多份历史报告时取最新 mtime）：
+**策略：weighted（100 分制评分卡，P1-1）** —— 确定性、无 LLM，**同输入必同输出**（gate JSON + facts JSON 存档即可复现）；评分口径常量在 `project/traceability/mounts/scripts/yxspec_score_weighted` 头部（GATE 扣 40 / CHK Major 40 / Minor 10 / 板块权重 0.5 / 分档 90·80）。GATE 报告取本次 gate-scan 步回显的那条（多份历史报告时取最新 mtime）：
 
-```bash
-python3 project/traceability/mounts/scripts/score-weighted.py \
-  --gate <gate-scan 回显的 gate_report_json；或 project/specs/sqt-tp/gate-sqt_strategy-{spec_id}-*.json 中最新一条> \
-  --facts project/specs/sqt-tp/facts-{spec_id}.json \
-  --out project/specs/sqt-tp/scorecard-{spec_id}.md --json
+```
+yxspec_score_weighted { gate: '<gate-scan', facts: 'project/specs/sqt-tp/facts-{spec_id}.json', out: 'project/specs/sqt-tp/scorecard-{spec_id}.md', json: true }
 ```
 
 - **stdout = 单个 JSON**：`ok` / `band`（分档）/ `gate_locked`（门控锁）/ `counts.{gate_score,gate_fail,gate_na,chk_score,chk_deviation,chk_major,total}` / `scorecard`（落盘路径）→ 计数抄进本步台账，落盘路径供 report-gen 消费（**禁手拼路径**）。

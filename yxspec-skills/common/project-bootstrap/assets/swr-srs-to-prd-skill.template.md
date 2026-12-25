@@ -79,7 +79,7 @@ merge 阶段:  REQ-F-{fc:02d}{seq:04d}             fc=2位功能域编号（01~1
 |----|--------|------|
 | L1 分组排除 | Phase 1 生成 params.json | 纯内部机制域不派发提升任务；external_iface_whitelist（外部协议族）强制保留 |
 | L2 提升排除 | worker prompt 硬性约束 R1~R5 | 已派发条目中的内部接口/实现细节不立 REQ；拿不准 → decision.json `borderline` 数组上报，merge 裁决 |
-| L3 merge 校验 | Phase 4 第 1 步 + `collect_check.py --check leak` | 按 leak_patterns 输出描述列实现 token 泄漏清单（`.spawn/leak_report.json`），controller 复核后修正 |
+| L3 merge 校验 | Phase 4 第 1 步 + `yxspec_bootstrap_collect_check --check leak` | 按 leak_patterns 输出描述列实现 token 泄漏清单（`.spawn/leak_report.json`），controller 复核后修正 |
 
 类别：A 内部接口（drop，效果并入使用方 F 条目触发条件）｜B 实现细节（drop，行为语义并入 F 描述）｜C 软件资源约束（产品可观测 → REQ-P；否则 drop）｜D 内部调试支撑（drop；外部诊断 KEEP）｜E 无法提升产品语义（to_tbd → A.2 OI）｜F 同构功能族（merge_hint：>阈值条同构归并 1~2 条）。
 
@@ -113,7 +113,10 @@ SPAWN="$BDIR/.spawn"                         # 邮箱目录（草稿不入库，
 
 ```bash
 mkdir -p "$SPAWN"
-python3 "$SKILL_ROOT/scripts/scan_srs.py" --srs-file "$SRS_FILE" --out "$SPAWN/srs_scan.md"
+```
+
+```
+yxspec_bootstrap_scan_srs { out: '$SPAWN/srs_scan.md' }
 ```
 
 脚本输出各功能域的 FUN/IF 条目计数与标题抽样。**rc=2（SRS 为骨架无条目）→ 停步**，提示先完成 `code-to-srs`（含 merge）再运行本 skill。
@@ -132,9 +135,8 @@ python3 "$SKILL_ROOT/scripts/scan_srs.py" --srs-file "$SRS_FILE" --out "$SPAWN/s
 
 每组落盘 params.json（worker 权威数据源）并校验：
 
-```bash
-python3 "$SKILL_ROOT/scripts/collect_check.py" --check params \
-    --params-file "$SPAWN/P03.params.json"
+```
+yxspec_bootstrap_collect_check {}
 ```
 
 params.json 字段：group_id / group_name / spec_id / scope / fc_list（FC 编号+名称数组）/ srs_sections（本组负责的 SRS 子节号+过滤说明数组）/ temp_id_prefix。
@@ -154,19 +156,11 @@ params.json 字段：group_id / group_name / spec_id / scope / fc_list（FC 编�
 
 ```bash
 DISPATCH="$SPAWN/dispatch/prd-worker-P03.md"; mkdir -p "$SPAWN/dispatch"
-python3 "$SKILL_ROOT/scripts/render_prompt.py" --prompt "$SKILL_ROOT/prompts/prd-worker-prompt.md" \
-  --map '{group_id}=P03' --map '{group_name}=<组名>' --map "{spawn_dir}=$SPAWN" \
-  --map "{srs_file}=$SRS_FILE" \
-  --map "{template_file}=$SKILL_ROOT/references/prd.md.tpl" \
-  --map "{anchor_spec}=$SKILL_ROOT/references/prd-anchor-spec.yaml" \
-  --map "{mapping_guide}=$SKILL_ROOT/references/field-mapping-guide.md" \
-  --map "{boundary_rules}=$SKILL_ROOT/references/boundary_rules.json" \
-  --map '{epoch}=<int(time.time())>' \
-  --require '{group_id}' --require '{group_name}' --require '{spawn_dir}' \
-  --require '{srs_file}' --require '{template_file}' --require '{anchor_spec}' \
-  --require '{mapping_guide}' --require '{boundary_rules}' --require '{epoch}' \
-  > "$DISPATCH"
 PROMPT_SHA256=$(sha256sum "$DISPATCH" | cut -d" " -f1)   # 主会话禁止 Read 渲染产物全文
+```
+
+```
+yxspec_bootstrap_render_prompt { map: ['{group_id}=P03', '{group_name}=<组名>', '{spawn_dir}=$SPAWN', '{srs_file}=$SRS_FILE', '{template_file}=$SKILL_ROOT/references/prd.md.tpl', '{anchor_spec}=$SKILL_ROOT/references/prd-anchor-spec.yaml', '{mapping_guide}=$SKILL_ROOT/references/field-mapping-guide.md', '{boundary_rules}=$SKILL_ROOT/references/boundary_rules.json', '{epoch}=<int(time.time())>'], require: ['{group_id}', '{group_name}', '{spawn_dir}', '{srs_file}', '{template_file}', '{anchor_spec}', '{mapping_guide}', '{boundary_rules}', '{epoch}'] }
 ```
 
 #### 3.2 打点 + 3.3 派发（payload ~1KB，spawn-file 通道）
@@ -194,10 +188,19 @@ Agent(subagent_type="general-purpose", description="prd P03 …", run_in_backgro
 ```
 
 ```bash
-python3 "$SKILL_ROOT/scripts/collect_check.py" --check watchdog  --group-id P03 --spawn-dir "$SPAWN" --timeout 1800  # rc=1 超时→failed
-python3 "$SKILL_ROOT/scripts/collect_check.py" --check decision  --group-id P03 --spawn-dir "$SPAWN"                 # rc=1/2→failed
-python3 "$SKILL_ROOT/scripts/collect_check.py" --check fragment  --group-id P03 --spawn-dir "$SPAWN"                 # rc=1/3→failed
 # 关4：status==done 且 f_count>0 → done；每组最多重派 1 次，二次失败保留 failed 零阻塞推进
+```
+
+```
+yxspec_bootstrap_collect_check { timeout: 1800 }
+```
+
+```
+yxspec_bootstrap_collect_check {}
+```
+
+```
+yxspec_bootstrap_collect_check {}
 ```
 
 #### 3.5 断点续传
@@ -206,7 +209,7 @@ python3 "$SKILL_ROOT/scripts/collect_check.py" --check fragment  --group-id P03 
 
 ### Phase 4: 收尾（merge）
 
-1. **边界过滤（L3 层，先于拼接）**：`collect_check.py --check leak --prd-file <拼接前中间态> --out-report $SPAWN/leak_report.json`；controller 复核——描述列实现 token 逐条改写为产品语义或移入验收准则列；borderline 条目逐条裁决（KEEP 须给理由）；F 类 merge_hint 归并同构条目
+1. **边界过滤（L3 层，先于拼接）**：`yxspec_bootstrap_collect_check --check leak --prd-file <拼接前中间态> --out-report $SPAWN/leak_report.json`；controller 复核——描述列实现 token 逐条改写为产品语义或移入验收准则列；borderline 条目逐条裁决（KEEP 须给理由）；F 类 merge_hint 归并同构条目
 2. fragment 机械拼接：F 块小节 → §3.2 下（按 FC 升序）、NFR 块小节 → §4~§8 对应章（P/H/M/R 按锚点定义序、T → §7.2），剥离分节标记与 `3.2.[FC-XX]`/`4.[P-xxx]` 定位标签并重编为 3.2.1~N / 4.N~8.N
 3. ID 重排：D{N}-PRD-{TYPE}-T{x} → 正式 ID（按 §2.2 id_format_spec；连续唯一，被删编号不留空洞），更新交叉引用
 4. 收尾章节：§3.1 功能清单总览（每 FC 域取首条 REQ-F 代表行，全部 FC 域——无条目域列 `[SRS-NO-SOURCE]` 行）、A.1 需求统计摘要、A.2 开放问题（合并各组 decision 的 oi + tbd + E 类登记 + 封面待确认字段 + M/T/R 无源项）、A.3 关键参数审计表（P 类规格值 + SWR 来源 + fidelity）、A.5 六维自评（逆向路径仅 CMP/VER/TRC/CLR 四维实评，CON/PRI 记 N/A 并注明）

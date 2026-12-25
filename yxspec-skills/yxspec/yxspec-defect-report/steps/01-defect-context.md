@@ -1,5 +1,5 @@
 
-> **本步原则**：数据抽取唯一通道——所有数据必须经 build_def_context.py 产出 def-ctx.json，禁止独立 broad grep run.json / 源码 / 历史报告；本命令不做第二套解析。分类单一权威——可执行权威是 build_def_context.py 的 classify_failure()/classify_responsibility_class()（提示词级摘要见本步策略 cell 的 references/rules/defect-classification.md，冲突以代码为准），AI 不得另行分派责任归属。DEF-ID 由 build_def_context.py 在 fcntl 文件锁内原子分配（全局唯一连续、只读历史 max_seq 参考），**AI 严禁自行编号**；cluster 只作 summary-only 视图（不占 DEF-ID、不产伞 DEF）。rc 语义：run.json 缺失 / logs 目录不存在 = 停步（提示先跑 sqt-auto-test）；console.log、device_asr.log、SW-ARCH/SYS-REQ 文档不可读 = 降级标注继续（不阻断），证据缺口一律如实写「不可用/TBD」不得编造。
+> **本步原则**：数据抽取唯一通道——所有数据必须经 yxspec_build_def_context 产出 def-ctx.json，禁止独立 broad grep run.json / 源码 / 历史报告；本命令不做第二套解析。分类单一权威——可执行权威是 yxspec_build_def_context 的 classify_failure()/classify_responsibility_class()（提示词级摘要见本步策略 cell 的 references/rules/defect-classification.md，冲突以代码为准），AI 不得另行分派责任归属。DEF-ID 由 yxspec_build_def_context 在 fcntl 文件锁内原子分配（全局唯一连续、只读历史 max_seq 参考），**AI 严禁自行编号**；cluster 只作 summary-only 视图（不占 DEF-ID、不产伞 DEF）。rc 语义：run.json 缺失 / logs 目录不存在 = 停步（提示先跑 sqt-auto-test）；console.log、device_asr.log、SW-ARCH/SYS-REQ 文档不可读 = 降级标注继续（不阻断），证据缺口一律如实写「不可用/TBD」不得编造。
 
 ## 会话台账（Step级）
 
@@ -21,17 +21,13 @@ echo "gate: 输入就绪（1 项）"
 **策略：build（def-ctx 证据抽取与分类）** —— 从本轮 auto_test 日志确定性抽取全部证据与分类结论，产出 `project/inputs/extracted/defect-report/def-ctx.json`（schema 2.0，脚本常量 `SCHEMA_VERSION`）。这是下游缺陷反馈闭环的**主结构化输入**，也是本命令唯一的「事实层」——AI 不参与抽取、不参与分类。
 
 ```bash
-python3 project/traceability/mounts/scripts/context-build.py --logs-root project/tests/auto_test/logs \
-  --defect-reports-root project/tests/defect-reports --out project/inputs/extracted/defect-report/def-ctx.json \
-  --source-root project/source/app_src \
-  --arch-doc-dir project/specs/sw-arch --arch-doc-glob "**/sw-arch-*.md" \
-  --sys-req-doc-dir project/specs/sys --sys-req-doc-glob "sys-req-*.md" \
-  --sqt-tc-dir project/specs/sqt-tc \
-  --module-map-override project/config/defect-module-map.json \
-  --start-def-seq 0 --json
 # 指定本轮 run（不给 = 取 logs 根下最新一轮）：追加 --run-id <RUN_ID>
 # 单/多 TC 过滤（不给 = 处理全部 failed/errored，源 --batch 语义）：追加 --tc "TC-1,TC-2"
 # SQT-TP 交叉验证（可选）：追加 --sqt-tp-path <sqt-tp-*.md 路径>
+```
+
+```
+yxspec_context_build { logsRoot: 'project/tests/auto_test/logs', defectReportsRoot: 'project/tests/defect-reports', out: 'project/inputs/extracted/defect-report/def-ctx.json', sourceRoot: 'project/source/app_src', archDocDir: 'project/specs/sw-arch', archDocGlob: '**/sw-arch-*.md', sysReqDocDir: 'project/specs/sys', sysReqDocGlob: 'sys-req-*.md', sqtTcDir: 'project/specs/sqt-tc', moduleMapOverride: 'project/config/defect-module-map.json', startDefSeq: 0, json: true }
 ```
 
 > **兼容入参（源逐字保留的兼容面）**：源 SKILL.md 的参数表里 `--result` / `--log` / `--env` / `--version`
@@ -47,7 +43,7 @@ python3 project/traceability/mounts/scripts/context-build.py --logs-root project
 
 **① 前置校验（源 Step 0，rc 语义逐字）**：`project/tests/auto_test/logs/<RUN_ID>/` 必须存在且含 `run.json`，否则**中止**（rc=1，提示先跑 `/yxspec:sqt-auto-test`）；`console.log` 缺失**不阻断**——由脚本在 `def-ctx.evidence.console_log_status` 与 report `§4` 标注「不可用/未抽取到控制台片段」。`--tc` 与 `--batch` 皆缺时源会询问用户，v5 收敛为**默认处理全部 failed/errored**（`--tc` 显式给空串即此语义，见上面命令块的 `--tc ""`；源自身在 sqt-auto-test 调用面即恒 `--batch`）。需要单 TC 时给 `--tc "TC-1,TC-2"`。
 
-**② 抽取与分类（源 Step 0.5）**：`project/traceability/mounts/scripts/build_def_context.py` 读 `run.json` + `console.log` + 每条 TC 的 `api_calls.jsonl / assertions.json / protocol_check.log`，为每条 failed/errored 用例建一个 DEF（**一条实例一个 DEF，不产伞 DEF**），并给出：
+**② 抽取与分类（源 Step 0.5）**：`project/traceability/mounts/scripts/yxspec_build_def_context` 读 `run.json` + `console.log` + 每条 TC 的 `api_calls.jsonl / assertions.json / protocol_check.log`，为每条 failed/errored 用例建一个 DEF（**一条实例一个 DEF，不产伞 DEF**），并给出：
 
 | 产出节 | 内容 |
 |---|---|
@@ -61,15 +57,15 @@ python3 project/traceability/mounts/scripts/context-build.py --logs-root project
 | `clusters[]` | 同根因聚类 **summary-only** 视图——不分配 DEF-ID、不生成 report.md、不进入正式登记 |
 | `defects[]` | 规范化 DEF 清单，与 `failures[]` 一一对应（含 `severity` / `def_priority` / `tc_priority` / `scope`） |
 
-**③ 分类与编号（单一权威，AI 不得代行）**：四类根因与五类责任归属由 `project/traceability/mounts/scripts/build_def_context.py` 的 `classify_failure()` / `classify_responsibility_class()` 判定，判定原则与语义摘要见 `project/traceability/mounts/rules/defect-classification.md`（**冲突以代码为准**）。`severity` / `def_priority` 由 `tc_priority` 单向推导（@known-fail 最优先 → Trivial/P4-Low），`tc_priority`/`scope` 一律**透传** SQT-TC 上游值、禁止跨域映射。`def_id` 由 `allocate_def_seq()` 在文件锁内原子分配（全局唯一连续、无 renumber、无 dry-run 预估）——**禁止 AI 自行编号**。
+**③ 分类与编号（单一权威，AI 不得代行）**：四类根因与五类责任归属由 `project/traceability/mounts/scripts/yxspec_build_def_context` 的 `classify_failure()` / `classify_responsibility_class()` 判定，判定原则与语义摘要见 `project/traceability/mounts/rules/defect-classification.md`（**冲突以代码为准**）。`severity` / `def_priority` 由 `tc_priority` 单向推导（@known-fail 最优先 → Trivial/P4-Low），`tc_priority`/`scope` 一律**透传** SQT-TC 上游值、禁止跨域映射。`def_id` 由 `allocate_def_seq()` 在文件锁内原子分配（全局唯一连续、无 renumber、无 dry-run 预估）——**禁止 AI 自行编号**。
 
-**④ 模块候选**：`project/traceability/mounts/scripts/find_module_candidates.py` 按命令字面（如 `0x0A00`）+ 关键词在 `project/source/app_src` 内定位候选模块目录，按三级权威链取模块表（SW-ARCH §6 运行时解析 > `project/config/defect-module-map.json` 项目覆盖 > `project/traceability/mounts/assets/context-build/defect-module-map.json` 内置兜底），规则见 `project/traceability/mounts/rules/module-map.md`。SW-ARCH 目录下无 `sw-arch-*.md` 匹配文件时**不传文档**给脚本，候选自然退化为 `mod-unknown` + `module_path=tbd — 待人工确认`——**如实降级、不编造**，report §5 标 `confidence=none`；同理 SYS-REQ 缺失只影响追溯列，不阻断。
+**④ 模块候选**：`project/traceability/mounts/scripts/yxspec_find_module_candidates` 按命令字面（如 `0x0A00`）+ 关键词在 `project/source/app_src` 内定位候选模块目录，按三级权威链取模块表（SW-ARCH §6 运行时解析 > `project/config/defect-module-map.json` 项目覆盖 > `project/traceability/mounts/assets/context-build/defect-module-map.json` 内置兜底），规则见 `project/traceability/mounts/rules/module-map.md`。SW-ARCH 目录下无 `sw-arch-*.md` 匹配文件时**不传文档**给脚本，候选自然退化为 `mod-unknown` + `module_path=tbd — 待人工确认`——**如实降级、不编造**，report §5 标 `confidence=none`；同理 SYS-REQ 缺失只影响追溯列，不阻断。
 
 > **SYS-REQ 降级路径（本仓修复 L1，源侧疑有同缺陷）**：源 `load_sys_req_index()` 只在 doc 循环体内初始化
 > `current`、却在循环外 `if current:` 收尾 → SYS-REQ 缺失（未传 `--sys-req-doc` 且回退 glob 无命中）或文档
 > 全不可读时 `UnboundLocalError` → 本步 rc=2 硬停，与上句「不阻断」**直接矛盾**。本仓最小修复 = 循环前
 > 初始化为「无 SYS-REQ 索引」态（其余逐字逻辑零改动）；实测缺失场景 rc=0，与「SYS-REQ 存在」路径的产物差异
-> **仅在追溯列**（为空）。⚠ 源 `ui-specv2 skills/common/defect-report/scripts/build_def_context.py` 疑有同缺陷，
+> **仅在追溯列**（为空）。⚠ 源 `ui-specv2 skills/common/defect-report/scripts/yxspec_build_def_context` 疑有同缺陷，
 > 供上游回流。
 
 **⑤ 完成判据与台账**：rc=0 且 `project/inputs/extracted/defect-report/def-ctx.json` 落盘；rc=1/2 一律**停步上报**，不得带病进入报告生成。抄 `--json` 的 `defects / failures / clusters / non_def_cases / failed / errored` 计数进台账（DEF 数下限契约：`defects ≥ failed + errored`，不满足即脚本内部已 rc≠0）。

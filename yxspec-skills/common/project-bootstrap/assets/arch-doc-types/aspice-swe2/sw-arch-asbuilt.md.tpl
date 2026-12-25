@@ -7,7 +7,7 @@
     GUIDE 注释                  挖掘提示 → 生成成品时全部删除，收尾注释计数归零
     VARIANT 条件围栏（成对 BEGIN/END）
                                Phase 1C 按 chapter-plan 机械剪裁（删未命中块与未命中条件章），
-                               剪裁后按剩余章节重排编号；残留计数必须为 0（check_structure.py 校验）
+                               剪裁后按剩余章节重排编号；残留计数必须为 0（yxspec_bootstrap_check_structure 校验）
     MACHINE 机器段围栏          scan/merge 可原地重渲染（代码基线更新后只刷机器段，人工段不动）
 
   本头部使用说明块属 BOOTSTRAP 注释：Phase 1C 剪裁产出实例模板时随本块整体删除，不进入实例与成品。

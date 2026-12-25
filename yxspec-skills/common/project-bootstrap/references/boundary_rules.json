@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "date": "2026-09-17",
-  "note": "需求边界判定规则单点权威：SKILL.md §2.5（controller 分组层）、srs-worker-prompt.md（worker 提炼层）、collect_check.py --check boundary（merge 校验层）三层共同引用本文件。改规则只改这里。",
+  "note": "需求边界判定规则单点权威：SKILL.md §2.5（controller 分组层）、srs-worker-prompt.md（worker 提炼层）、yxspec_bootstrap_collect_check --check boundary（merge 校验层）三层共同引用本文件。改规则只改这里。",
   "keep_whitelist": [
     "MODULE_ID_BML_POWER_MGT",
     "MODULE_ID_BML_POWER_MGT_CLT"

@@ -47,34 +47,34 @@ meta:
   # 脚本输出 gate-sqt_strategy-{spec_id}-{ts}.md 对账报告，A 类 CHK 证据引用该报告。
   mechanical_gates:
     - id: GATE-TPL-ANCHOR
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: 章节锚点 vs 模板 1:1 + 作废跳号白名单 + 无 AI_FILL 残留（对齐 CHK-SQTP-012）
     - id: GATE-CONST-DRIFT
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: 全文 §0.x 引用取值 vs _sqt-constants.md（对齐 CHK-SQTP-002/003/006/007/012）
     - id: GATE-DOMAIN-1N
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: 功能域行 vs PRD；子系统行 vs SYS-ARCH（对齐 CHK-SQTP-001/002/007）
     - id: GATE-ORACLE-LINK
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: oracle 来源引用 stimulus_observation_map 行存在性（对齐 CHK-SQTP-003/011；GAP 状态汇总一致性由 GATE-SYNC-CONSIST ③ 承接，F-003 回环根治）
     - id: GATE-TRACE-PATH
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: §7.4.1 登记路径实测可读（对齐 CHK-SQTP-011）
     - id: GATE-GEN-SEQ
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: TR-/TC-ID 命中分类（回链占位/前向声明/违规=0）（对齐 CHK-SQTP-013）
     - id: GATE-NUM-CONSIST
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: §10.3 门槛 vs 常量 §0.12.1（对齐 CHK-SQTP-006）
     - id: GATE-REF-CONSIST
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: §0.x 节号引用 vs 常量文件；md 路径引用存在性（对齐 CHK-SQTP-002/009）
     - id: GATE-N5-TRACE
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: 决策点论证表 SOR/PRD ID 双向可定位（对齐 CHK-SQTP-009 / N5 需求性）
     - id: GATE-SYNC-CONSIST
-      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      command: python3 project/traceability/mounts/scripts/yxspec_gates_sqt_tp --root . --product project/config/yxspec.json
       covers: 概述句/预估基线/汇总表数值 vs 上游权威同步——①概述句子系统数 vs SYS-ARCH；②PRD 需求数 vs PRD frontmatter；③GAP 状态汇总 vs stimulus §6（对齐 CHK-SQTP-014 / 001 / 012；F-001 回环根治）
 
   # ============ 判据对齐对象参数化（P0-2） ============

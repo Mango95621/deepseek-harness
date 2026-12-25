@@ -80,7 +80,7 @@ mailbox 完成信号（decision.json 落盘）、watchdog 超时收口、断点�
 |----|--------|------|
 | L1 分组归类 | Phase 1 生成 params.json | 每域标边界归类：V 厂商SDK（引用不建档）/ P 平台机制（不建模块卡，由装配/调度章承载）/ S 自研业务（模块清单建档）/ D 未编译死代码（仅 §2 统计登记） |
 | L2 深挖约束 | worker prompt 硬性约束 R1~R5 | 证据行号强制 / 否定断言留痕 / 实然语气（禁"应/需要"目标措辞）/ 待确认进 tbd / 同构归并 |
-| L3 merge 校验 | Phase 4 + `scripts/check_structure.py` | 章节与 chapter-plan 一致；模块表合计 = §2 边界统计；`{{`/`<!-- ` grep 归零 |
+| L3 merge 校验 | Phase 4 + `scripts/yxspec_bootstrap_check_structure` | 章节与 chapter-plan 一致；模块表合计 = §2 边界统计；`{{`/`<!-- ` grep 归零 |
 
 类别：V 厂商SDK（{{VENDOR_SDK_DIRS}}）｜P 平台机制（装配链/注册表/内核，进 §5/§6 章）｜S 自研业务（模块清单逐条）｜D 死代码（{{DEAD_CODE_DIRS}}）。
 
@@ -115,9 +115,8 @@ bash .agents/skills/code-to-arch/scripts/scan_arch.sh > $BDIR/.spawn-arch/struct
 
 每组落盘 params.json 并校验：
 
-```bash
-python3 .agents/skills/code-to-arch/scripts/collect_check.py --check params \
-    --params-file $BDIR/.spawn-arch/G03.params.json
+```
+yxspec_bootstrap_collect_check { check: 'params', paramsFile: '$BDIR/.spawn-arch/G03.params.json' }
 ```
 
 params.json 字段与 code-to-srs 同 schema（group_id / group_name / spec_id / scope / processes[{name, main, modules[{id, cn_name, src_dir, est_lines}]}]），其中 modules = 该组结构域清单、`scope` 恒 `full`（arch 无 business 排除语义）。
@@ -128,18 +127,14 @@ params.json 字段与 code-to-srs 同 schema（group_id / group_name / spec_id /
 
 ### Phase 3: 逐组深挖（滑窗盲派发）
 
-状态机/渲染/打点/派发/收口四关与 code-to-srs 同款（render_prompt.py 锚点体系不变）：
+状态机/渲染/打点/派发/收口四关与 code-to-srs 同款（yxspec_bootstrap_render_prompt 锚点体系不变）：
 
 ```bash
 SKILL=.agents/skills/code-to-arch
-python3 "$SKILL/scripts/render_prompt.py" --prompt "$SKILL/prompts/arch-worker-prompt.md" \
-  --map '{group_id}=G03' --map '{group_name}=…' --map "{spawn_dir}=$PWD/$SPAWN" \
-  --map "{template_file}=$PWD/$SKILL/references/sw-arch-asbuilt.md.tpl" \
-  --map "{structure_guide}=$PWD/$SKILL/references/structure-guide.md" \
-  --map '{epoch}=<int(time.time())>' \
-  --require '{group_id}' --require '{group_name}' --require '{spawn_dir}' \
-  --require '{template_file}' --require '{structure_guide}' --require '{epoch}' \
-  > "$DISPATCH"
+```
+
+```
+yxspec_bootstrap_render_prompt { map: ['{group_id}=G03', '{group_name}=…', '{spawn_dir}=$PWD/$SPAWN', '{template_file}=$PWD/$SKILL/references/sw-arch-asbuilt.md.tpl', '{structure_guide}=$PWD/$SKILL/references/structure-guide.md', '{epoch}=<int(time.time())>'], require: ['{group_id}', '{group_name}', '{spawn_dir}', '{template_file}', '{structure_guide}', '{epoch}'] }
 ```
 
 收口四关：watchdog / decision / fragment / 计数>0；每组最多重派 1 次；断点续传按产物存在性。
@@ -149,7 +144,7 @@ python3 "$SKILL/scripts/render_prompt.py" --prompt "$SKILL/prompts/arch-worker-p
 1. fragment 机械拼接：MODULES 行 → §7 表、CONTRACT 行 → §8 表、IFACE 行 → §10 表、STATE 素材 → §13 小节（分节标记剥离）
 2. 横切章补全 + 附录 A/B/C 填写（反证留痕合并各组 negations；待确认合并各组 tbd）
 3. {{PEER_DOC_NOTE}}
-4. 结构校验：`python3 $SKILL/scripts/check_structure.py --plan <chapter-plan> --doc $OUT`（章节一致 + grep 归零）
+4. 结构校验：`yxspec_bootstrap_check_structure { plan: '<chapter-plan>', doc: '$OUT' }`（章节一致 + grep 归零）
 5. 数字三处一致核对：本文档 ↔ 画像 ↔ {{CONSTRAINTS_DOC}}（模块数/注册表条目/开关数/命令码数）
 
 ### Phase 5: 提交

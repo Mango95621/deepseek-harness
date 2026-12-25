@@ -685,6 +685,7 @@
       "@deepseek-ai/dsh-yxspec-arch-gate": ["./packages/yxspec/yxspec-arch-gate/src"],
       "@deepseek-ai/dsh-yxspec-artifact": ["./packages/yxspec/yxspec-artifact/src"],
       "@deepseek-ai/dsh-yxspec-coding-skills": ["./packages/yxspec/yxspec-coding-skills/src"],
+      "@deepseek-ai/dsh-yxspec-common-skills": ["./packages/yxspec/yxspec-common-skills/src"],
       "@deepseek-ai/dsh-yxspec-dispatch": ["./packages/yxspec/yxspec-dispatch/src"],
       "@deepseek-ai/dsh-yxspec-freeze": ["./packages/yxspec/yxspec-freeze/src"],
       "@deepseek-ai/dsh-yxspec-gate": ["./packages/yxspec/yxspec-gate/src"],

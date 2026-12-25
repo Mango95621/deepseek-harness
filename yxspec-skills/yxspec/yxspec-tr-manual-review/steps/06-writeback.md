@@ -34,8 +34,10 @@ echo "gate: 输入就绪（3 项）"
 
 ```bash
 # ① 备份（全部待改 TR 文件 → 备份目录，保留相对目录结构 + 清单）
-python3 project/traceability/mounts/scripts/writeback-inline.py --action backup --scope project/inputs/tr-review/scope.json \
-  --backup-dir project/traceability/tr-review/backup --date <yyyy-mm-dd> --json
+```
+
+```
+yxspec_writeback_inline { action: 'backup', scope: 'project/inputs/tr-review/scope.json', backupDir: 'project/traceability/tr-review/backup', date: '<yyyy-mm-dd>', json: true }
 ```
 
 - ② **最小文件试点**：先改**最小**的一个被审文件，人工核对标注块位置与表格完整性（表格行不丢失、`### 4.x` 结构未破坏），通过后再全量；
@@ -49,10 +51,8 @@ python3 project/traceability/mounts/scripts/writeback-inline.py --action backup 
 
 **4. 脚本验证（源 Step 5.2 第 3 点四问）**
 
-```bash
-python3 project/traceability/mounts/scripts/writeback-inline.py --action verify --scope project/inputs/tr-review/scope.json \
-  --backup-dir project/traceability/tr-review/backup --date <yyyy-mm-dd> \
-  --verdict project/inputs/tr-review/verdict.json --out project/inputs/tr-review/writeback.json --json
+```
+yxspec_writeback_inline { action: 'verify', scope: 'project/inputs/tr-review/scope.json', backupDir: 'project/traceability/tr-review/backup', date: '<yyyy-mm-dd>', verdict: 'project/inputs/tr-review/verdict.json', out: 'project/inputs/tr-review/writeback.json', json: true }
 ```
 
 - (a) §4 表格行数写回前后一致；

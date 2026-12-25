@@ -20,12 +20,8 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：json2md（TC 结果 → Markdown 机械渲染，旧 阶段 5 渲染方式 + 阶段 6/7 + 阶段 9）** —— AI 不手写 Markdown，只出 JSON；本策略按结果 JSON 渲染并可自校验：
 
-```bash
-python3 project/traceability/mounts/scripts/render-json2md.py --blocks-dir project/inputs/extracted/tc-review/blocks \
-  --results-dir project/inputs/extracted/tc-review/results --out-dir project/specs/sqt-tc/tc-review \
-  --dimensions project/traceability/mounts/assets/judge-graded/dimensions.json --rollup-name tc-review-summary.md \
-  --rollup-min-files 2 --self-check 1 \
-  --log-file project/traceability/invocations/tc-review/render-report.json --json
+```
+yxspec_render_json2md { blocksDir: 'project/inputs/extracted/tc-review/blocks', resultsDir: 'project/inputs/extracted/tc-review/results', outDir: 'project/specs/sqt-tc/tc-review', dimensions: 'project/traceability/mounts/assets/judge-graded/dimensions.json', rollupName: 'tc-review-summary.md', rollupMinFiles: 2, selfCheck: 1, logFile: 'project/traceability/invocations/tc-review/render-report.json', json: true }
 ```
 
 1. **逐文件渲染** `project/specs/sqt-tc/tc-review/<rel>/<stem>_rendered.md`（与用例文件同相对结构；**不写回用例源文件**）：每条 TC 一块 = 原始溯源审查（匹配来源 + `> <文件> 行<行号>：<原文剪辑>` + 判定速记 + 说明）→ 强制检查清单表（8 项，`pass/fail/check/n/a` 归一为 ✅/❌/⚠️/—，漏填项渲染为「—」暴露漏判）+ 检查结论（N/适用项 通过）→ 10 维评判表（`# | 维度 | 等级 | 维度得分 | 依据 | risk_flag`）→ 用例总评分 `{score:.2f} / 100` → 质量结论 → 测试价值与 risk_flags → 问题/缺口（JSON `issues`）。**score / conclusion 一律由 JSON 原样带出，脚本不回算。**

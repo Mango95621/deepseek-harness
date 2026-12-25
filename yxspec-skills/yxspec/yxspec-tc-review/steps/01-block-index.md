@@ -20,15 +20,8 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：regex-split（TC 块索引 + 幂等预检，旧 阶段 0/1）** —— 只读用例文件，按 TC 块头把每份用例文件切成 TC 块，落 `project/inputs/extracted/tc-review/blocks/` 逐文件块索引 + `index.json` 汇总。**不写回用例源文件**（源：审查块由渲染步产出，禁内联写回）。
 
-```bash
-python3 project/traceability/mounts/scripts/blocks-regex-split.py --root project/specs/sqt-tc --out project/inputs/extracted/tc-review/blocks \
-  --header-re '^#### (TC-[^:\n]+):' --extensions 'md' \
-  --type-dirs 'func=FUNC,nfr=NFR,if=IF' --score-markers '原始溯源审查,多维度合理性评判' \
-  --criteria-keywords '判定准则,验收准则' \
-  --verification-keywords '验证语句' \
-  --trace-keywords '需求追溯,协议/接口依据' \
-  --exclude-dirs 'tc-review' \
-  --excerpt-max-chars 1200 --json
+```
+yxspec_blocks_regex_split { root: 'project/specs/sqt-tc', out: 'project/inputs/extracted/tc-review/blocks', headerRe: '^#### (TC-[^:\\n]+):', extensions: 'md', typeDirs: 'func=FUNC,nfr=NFR,if=IF', scoreMarkers: '原始溯源审查,多维度合理性评判', criteriaKeywords: '判定准则,验收准则', verificationKeywords: '验证语句', traceKeywords: '需求追溯,协议/接口依据', excludeDirs: 'tc-review', excerptMaxChars: 1200, json: true }
 ```
 
 1. **扫描**：递归 `project/specs/sqt-tc`（子目录 func/ nfr/ if/ 三分类），取扩展名 ∈ `md` 的文件；**跳过路径段命中 `tc-review` 的目录**（本命令报告目录 `tc-review/` 落在用例根下，必须排除——否则重跑会把上次渲染的审查报告当用例扫）。

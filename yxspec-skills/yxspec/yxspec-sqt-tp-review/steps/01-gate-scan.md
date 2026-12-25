@@ -20,11 +20,8 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：sqt-tp-scan（10 项机械 GATE 确定性预扫；旧门控 G0~G4 + 阶段 A1）** —— 门控与预扫**一次跑完**（G0~G3 在 run.py 内；G4「无 knowledge 索引则直接检索 raw」是消费端自足降级，脚本不检查、不阻断）。判定对象路径全部读检查单 `meta.gate_params.paths`：
 
-```bash
-python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . \
-  --product project/config/yxspec.json \
-  --config project/traceability/mounts/references/tp-review.yaml \
-  --out-dir project/specs/sqt-tp --checklist-version "" --json
+```
+yxspec_gates_sqt_tp { root: '.', product: 'project/config/yxspec.json', config: 'project/traceability/mounts/references/tp-review.yaml', outDir: 'project/specs/sqt-tp', checklistVersion: '', json: true }
 ```
 
 - **stdout = 单个 JSON**（恒 JSON；`--json` 保留 CLI 契约一致）：`ok` / `all_pass` / `skeleton_mode` / `counts.{passed,failed,na}` / `gate_report_md` / `gate_report_json` / `gates[]`（每项 `id/passed/na/fail_reasons/hits`）。**计数直接抄进本步台账**（禁目测估数）；两份报告路径只从 JSON 抄，禁手拼时间戳。

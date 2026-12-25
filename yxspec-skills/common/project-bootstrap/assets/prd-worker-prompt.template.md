@@ -11,7 +11,7 @@
 
 # prd-worker-prompt.md — swr-srs-to-prd FC 功能域 worker spawn 模板
 
-> 编排器对每个 FC 功能域组 {group_id} 按本模板经 `render_prompt.py` 机械渲染后盲派发（spawn-file 通道）。
+> 编排器对每个 FC 功能域组 {group_id} 按本模板经 `yxspec_bootstrap_render_prompt` 机械渲染后盲派发（spawn-file 通道）。
 > 本文件为**未渲染原件**，仅作渲染输入；worker 只认 `.spawn/dispatch/` 下的渲染落盘副本（role 唯一依据）。
 > 锚点体系（`{group_id}` `{group_name}` `{spawn_dir}` `{srs_file}` `{template_file}` `{anchor_spec}` `{mapping_guide}` `{boundary_rules}` `{epoch}` 共 9 个单花括号锚点）不得改动——与派发命令的 `--map`/`--require` 严格对应。
 

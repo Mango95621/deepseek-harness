@@ -70,7 +70,7 @@ mailbox 完成信号（decision.json 落盘）、watchdog 超时收口、断点�
 |----|--------|------|
 | L1 分组排除 | Phase 1 生成 params.json | 边界类模块不进 modules 清单（平台机制组不建、中间件/测试模块剔除）；keep_whitelist（{{KEEP_WHITELIST}}）强制保留随宿主入组 |
 | L2 提炼排除 | worker prompt 硬性约束 R1~R5 | 已入组模块中的机制行为/装配编排/骨架桩不立条目；拿不准 → decision.json `borderline` 数组上报，merge 裁决 |
-| L3 merge 校验 | Phase 4 第 1 步 + `collect_check.py --check boundary` | 按 judge_order 输出 drop/to_tbd/merge_hint 候选清单（`.spawn/boundary_report.json`），controller 复核后执行 |
+| L3 merge 校验 | Phase 4 第 1 步 + `yxspec_bootstrap_collect_check --check boundary` | 按 judge_order 输出 drop/to_tbd/merge_hint 候选清单（`.spawn/boundary_report.json`），controller 复核后执行 |
 
 类别：A 平台机制（drop，压缩为 §3.1 全局约束 ≤10 行）｜B 内部中间件（drop，效果并入使用方「前置条件」）｜C 文件/日志设施（drop）｜D 测试调试（drop）｜E 骨架桩（to_tbd：迁 §7「规划中能力」）｜F 同构接口族（merge_hint：>阈值条同构通道归并 1~2 条）。
 
@@ -109,9 +109,8 @@ bash .agents/skills/code-to-srs/scripts/scan_processes.sh > {{OUT_DIR}}/.spawn/p
 
 每组落盘 params.json（worker 权威数据源）并校验：
 
-```bash
-python3 .agents/skills/code-to-srs/scripts/collect_check.py --check params \
-    --params-file {{OUT_DIR}}/.spawn/G03.params.json
+```
+yxspec_bootstrap_collect_check { check: 'params', paramsFile: '{{OUT_DIR}}/.spawn/G03.params.json' }
 ```
 
 params.json 字段：group_id / group_name / spec_id / scope / fun_section / if_section / temp_id_prefix /
@@ -132,15 +131,11 @@ processes[{name, main, modules[{id, cn_name, src_dir, est_lines}]}]。
 ```bash
 SKILL=.agents/skills/code-to-srs
 DISPATCH="$SPAWN/dispatch/srs-worker-G03.md"; mkdir -p "$SPAWN/dispatch"
-python3 "$SKILL/scripts/render_prompt.py" --prompt "$SKILL/prompts/srs-worker-prompt.md" \
-  --map '{group_id}=G03' --map '{group_name}=…' --map "{spawn_dir}=$SPAWN" \
-  --map "{template_file}=$PWD/$SKILL/references/sw-srs.md.tpl" \
-  --map "{mining_guide}=$PWD/$SKILL/references/field-mining-guide.md" \
-  --map '{epoch}=<int(time.time())>' \
-  --require '{group_id}' --require '{group_name}' --require '{spawn_dir}' \
-  --require '{template_file}' --require '{mining_guide}' --require '{epoch}' \
-  > "$DISPATCH"
 PROMPT_SHA256=$(sha256sum "$DISPATCH" | cut -d" " -f1)   # 主会话禁止 Read 渲染产物全文
+```
+
+```
+yxspec_bootstrap_render_prompt { map: ['{group_id}=G03', '{group_name}=…', '{spawn_dir}=$SPAWN', '{template_file}=$PWD/$SKILL/references/sw-srs.md.tpl', '{mining_guide}=$PWD/$SKILL/references/field-mining-guide.md', '{epoch}=<int(time.time())>'], require: ['{group_id}', '{group_name}', '{spawn_dir}', '{template_file}', '{mining_guide}', '{epoch}'] }
 ```
 
 #### 3.2 打点 + 3.3 派发（payload ~1KB，spawn-file 通道；inline 仅 ≲4KB 且并发=1）
@@ -167,10 +162,19 @@ Agent(subagent_type="general-purpose", description="srs G03 …", run_in_backgro
 ```
 
 ```bash
-python3 $SKILL/scripts/collect_check.py --check watchdog  --group-id G03 --spawn-dir "$SPAWN" --timeout 1800  # rc=1 超时→failed
-python3 $SKILL/scripts/collect_check.py --check decision  --group-id G03 --spawn-dir "$SPAWN"                 # rc=1/2→failed
-python3 $SKILL/scripts/collect_check.py --check fragment  --group-id G03 --spawn-dir "$SPAWN"                 # rc=1/3→failed
 # 关4：status==done 且计数>0 → done；每组最多重派 1 次，二次失败保留 failed 零阻塞推进
+```
+
+```
+yxspec_bootstrap_collect_check { check: 'watchdog', groupId: 'G03', spawnDir: '$SPAWN', timeout: 1800 }
+```
+
+```
+yxspec_bootstrap_collect_check { check: 'decision', groupId: 'G03', spawnDir: '$SPAWN' }
+```
+
+```
+yxspec_bootstrap_collect_check { check: 'fragment', groupId: 'G03', spawnDir: '$SPAWN' }
 ```
 
 #### 3.5 断点续传
@@ -179,7 +183,7 @@ python3 $SKILL/scripts/collect_check.py --check fragment  --group-id G03 --spawn
 
 ### Phase 4: 收尾（merge）
 
-1. **边界过滤（L3 层，先于拼接）**：`collect_check.py --check boundary --swrs-file <拼接前中间态> --out-report $SPAWN/boundary_report.json`；controller 复核后执行——A~D 类剔除、E 类迁 §7「规划中能力（代码骨架）」、F 类按 merge_hint 归并同构 IF、borderline 逐条裁决（KEEP 须给理由）
+1. **边界过滤（L3 层，先于拼接）**：`yxspec_bootstrap_collect_check --check boundary --swrs-file <拼接前中间态> --out-report $SPAWN/boundary_report.json`；controller 复核后执行——A~D 类剔除、E 类迁 §7「规划中能力（代码骨架）」、F 类按 merge_hint 归并同构 IF、borderline 逐条裁决（KEEP 须给理由）
 2. fragment 机械拼接：FUN 块 → §4.x 子节后、IF 块 → §5.x 子节后，剥离分节标记
 3. ID 重排：D{N}-…-T{x} → 正式 SEQ（连续唯一，被删编号不留空洞），更新交叉引用
 4. 收尾章节：§3 约束（含 business scope 下平台机制全局约束段）、§6 RTM（SWR→{{TRACE_SEMANTICS}}→代码证据）、§7 TBD（合并各组 decision 的 tbd + E 类骨架登记 + borderline 裁决记录）、§8 统计

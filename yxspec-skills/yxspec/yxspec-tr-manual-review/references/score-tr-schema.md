@@ -2,7 +2,7 @@
 
 **定位**：为 tr-manual-review 提供**确定性、可复现**的 8 维加权评分，作为逐条审查（PASS/WARN/FAIL + 符号画像）之外的健康画像度量。与门控互补：**评分管画像，门控管放行**。
 
-**关联实现**（新架构落位）：`scripts/score_tr_engine.py`（确定性引擎，无 LLM；本评分框架所在 cell = tr-manual-review 的 score-derive 步评分策略 cell）+ `scripts/run.py`（逐文件调用引擎并聚合集中评分卡）+ `project/inputs/tr-review/facts/<file-stem>.facts.json`（语义事实，审查产物，与报告一并存档）。
+**关联实现**（新架构落位）：`yxspec_score_tr_engine`（确定性引擎，无 LLM；本评分框架所在 cell = tr-manual-review 的 score-derive 步评分策略 cell）+ `yxspec_score_engine`（逐文件调用引擎并聚合集中评分卡）+ `project/inputs/tr-review/facts/<file-stem>.facts.json`（语义事实，审查产物，与报告一并存档）。
 
 ---
 
@@ -139,15 +139,12 @@
 
 ## 6. 使用
 
-```bash
-# 逐文件（引擎原 CLI，行为与源一致）
-python3 scripts/score_tr_engine.py <tr_file.md> <facts.json> [-o scorecard.md]
-# 无 facts.json → 机械模式（语义检查项 N/A，总分仅按已评分维度，卡头显著标注）
-# 有 facts.json → 完整模式（8 维全评分，总分可靠）
-# 命令内标准入口（run.py：scope 内逐文件评分 + 集中评分卡，本命令实际调用；参数由策略 config 传入）
-python3 scripts/run.py --scope project/inputs/tr-review/scope.json \
-  --facts-dir project/inputs/tr-review/facts --facts-suffix .facts.json \
-  --out project/inputs/tr-review/scorecard.md --json
+```
+yxspec_score_engine { scope: 'project/inputs/tr-review/scope.json', factsDir: 'project/inputs/tr-review/facts', factsSuffix: '.facts.json', out: 'project/inputs/tr-review/scorecard.md', json: true }
+```
+
+```
+yxspec_score_tr_engine { trFile: '<tr_file.md>', facts: '<facts.json>' }
 ```
 
 ## 7. 与逐条审查的关系

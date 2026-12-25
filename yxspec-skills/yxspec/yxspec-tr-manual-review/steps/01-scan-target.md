@@ -17,11 +17,15 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'tr-manual-review
 
 ```bash
 # 第一轮：只出候选与规模建议（scope_confirmed=false）
-python3 project/traceability/mounts/scripts/target-scan.py --target-glob project/specs/sqt-tr/sqt-tr-*.md \
-  --out project/inputs/tr-review/scope.json --json
 # 第二轮：用户确认范围与模式后（--target 逐个追加确认纳入的文件；确认全量则省略 --target）
-python3 project/traceability/mounts/scripts/target-scan.py --target-glob project/specs/sqt-tr/sqt-tr-*.md \
-  --out project/inputs/tr-review/scope.json --mode <A|B|C> --confirm-scope --json
+```
+
+```
+yxspec_target_scan { targetGlob: 'project/specs/sqt-tr/sqt-tr-*.md', out: 'project/inputs/tr-review/scope.json', json: true }
+```
+
+```
+yxspec_target_scan { targetGlob: 'project/specs/sqt-tr/sqt-tr-*.md', out: 'project/inputs/tr-review/scope.json', mode: '<A|B|C>', confirmScope: true, json: true }
 ```
 
 `scope_confirmed=false` 时**不得进入下一步**（范围与模式未确认）；确认结果向用户复述后才 `--next`。

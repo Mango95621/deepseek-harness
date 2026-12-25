@@ -15,7 +15,7 @@ interface FailureTypeRule {
   marker?: string
 }
 
-/** Per-failure-type required fields, default confidence rule, and provenance marker. */
+/** Per-failure-type required fields, default confidence rule, and schema marker. */
 export const FAILURE_TYPE_SCHEMA: Record<string, FailureTypeRule> = {
   compile_error: {
     required: ['error_signature', 'candidate_modules'],

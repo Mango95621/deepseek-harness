@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-common-skills/README.md
+/:
+  en: 052c0f7d4adfffe3
+  zh: b075a7ff67aefc7c
+/deepseek-ai-dsh-yxspec-common-skills:
+  en: e18f59ce18b3b0f2
+  zh: cf4a2fe07609d890
+/deepseek-ai-dsh-yxspec-common-skills/summary:
+  en: 34ee4e2d0faed423
+  zh: b3530bf2ad7cc95d
+/deepseek-ai-dsh-yxspec-common-skills/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-common-skills/use-this-package:
+  en: 9040f7b24cbd898c
+  zh: a04ab0043efe0569
+/deepseek-ai-dsh-yxspec-common-skills/use-this-package/when-to-choose-it:
+  en: 5e1bedc123eb8e6a
+  zh: a96ab4551e24fbae
+/deepseek-ai-dsh-yxspec-common-skills/use-this-package/minimal-configuration:
+  en: ba89962e8a7a34c4
+  zh: d0db0ab4c37807f2
+/deepseek-ai-dsh-yxspec-common-skills/use-this-package/tools:
+  en: c6be80fee7e76292
+  zh: 53bb15bfec2ab728
+/deepseek-ai-dsh-yxspec-common-skills/understand-the-implementation:
+  en: 2837962fa1a93705
+  zh: 4c97c2bf2200f474
+/deepseek-ai-dsh-yxspec-common-skills/understand-the-implementation/source-map:
+  en: d7b6ef50e0cbb995
+  zh: ec92718359d7b37e
+/deepseek-ai-dsh-yxspec-common-skills/further-exploration:
+  en: 433507ed7dea0934
+  zh: 750f01e3dc6e9201
+/deepseek-ai-dsh-yxspec-common-skills/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-common-skills/model-experience/yxspec-common-skill-tool-results:
+  en: eebafc6b69a87001
+  zh: 97badfa892d0a68b
+/deepseek-ai-dsh-yxspec-common-skills/model-experience/yxspec-common-skill-tool-results/what-the-model-sees:
+  en: a0b6f88c1cd3f72b
+  zh: 5708040c8da842f0
+/deepseek-ai-dsh-yxspec-common-skills/model-experience/yxspec-common-skill-tool-results/token-effect:
+  en: 4a580f1e3cf52c81
+  zh: 0bac648dc625a886
+/deepseek-ai-dsh-yxspec-common-skills/model-experience/yxspec-common-skill-tool-results/kv-cache-effect:
+  en: f7e85ba95b5d30a9
+  zh: f2b12cbb4c3f0dfe
+/deepseek-ai-dsh-yxspec-common-skills/known-limitations-and-deferred-work:
+  en: e1d689d9e5c4bf59
+  zh: 8c9782e430e520f3
+/deepseek-ai-dsh-yxspec-common-skills/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

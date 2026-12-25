@@ -2,7 +2,7 @@
 
 > **项目无关的通用协议**，从 yxspec swe-coding-plan spawn 体系移植、经 通用 4.0 code-to-srs 实战验证。
 > 任何"并行派发多个子 agent 做独立工作单元、主会话回收结果"的场景均可套用（逆向文档生成、批量代码改造、批量评审均适用）。
-> 配套脚本：`scripts/render_prompt.py`（机械渲染）、`scripts/collect_check.py`（收口校验）——两脚本项目无关，禁止改动，sha256 与源一致。
+> 配套脚本：`scripts/yxspec_bootstrap_render_prompt`（机械渲染）、`scripts/yxspec_bootstrap_collect_check`（收口校验）——两脚本项目无关，禁止改动，sha256 与源一致。
 
 ## 1. 适用判定
 
@@ -37,14 +37,11 @@ SPAWN=<批次目录>/.spawn/          # 仓库内，禁止 /tmp；草稿不入�
 
 ```bash
 DISPATCH="$SPAWN/dispatch/worker-<UNIT>.md"; mkdir -p "$SPAWN/dispatch"
-python3 <skill>/scripts/render_prompt.py --prompt <skill>/prompts/worker-prompt.md \
-  --map '{group_id}=<UNIT>' --map '{group_name}=…' --map "{spawn_dir}=$SPAWN" \
-  --map '{template_file}=<绝对路径>' --map '{mining_guide}=<绝对路径>' \
-  --map '{epoch}=<int(time.time())>' \
-  --require '{group_id}' --require '{group_name}' --require '{spawn_dir}' \
-  --require '{template_file}' --require '{mining_guide}' --require '{epoch}' \
-  > "$DISPATCH"        # stderr 一行 JSON 诊断是主会话唯一要看的
 PROMPT_SHA256=$(sha256sum "$DISPATCH" | cut -d" " -f1)
+```
+
+```
+yxspec_bootstrap_render_prompt { prompt: '<skill>/prompts/worker-prompt.md', map: ['{group_id}=<UNIT>', '{group_name}=…', '{spawn_dir}=$SPAWN', '{template_file}=<绝对路径>', '{mining_guide}=<绝对路径>', '{epoch}=<int(time.time())>'], require: ['{group_id}', '{group_name}', '{spawn_dir}', '{template_file}', '{mining_guide}', '{epoch}'] }
 ```
 
 渲染锚点集合可按 worker 模板增删，但 **派发命令的 `--map`/`--require` 必须与模板实际锚点严格一致**（多了 rc=3 不报、少了 rc=3 拦）。
@@ -83,15 +80,24 @@ Agent(
 
 ```bash
 # 关1 watchdog：rc=1 → 强制 failed 释放 in_flight
-python3 <skill>/scripts/collect_check.py --check watchdog --group-id <UNIT> --spawn-dir "$SPAWN" --timeout 1800
 # 关2 decision：rc=1 未落盘 / rc=2 schema 不合
-python3 <skill>/scripts/collect_check.py --check decision --group-id <UNIT> --spawn-dir "$SPAWN"
 # 关3 fragment：rc=1 缺失 / rc=3 分节标记不全或空片段
-python3 <skill>/scripts/collect_check.py --check fragment --group-id <UNIT> --spawn-dir "$SPAWN"
 # 关4 终态：decision.status==done 且计数>0 → done；failed/blocked → 按失败表处理
 ```
 
-> `collect_check.py` 的 decision/fragment 校验绑定了 fragment 分节标记（`<!-- FRAGMENT:FUN/IF:<UNIT> -->`）与 decision 字段（group_id/status/fun_count/if_count/fragment_file）。若新场景产物形态不同（如批量代码改造输出 patch），复制脚本到目标 skill 后仅改 `check_fragment`/`DECISION_FIELDS`，其余不动。
+```
+yxspec_bootstrap_collect_check { check: 'watchdog', groupId: '<UNIT>', spawnDir: '$SPAWN', timeout: 1800 }
+```
+
+```
+yxspec_bootstrap_collect_check { check: 'decision', groupId: '<UNIT>', spawnDir: '$SPAWN' }
+```
+
+```
+yxspec_bootstrap_collect_check { check: 'fragment', groupId: '<UNIT>', spawnDir: '$SPAWN' }
+```
+
+> `yxspec_bootstrap_collect_check` 的 decision/fragment 校验绑定了 fragment 分节标记（`<!-- FRAGMENT:FUN/IF:<UNIT> -->`）与 decision 字段（group_id/status/fun_count/if_count/fragment_file）。若新场景产物形态不同（如批量代码改造输出 patch），复制脚本到目标 skill 后仅改 `check_fragment`/`DECISION_FIELDS`，其余不动。
 
 ## 5. 滑窗循环
 
@@ -129,8 +135,8 @@ python3 <skill>/scripts/collect_check.py --check fragment --group-id <UNIT> --sp
 
 | 保留不动 | 按场景改 |
 |---------|---------|
-| render_prompt.py（整个） | worker prompt 模板正文（角色/步骤/产物契约） |
-| collect_check.py 的 watchdog/decision 框架 | fragment 校验与 DECISION_FIELDS（若产物形态不同） |
+| yxspec_bootstrap_render_prompt（整个） | worker prompt 模板正文（角色/步骤/产物契约） |
+| yxspec_bootstrap_collect_check 的 watchdog/decision 框架 | fragment 校验与 DECISION_FIELDS（若产物形态不同） |
 | 盲派发/打点/滑窗/瘦回报/续跑流程 | params.json 内容结构、分组策略 |
 | 锚点体系与 --require 纪律 | 邮箱目录位置、输出主文档的 merge 方式 |
 

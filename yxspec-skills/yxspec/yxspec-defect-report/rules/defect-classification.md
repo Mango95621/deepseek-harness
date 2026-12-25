@@ -1,6 +1,6 @@
 # 缺陷分类权威摘要（defect-report）
 
-> **单一权威**：本文件是**提示词级摘要**，可执行权威是 `scripts/build_def_context.py::classify_failure()` /
+> **单一权威**：本文件是**提示词级摘要**，可执行权威是 `scripts/yxspec_build_def_context::classify_failure()` /
 > `classify_responsibility_class()`（外加 `derive_defect_fields()` / `compute_severity_from_tags()` 的严重度推导）。
 > 若本文件与 Python 代码冲突，**以代码为准**。
 > 本文件逐字收编源技能 `SKILL.md`「责任归属判定规则（单一权威）」+「严重度与优先级判定规则（两套独立字段）」
@@ -13,7 +13,7 @@
 | 阶段 | 允许输出 | 禁止动作 |
 |------|----------|----------|
 | defect-report | 记录 `target_root_cause`、`responsibility_class`、`module_path`、证据缺口；仅在证据满足分类器条件时输出 `app_code` | 仅凭平台侧 timeout / no valid msg_type 直接派发编码修复 |
-| sqt-defect-feedback | 在存在 `project/source/app_src/...` 模块路径且无 `test_env/test_script/test_case/requirement_ambiguous/trace_gap` 阻断时，将 `uncertain` 升级为 `app_code/local_fix` | 重新定义与 `build_def_context.py` 相反的责任归属策略 |
+| sqt-defect-feedback | 在存在 `project/source/app_src/...` 模块路径且无 `test_env/test_script/test_case/requirement_ambiguous/trace_gap` 阻断时，将 `uncertain` 升级为 `app_code/local_fix` | 重新定义与 `yxspec_build_def_context` 相反的责任归属策略 |
 
 ## 二、五类责任归属语义（逐字）
 

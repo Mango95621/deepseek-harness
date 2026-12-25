@@ -32,7 +32,7 @@ description: |
 
 1. **机制先于文档**：一切条款/流程必须锚定新项目的真实机制（探测不到的条款宁缺毋滥，标注 N/A）。
 2. **事实可复现**：架构约束里每个 API 名/宏/容量/路径都要能 grep 复现；探测阶段就要核实，禁止凭相似项目经验脑补。
-3. **通用与特化分离**：分 agent 编排协议（`references/agent-dispatch-protocol.md`）与五个脚本（`scripts/render_prompt.py`、`scripts/collect_check.py`（SRS 侧）、`scripts/scan_srs.py`、`scripts/collect_check_prd.py`（PRD 侧，落地时改名）、`scripts/check_structure.py`（ARCH 侧结构校验））是**项目无关**的，直接复用；扫描脚本正则/分组表/域映射/追溯字段语义是**项目特化**的，按画像适配。
+3. **通用与特化分离**：分 agent 编排协议（`references/agent-dispatch-protocol.md`）与五个脚本（`scripts/yxspec_bootstrap_render_prompt`、`scripts/yxspec_bootstrap_collect_check`（SRS 侧）、`scripts/yxspec_bootstrap_scan_srs`、`scripts/yxspec_bootstrap_collect_check_prd`（PRD 侧，落地时改名）、`scripts/yxspec_bootstrap_check_structure`（ARCH 侧结构校验））是**项目无关**的，直接复用；扫描脚本正则/分组表/域映射/追溯字段语义是**项目特化**的，按画像适配。
 
 ## 3. 执行流程
 
@@ -46,8 +46,8 @@ description: |
 
 ### Phase 1: 落成 code-to-srs skill
 
-1. 复制本 skill `scripts/render_prompt.py`、`scripts/collect_check.py` 到目标 skill（byte-faithful，禁止改动）。
-2. 复制 `references/boundary_rules.json` 到目标 skill `references/`，并**按机制画像特化**：A~D 类的 `modules` 列表替换为该项目的模块 ID 体系（A=平台机制模块、B=内部数据中间件、C=文件/日志设施、D=测试调试模块；无对应类别则置空数组）；`keep_whitelist` 填该项目的电源/安全核心类模块；规则文本（A~F 类定义/action/judge_order/scopes）保持不动。目标 skill 的 SKILL.md §2.5、worker prompt R1~R5、`collect_check.py --check boundary` 三层共同引用该文件。
+1. 复制本 skill `scripts/yxspec_bootstrap_render_prompt`、`scripts/yxspec_bootstrap_collect_check` 到目标 skill（byte-faithful，禁止改动）。
+2. 复制 `references/boundary_rules.json` 到目标 skill `references/`，并**按机制画像特化**：A~D 类的 `modules` 列表替换为该项目的模块 ID 体系（A=平台机制模块、B=内部数据中间件、C=文件/日志设施、D=测试调试模块；无对应类别则置空数组）；`keep_whitelist` 填该项目的电源/安全核心类模块；规则文本（A~F 类定义/action/judge_order/scopes）保持不动。目标 skill 的 SKILL.md §2.5、worker prompt R1~R5、`yxspec_bootstrap_collect_check --check boundary` 三层共同引用该文件。
 3. 复制 `assets/sw-srs.md.tpl`（模板本身通用；仅按画像调整 §1.3 术语与"实现追溯"字段语义）。
 4. 按 `assets/code-to-srs-skill.template.md` 生成 SKILL.md：填充占位符（扫描命令、模块 ID 头文件、特性开关文件、分组表、输出目录、提交规则、keep_whitelist 描述）——占位符清单见模板头部映射表。生成的 SKILL.md 必须包含 §2.5 需求边界判定（A~F 类三层执行）与 `--scope` 参数（缺省 business）。
 5. 按 `assets/srs-worker-prompt.template.md` 生成 worker prompt（锚点体系不变：`{group_id}{group_name}{spawn_dir}{template_file}{mining_guide}{epoch}`；bootstrap 占位符 {{MIDDLEWARE_MODULES}}/{{KEEP_WHITELIST_SHORT}} 按画像填充，无中间件层删 R3 整条）。
@@ -55,9 +55,9 @@ description: |
 7. 编写进程扫描脚本 `scripts/scan_processes.sh`：按画像的注册机制改写抽取正则（范本见 playbook 第 2 项；显式注册表型改抽注册表函数体；无框架型改抽可执行 Makefile/CMake target + 链接库）。
 8. **冒烟验证**（四项全过才算建成）：
    - 扫描脚本跑通且进程清单数与人工 `find` 一致；
-   - 用 render_prompt.py 渲染 worker prompt 一次：rc=0、零残留锚点、重渲染同 sha256；
-   - `collect_check.py --check params` 对样例 params.json 通过；
-   - `collect_check.py --check boundary --swrs-file <任一含条目样式的 md>` 跑通（报告型 rc=0；特化后的 boundary_rules.json 已被正确解析）。
+   - 用 yxspec_bootstrap_render_prompt 渲染 worker prompt 一次：rc=0、零残留锚点、重渲染同 sha256；
+   - `yxspec_bootstrap_collect_check --check params` 对样例 params.json 通过；
+   - `yxspec_bootstrap_collect_check --check boundary --swrs-file <任一含条目样式的 md>` 跑通（报告型 rc=0；特化后的 boundary_rules.json 已被正确解析）。
 
 ### Phase 1B: 落成 swr-srs-to-prd skill（SRS→PRD 逆向第二级）
 
@@ -71,13 +71,13 @@ description: |
 | references/prd-anchor-spec.yaml | `assets/prd-anchor-spec.template.yaml`（三处特化，见步骤 3） |
 | references/field-mapping-guide.md | `assets/field-mapping-guide.template.md`（特化 §3 通道推断表） |
 | references/boundary_rules.json | `assets/boundary-rules-srs-to-prd.template.json`（特化见步骤 4） |
-| scripts/render_prompt.py | `scripts/render_prompt.py`（byte-faithful，与 ② 共用同源） |
-| scripts/scan_srs.py | `scripts/scan_srs.py`（byte-faithful，SPEC_ID 无关） |
-| scripts/collect_check.py | `scripts/collect_check_prd.py`（复制后**改名** collect_check.py；其 leak 检查按相对路径读目标 skill 自己的 references/boundary_rules.json） |
+| scripts/yxspec_bootstrap_render_prompt | `scripts/yxspec_bootstrap_render_prompt`（byte-faithful，与 ② 共用同源） |
+| scripts/yxspec_bootstrap_scan_srs | `scripts/yxspec_bootstrap_scan_srs`（byte-faithful，SPEC_ID 无关） |
+| scripts/yxspec_bootstrap_collect_check | `scripts/yxspec_bootstrap_collect_check_prd`（复制后**改名** yxspec_bootstrap_collect_check；其 leak 检查按相对路径读目标 skill 自己的 references/boundary_rules.json） |
 
 步骤：
 
-1. 复制三个脚本（render_prompt.py / scan_srs.py 原名，collect_check_prd.py → collect_check.py），与分发件 sha256 一致，禁止顺手改动。
+1. 复制三个脚本（yxspec_bootstrap_render_prompt / yxspec_bootstrap_scan_srs 原名，yxspec_bootstrap_collect_check_prd → yxspec_bootstrap_collect_check），与分发件 sha256 一致，禁止顺手改动。
 2. 复制 `assets/prd.md.tpl` 原样到目标 `references/prd.md.tpl`；仅按画像调整模板 §2.1"产品形态"的 AI_FILL 提示词（双花括号运行期变量保留）。
 3. 按 `assets/prd-anchor-spec.template.yaml` 生成 `references/prd-anchor-spec.yaml`，三处特化：
    - `srs_domain_hints`：由 Phase 1 生成的 code-to-srs 分组表**逐组推导**——每个 SRS 功能域一行，`fc` = 该域进程/模块语义匹配 functional_class.keywords 的结果（一域可映射多 FC，如"NGTP 链路管理（含 TLS）"→ 蜂窝通信+安全认证）；域级 hints 只是起点，条目级归属由 worker 按关键词复判；
@@ -87,10 +87,10 @@ description: |
 5. 按 `assets/field-mapping-guide.template.md` 生成 `references/field-mapping-guide.md`：§3 通道推断表按本项目物理通道改写（证据特征列换成实际协议/进程专名）；§6 改写示例优先替换为本项目实际 SWR→REQ 例。
 6. 按 `assets/swr-srs-to-prd-skill.template.md` 生成 SKILL.md——分组表 P01~Pxx 由 srs_domain_hints 聚合（每组吸收 SRS 条目 ≤60、总组数 8~12、每 FC 域至少归属一组）；再按 `assets/prd-worker-prompt.template.md` 生成 worker prompt（`{{EXTERNAL_PROTOCOLS}}`/`{{KEEP_WHITELIST_SHORT}}`/`{{INTERNAL_IF_TERMS}}` 须与锚点规格、boundary_rules 一致）。生成后删除各模板头部 BOOTSTRAP/占位符注释块。
 7. **冒烟验证**（四项全过才算建成）：
-   - `scan_srs.py` 对含条目样式的 md rc=0（对骨架 md rc=2 属预期准入行为）；
-   - `render_prompt.py` 渲染 worker prompt 一次：rc=0、9 个锚点零残留、重渲染同 sha256；
-   - `collect_check.py --check params` 对样例 params.json（fc_list/srs_sections 非空）通过；
-   - `collect_check.py --check leak` 对含 REQ-F 行的样例 md 报告型 rc=0（特化后的 boundary_rules.json 被正确解析）。
+   - `yxspec_bootstrap_scan_srs` 对含条目样式的 md rc=0（对骨架 md rc=2 属预期准入行为）；
+   - `yxspec_bootstrap_render_prompt` 渲染 worker prompt 一次：rc=0、9 个锚点零残留、重渲染同 sha256；
+   - `yxspec_bootstrap_collect_check --check params` 对样例 params.json（fc_list/srs_sections 非空）通过；
+   - `yxspec_bootstrap_collect_check --check leak` 对含 REQ-F 行的样例 md 报告型 rc=0（特化后的 boundary_rules.json 被正确解析）。
 
 ### Phase 1C: 落成 code-to-arch skill（代码反推 as-built 架构文档，每代码基一实例）
 
@@ -106,7 +106,7 @@ description: |
 | references/sw-arch-asbuilt.md.tpl | `assets/arch-doc-types/<doc-type>/sw-arch-asbuilt.md.tpl` 按 chapter-plan 机械剪裁（VARIANT 块删净、章节重排号） |
 | references/boundary_rules.json | `assets/boundary-rules-arch.template.json`（V/P/D 类 dirs 按画像特化，S 类兜底；落成后删 `_bootstrap_note`） |
 | references/structure-guide.md | chapter-spec 各章 evidence/guide 的实例化（证据源换本项目实际路径） |
-| scripts/render_prompt.py、collect_check.py、check_structure.py | `scripts/` 同名文件（byte-faithful；boundary 检查不适用于 arch 侧） |
+| scripts/yxspec_bootstrap_render_prompt、yxspec_bootstrap_collect_check、yxspec_bootstrap_check_structure | `scripts/` 同名文件（byte-faithful；boundary 检查不适用于 arch 侧） |
 | scripts/scan_arch.sh | 按画像编写（注册表抽取+目录规模+开关表；MCU 侧前置转码与工程在编清单抽取） |
 
 步骤：
@@ -121,8 +121,8 @@ description: |
 8. **冒烟验证**（四项全过才算建成）：
    - scan_arch.sh 跑通且模块/注册表计数与人工 `find` 一致；
    - chapter-plan 对 chapter-spec 章节清单全覆盖（每章三态之一，无遗漏）；
-   - `render_prompt.py` 渲染 worker prompt 一次：rc=0、6 锚点零残留、重渲染同 sha256；
-   - `check_structure.py --plan <chapter-plan> --tpl <剪裁后模板>` rc=0（plan 一致 + VARIANT 残留 0 + MACHINE 围栏配对）。
+   - `yxspec_bootstrap_render_prompt` 渲染 worker prompt 一次：rc=0、6 锚点零残留、重渲染同 sha256；
+   - `yxspec_bootstrap_check_structure --plan <chapter-plan> --tpl <剪裁后模板>` rc=0（plan 一致 + VARIANT 残留 0 + MACHINE 围栏配对）。
 
 ### Phase 2: 生成架构约束文档
 
@@ -160,7 +160,7 @@ description: |
 | 6 | 新项目无文档目录约定 | 询问/沿用最接近的 docs 目录；产物路径写进画像表 |
 | 7 | boundary_rules.json 原样照抄 通用 模块清单 | A~D 类 modules 必须按画像特化为新项目模块 ID；特化后跑冒烟第 4 项验证解析 |
 | 8 | 落地的 skill 丢失边界层（只复制了旧版 SKILL.md/prompt） | 以本 skill assets/ 模板为准生成，验收清单第 3 条专项检查 §2.5/R1~R5/--scope 三要素 |
-| 9 | swr-srs-to-prd 在 SRS 骨架态被误判为坏 skill | Phase 0 `scan_srs.py` rc=2 是预期准入行为（先跑完 code-to-srs 再跑 PRD 侧），不是缺陷 |
+| 9 | swr-srs-to-prd 在 SRS 骨架态被误判为坏 skill | Phase 0 `yxspec_bootstrap_scan_srs` rc=2 是预期准入行为（先跑完 code-to-srs 再跑 PRD 侧），不是缺陷 |
 | 10 | srs_domain_hints 直接抄示例项目的 14 域表 | 必须从本项目 Phase 1 分组表逐组推导；域数/域名由本项目 code-to-srs 决定 |
 | 11 | 两侧 boundary_rules.json 的 keep_whitelist 不同步 | PRD 侧 keep_whitelist 从 code-to-srs 侧同源复制（modules+fc），改一处必改两处 |
 | 12 | 新项目锚点规格误指项目层锚点模板 | prd-anchor-spec.yaml 是自包含单点权威（项目层模板常缺 nfr_sub_anchors/id_format_spec 段）；worker prompt 已声明禁读项目层锚点 |

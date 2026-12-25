@@ -20,11 +20,8 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：counts（汇总与判定，旧 Step 4 + 报告 §8 机械面）** —— 结论不靠人写、靠计数推：从 scope.json（TR 总数）与 items.json（逐条判定）**重算**全部计数与健康度，判 4 条 Blocking 门控与放行条件，得出 verdict 并做计数校验，落盘 `project/inputs/tr-review/verdict.json`。
 
-```bash
-python3 project/traceability/mounts/scripts/verdict-counts.py --scope project/inputs/tr-review/scope.json --items project/inputs/tr-review/items.json \
-  --out project/inputs/tr-review/verdict.json --blocking-checks CHK-TRC-001,CHK-TRC-009,CHK-TRC-012,CHK-TRC-019 \
-  --rc-map approved=0,conditional=3,rejected=4,unconverged=6 --dims A,B,C,D,E,F,G,H \
-  --symbols 合理✅,基本合理⚠️,存疑❌,冲突🔀 --verdicts PASS,WARN,FAIL --json
+```
+yxspec_verdict_counts { scope: 'project/inputs/tr-review/scope.json', items: 'project/inputs/tr-review/items.json', out: 'project/inputs/tr-review/verdict.json', blockingChecks: 'CHK-TRC-001,CHK-TRC-009,CHK-TRC-012,CHK-TRC-019', rcMap: 'approved=0,conditional=3,rejected=4,unconverged=6', dims: 'A,B,C,D,E,F,G,H', symbols: '合理✅,基本合理⚠️,存疑❌,冲突🔀', verdicts: 'PASS,WARN,FAIL', json: true }
 ```
 
 1. **重算计数**：审查 TR 数 / PASS / WARN / FAIL、问题总数（Blocking / Major / Minor）、综合判定符号计数（合理✅/基本合理⚠️/存疑❌/冲突🔀）、8 维通过率分布。**一律从 items.json 的逐条记录重算**；items.json 自报的 `counts` 只作交叉核对，不一致记 `self_report_mismatch` 并判未收敛。

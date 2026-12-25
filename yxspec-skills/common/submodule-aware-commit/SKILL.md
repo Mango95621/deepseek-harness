@@ -21,12 +21,8 @@ description: 按 .gitmodules 自动分组提交修改文件 — 文件落在 sub
 
 ## 2. 命令行接口
 
-```bash
-python3 .agents/skills/submodule-aware-commit/scripts/submodule_commit.py \
-  --files "<逗号分隔路径列表>" \
-  --prefix Added|Fixed|Doc|Remove|Revert \
-  --message-body "<≤40 字摘要>" \
-  [--dry-run] [--json] [--repo-root <path>]
+```
+yxspec_submodule_commit { files: '<逗号分隔路径列表>', prefix: 'Added|Fixed|Doc|Remove|Revert', messageBody: '<≤40 字摘要>' }
 ```
 
 | 参数 | 必填 | 默认 | 说明 |

@@ -21,12 +21,13 @@ echo "gate: 输入就绪（2 项）"
 **策略：render（报告与 summary 确定性渲染）** —— 由上游 `project/inputs/extracted/defect-report/def-ctx.json` 渲染出批次交付物族。**本步零 AI 自由度**：逐 DEF 报告与批次 summary 的每一个数字、每一行表格都由脚本产出；聚合类章节留给下游 `defect-enhance` 步的确定性补丁协议。
 
 ```bash
-python3 project/traceability/mounts/scripts/report-render.py --ctx project/inputs/extracted/defect-report/def-ctx.json \
-  --defect-reports-root project/tests/defect-reports \
-  --logs-root project/tests/auto_test/logs --json
 # 显式最终批次目录（默认按 imei/run_id 派生，一般不需要）：追加 --out-root <批次目录>
 # 不归档日志（报告改指源证据路径，不复制 logs/）：追加 --no-archive
 # 关闭严格字段校验（仅保留下限契约；调试用）：追加 --no-strict
+```
+
+```
+yxspec_report_render { ctx: 'project/inputs/extracted/defect-report/def-ctx.json', defectReportsRoot: 'project/tests/defect-reports', logsRoot: 'project/tests/auto_test/logs', json: true }
 ```
 
 **① 批次目录派生**：`out-root` 为空时按 `project/tests/defect-reports/<imei>_<timestamp>/` 确定性派生（`imei` 与 `run_id` 取自 `def-ctx.run`，口径与脚本 `derive_out_root()` 逐字一致）；需要完全自定义目录时才给 `out-root`。

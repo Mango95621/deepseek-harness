@@ -20,9 +20,8 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：engine（八维加权评分卡，旧 Step 6）** —— 把逐条审查结果量化为**可复现**的 8 维加权评分，作为健康画像与跨版本/跨文件对比基准。评分口径权威 = `project/traceability/mounts/references/score-tr-schema.md`（总分 100 / 8 维等权重 0.125 / 每维 0~100 / 维度内按检查项严重度加权 B=3·M=2·Min=1 / 维度分 = min(加权均值, 100 − 该维最坏缺陷扣分)）。
 
-```bash
-python3 project/traceability/mounts/scripts/score-engine.py --scope project/inputs/tr-review/scope.json --facts-dir project/inputs/tr-review/facts \
-  --facts-suffix .facts.json --out project/inputs/tr-review/scorecard.md --json
+```
+yxspec_score_engine { scope: 'project/inputs/tr-review/scope.json', factsDir: 'project/inputs/tr-review/facts', factsSuffix: '.facts.json', out: 'project/inputs/tr-review/scorecard.md', json: true }
 ```
 
 1. **机械层（引擎自动，无需 facts）**：覆盖率/分布/模糊词/编号/链接/元信息/§7 自洽等由脚本正则+结构扫描计算，与上下文彻底解耦。

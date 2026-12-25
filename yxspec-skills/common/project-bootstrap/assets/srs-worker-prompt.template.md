@@ -1,6 +1,6 @@
 # srs-worker-prompt.md — code-to-srs 进程组 worker spawn 模板
 
-> 编排器对每个进程组 {group_id} 按本模板经 `render_prompt.py` 机械渲染后盲派发（spawn-file 通道）。
+> 编排器对每个进程组 {group_id} 按本模板经 `yxspec_bootstrap_render_prompt` 机械渲染后盲派发（spawn-file 通道）。
 > 本文件为**未渲染原件**，仅作渲染输入；worker 只认 `.spawn/dispatch/` 下的渲染落盘副本（role 唯一依据）。
 >
 > <!-- BOOTSTRAP: 生成目标 skill 时替换 {{PROJECT_NAME}} 与"数据源"第 2/3 条的文件名描述为本项目实际路径；
