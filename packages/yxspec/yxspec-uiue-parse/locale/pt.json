@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ferramentas de análise UIUE do YXSpec",
+    "description": "Fornece as ferramentas de análise UIUE: operações determinísticas do MasterGo e verificação de artefatos UI/UE."
+  }
+}

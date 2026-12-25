@@ -1,0 +1,375 @@
+/**
+ * Enumerate the prefix tree of domains, screens, elements, and annotations from MasterGo.
+ * @module @deepseek-ai/dsh-yxspec-uiue-parse/src/scripts/mg-enum-prefix-tree
+ */
+
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import type { InferArgs, ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
+import type { ScriptContext, ScriptResult } from './types.ts'
+import {
+  errorMessage,
+  evaluateMasterGoPage,
+  isRecord,
+  locateMasterGoPage,
+  pageUrls,
+} from './cdp.ts'
+
+/** Model-facing description. */
+export const description = 'Enumerate the MasterGo prefix tree of domains, screens, elements, and annotations into prefix_tree.json.'
+
+/** Operation parameters. */
+export const parameters = {
+  out: { type: 'string', required: true, description: 'Directory where prefix_tree.json is written.' },
+  cdp: { type: 'string', description: 'CDP port of the browser hosting the MasterGo file. Defaults to 9333.' },
+  fileId: { type: 'string', description: 'MasterGo file id; derived from the page URL when omitted.' },
+} as const satisfies ParameterSchemaSpec
+
+/** Validated operation arguments. */
+export type Args = InferArgs<typeof parameters>
+
+// Page-context enumerator source, kept as plain JavaScript for `Runtime.evaluate`.
+const PAGE_ENUM = `function pageEnum(fileId) {
+  const PFX = { DOMAIN: 'qa_', SCREEN: 'qb_', ELEM: 'qt_' };
+  const TOL_SCREEN = /^wb_/;      // 疑似 qb_ 笔误
+  const TOL_ELEM = /^kmqt_/;      // 疑似 qt_ 笔误
+  const FONT_KEYS = ['fontSize', 'fontWeight', 'color', 'fontFamily', 'lineHeight', 'letterSpacing', 'textAlign'];
+
+  if (typeof mg === 'undefined' || !mg.document) {
+    return { ok: false, err: 'mg 未定义（未登录 / 未打开 /file/ 页 / 多标签选错页）' };
+  }
+
+  const isDom = n => String(n.name || '').startsWith(PFX.DOMAIN);
+  const isScr = n => String(n.name || '').startsWith(PFX.SCREEN) || TOL_SCREEN.test(n.name || '');
+  const isElm = n => String(n.name || '').startsWith(PFX.ELEM) || TOL_ELEM.test(n.name || '');
+  const anyPfx = n => isDom(n) || isScr(n) || isElm(n);
+
+  // ★ 弹窗背景参考（方案 2，2026-10-27）：弹窗屏里常放一个整页背景实例，设计稿把它也命名为 \`qb_<页名>\`。
+  //   判据（三条同时成立才算）：① \`qb_\` 命名的 INSTANCE ② 整页尺寸（宽≥900 且 高≥500）
+  //   ③ 它最近的 \`qb_\` 祖先**自己直接挂有 \`qt_\` 元素**（说明外层是一个有自己内容的弹窗屏，而不是纯分组容器）。
+  //   命中 → 不算屏、不使外层变成「外壳」，而是作为外层屏的**一个元素**（名字改 \`qt_<页名>\`，带 bgRef:true / srcName），
+  //   外层 \`qb_<弹窗名>\` 才是交付屏。另：\`qb_\` 命名的 TEXT 不可能是屏，按元素处理。
+  //   ⚠ 同一套判据在 mg_exportapi.js（pageEnum / pageExportAt）与 mg_verify_live.js 内各有一份，必须保持一致。
+  function nearestQbAncestor(n) { let p = n.parent; for (let i = 0; i < 60 && p; i++) { if (isScr(p)) return p; p = p.parent; } return null; }
+  const isBgRef = c => {
+    if (!isScr(c) || String(c.type) !== 'INSTANCE') return false;
+    if ((c.width || 0) < 900 || (c.height || 0) < 500) return false;
+    const p = nearestQbAncestor(c);
+    return !!p && (p.children || []).some(x => isElm(x));
+  };
+  //   状态屏（同日补）：外层 \`qb_<页名-状态>\` 里**只有**一个整页 \`qb_\` 实例（其余只是无前缀说明文字），
+  //   外层自己没有任何 \`qt_\`/\`qb_\` 直接子节点 —— 这是「页面实例 + 覆盖成某状态」的屏。
+  //   命中 → 内层实例**透明**（不算屏、不算元素），继续下钻，它里面的 \`qt_\` 归外层屏。
+  const isPassThrough = c => {
+    if (!isScr(c) || String(c.type) !== 'INSTANCE') return false;
+    if ((c.width || 0) < 900 || (c.height || 0) < 500) return false;
+    const p = c.parent;
+    if (!p || !isScr(p)) return false;
+    return (p.children || []).every(x => x === c || !(isScr(x) || isElm(x)));
+  };
+  const isTextScr = c => isScr(c) && String(c.type) === 'TEXT';
+  const asElm = c => isElm(c) || isBgRef(c) || isTextScr(c);      // 元素（含背景参考 / qb_ 文字）
+  const isRealScr = c => isScr(c) && !isBgRef(c) && !isTextScr(c) && !isPassThrough(c); // 真屏
+  const elName = c => (isElm(c) ? c.name : 'qt_' + String(c.name || '').replace(/^(qb_|wb_)/, ''));
+  const elExtra = (c, e) => { if (!isElm(c)) { e.srcName = c.name; if (isBgRef(c)) e.bgRef = true; } return e; };
+
+  // 字体 7 字段：节点引用的文本样式优先，节点自身属性兜底
+  const STYLE_CACHE = {};
+  function textStyleOf(n) {
+    try { if (n.textStyle && Object.keys(n.textStyle).length) return n.textStyle; } catch (e) {}
+    let sid = ''; try { sid = n.textStyleId || ''; } catch (e) {}
+    if (!sid) return {};
+    if (STYLE_CACHE[sid]) return STYLE_CACHE[sid];
+    let s = {}; try { const g = mg.getStyleById(sid); if (g) s = g; } catch (e) {}
+    STYLE_CACHE[sid] = s; return s;
+  }
+  function weightOf(fn) {
+    const m = { Regular: 400, Book: 400, Normal: 400, Medium: 500, SemiBold: 600, DemiBold: 600, Bold: 700, Heavy: 900, Black: 900, Light: 300, Thin: 100 };
+    if (typeof fn === 'number') return fn;
+    const s = String(fn || '');
+    for (const k in m) if (s.indexOf(k) >= 0) return m[k];
+    return null;
+  }
+  function hex(c) {
+    if (c === undefined || c === null || c === '') return null;
+    if (typeof c === 'string') return c.charAt(0) === '#' ? c.toUpperCase() : c;
+    if (typeof c === 'object') {
+      const r = Math.round((c.r || 0) * 255), g = Math.round((c.g || 0) * 255), b = Math.round((c.b || 0) * 255);
+      return '#' + [r, g, b].map(x => ('0' + x.toString(16)).slice(-2)).join('').toUpperCase();
+    }
+    return null;
+  }
+  function fontOf(n) {
+    if (String(n.type) !== 'TEXT') return undefined;
+    const st = textStyleOf(n) || {};
+    const g = k => { try { return n[k]; } catch (e) { return undefined; } };
+    const pick = (nk, sk) => { const a = g(nk); if (a !== undefined && a !== null && a !== '') return a; return st[sk]; };
+    return {
+      fontSize: (function () { const v = pick('fontSize', 'fontSize'); return (v === undefined || v === null || v === '') ? null : Math.round(v); })(),
+      fontWeight: weightOf(pick('fontWeight', 'fontWeight') || (st.fontName && st.fontName.fontWeight)),
+      color: hex(pick('fillColor', 'color') || (st.fillColor) || (st.textColor)),
+      fontFamily: pick('fontFamily', 'fontFamily') || (st.fontName && st.fontName.family) || null,
+      lineHeight: (function () { const v = pick('lineHeight', 'lineHeight'); return (v === undefined || v === null || v === '') ? null : Math.round(v); })(),
+      letterSpacing: (function () { const v = pick('letterSpacing', 'letterSpacing'); return (v === undefined || v === null || v === '') ? null : v; })(),
+      textAlign: (function () { const v = pick('textAlign', 'textAlign'); return (v === undefined || v === null || v === '') ? null : String(v); })()
+    };
+  }
+
+  const unprefixed = { n: 0 };
+  const out = {
+    rootVia: 'mg.document', prefixes: PFX,
+    domains: [], annotations: [],
+    unprefixedCount: 0, orphanScreens: 0, orphanStats: {}, fileId: fileId || '',
+    stats: {}
+  };
+
+  // 备注文本框：qa_/qb_/qt_ 的**直接下一层**中，非 qt_ 前缀的 TEXT
+  function collectRemarks(host, hostLevel, hostName) {
+    for (const c of (host.children || [])) {
+      if (String(c.type) !== 'TEXT') continue;
+      if (asElm(c)) continue;
+      const a = absOf(c);
+      out.annotations.push({
+        hostLevel: hostLevel, host: hostName, hostNodeId: host.id,
+        nodeId: c.id, name: c.name, text: (function () { try { return c.characters || ''; } catch (e) { return ''; } })(),
+        font: fontOf(c) || null,
+        x: a.x, y: a.y, w: Math.round(c.width || 0), h: Math.round(c.height || 0)
+      });
+    }
+  }
+
+  // ★ 坐标：沿祖先链累加（页面绝对），**末尾一次取整**。
+  //   实测口径对照：末尾取整 → 6353 条中 4 条 x 差 1px；逐级取整 → 692 条差 1px。
+  //   故既定产物用的是「末尾取整」，本实现与之对齐（残差 ±1px，见 step1_cmp.py）。
+  function absOf(n) {
+    let x = 0, y = 0, p = n;
+    for (let i = 0; i < 200 && p; i++) { x += (p.x || 0); y += (p.y || 0); p = p.parent; }
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+  function boxOf(n) {
+    const a = absOf(n);
+    return { x: a.x, y: a.y, w: Math.round(n.width || 0), h: Math.round(n.height || 0) };
+  }
+
+  // 无前缀计数（诊断字段，无告警语义）。两种口径都算：全域 / 仅域内（用于与既定产物对齐）
+  (function countUnprefixed(n, d) {
+    if (d > 200) return;
+    if (!anyPfx(n)) unprefixed.n++;
+    for (const c of (n.children || [])) countUnprefixed(c, d + 1);
+  })(mg.document, 0);
+  out.unprefixedCount = unprefixed.n;
+  let unprefixedInDomains = 0;
+
+  // 屏内元素：qt_ 之下不拆；顺手收元素级备注
+  // ★ 遇嵌套 \`qb_\` 必须**停下** —— 元素归属**最近的** \`qb_\`，外层屏不得把内层屏的元素收走
+  function collectElements(scr) {
+    const els = [];
+    (function w(n, d) {
+      if (d > 60) return;
+      for (const c of (n.children || [])) {
+        if (asElm(c)) {
+          const b = boxOf(c);
+          const e = elExtra(c, { name: elName(c), nodeId: c.id, type: c.type, x: b.x, y: b.y, w: b.w, h: b.h });  // nodeId = node.id 原样
+          if (String(c.type) === 'TEXT') {
+            try { e.text = c.characters || ''; } catch (err) { e.text = ''; }
+            e.font = fontOf(c);
+          }
+          els.push(e);
+          collectRemarks(c, 'element', c.name);
+          // qt_ 之下不拆
+        } else if (isRealScr(c)) {
+          // 嵌套小仓：它的元素归它，不下钻
+        } else {
+          w(c, d + 1);
+        }
+      }
+    })(scr, 0);
+    return els;
+  }
+
+  // 域：mg.document 下所有 qa_
+  const domains = [];
+  (function findDomains(n, d) {
+    if (d > 80) return;
+    for (const c of (n.children || [])) {
+      if (isDom(c)) domains.push(c);
+      else findDomains(c, d + 1);
+    }
+  })(mg.document, 0);
+
+  const orphanAssign = {};
+  for (const dom of domains) {
+    const db = boxOf(dom);
+    const drec = { name: dom.name, nodeId: dom.id, screens: [], type: dom.type, x: db.x, y: db.y, w: db.w, h: db.h };
+    collectRemarks(dom, 'domain', dom.name);
+    // 域内屏：qb_（可嵌在域下的普通容器里）。
+    // ★ V4.4.6「**拿真屏当小仓**」：存在 \`qb_\` 套 \`qb_\` 的情形 —— 外层是**废名外壳**，
+    //   内层才是真屏。故：
+    //     · 候选 = 本域内**所有** qb_（遇 qb_ 仍继续下钻，别漏内层）
+    //     · 凡**直接子节点中含 qb_** 者 → 判为**外壳，不算屏**
+    //     · 外壳直接挂的 \`qt_\` 元素 → 并入其内部那（唯一）个真屏，不丢数据
+    const cands = [];
+    (function collectQb(n, d) {
+      if (d > 60) return;
+      for (const c of (n.children || [])) {
+        if (isRealScr(c)) { cands.push(c); collectQb(c, d + 1); }
+        else if (!asElm(c)) collectQb(c, d + 1);
+      }
+    })(dom, 0);
+    const isWrapper = (qb) => (qb.children || []).some(c => isRealScr(c));
+    const wrappers = cands.filter(isWrapper);
+    const screens = cands.filter(qb => !isWrapper(qb));
+    const adoptInto = {};   // 真屏 nodeId -> 从外壳并入的元素
+    for (const w of wrappers) {
+      const inner = cands.filter(qb => qb !== w && !isWrapper(qb) &&
+        (function under(a, b) { let p = a.parent; for (let i = 0; i < 60 && p; i++) { if (p === b) return true; p = p.parent; } return false; })(qb, w));
+      for (const c of (w.children || [])) {
+        if (!asElm(c)) continue;
+        // 并入：外壳只有/优先一个真屏则给它；多个则按几何中心最近的
+        let tgt = inner[0];
+        if (inner.length > 1) {
+          const cx = (c.x || 0) + (c.width || 0) / 2, cy = (c.y || 0) + (c.height || 0) / 2;
+          let best = Infinity;
+          for (const q of inner) {
+            const dx = Math.abs((q.x || 0) + (q.width || 0) / 2 - cx), dy = Math.abs((q.y || 0) + (q.height || 0) / 2 - cy);
+            const dd = dx * dx + dy * dy;
+            if (dd < best) { best = dd; tgt = q; }
+          }
+        }
+        if (tgt) (adoptInto[tgt.id] = adoptInto[tgt.id] || []).push(c);
+      }
+    }
+    for (const s of screens) {
+      const sb = boxOf(s);
+      const els = collectElements(s);
+      // 外壳直接挂的 qt_ 元素并入真屏（见上「拿真屏当小仓」）
+      for (const c of (adoptInto[s.id] || [])) {
+        const b = boxOf(c);
+        const e = elExtra(c, { name: elName(c), nodeId: c.id, type: c.type, x: b.x, y: b.y, w: b.w, h: b.h, adoptedFromWrapper: true });
+        if (String(c.type) === 'TEXT') {
+          try { e.text = c.characters || ''; } catch (err) { e.text = ''; }
+          e.font = fontOf(c);
+        }
+        els.push(e);
+        collectRemarks(c, 'element', c.name);
+      }
+      // ★ 同屏重名消歧（2026-09-11，与 mg_exportapi.js 逐字同口径）：消歧**作用于元素 name**，
+      //   不只作用于文件名。旧产物同屏重名元素即 \`qt_组118330\` / \`qt_组118330_2\`；
+      //   A3 不消歧会让 A3↔A4 的「元素 name 全等」验收判据在 77/88 屏上挂掉。
+      //   备注 remarks 的 host 仍用**原生名**（与 mg_exportapi.js 一致），此处只改 elements[].name。
+      const usedNm = new Map();
+      for (const e of els) {
+        const n = (usedNm.get(e.name) || 0) + 1;
+        usedNm.set(e.name, n);
+        if (n > 1) e.name = e.name + '_' + n;
+      }
+      collectRemarks(s, 'screen', s.name);
+      drec.screens.push({ name: s.name, nodeId: s.id, elements: els, type: s.type, x: sb.x, y: sb.y, w: sb.w, h: sb.h });
+    }
+    // 孤立 qt_：在域下但不在任何 qb_ 内 → 丢弃并计数（不合成屏）
+    const covered = {};
+    // 覆盖判定按**全部 qb_（含外壳）**走：元素只要挂在任一 qb_ 之下就不算孤立
+    // （外壳的 \`qt_\` 已被并入真屏，若只按 screens 标注会被误计为 orphan）
+    for (const s of cands) (function mark(n, d) {
+      if (d > 60) return;
+      for (const c of (n.children || [])) { if (asElm(c)) covered[c.id] = 1; else mark(c, d + 1); }
+    })(s, 0);
+    (function scanOrphan(n, d) {
+      if (d > 60) return;
+      for (const c of (n.children || [])) {
+        if (asElm(c)) { if (!covered[c.id]) orphanAssign['dropped-no-qb'] = (orphanAssign['dropped-no-qb'] || 0) + 1; }
+        else scanOrphan(c, d + 1);
+      }
+    })(dom, 0);
+    out.domains.push(drec);
+    (function cnt(n, d) {
+      if (d > 200) return;
+      if (!anyPfx(n)) unprefixedInDomains++;
+      for (const c of (n.children || [])) cnt(c, d + 1);
+    })(dom, 0);
+  }
+
+  let nScreens = 0, nEls = 0, nTol = 0;
+  for (const d of out.domains) for (const s of d.screens) {
+    nScreens++; nEls += s.elements.length;
+    for (const e of s.elements) if (TOL_ELEM.test(e.name || '')) nTol++;
+  }
+  out.orphanStats = orphanAssign;
+  out.orphanScreens = 0;
+  out.stats = {
+    domains: out.domains.length, screens: nScreens, tolerated: nTol, elements: nEls,
+    annotations: out.annotations.length, unprefixed: out.unprefixedCount,
+    orphanScreens: 0, orphanAssign: orphanAssign
+  };
+  return {
+    ok: true, rootVia: out.rootVia, prefixes: out.prefixes, domains: out.domains,
+    annotations: out.annotations, unprefixedCount: out.unprefixedCount,
+    orphanScreens: out.orphanScreens, orphanStats: out.orphanStats,
+    fileId: out.fileId, stats: out.stats,
+    _diag: { unprefixedInDomains: unprefixedInDomains }   // 仅诊断，main 写盘前剔除
+  };
+}`
+
+/**
+ * Enumerate the MasterGo prefix tree and write prefix_tree.json.
+ * @param args - validated operation parameters.
+ * @param ctx - workspace root and cancellation.
+ * @returns exit code, log lines, optional structured data.
+ */
+export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult> {
+  const lines: string[] = []
+  const outArg = args.out
+  if (!outArg) {
+    lines.push('用法: node mg_enum_prefix_tree.js --out <dir> [--cdp 9333] [--file-id <id>]')
+    return { exitCode: 2, output: lines.join('\n') }
+  }
+  const cdp = args.cdp ?? '9333'
+  const fileIdArg = args.fileId ?? ''
+  const outDir = resolve(ctx.cwd, outArg)
+
+  try {
+    const { page, pages } = await locateMasterGoPage(cdp)
+    if (page === undefined) {
+      lines.push('未找到 MasterGo /file/ 页面。当前页：' + pageUrls(pages))
+      return { exitCode: 3, output: lines.join('\n') }
+    }
+    let fileId = fileIdArg
+    if (!fileId) {
+      const match = /\/file\/(\d+)/.exec(page.url)
+      fileId = match?.[1] ?? ''
+    }
+    lines.push('[mg_enum_prefix_tree] 目标页: ' + page.url.slice(0, 90) + '  fileId= ' + fileId)
+
+    const expression = `(${PAGE_ENUM})(${JSON.stringify(fileId)})`
+    const evaluated = await evaluateMasterGoPage(page, expression, 400)
+    if (!evaluated.ok) {
+      return { exitCode: evaluated.failure.exitCode, output: [...lines, evaluated.failure.message].join('\n') }
+    }
+    const value = evaluated.value
+    if (!isRecord(value) || !value.ok) {
+      const errText = isRecord(value) ? String(value.err) : 'undefined'
+      lines.push('枚举失败: ' + errText)
+      return { exitCode: 6, output: lines.join('\n') }
+    }
+
+    const tree: Record<string, unknown> = { ...value }
+    const diag = isRecord(tree._diag) ? tree._diag : {}
+    delete tree._diag
+    delete tree.ok
+    mkdirSync(outDir, { recursive: true })
+    const outFile = join(outDir, 'prefix_tree.json')
+    writeFileSync(outFile, JSON.stringify(tree, null, 1), 'utf8')
+
+    const stats = isRecord(tree.stats) ? tree.stats : {}
+    lines.push('[mg_enum_prefix_tree] 域 ' + String(stats.domains) + ' / 屏 ' + String(stats.screens)
+      + ' / 元素 ' + String(stats.elements) + ' / 容错 ' + String(stats.tolerated)
+      + ' / 备注 ' + String(stats.annotations) + ' / 无前缀 ' + String(stats.unprefixed)
+      + ' / 孤立丢弃 ' + JSON.stringify(stats.orphanAssign))
+    lines.push('[mg_enum_prefix_tree] 诊断：无前缀(域内口径) = ' + String(diag.unprefixedInDomains))
+    lines.push('[mg_enum_prefix_tree] 已写 ' + join(outArg, 'prefix_tree.json'))
+    return { exitCode: 0, output: lines.join('\n'), data: tree }
+  } catch (error) {
+    lines.push('异常: ' + errorMessage(error))
+    return { exitCode: 9, output: lines.join('\n') }
+  }
+}

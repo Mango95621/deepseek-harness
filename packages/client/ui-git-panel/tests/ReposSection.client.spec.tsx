@@ -52,7 +52,7 @@ const EXT: RepoChoice = { path: '../outside', name: 'outside', root: '/work/outs
  * root no relative selector reaches (ADR-0048). */
 const PROJECT: RepoChoice = { path: '\\\\10.10.30.6\\work\\lib', name: 'lib', root: '\\\\10.10.30.6\\work\\lib', kind: 'external', certifiedBy: 'project', branch: 'main' }
 /** The same directory as a list anchored at it carries it: a workspace row
- * addressed by its root, with no provenance left on the row (ADR-0048). */
+ * addressed by its root, with no origin left on the row (ADR-0048). */
 const ANCHORED: RepoChoice = { path: '\\\\10.10.30.6\\work\\lib', name: 'lib', root: '\\\\10.10.30.6\\work\\lib', kind: 'workspace', branch: 'main' }
 const GONE: RepoChoice = { path: 'gone', name: 'gone', root: '/work/gone', kind: 'repo', disabled: 'stale' }
 const LOCKED: RepoChoice = { path: 'packages/locked', name: 'locked', root: '/work/app/packages/locked', kind: 'repo', role: 'linked', branch: 'topic', locked: true }

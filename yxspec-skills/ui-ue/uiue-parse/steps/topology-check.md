@@ -1,5 +1,5 @@
 
-> **本步原则**：本步只为「UE 编排可读性」服务，**不是命名器的前提**（源 §8：命名器仍按备注取号，qa_ 归位后 name_map 的 domain_code 不变）。核心事实：`qa_N` 的 N 与域号没有任何关系——域号/屏号只来自屏旁备注 `【NN-NN】屏名`（源 §8 背景），所以拓扑不合规也能继续导出，本步**不阻断**下游。只读探针先行：默认 dry-run 只核对「能否找到节点、目标是否存在、改父后坐标是否会变」；真要改父必须用户明确授权后 `--apply`，且**插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下上下文只读，`appendChild` 抛 `Cannot update node property in a read-only file or mode`，且去掉 URL 的 `devMode=true` 无效（插件会话仍在）；处置是让用户关掉 DevMode 面板并运行有编辑权限的插件。读操作（枚举/导出/复验）在只读模式下不受影响。搬迁必须回算 x/y（脚本内已内置并回读校验 Δ=0），否则屏会在画布上跳位。
+> **本步原则**：本步只为「UE 编排可读性」服务，**不是命名器的前提**（源 §8：命名器仍按备注取号，qa_ 归位后 name_map 的 domain_code 不变）。核心事实：`qa_N` 的 N 与域号没有任何关系——域号/屏号只来自屏旁备注 `【NN-NN】屏名`（源 §8 背景），所以拓扑不合规也能继续导出，本步**不阻断**下游。只读探针先行：默认 dry-run 只核对「能否找到节点、目标是否存在、改父后坐标是否会变」；真要改父必须用户明确授权后 `apply: true`，且**插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下上下文只读，`appendChild` 抛 `Cannot update node property in a read-only file or mode`，且去掉 URL 的 `devMode=true` 无效（插件会话仍在）；处置是让用户关掉 DevMode 面板并运行有编辑权限的插件。读操作（枚举/导出/复验）在只读模式下不受影响。搬迁必须回算 x/y（工具内已内置并回读校验 Δ=0），否则屏会在画布上跳位。
 
 ## 会话台账（Step级）
 
@@ -12,14 +12,13 @@ python3 scripts/ledger-step.py --trace-root project/traceability --stage uiue-pa
   --summary "<一句话 + 关键计数>"
 ```
 
-**策略：qa-one-to-one（A3.6 拓扑自检 + 搬迁，脚本）** —— 一趟只读探针 + 清单派生；写操作单独授权。
+**策略：qa-one-to-one（A3.6 拓扑自检 + 搬迁，工具）** —— 一趟只读探针 + 清单派生；写操作单独授权。
 
-```bash
-python3 scripts/topology-qa-one-to-one.py --topology project/runtime/uiue-parse/topology.json --moves project/runtime/uiue-parse/moves.json \
-  --cdp-port 9333 --json
+```
+uiue_topo_qa { topology: 'project/runtime/uiue-parse/topology.json', moves: 'project/runtime/uiue-parse/moves.json', cdpPort: 9333, json: true }
 ```
 
-五项检查（源 §8 表；`rc=0` = 探针成功，结论随 JSON 报告，**不阻断**下游）：
+五项检查（源 §8 表；`exitCode=0` = 探针成功，结论随 JSON 报告，**不阻断**下游）：
 
 | 检查 | 应为 | 不满足的处置 |
 |---|---|---|
@@ -33,14 +32,14 @@ python3 scripts/topology-qa-one-to-one.py --topology project/runtime/uiue-parse/
 
 **执行搬迁（可选，需两道人工前置）**：
 
-```bash
-node scripts/mg_topo_fix.js --moves project/runtime/uiue-parse/moves.json --cdp 9333            # dry-run 核对（默认）
-node scripts/mg_topo_fix.js --moves project/runtime/uiue-parse/moves.json --cdp 9333 --apply     # 真执行
+```
+uiue_topo_fix { moves: 'project/runtime/uiue-parse/moves.json', cdp: '9333' }              # dry-run 核对（默认）
+uiue_topo_fix { moves: 'project/runtime/uiue-parse/moves.json', cdp: '9333', apply: true }  # 真执行
 ```
 
-① **先向用户展示 dry-run 结论并取得明确授权**（改的是设计稿结构，不可逆性由设计侧承担）；② **插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下 `appendChild` 抛 `Cannot update node property in a read-only file or mode`，**去掉 URL 的 `devMode=true` 无效**；让用户关掉 DevMode 面板并运行有编辑权限的插件后重试。改父后脚本内置回算 x/y 并回读校验 Δ=0（不做就会在画布上跳位）。`--apply` 任一失败 → rc=3 停步报告，**不半途批量重试**。
+① **先向用户展示 dry-run 结论并取得明确授权**（改的是设计稿结构，不可逆性由设计侧承担）；② **插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下 `appendChild` 抛 `Cannot update node property in a read-only file or mode`，**去掉 URL 的 `devMode=true` 无效**；让用户关掉 DevMode 面板并运行有编辑权限的插件后重试。改父后工具内置回算 x/y 并回读校验 Δ=0（不做就会在画布上跳位）。`apply: true` 任一失败 → exitCode=3 停步报告，**不半途批量重试**。
 
-> 幂等：探针覆盖写 `topology.json`；搬迁清单随探针重算。`--apply` 后重跑本步复验归零。
+> 幂等：探针覆盖写 `topology.json`；搬迁清单随探针重算。`apply: true` 后重跑本步复验归零。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

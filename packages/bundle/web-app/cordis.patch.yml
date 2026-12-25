@@ -239,6 +239,13 @@
       name: '@deepseek-ai/dsh-yxspec-remote/tools'
       disabled: true
 
+    # UIUE parse tools over the deterministic MasterGo and UI/UE artifact
+    # operations. Disabled on the host plane for the same reason `yxspec-step`
+    # is; the shipped presets enable it for sessions in a YXSpec project.
+    - id: yxspec-uiue-parse
+      name: '@deepseek-ai/dsh-yxspec-uiue-parse'
+      disabled: true
+
     # Ordinary provider for the parsed Web flags. Its plugin-level injection
     # waits for cmdlineArgs; no launcher metadata or special row kind is needed.
     - id: web-startup
@@ -704,6 +711,9 @@
   disabled: true
 
 - id: yxspec-remote-tools
+  disabled: true
+
+- id: yxspec-uiue-parse
   disabled: true
 
 # The preset selection registry. The shipped preset declarations follow as

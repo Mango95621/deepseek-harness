@@ -578,7 +578,7 @@ it('lists a repository the project configures and admits its selector with no wo
   expect(failed(bare).error.code).toBe('invalid-repo')
 })
 
-it('lists the workspace file roots with their own provenance', async () => {
+it('lists the workspace file roots with their own origin', async () => {
   const listed = await listSessionRepos(projectDeps(), SID, true, undefined, 'auto')
   expect(listed.ok).toBe(true)
   const rows = succeeded(listed).value.repos

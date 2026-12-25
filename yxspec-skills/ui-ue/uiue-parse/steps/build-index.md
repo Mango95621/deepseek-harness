@@ -1,5 +1,5 @@
 
-> **本步原则**：索引是**实况投影**不是手写表格：计数与逐屏行一律按当前 `ui/`、`ue/`、`澄清/` 实际落盘重算（源 `mg_index_rebuild.py` 口径），禁止手填数字、禁止凭记忆补行。索引以 `总览.md` 为准——`ui/_总览.html` 已由源 §6 移除且不再生成（生成器已退役，勿复活）。改名只改名、不重生成内容：批量改名走两阶段（占位符防前缀冲突 + 词边界替换 + 失败重试与跳过）后**必须**跑建索引收尾，否则会留下「目录改了、内层 md 没改」与搬空后的空域目录（源件自述的三类残留）。澄清问答与 UE 正文在改名/重建索引过程中**原样保留**（不得因索引重建丢留痕）。
+> **本步原则**：索引是**实况投影**不是手写表格：计数与逐屏行一律按当前 `ui/`、`ue/`、`澄清/` 实际落盘重算（`uiue_index_rebuild` 口径），禁止手填数字、禁止凭记忆补行。索引以 `总览.md` 为准——`ui/_总览.html` 已由源 §6 移除且不再生成（生成器已退役，勿复活）。改名只改名、不重生成内容：改名调用 `uiue_rename_apply`（两阶段：占位符防前缀冲突 + 词边界替换 + 失败重试与跳过）后**必须**跑建索引收尾，否则会留下「目录改了、内层 md 没改」与搬空后的空域目录（源件自述的三类残留）。澄清问答与 UE 正文在改名/重建索引过程中**原样保留**（不得因索引重建丢留痕）。
 
 ## 会话台账（Step级）
 
@@ -21,12 +21,12 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：rebuild（索引与改名收尾，脚本）** —— 建索引是常规动作；改名只在「交付名变更」时用。
+**策略：rebuild（索引与改名收尾，工具）** —— 建索引是常规动作；改名只在「交付名变更」时用。
 
 **① 建索引（每轮必做，覆盖写）**：
 
-```bash
-python3 scripts/mg_index_rebuild.py --root project/inputs/parsed_ui_ue --apply
+```
+uiue_index_rebuild { root: 'project/inputs/parsed_ui_ue', apply: true }
 ```
 
 - 按实况重生成 `project/inputs/parsed_ui_ue/总览.md`（大仓总表 + 逐屏 `交付名 | 大仓 | UI | UE` 双向行）与 `project/inputs/parsed_ui_ue/README.md` 计数，顺带修「目录改了、内层 md 没改」与搬空后的空域目录。
@@ -34,15 +34,15 @@ python3 scripts/mg_index_rebuild.py --root project/inputs/parsed_ui_ue --apply
 
 **② 改名（仅当交付名变更时；两步走，先 dry-run）**：
 
-```bash
-python3 scripts/mg_rename_apply.py --root project/inputs/parsed_ui_ue --plan <搬迁清单.json>            # dry-run 核对
-python3 scripts/mg_rename_apply.py --root project/inputs/parsed_ui_ue --plan <搬迁清单.json> --apply     # 执行
+```
+uiue_rename_apply { root: 'project/inputs/parsed_ui_ue', plan: '<搬迁清单.json>' }              # dry-run 核对
+uiue_rename_apply { root: 'project/inputs/parsed_ui_ue', plan: '<搬迁清单.json>', apply: true }  # 执行
 ```
 
-- **只改名、不重生成内容**：澄清问答与 UE 正文原样保留（源 V4.4.5 明文）；两阶段占位符防前缀冲突、词边界替换、失败重试与跳过都在脚本内。
+- **只改名、不重生成内容**：澄清问答与 UE 正文原样保留（源 V4.4.5 明文）；两阶段占位符防前缀冲突、词边界替换、失败重试与跳过都在工具内。
 - 改名后**必须**再跑一次①，否则残留三类问题（内层 md 名、空域目录、索引计数）。
-- 搬迁清单来自 `project/runtime/uiue-parse/corpus/_meta/name_map.json` 的交付名与产物的差集；清单非空时先向用户复述影响面（改哪些目录/文件、几屏），确认后再 `--apply`。
-- rc 非 0 → 停步报告，**不得**手工 `mv` 补救（链接会断）。
+- 搬迁清单来自 `project/runtime/uiue-parse/corpus/_meta/name_map.json` 的交付名与产物的差集；清单非空时先向用户复述影响面（改哪些目录/文件、几屏），确认后再置 `apply: true`。
+- exitCode 非 0 → 停步报告，**不得**手工 `mv` 补救（链接会断）。
 
 > 幂等：① 覆盖写；② 已改名的条目在新旧比对中自然为空（重跑即无操作）。
 

@@ -149,7 +149,7 @@
 1. **逐条作答**：在 `答：` 后填结论 → 把结论**写回对应 ue 正文章节**（§三显示条件 / §六跳转 / §八动态表行）→ 状态行置 `answered` 并记依据（`baseline_code` / 代码抽样等）与日期。
 2. **只许两类闭环**：`answered`（内容真写入 ue，机检可见）或 `out_of_scope`（附证据）；开放态可用 `⏳ <原因>`（如 ⏳ UE 自决 / ⏳ 资源补拉 / ⏳ 待需求/设计），不算闭环。禁「拉不到/懒得补就静默跳过」（契约 §四.3）。
 3. **批量回填**：能按「域NN/屏名」对上已回填基准（如 S7-UIUE-分屏手册/ue 同屏）的屏可整屏回填 ue 并标 `✅ 已回填闭环`；对不上（重复/fallback/手册无此屏）保持开放（node-flow §五回填法）。
-4. **完成判定**：全部澄清无 open 项 **且** 契约①–④机检全绿 → 跑 `mg_uiue_complete.py` 落盘 `uiue_complete=true`（`project/inputs/extracted/uiue/.uiue_state.json`，总览.md 由编排器同步标注）；任一澄清 open → 该脚本判 false，不放行 SWE.1。
+4. **完成判定**：全部澄清无 open 项 **且** 契约①–④机检全绿 → 跑 `uiue_complete` 落盘 `uiue_complete=true`（`project/inputs/extracted/uiue/.uiue_state.json`，总览.md 由编排器同步标注）；任一澄清 open → 该工具判 false，不放行 SWE.1。
 
 ---
 
@@ -172,9 +172,9 @@
 
 ```
 A2  向用户索取 MasterGo 文件链接 + PAT；CDP 9333 打开并登录
-A3  枚举：qa_/qb_/qt_ 三前缀 → prefix_tree.json     （工具：mg_enum_prefix_tree.js）
-A4  导出：每 qt_ 一张切片 + qb_ 子树效果图 + 字体 7 字段（工具：mg_exportapi.js）
-命名：（工具：uiue_nn_name.py）大仓 = qa_ 去前缀；小仓 = qb_ 去前缀
+A3  枚举：qa_/qb_/qt_ 三前缀 → prefix_tree.json     （工具：uiue_enum_prefix_tree）
+A4  导出：每 qt_ 一张切片 + qb_ 子树效果图 + 字体 7 字段（工具：uiue_export_api）
+命名：（工具：uiue_nn_name）大仓 = qa_ 去前缀；小仓 = qb_ 去前缀
 落盘：（工具：uiue_rebuild.py）
 ```
 
@@ -212,9 +212,9 @@ A4  导出：每 qt_ 一张切片 + qb_ 子树效果图 + 字体 7 字段（工�
 ### 第 6 步 · 收口（流程侧）
 
 ```
-mg_uiue_complete.py   → uiue_complete=true（8 项机检 + 澄清闭环）
-mg_doc_sync.py        → 文档六方逐格对齐
-mg_final_audit.py     → 对 MasterGo 现场真值全量审计
+uiue_complete        → uiue_complete=true（8 项机检 + 澄清闭环）
+uiue_doc_sync        → 文档六方逐格对齐
+uiue_final_audit     → 对 MasterGo 现场真值全量审计
 ```
 
 ### 复用时的**五个必查**（本项目踩过的坑，逐条都要确认）

@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-uiue-parse/README.md
+/:
+  en: 4e78e96ca69e0648
+  zh: 1e70d9a32f464e16
+/deepseek-ai-dsh-yxspec-uiue-parse:
+  en: b7ddf75c3a00c729
+  zh: 73179acb5bb95a17
+/deepseek-ai-dsh-yxspec-uiue-parse/summary:
+  en: 78f088f2efcc3576
+  zh: 9e2da39d4b87de37
+/deepseek-ai-dsh-yxspec-uiue-parse/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-uiue-parse/use-this-package:
+  en: 6b19bde000da9314
+  zh: 1a0896cb3315cd75
+/deepseek-ai-dsh-yxspec-uiue-parse/use-this-package/when-to-choose-it:
+  en: 8903218f52b1f794
+  zh: 503bdbd46b24dad7
+/deepseek-ai-dsh-yxspec-uiue-parse/use-this-package/minimal-configuration:
+  en: 0e0b8fc53673d9db
+  zh: 8696be9923c3e902
+/deepseek-ai-dsh-yxspec-uiue-parse/use-this-package/tools:
+  en: 3fa28913051da42d
+  zh: 305b742b85491b79
+/deepseek-ai-dsh-yxspec-uiue-parse/understand-the-implementation:
+  en: f236417e880b78b0
+  zh: 4ea8943964ce87c6
+/deepseek-ai-dsh-yxspec-uiue-parse/understand-the-implementation/source-map:
+  en: a41c58cc09f9056c
+  zh: acc0acdbb6bfde03
+/deepseek-ai-dsh-yxspec-uiue-parse/further-exploration:
+  en: d15e850d6e37c8f8
+  zh: 4ca89c2b58dabfa3
+/deepseek-ai-dsh-yxspec-uiue-parse/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-uiue-parse/model-experience/uiue-parse-tool-results:
+  en: d565a8255a14d142
+  zh: 649ab4163c099d9b
+/deepseek-ai-dsh-yxspec-uiue-parse/model-experience/uiue-parse-tool-results/what-the-model-sees:
+  en: 1f3a39fdbbf4a739
+  zh: 4de8db83eef13a4d
+/deepseek-ai-dsh-yxspec-uiue-parse/model-experience/uiue-parse-tool-results/token-effect:
+  en: 08c1b8f14235401a
+  zh: 819a7c9daa55aafe
+/deepseek-ai-dsh-yxspec-uiue-parse/model-experience/uiue-parse-tool-results/kv-cache-effect:
+  en: e6957003a360d75a
+  zh: e1823c548446c211
+/deepseek-ai-dsh-yxspec-uiue-parse/known-limitations-and-deferred-work:
+  en: 5f85e4902e9a2e00
+  zh: f3bed8950a90bff0
+/deepseek-ai-dsh-yxspec-uiue-parse/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

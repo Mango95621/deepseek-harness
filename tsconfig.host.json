@@ -613,6 +613,7 @@
     { "path": "./packages/yxspec/yxspec-gate" },
     { "path": "./packages/yxspec/yxspec-remote" },
     { "path": "./packages/yxspec/yxspec-step" },
+    { "path": "./packages/yxspec/yxspec-uiue-parse" },
     { "path": "./packages/yxspec/yxspec-freeze" },
     { "path": "./packages/yxspec/yxspec-dispatch" },
     { "path": "./packages/extensions/cordis-host-runner" },

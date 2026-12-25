@@ -52,7 +52,7 @@ export function renderTree(dirPath: string, depth: number, cb: TreeCbs): JSX.Ele
   }
   const rows: JSX.Element[] = []
   // Each directory reply is resolved independently by the host; the root
-  // listing's provenance cannot vouch for an open child's listing.
+  // listing's origin cannot vouch for an open child's listing.
   const listedStatus = loaded.origin.root === cb.statusRoot && loaded.origin.head === cb.statusHead ? cb.gitStatus : null
   for (const entry of loaded.entries) {
     const fullPath = dirPath === '' ? entry.name : `${dirPath}/${entry.name}`

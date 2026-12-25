@@ -152,7 +152,7 @@ export function layoutFilteredGraph(commits: readonly GraphCommit[], topology: r
       const row = order.get(hash)
       return row !== undefined && row > index ? row : -1
     }
-    // Provenance order is kept; a target reached both directly and across hidden
+    // origin order is kept; a target reached both directly and across hidden
     // commits is one link, and the direct one wins.
     const add = (hash: string, target: number, indirect: boolean): void => {
       const seen = at.get(hash)

@@ -12,12 +12,12 @@ python3 scripts/ledger-step.py --trace-root project/traceability --stage uiue-pa
   --summary "<一句话 + 关键计数>"
 ```
 
-**策略：toolchain（A1 环境/工具链门禁，脚本）** —— 一趟确定性探针逐项裁决五项；任一硬项不过即停步。只探查不修复：缺 Node / CDP 未开 / 未登录 / 缺脚本一律只报告缺什么与怎么处置，本步不安装、不启动浏览器、不删历史产物。
+**策略：toolchain（A1 环境/工具链门禁，脚本）** —— 一趟确定性探针逐项裁决五项；任一硬项不过即停步。只探查不修复：缺 Node / CDP 未开 / 未登录 / 缺工具一律只报告缺什么与怎么处置，本步不安装、不启动浏览器、不删历史产物。
 
 ```bash
 python3 scripts/gatecheck-toolchain.py --work-root project/runtime/uiue-parse \
   --product-root project/inputs/parsed_ui_ue --state-dir project/inputs/extracted/uiue \
-  --node-min-major 18 --cdp-port 9333 \
+  --node-min-major 22 --cdp-port 9333 \
   --snapshot project/runtime/uiue-parse/gate.json --inventory assets/gatecheck-toolchain/toolchain-inventory.json --json
 ```
 
@@ -25,9 +25,9 @@ python3 scripts/gatecheck-toolchain.py --work-root project/runtime/uiue-parse \
 
 | # | 判据 | 级别 | 不过的处置 |
 |---|---|---|---|
-| ① | 本包现役脚本齐全（清单 = `assets/gatecheck-toolchain/toolchain-inventory.json` 的 `expect_scripts`） | 硬 | 停步列出缺失路径——渲染产物缺件/装机不完整，重渲染后再跑 |
+| ① | 本包宿主工具齐全（`@deepseek-ai/dsh-yxspec-uiue-parse` 的 `uiue_*` 工具在会话可用；原脚本已改为该插件的宿主工具，不再随 stage 落盘） | 硬 | 停步报告缺失工具名——插件未装载/构建不完整，补齐插件后再跑 |
 | ② | `project/inputs/parsed_ui_ue` 与 `project/runtime/uiue-parse` 可创建可写 | 硬 | 停步报告不可写路径（权限/只读盘/被占用） |
-| ③ | `node -v` 可得且主版本 ≥ `18` | 硬 | 停步报告实测版本；源口径 Node ≥18（`mg_verify_live.js` 依赖 Node ≥22 的全局 WebSocket，仅复验步用） |
+| ③ | 宿主运行时 Node 主版本 ≥ `18`（工具内置的 CDP 客户端依赖全局 WebSocket，需 Node ≥22） | 硬 | 停步报告实测版本；CDP 类工具拓扑/导出/复验步骤要求 Node ≥22 |
 | ④ | CDP `9333` 的 `/json/list` 可读，且存在 `type=page` 且 URL 命中 `/\/file\//` 的页面 | 硬 | 停步：未开 CDP / 未打开文件页 / 多标签未选中文件页 |
 | ⑤ | 工作区无历史产物残留（探针清单 = inventory 的 `legacy_probes`，命中即残留） | 硬 | 停步列出命中路径（源 §0.4 硬禁止：历史/旧产物不得混入本轮，也不得冒充本轮产出） |
 

@@ -167,6 +167,7 @@
     "@deepseek-ai/dsh-yxspec-artifact": "workspace:*",
     "@deepseek-ai/dsh-yxspec-remote": "workspace:*",
     "@deepseek-ai/dsh-yxspec-step": "workspace:*",
+    "@deepseek-ai/dsh-yxspec-uiue-parse": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~"
   }
 }

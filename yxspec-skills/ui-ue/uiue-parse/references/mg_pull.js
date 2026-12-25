@@ -51,7 +51,7 @@ if (!FILE_ID) {
 }
 const RESUME = args.includes('--resume');
 // 轻量模式：只拉元素树（每帧 sections.json），跳过逐 section DSL 与 getDesignSvgs。
-// 校验用途（mg_checkcomplete --mcp / mg_recheck --mcp）仅需元素树，DSL/SVG 是 V2.x 组装链遗留需求。
+// 校验用途（uiue_check_complete / uiue_recheck）仅需元素树，DSL/SVG 是 V2.x 组装链遗留需求。
 const SECTIONS_ONLY = args.includes('--sections-only');
 
 // Windows 安全目录名：MasterGo 节点 id 含冒号（如 501:04690），Windows 禁止作目录名（WinError 267）

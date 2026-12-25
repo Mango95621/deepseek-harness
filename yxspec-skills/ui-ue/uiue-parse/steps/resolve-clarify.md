@@ -30,26 +30,26 @@ echo "gate: 输入就绪（5 项）"
 4. 闭环条目保留「问题 + 答案/候选答 + 结论 + 日期」；标 `✅ 已回填闭环`；
 5. 对不上的屏（重复 / fallback / 基准无此屏）**保持开放**，交工业设计部，不自行消解。
 
-**机械写回与复验（脚本；rc 非 0 即停）**：
+**机械写回与复验（工具；exitCode 非 0 即停）**：
 
-```bash
-python3 scripts/mg_fix_coords.py --live project/runtime/uiue-parse/live-truth.json --tree project/runtime/uiue-parse/corpus/prefix_tree.json --root project/inputs/parsed_ui_ue --apply
-python3 scripts/mg_apply_font.py --root project/inputs/parsed_ui_ue --apply
-python3 scripts/mg_fix_residue.py --tree project/runtime/uiue-parse/corpus/prefix_tree.json --name-map project/runtime/uiue-parse/corpus/_meta/name_map.json --export project/runtime/uiue-parse/export --root project/inputs/parsed_ui_ue --apply
-python3 scripts/mg_doc_normalize.py --root project/inputs/parsed_ui_ue --apply
-python3 scripts/mg_doc_sync.py --root project/inputs/parsed_ui_ue --out project/inputs/extracted/uiue/writeback-report.json
-python3 scripts/mg_list_deferred.py --root project/inputs/parsed_ui_ue --out project/inputs/extracted/uiue/deferred-list.md
+```
+uiue_fix_coords { live: 'project/runtime/uiue-parse/live-truth.json', tree: 'project/runtime/uiue-parse/corpus/prefix_tree.json', root: 'project/inputs/parsed_ui_ue', apply: true }
+uiue_apply_font { root: 'project/inputs/parsed_ui_ue', apply: true }
+uiue_fix_residue { tree: 'project/runtime/uiue-parse/corpus/prefix_tree.json', nameMap: 'project/runtime/uiue-parse/corpus/_meta/name_map.json', export: 'project/runtime/uiue-parse/export', root: 'project/inputs/parsed_ui_ue', apply: true }
+uiue_doc_normalize { root: 'project/inputs/parsed_ui_ue', apply: true }
+uiue_doc_sync { root: 'project/inputs/parsed_ui_ue', out: 'project/inputs/extracted/uiue/writeback-report.json' }
+uiue_list_deferred { root: 'project/inputs/parsed_ui_ue', out: 'project/inputs/extracted/uiue/deferred-list.md' }
 ```
 
-- `mg_fix_coords.py` 需要现场真值快照 `project/runtime/uiue-parse/live-truth.json`（`mg_verify_live.js --out <snapshot> --cdp <port>` 产出；读操作，不受只读模式影响）；快照缺失时先补快照，**不得**用旧快照顶替（坐标会写错）。
+- `uiue_fix_coords` 需要现场真值快照 `project/runtime/uiue-parse/live-truth.json`（`uiue_verify_live { out: '<snapshot>', cdp: '<port>' }` 产出；读操作，不受只读模式影响）；快照缺失时先补快照，**不得**用旧快照顶替（坐标会写错）。
 - **回填法（沉淀口径，可用）**：能按「域/屏名」对齐的屏，可把既往已回填基准的完整内容回填进本屏 `ue/<小仓>.md`（**替换页头**为指向本项目 `ui/` 与总览的链接），并把该屏澄清标 `✅ 已回填闭环`；基准自身仍带的『待确认』项继续保留为开放澄清。
-- **零臆造**：脚本只搬澄清里**明写**的值；语义列与澄清目录**不触碰**（`mg_fix_coords` 自身即声明不碰 澄清/ 与 ue 语义列）。
-- 字体答案写回后须复跑 `mg_doc_sync` 复验六方一致；不一致即停步报告，不静默。
+- **零臆造**：工具只搬澄清里**明写**的值；语义列与澄清目录**不触碰**（`uiue_fix_coords` 自身即声明不碰 澄清/ 与 ue 语义列）。
+- 字体答案写回后须复跑 `uiue_doc_sync` 复验六方一致；不一致即停步报告，不静默。
 - 故障留痕归属（源 §5）：效果图黄圈清理的启发式工具已退役（源 §6，见语料 cell 的 legacy 说明）；配图错位走 idx→file 重建；命名/域归并不确定 → 进澄清，不静默改。
 
 **产出**：`project/inputs/extracted/uiue/writeback-report.json`（逐屏回填/销账/开放计数 + 六方对齐结论）与 `project/inputs/extracted/uiue/deferred-list.md`（「交需求/工业设计确认」类范围提示单列——这些**不是未答项**，但下游 SWE.1 需要看见）。
 
-> 本步不做完成判定：`uiue_complete` 只由下一屏的确定性机检脚本置位。
+> 本步不做完成判定：`uiue_complete` 只由下一屏的确定性机检工具置位。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

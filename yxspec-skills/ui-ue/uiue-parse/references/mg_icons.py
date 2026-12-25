@@ -42,7 +42,7 @@ def main():
     COMPOSITE_TYPES = {"GROUP", "INSTANCE", "MASKED"}
     icons = []
     used_names = {}
-    # API 导出格式（mg_exportapi，元素无 draw）：只算"小图标"（≤150px，且名字含 icon 类或为复合图标组）
+    # API 导出格式（uiue_export_api 导出，元素无 draw）：只算"小图标"（≤150px，且名字含 icon 类或为复合图标组）
     api_mode = not any((e.get("draw") or []) for e in els)
     for i, e in enumerate(els):
         if api_mode:

@@ -2,13 +2,13 @@
 # -*- coding: utf-8 -*-
 """run.py — toolchain（uiue-parse A1 环境/工具链前置门禁）
 
-源：SKILL.md §2 A1「gate-check：脚本齐全、$UIUE_OUT 可写、Node ≥18 + CDP 9333 可达；确认工作区无
+源：SKILL.md §2 A1「gate-check：宿主工具齐全、$UIUE_OUT 可写、Node ≥22 + CDP 9333 可达；确认工作区无
 历史产物残留混入本轮」+ node-flow §三 A1；故障行见 SKILL §5（mg 未定义 / CDP 未开 / 多标签选页）。
 
 由主 agent 在 gate-check 步调用（非全局 Hook）：
 
     python3 run.py --work-root <dir> --product-root <dir> --state-dir <dir> \
-        --node-min-major 18 --cdp-port 9333 --snapshot <gate.json> \
+        --node-min-major 22 --cdp-port 9333 --snapshot <gate.json> \
         --inventory <toolchain-inventory.json> --json
 
 rc=0 → 五项硬门齐备，放行进入 acquire-credentials；
@@ -17,7 +17,7 @@ rc=3 → CDP 不可达或无 /file/ 页（未开调试端口 / 未登录 / 未�
 rc=4 → Node 版本不合 / 探测不可执行。
 
 只探查不修复：本脚本不安装 Node、不启动浏览器、不删除历史产物（删了会掩盖「输入面不干净」）。
-`--inventory` 提供两张数据表：expect_scripts（现役脚本齐全判定）+ legacy_probes（历史残留探针）；
+`--inventory` 提供两张数据表：expect_scripts（磁盘脚本齐全判定，宿主工具化的步骤留空）+ legacy_probes（历史残留探针）；
 路径相对 **stage 目录**，stage 根由本文件位置推导（不依赖 cwd，也不写死仓库相对路径）。
 """
 
@@ -97,7 +97,7 @@ def main(argv=None) -> int:
     ap.add_argument("--work-root", required=True, help="本命令运行态唯一根（project/ 内）")
     ap.add_argument("--product-root", required=True, help="产物唯一根（parsed_ui_ue）")
     ap.add_argument("--state-dir", required=True, help="状态卡目录（extracted/uiue）")
-    ap.add_argument("--node-min-major", required=True, type=int, help="Node 主版本下限（源口径 18）")
+    ap.add_argument("--node-min-major", required=True, type=int, help="Node 主版本下限（宿主 CDP 工具要求 22）")
     ap.add_argument("--cdp-port", required=True, type=int, help="CDP 调试端口（源口径 9333）")
     ap.add_argument("--snapshot", required=True, help="门控快照输出（gate.json）")
     ap.add_argument("--inventory", required=True, help="探针数据表（expect_scripts / legacy_probes）")
@@ -115,6 +115,7 @@ def main(argv=None) -> int:
         print(f"[gate] 探针数据表不可解析: {e}", file=sys.stderr)
         return EXIT_ENV
     expect = list(inv.get("expect_scripts") or [])
+    expect_tools = list(inv.get("expect_tools") or [])
     probes = list(inv.get("legacy_probes") or [])
 
     root = Path.cwd()
@@ -122,7 +123,9 @@ def main(argv=None) -> int:
 
     # ① 现役脚本齐全
     missing = [rel for rel in expect if not (sd / rel).is_file()]
-    detail["scripts"] = {"expect": len(expect), "missing": missing}
+    detail["scripts"] = {"expect": len(expect), "missing": missing,
+                         "host_tools": len(expect_tools),
+                         "host_tools_note": "由 @deepseek-ai/dsh-yxspec-uiue-parse 在会话工具层注册，不在磁盘探测"}
 
     # ② 目录可写（三口）
     w_errs = {}

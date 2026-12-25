@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "YXSpec UIUE 解析ツール",
+    "description": "UIUE 解析ツールを提供します：MasterGo の決定論的な列挙・エクスポートと UI/UE 成果物の検証を行います。"
+  }
+}

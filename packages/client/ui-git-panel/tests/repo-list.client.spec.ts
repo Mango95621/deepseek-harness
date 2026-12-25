@@ -88,7 +88,7 @@ it('a workspace-file root is external, joins the roots, and keeps its label', ()
 it('a root is a root whichever door certified it, and whichever one anchored the list', () => {
   // The section decides where a row sits, so it must not depend on which root
   // the list happens to be anchored at: a project root stays where it is when
-  // picking it re-anchors the list, and its row then carries no provenance
+  // picking it re-anchors the list, and its row then carries no origin
   // (ADR-0048, item 9). Every row the host admits as `repoRoot` is a declared
   // root, which is what that row is.
   const session: RepoChoice = { path: '', name: 'hub', kind: 'workspace', root: '/hub' }
@@ -105,7 +105,7 @@ it('a root is a root whichever door certified it, and whichever one anchored the
   expect(repoGroupOf(anchored), 'and the anchored root keeps its section when it stops carrying the tag').toBe('roots')
   expect(repoGroupOf(nested), 'a repository inside a root is not a root').toBe('checkouts')
   expect(repoGroupOf(linked), 'nor is a checkout of one').toBe('checkouts')
-  expect(repoGroupOf(plainExternal), 'a host older than the provenance field leaves its roots where they were').toBe('checkouts')
+  expect(repoGroupOf(plainExternal), 'a host older than the origin field leaves its roots where they were').toBe('checkouts')
 })
 
 it('the two surfaces name a section the same way', () => {
@@ -476,9 +476,9 @@ it('carries the configuration that certified an external row, for display', () =
   const rows = repoChoices([
     { path: '../api', name: 'api', kind: 'external', root: '/w/api', certifiedBy: 'project' },
     { path: '../ui', name: 'ui', kind: 'external', root: '/w/ui', certifiedBy: 'code-workspace' },
-    // An older host sends no provenance: the row stays a plain external root.
+    // An older host sends no origin: the row stays a plain external root.
     { path: '../old', name: 'old', kind: 'external', root: '/w/old' },
   ])
   expect(rows.map(row => row.certifiedBy)).toEqual(['project', 'code-workspace', undefined])
-  expect(rows.map(row => row.kind), 'provenance is display only and does not move a row').toEqual(['external', 'external', 'external'])
+  expect(rows.map(row => row.kind), 'origin is display only and does not move a row').toEqual(['external', 'external', 'external'])
 })

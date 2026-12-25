@@ -21,23 +21,22 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**本步**：先枚举容器树（`**策略：prefix-tree（A3 屏/域识别 · 枚举，脚本）** —— CDP 直连枚举容器树，产物是后续所有步的唯一拉取事实源。
+**本步**：先枚举容器树（`**策略：prefix-tree（A3 屏/域识别 · 枚举，工具）** —— CDP 直连枚举容器树，产物是后续所有步的唯一拉取事实源。
 
-```bash
-node scripts/mg_enum_prefix_tree.js --out project/runtime/uiue-parse/corpus --cdp 9333 [--file-id <credential_ctx 里的 file_id>]
+```
+uiue_enum_prefix_tree { out: 'project/runtime/uiue-parse/corpus', cdp: '9333', fileId: '<credential_ctx 里的 file_id>' }
 ```
 
 - 枚举口径（脚本内固定，勿改）：`qa_` 大容器 / `qb_` 小容器 / `qt_` 元素；**前缀之后一律不解析**；`qb_` 套 `qb_` 时继续下钻（外层废名外壳不算屏，实测踩过：外壳当屏会丢掉内层真屏及其 85 个元素）；**例外**：内层 `qb_` 为整页 INSTANCE 时，外层有自己的 `qt_` → 内层作「弹窗背景参考」元素（`qt_<页名>`，`bgRef: true`），外层无 `qt_` → 内层透明（状态屏），两种情况外层都是交付屏（规约见 `references/uiue-output-contract.md` §一·A）；坐标沿祖先链累加至页面绝对坐标。
 - 屏旁备注一并落进 `prefix_tree.json` 的 `annotations`（`host`/`hostNodeId`/`hostLevel`/几何），供定名步取号。
-- `--file-id` 是**可省参数**（出厂默认空 = 由脚本从 `/file/` 页 URL 解析）；要显式绑定时用 `project/runtime/uiue-parse/credentials.json` 里的 `file_id`。
-- rc 语义：`2` 参数缺 / `3` 无 `/file/` 页（未登录或未打开文件页）/ `4` CDP 错误 / `5` 无返回值 / `6` 枚举失败 → 任一非 0 即停步报错，**不得**用手写 JSON 顶替。
+- `fileId` 是**可省参数**（省略 = 由工具从 `/file/` 页 URL 解析）；要显式绑定时用 `project/runtime/uiue-parse/credentials.json` 里的 `file_id`。
+- exitCode 语义：`2` 参数缺 / `3` 无 `/file/` 页（未登录或未打开文件页）/ `4` CDP 错误 / `5` 无返回值 / `6` 枚举失败 → 任一非 0 即停步报错，**不得**用手写 JSON 顶替。
 
 > 幂等：只读 MasterGo、产物覆盖写。**本步不解析屏名语义**（那是定名步与澄清的事）：枚举只管「树长什么样」。
-`），再定交付名并落基准与下游胶水（`**策略：nn-name（A3 交付名 + A3.5 节点数基准，脚本）** —— 定名、落基准、产下游胶水，一趟完成。
+`），再定交付名并落基准与下游胶水（`**策略：nn-name（A3 交付名 + A3.5 节点数基准，工具）** —— 定名、落基准、产下游胶水，一趟完成。
 
-```bash
-python3 scripts/naming-nn-name.py --tree project/runtime/uiue-parse/corpus/prefix_tree.json --corpus project/runtime/uiue-parse/corpus \
-  --near-px 200 --glue-dir project/runtime/uiue-parse --json
+```
+uiue_naming { tree: 'project/runtime/uiue-parse/corpus/prefix_tree.json', corpus: 'project/runtime/uiue-parse/corpus', nearPx: 200, glueDir: 'project/runtime/uiue-parse', json: true }
 ```
 
 定名口径（脚本内固定，源 V4.4.5 起）：**名一律取 `qb_` 层名去前缀**（设计侧已把 `qb_` 名改成有意义的名字，不再从备注猜名）；**号取本屏最近的、几何距离 ≤ `200` 的可解析备注** `【NN-NN】`；取不到可解析备注则域号取本域任一 `【NN-` 备注、屏号按域内出现序（fallback）。域号/屏号只作内部标识（`UE_P<域>_<屏>` 与 `name_map.json` 溯源），**不进文件名**。
@@ -60,24 +59,23 @@ python3 scripts/naming-nn-name.py --tree project/runtime/uiue-parse/corpus/prefi
 > 幂等：只读 `prefix_tree.json`、产物覆盖写；重跑同输入同交付名（内部标识稳定是澄清锚不被冲掉的前提）。
 `）。
 
-**策略：prefix-tree（A3 屏/域识别 · 枚举，脚本）** —— CDP 直连枚举容器树，产物是后续所有步的唯一拉取事实源。
+**策略：prefix-tree（A3 屏/域识别 · 枚举，工具）** —— CDP 直连枚举容器树，产物是后续所有步的唯一拉取事实源。
 
-```bash
-node scripts/mg_enum_prefix_tree.js --out project/runtime/uiue-parse/corpus --cdp 9333 [--file-id <credential_ctx 里的 file_id>]
+```
+uiue_enum_prefix_tree { out: 'project/runtime/uiue-parse/corpus', cdp: '9333', fileId: '<credential_ctx 里的 file_id>' }
 ```
 
 - 枚举口径（脚本内固定，勿改）：`qa_` 大容器 / `qb_` 小容器 / `qt_` 元素；**前缀之后一律不解析**；`qb_` 套 `qb_` 时继续下钻（外层废名外壳不算屏，实测踩过：外壳当屏会丢掉内层真屏及其 85 个元素）；**例外**：内层 `qb_` 为整页 INSTANCE 时，外层有自己的 `qt_` → 内层作「弹窗背景参考」元素（`qt_<页名>`，`bgRef: true`），外层无 `qt_` → 内层透明（状态屏），两种情况外层都是交付屏（规约见 `references/uiue-output-contract.md` §一·A）；坐标沿祖先链累加至页面绝对坐标。
 - 屏旁备注一并落进 `prefix_tree.json` 的 `annotations`（`host`/`hostNodeId`/`hostLevel`/几何），供定名步取号。
-- `--file-id` 是**可省参数**（出厂默认空 = 由脚本从 `/file/` 页 URL 解析）；要显式绑定时用 `project/runtime/uiue-parse/credentials.json` 里的 `file_id`。
-- rc 语义：`2` 参数缺 / `3` 无 `/file/` 页（未登录或未打开文件页）/ `4` CDP 错误 / `5` 无返回值 / `6` 枚举失败 → 任一非 0 即停步报错，**不得**用手写 JSON 顶替。
+- `fileId` 是**可省参数**（省略 = 由工具从 `/file/` 页 URL 解析）；要显式绑定时用 `project/runtime/uiue-parse/credentials.json` 里的 `file_id`。
+- exitCode 语义：`2` 参数缺 / `3` 无 `/file/` 页（未登录或未打开文件页）/ `4` CDP 错误 / `5` 无返回值 / `6` 枚举失败 → 任一非 0 即停步报错，**不得**用手写 JSON 顶替。
 
 > 幂等：只读 MasterGo、产物覆盖写。**本步不解析屏名语义**（那是定名步与澄清的事）：枚举只管「树长什么样」。
 
-**策略：nn-name（A3 交付名 + A3.5 节点数基准，脚本）** —— 定名、落基准、产下游胶水，一趟完成。
+**策略：nn-name（A3 交付名 + A3.5 节点数基准，工具）** —— 定名、落基准、产下游胶水，一趟完成。
 
-```bash
-python3 scripts/naming-nn-name.py --tree project/runtime/uiue-parse/corpus/prefix_tree.json --corpus project/runtime/uiue-parse/corpus \
-  --near-px 200 --glue-dir project/runtime/uiue-parse --json
+```
+uiue_naming { tree: 'project/runtime/uiue-parse/corpus/prefix_tree.json', corpus: 'project/runtime/uiue-parse/corpus', nearPx: 200, glueDir: 'project/runtime/uiue-parse', json: true }
 ```
 
 定名口径（脚本内固定，源 V4.4.5 起）：**名一律取 `qb_` 层名去前缀**（设计侧已把 `qb_` 名改成有意义的名字，不再从备注猜名）；**号取本屏最近的、几何距离 ≤ `200` 的可解析备注** `【NN-NN】`；取不到可解析备注则域号取本域任一 `【NN-` 备注、屏号按域内出现序（fallback）。域号/屏号只作内部标识（`UE_P<域>_<屏>` 与 `name_map.json` 溯源），**不进文件名**。

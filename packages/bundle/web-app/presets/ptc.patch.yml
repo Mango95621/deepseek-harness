@@ -144,3 +144,5 @@
             name: '@deepseek-ai/dsh-yxspec-step'
           - id: yxspec-remote-tools
             name: '@deepseek-ai/dsh-yxspec-remote/tools'
+          - id: yxspec-uiue-parse
+            name: '@deepseek-ai/dsh-yxspec-uiue-parse'

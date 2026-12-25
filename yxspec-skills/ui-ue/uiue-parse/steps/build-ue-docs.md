@@ -37,15 +37,14 @@ echo "gate: 输入就绪（4 项）"
 
 **大仓级文档（唯一存放处）** —— 大仓（`qa_`）直接下一层、不属于任何单个小仓的两类内容（跨小仓跳转关系、场景/口径说明）落 `project/inputs/parsed_ui_ue/ue/<大仓>/_大仓说明.md`：
 
-```bash
-python3 scripts/mg_domain_doc.py --tree project/runtime/uiue-parse/anno_map.json --name-map project/runtime/uiue-parse/corpus/_meta/name_map.json \
-  --root project/inputs/parsed_ui_ue --apply
+```
+uiue_domain_doc { tree: 'project/runtime/uiue-parse/anno_map.json', nameMap: 'project/runtime/uiue-parse/corpus/_meta/name_map.json', root: 'project/inputs/parsed_ui_ue', apply: true }
 ```
 
 - **原文照录、不做语义编造**（源 §8 硬口径）；`【NN-NN】` 屏引用按「与屏级 `name_map.anno` 一致」解析为**当前大仓内**的小仓名（映射按大仓限定——`【02-02】` 全局编号会跨大仓重号）；流程分支（是/否/等待超过 10s 后）**保持原文**，交澄清判定。
 - 跳转关系同时进各小仓 UE「§六 界面跳转」（每条跳转落**起点屏**），大仓文档留完整原文表——两处口径同源，禁只写一处。
 - `_` 前缀文件不计入屏文档数（门禁已排除）。
-- rc 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替脚本。
+- exitCode 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替工具。
 
 **收口（主 agent 必做）**：① 逐屏验八节齐全、节名与模板逐字一致、页头字段完整；② 校验锚定（表行锚 + 元素名）与澄清文件互指；③ 去重（同一事实不在两屏重复承载）；④ 越界写入（ui/ue 互串）零容忍。
 ` 与模板。
@@ -85,15 +84,14 @@ python3 scripts/mg_domain_doc.py --tree project/runtime/uiue-parse/anno_map.json
 
 **大仓级文档（唯一存放处）** —— 大仓（`qa_`）直接下一层、不属于任何单个小仓的两类内容（跨小仓跳转关系、场景/口径说明）落 `project/inputs/parsed_ui_ue/ue/<大仓>/_大仓说明.md`：
 
-```bash
-python3 scripts/mg_domain_doc.py --tree project/runtime/uiue-parse/anno_map.json --name-map project/runtime/uiue-parse/corpus/_meta/name_map.json \
-  --root project/inputs/parsed_ui_ue --apply
+```
+uiue_domain_doc { tree: 'project/runtime/uiue-parse/anno_map.json', nameMap: 'project/runtime/uiue-parse/corpus/_meta/name_map.json', root: 'project/inputs/parsed_ui_ue', apply: true }
 ```
 
 - **原文照录、不做语义编造**（源 §8 硬口径）；`【NN-NN】` 屏引用按「与屏级 `name_map.anno` 一致」解析为**当前大仓内**的小仓名（映射按大仓限定——`【02-02】` 全局编号会跨大仓重号）；流程分支（是/否/等待超过 10s 后）**保持原文**，交澄清判定。
 - 跳转关系同时进各小仓 UE「§六 界面跳转」（每条跳转落**起点屏**），大仓文档留完整原文表——两处口径同源，禁只写一处。
 - `_` 前缀文件不计入屏文档数（门禁已排除）。
-- rc 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替脚本。
+- exitCode 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替工具。
 
 **收口（主 agent 必做）**：① 逐屏验八节齐全、节名与模板逐字一致、页头字段完整；② 校验锚定（表行锚 + 元素名）与澄清文件互指；③ 去重（同一事实不在两屏重复承载）；④ 越界写入（ui/ue 互串）零容忍。
 `）。
@@ -114,15 +112,14 @@ python3 scripts/mg_domain_doc.py --tree project/runtime/uiue-parse/anno_map.json
 
 **大仓级文档（唯一存放处）** —— 大仓（`qa_`）直接下一层、不属于任何单个小仓的两类内容（跨小仓跳转关系、场景/口径说明）落 `project/inputs/parsed_ui_ue/ue/<大仓>/_大仓说明.md`：
 
-```bash
-python3 scripts/mg_domain_doc.py --tree project/runtime/uiue-parse/anno_map.json --name-map project/runtime/uiue-parse/corpus/_meta/name_map.json \
-  --root project/inputs/parsed_ui_ue --apply
+```
+uiue_domain_doc { tree: 'project/runtime/uiue-parse/anno_map.json', nameMap: 'project/runtime/uiue-parse/corpus/_meta/name_map.json', root: 'project/inputs/parsed_ui_ue', apply: true }
 ```
 
 - **原文照录、不做语义编造**（源 §8 硬口径）；`【NN-NN】` 屏引用按「与屏级 `name_map.anno` 一致」解析为**当前大仓内**的小仓名（映射按大仓限定——`【02-02】` 全局编号会跨大仓重号）；流程分支（是/否/等待超过 10s 后）**保持原文**，交澄清判定。
 - 跳转关系同时进各小仓 UE「§六 界面跳转」（每条跳转落**起点屏**），大仓文档留完整原文表——两处口径同源，禁只写一处。
 - `_` 前缀文件不计入屏文档数（门禁已排除）。
-- rc 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替脚本。
+- exitCode 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替工具。
 
 **收口（主 agent 必做）**：① 逐屏验八节齐全、节名与模板逐字一致、页头字段完整；② 校验锚定（表行锚 + 元素名）与澄清文件互指；③ 去重（同一事实不在两屏重复承载）；④ 越界写入（ui/ue 互串）零容忍。
 ` 与模板。
@@ -163,15 +160,14 @@ python3 scripts/mg_domain_doc.py --tree project/runtime/uiue-parse/anno_map.json
 
 **大仓级文档（唯一存放处）** —— 大仓（`qa_`）直接下一层、不属于任何单个小仓的两类内容（跨小仓跳转关系、场景/口径说明）落 `project/inputs/parsed_ui_ue/ue/<大仓>/_大仓说明.md`：
 
-```bash
-python3 scripts/mg_domain_doc.py --tree project/runtime/uiue-parse/anno_map.json --name-map project/runtime/uiue-parse/corpus/_meta/name_map.json \
-  --root project/inputs/parsed_ui_ue --apply
+```
+uiue_domain_doc { tree: 'project/runtime/uiue-parse/anno_map.json', nameMap: 'project/runtime/uiue-parse/corpus/_meta/name_map.json', root: 'project/inputs/parsed_ui_ue', apply: true }
 ```
 
 - **原文照录、不做语义编造**（源 §8 硬口径）；`【NN-NN】` 屏引用按「与屏级 `name_map.anno` 一致」解析为**当前大仓内**的小仓名（映射按大仓限定——`【02-02】` 全局编号会跨大仓重号）；流程分支（是/否/等待超过 10s 后）**保持原文**，交澄清判定。
 - 跳转关系同时进各小仓 UE「§六 界面跳转」（每条跳转落**起点屏**），大仓文档留完整原文表——两处口径同源，禁只写一处。
 - `_` 前缀文件不计入屏文档数（门禁已排除）。
-- rc 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替脚本。
+- exitCode 非 0 或产物为空 → 停步报告，**不得**手写 `_大仓说明.md` 顶替工具。
 
 **收口（主 agent 必做）**：① 逐屏验八节齐全、节名与模板逐字一致、页头字段完整；② 校验锚定（表行锚 + 元素名）与澄清文件互指；③ 去重（同一事实不在两屏重复承载）；④ 越界写入（ui/ue 互串）零容忍。
 
