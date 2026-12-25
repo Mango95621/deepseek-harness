@@ -28,15 +28,10 @@ echo "gate: 输入就绪（1 项）"
 
 ```bash
 ROUND_DIR="$SESSION_DIR/round-$ROUND"
-python3 project/traceability/mounts/scripts/issue_parser.py \
-  --xml="$ROUND_DIR/analysis.xml" \
-  --fix-types="error,warning" \
-  --fix-rules="*" \
-  --exclude-rules="" \
-  --config="project/traceability/mounts/assets/fixplan-xml-filter/fix_rules.json" \
-  --src="$SRC" \
-  --round="$ROUND" \
-  --output="$ROUND_DIR/fix-plan.json"
+```
+
+```
+yxspec_issue_parser { xml: '$ROUND_DIR/analysis.xml', fixTypes: 'error,warning', fixRules: '*', excludeRules: '', config: 'project/traceability/mounts/assets/fixplan-xml-filter/fix_rules.json', src: '$SRC', round: '$ROUND', output: '$ROUND_DIR/fix-plan.json' }
 ```
 
 - 从输出解析标准行：`FIXABLE=` / `TOTAL=` / `FILES=`（`PARSE_OK=true` 才可信；issue_parser 按文件过滤时会先把 `.tmp/` 副本路径还原为原始源路径）。

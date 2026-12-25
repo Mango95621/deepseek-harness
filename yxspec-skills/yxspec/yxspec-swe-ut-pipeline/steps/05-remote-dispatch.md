@@ -47,21 +47,17 @@ echo "gate: 输入就绪（2 项）"
 > 「Worker 不编译 / 协调器统一编译」模式在本命令需改由 report 步 `local_build_verify=true` 表达，
 > 无 per-run 跳过编译参数（此处显式登记为未落位项，不静默丢弃）。
 
-**③ 机械渲染 issue prompt（单次渲染 / 确定性）**——每模块用 `project/traceability/mounts/scripts/render_prompt.py` 把
+**③ 机械渲染 issue prompt（单次渲染 / 确定性）**——每模块用 `project/traceability/mounts/scripts/yxspec_render_prompt` 把
 `project/traceability/mounts/templates/ut-worker-issue.md` 与 `project/traceability/mounts/prompts/ut-remote-worker.md` 拼装渲染为一份 issue 描述
 落 `project/traceability/dispatch/`（**渲染产物全文不经主 agent 上下文**，主 agent 只消费 stderr 诊断行）：
 
+```
+yxspec_render_prompt { prompt: 'project/traceability/mounts/templates/ut-worker-issue.md', map: ['<MODULE_ID>=${MODULE_ID}', '<MODULE_NAME>=${MODULE_NAME}', '<BASELINE_ACTION>=${BASELINE_ACTION}', '<BASE_BRANCH>develop', '<APP_BRANCH>=${APP_BRANCH}', '<REPO_URL>=${REPO_URL}', '<REPO_DIR>=${REPO_DIR}', '<PIPELINE_VERSION>=swe-ut-pipeline v1.0', '<BRIEFING_PACK>=<sw-ut-brief-mod-${MODULE_NNN}.md 全文>'], require: ['<MODULE_ID>', '<MODULE_NAME>', '<BRIEFING_PACK>'] }
+```
+
+将渲染输出写入 `project/traceability/dispatch/prompt_ut_${MODULE_ID}.md` 并计算：
+
 ```bash
-python3 project/traceability/mounts/scripts/render_prompt.py \
-  --prompt project/traceability/mounts/templates/ut-worker-issue.md \
-  --map "<MODULE_ID>=${MODULE_ID}" --map "<MODULE_NAME>=${MODULE_NAME}" \
-  --map "<BASELINE_ACTION>=${BASELINE_ACTION}" \
-  --map "<BASE_BRANCH>develop" \
-  --map "<APP_BRANCH>=${APP_BRANCH}" --map "<REPO_URL>=${REPO_URL}" --map "<REPO_DIR>=${REPO_DIR}" \
-  --map "<PIPELINE_VERSION>swe-ut-pipeline v1.0" \
-  --map "<BRIEFING_PACK>=$(cat project/inputs/extracted/swe-ut/sw-ut-brief-mod-${MODULE_NNN}.md)" \
-  --require "<MODULE_ID>" --require "<MODULE_NAME>" --require "<BRIEFING_PACK>" \
-  > project/traceability/dispatch/prompt_ut_${MODULE_ID}.md     # stdout = 渲染产物，直接落盘
 sha256sum project/traceability/dispatch/prompt_ut_${MODULE_ID}.md    # → prompt_sha256
 ```
 

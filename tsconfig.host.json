@@ -615,6 +615,7 @@
     { "path": "./packages/yxspec/yxspec-step" },
     { "path": "./packages/yxspec/yxspec-uiue-parse" },
     { "path": "./packages/yxspec/yxspec-skill-runtime" },
+    { "path": "./packages/yxspec/yxspec-coding-skills" },
     { "path": "./packages/yxspec/yxspec-freeze" },
     { "path": "./packages/yxspec/yxspec-dispatch" },
     { "path": "./packages/extensions/cordis-host-runner" },

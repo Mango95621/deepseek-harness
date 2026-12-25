@@ -23,15 +23,16 @@ echo "gate: 输入就绪（2 项）"
 **① 收敛 + Gate Check 四项**（源 phase-1。确定性脚本，rc≠0 停步——`issues` 即停步原因，不得带病 bump）：
 
 ```bash
-python3 project/traceability/mounts/scripts/version-bump-macro.py --app-src project/source/app_src --app-ver-if project/source/app_src/config/app_version.h \
-  --state project/releases/version-state.json --protected "main,master" --json
+```
+yxspec_version_bump_macro { appSrc: 'project/source/app_src', appVerIf: 'project/source/app_src/config/app_version.h', state: 'project/releases/version-state.json', protected: 'main,master', json: true }
+```
 ```
 
-脚本内部先 `version_state.py gate-scan` 刷新 UT/IT/static 结论、再 `reconcile` 收敛宏 ↔ `project/releases/version-state.json`（宏为准），随后逐项判定：
+脚本内部先 `yxspec_version_state gate-scan` 刷新 UT/IT/static 结论、再 `reconcile` 收敛宏 ↔ `project/releases/version-state.json`（宏为准），随后逐项判定：
 
 | # | 检查 | 判据 | 失败动作 |
 |---|---|---|---|
-| 1 | `current.app_ver_str` 合法可 parse | `version_state.py parse` rc=0 | 停步报具体项（源「宏不可解析」行） |
+| 1 | `current.app_ver_str` 合法可 parse | `yxspec_version_state parse` rc=0 | 停步报具体项（源「宏不可解析」行） |
 | 2 | `gates.bsp_synced == true`（**无条件要求**） | state 账本 `gates.bsp_synced` | **阻塞**：提示先执行 `/yxspec-swe-sdk-release`（SDK 子模块打 BSP tag + 同步 `CHIP_VERSION` 宏 + 置 `gates.bsp_synced=true`）后再来 |
 | 3 | 当前分支不在保护列表 | `git -C <app_src> branch --show-current` ∉ `main,master` | 停步（不允许在 `main`/`master` 上打 release） |
 | 4 | 工作区 clean | `git -C <app_src> status --porcelain` 为空 | 停步报具体项（宏 bump 与 changelog 追加即将产生的变更，此刻必须为零） |
@@ -52,17 +53,17 @@ python3 project/traceability/mounts/scripts/version-bump-macro.py --app-src proj
 
 **③ bump 计算**（gate 四项全过后；运行时携带 `--bump upgrade` → config `bump_kind` 置 `upgrade` 后重跑本命令）：
 
-```bash
-python3 project/traceability/mounts/scripts/version_state.py bump --kind seq
+```
+yxspec_version_state { command: 'bump', kind: 'seq' }
 ```
 
 取输出的 `to` 作 `APP_VERSION_NEW`。版本号语义（源「版本号规则」表）：`APP_VERSION = <customer><upgrade>-<product><platform><hardware>-<feat>[-<stage><seq>]`；本流程只改 **`seq` 自动 +1**（缺省）或 **`upgrade` 段 +1 且 seq 归零**（`--bump upgrade`）；customer/product/platform/hardware/feat 与 stage 过渡**不属本流程**（手工改宏 / 阶段过渡能力）。`FULL_VERSION = APP_VERSION-CHIP_VERSION-FIRMWARE_VERSION`（后两者在 `chip_version.h`，由 build 在产物命名中使用，本流程不重命名 build 产物）。**tag 只打在 app_src 子模块上，tag 名 = 新 `APP_VERSION`。**
 
 **④ 宏更新**（写前记旧值作还原点；写后回读验证）：
 
-```bash
-python3 project/traceability/mounts/scripts/version_state.py write-macro --key APP_VERSION --value "<APP_VERSION_NEW>"
-python3 project/traceability/mounts/scripts/version_state.py read-macros   # 校验 APP_VERSION == to，不等即还原宏并停步
+```
+yxspec_version_state { command: 'write-macro', key: 'APP_VERSION', value: '<APP_VERSION_NEW>' }
+yxspec_version_state { command: 'read-macros' }
 ```
 
 > 宏由 workspace 根的 marker 定位（`project/source/app_src/config/app_version.h`）：脚本按 `--state` 所在根派生的 workspace 解析，宿主 cwd 即仓根。宏文件缺失属环境问题（脚本 rc=2），停步上报。

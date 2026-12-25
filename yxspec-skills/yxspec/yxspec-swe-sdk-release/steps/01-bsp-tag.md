@@ -22,16 +22,8 @@ echo "gate: 输入就绪（2 项）"
 
 **① Gate Check 六项 + 事实收敛**（源「Gate Check」六项 + Step 1 的 `reconcile`；gate 无独立落盘物 → 全部沉 run.py rc）：
 
-```bash
-python3 project/traceability/mounts/scripts/tag-bsp.py --workspace-root . \
-  --sdk-submodule project/source/sdk --main-repo project/source/app_src \
-  --chip-version config/chip_version.h --sdk-pointer project/source/sdk \
-  --state project/releases/version-state.json --runtime-dir project/traceability/invocations/swe-sdk-release \
-  --template project/traceability/mounts/templates/bsp_tag_message.md \
-  --bsp-version "" --platform "" \
-  --message "" --remote origin \
-  --allow-customer-branch True --log-limit 50 \
-  --out project/traceability/invocations/swe-sdk-release/bsp-tag.json --json
+```
+yxspec_tag_bsp { workspaceRoot: '.', sdkSubmodule: 'project/source/sdk', mainRepo: 'project/source/app_src', chipVersion: 'config/chip_version.h', sdkPointer: 'project/source/sdk', state: 'project/releases/version-state.json', runtimeDir: 'project/traceability/invocations/swe-sdk-release', template: 'project/traceability/mounts/templates/bsp_tag_message.md', bspVersion: '', platform: '', message: '', remote: 'origin', allowCustomerBranch: true, logLimit: 50, out: 'project/traceability/invocations/swe-sdk-release/bsp-tag.json', json: true }
 ```
 
 | # | 检查（源 Gate Check 序号） | 判据 | 失败动作 |
@@ -43,7 +35,7 @@ python3 project/traceability/mounts/scripts/tag-bsp.py --workspace-root . \
 | 5 | `--bsp-version` 合法 | 形如 `A.BC`（`A` 为数字、`BC` 两位数字） | 停步报「未配置或格式非法」；**未配置时提示在 `strategy.yaml` 的 `bsp_version` 填目标值后重跑本步**（版本号人工决定，本命令不自动递增） |
 | 6 | 目标 tag 尚不存在 | `git -C <sdk> tag -l bsp/<platform>/v<bsp-version>` 为空 | 停步人工诊断（版本号与 git tag 漂移：`git tag -l` 对照 `project/releases/version-state.json` 的 history），不静默续、不覆盖 |
 
-gate 全过后脚本做**事实收敛**（源 Step 1）：`version_state.py reconcile`（宏为准，回写 state.current）+ 读 `CHIP_VERSION` 旧值 + 读 SDK `HEAD` 旧 SHA。两值与 `platform`/`tag` 一并落 `project/traceability/invocations/swe-sdk-release/bsp-tag.json`——**下游不重算**。
+gate 全过后脚本做**事实收敛**（源 Step 1）：`yxspec_version_state reconcile`（宏为准，回写 state.current）+ 读 `CHIP_VERSION` 旧值 + 读 SDK `HEAD` 旧 SHA。两值与 `platform`/`tag` 一并落 `project/traceability/invocations/swe-sdk-release/bsp-tag.json`——**下游不重算**。
 
 **② tag 注释**（源 Step 2。传了 `--message` 则原样用；空则按模板自动生成）：
 

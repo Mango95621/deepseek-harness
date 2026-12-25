@@ -253,6 +253,12 @@
       name: '@deepseek-ai/dsh-yxspec-skill-runtime'
       disabled: true
 
+    # YXSpec coding-skill tools. Disabled on the host plane; presets enable
+    # them for sessions in a YXSpec project.
+    - id: yxspec-coding-skills
+      name: '@deepseek-ai/dsh-yxspec-coding-skills'
+      disabled: true
+
     # Ordinary provider for the parsed Web flags. Its plugin-level injection
     # waits for cmdlineArgs; no launcher metadata or special row kind is needed.
     - id: web-startup
@@ -724,6 +730,9 @@
   disabled: true
 
 - id: yxspec-skill-runtime
+  disabled: true
+
+- id: yxspec-coding-skills
   disabled: true
 
 # The preset selection registry. The shipped preset declarations follow as

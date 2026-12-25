@@ -26,31 +26,20 @@ description: 统一 swe-coding-do Step 11（编译错误，hard_cap 3）+ yxspec
 
 ## 入口
 
-fix_loop.py 提供双 action 模式，由编排器在修复循环中分步调用：
+yxspec_fix_loop 提供双 action 模式，由编排器在修复循环中分步调用：
 
 ### 1. 生成 Worker spawn 参数
 
-```bash
-python3 .agents/skills/coding-fix-loop/scripts/fix_loop.py \
-  --action build-spawn-params \
-  --mode {build_fix|verify_fix} \
-  --failure-records-json <path> \
-  --round <N> \
-  --result-dir project/tasks/coding-{do|verify}/
+```
+yxspec_fix_loop { action: 'build-spawn-params', mode: '{build_fix|verify_fix}', failureRecordsJson: '<path>', round: '<N>', resultDir: 'project/tasks/coding-{do|verify}/' }
 ```
 
 输出: spawn 参数 JSON 数组（每项含 module_id / subagent_type / description / prompt_params）
 
 ### 2. 处理本轮 Worker 结果
 
-```bash
-python3 .agents/skills/coding-fix-loop/scripts/fix_loop.py \
-  --action process-results \
-  --mode {build_fix|verify_fix} \
-  --failure-records-json <path> \
-  --worker-results-json <path> \
-  --round <N> \
-  --result-dir project/tasks/coding-{do|verify}/
+```
+yxspec_fix_loop { action: 'process-results', mode: '{build_fix|verify_fix}', failureRecordsJson: '<path>', workerResultsJson: '<path>', round: '<N>', resultDir: 'project/tasks/coding-{do|verify}/' }
 ```
 
 输出: `{passed_modules, failed_modules, stuck_modules, next_action, errors_json_path}`
@@ -75,7 +64,7 @@ python3 .agents/skills/coding-fix-loop/scripts/fix_loop.py \
 
 ## failure_records JSON Schema
 
-详见 build_fix_context.py `FAILURE_TYPE_SCHEMA`（唯一权威，共 10 种）：
+详见 yxspec_build_fix_context `FAILURE_TYPE_SCHEMA`（唯一权威，共 10 种）：
 - compile_error / reset_detected / g1_missing / g2_missing
 - c4_broken / c4_partial / boot_loop / s1_unstable / static_contract_missed
 - protocol_compliance（协议契约合规失败：F5 字段契约失配 / E1 激励注入用例失败；case_id/field/expected/actual/protocol_anchor/retest_k 走 extra_context，仅 candidate_modules 结构必填）
@@ -90,7 +79,7 @@ python3 .agents/skills/coding-fix-loop/scripts/fix_loop.py \
 
 ## 定位优先 CodeGraph
 
-spawn 的 fix-worker（`yxspec-coding-worker`）定位修复点时**先 CodeGraph 再 grep**（worker agent Step 0a-5 + 编码规则「CodeGraph 定位优先」段）。`build_fix_context.py` 已在每份 `fix_hint` 尾部注入 CodeGraph 探针指令（`codegraph explore/callers/impact -p <app_src>`）；索引建在**目标工程源根** `.codegraph`（按 plan/工程定位：C 工程=`project/source/app_src/.codegraph`；MPU=`project/source/mpu/app/.codegraph`；MCU=`project/source/mcu/app/.codegraph`——源码仓未检出时跳过 CodeGraph 直接 grep 基线接口文档），只建目标工程。
+spawn 的 fix-worker（`yxspec-coding-worker`）定位修复点时**先 CodeGraph 再 grep**（worker agent Step 0a-5 + 编码规则「CodeGraph 定位优先」段）。`yxspec_build_fix_context` 已在每份 `fix_hint` 尾部注入 CodeGraph 探针指令（`codegraph explore/callers/impact -p <app_src>`）；索引建在**目标工程源根** `.codegraph`（按 plan/工程定位：C 工程=`project/source/app_src/.codegraph`；MPU=`project/source/mpu/app/.codegraph`；MCU=`project/source/mcu/app/.codegraph`——源码仓未检出时跳过 CodeGraph 直接 grep 基线接口文档），只建目标工程。
 
 ## 重复失败 → 升级根因重调度（非纯 halt）
 

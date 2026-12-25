@@ -24,14 +24,8 @@ echo "gate: 输入就绪（4 项）"
 
 **① 确定性扫描**（队列 done 模块跳过；rc≠0 按 issues 补正，不得带病进下一步）：
 
-```bash
-python3 project/traceability/mounts/scripts/dep_scan.py --queue project/tasks \
-  --sw-arch-glob "project/specs/sw-arch/**/sw-arch-*.md" --sw-if-glob "project/specs/sw-arch/sw-if/sw-if-*.md" \
-  --source-root project/source/app_src --dep-dir project/inputs/extracted/swe-ut \
-  --mock-header-pats "ia_*.h,*_if.h" --direct-header-pats "base_type.h,base_module.h,*_msg_def.h,module_id_def.h" \
-  --lifecycle-macros "MODULE_CREATE,MODULE_REGISTER" \
-  --callback-registrars "msg_bus_register_handler,storage_pp_register_change_cb,timer_install" \
-  --callback-registrar-pats "reg*cb,register*callback" --json
+```
+yxspec_dep_scan { queue: 'project/tasks', swArchGlob: 'project/specs/sw-arch/**/sw-arch-*.md', swIfGlob: 'project/specs/sw-arch/sw-if/sw-if-*.md', sourceRoot: 'project/source/app_src', depDir: 'project/inputs/extracted/swe-ut', mockHeaderPats: 'ia_*.h,*_if.h', directHeaderPats: 'base_type.h,base_module.h,*_msg_def.h,module_id_def.h', lifecycleMacros: 'MODULE_CREATE,MODULE_REGISTER', callbackRegistrars: 'msg_bus_register_handler,storage_pp_register_change_cb,timer_install', callbackRegistrarPats: 'reg*cb,register*callback', json: true }
 ```
 
 脚本产物（每模块一份 `dep-mod-{nnn}.json`）：`source_files_impl`（SW-ARCH `source_files` 优先 → `source_hint`/`module_name` 目录 fallback 探测；路径归一化到 `project/source/app_src` 相对；禁止默认只选 `{module_name}.c`）、`excluded_source_files: []`（占位）、`mock_headers/direct_headers/other_headers`、`entries`（四类函数骨架：函数名/原型行号/可见性/注册点/SW-IF 命中）、`swif_funcs`（SW-IF 提取）、`interface_gaps`、`undocumented_public_candidates`、`coverage_obligations` 骨架（逐 .c 一条起底）。

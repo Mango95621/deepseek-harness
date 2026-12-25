@@ -36,9 +36,8 @@ python3 build.py --build-all || { echo "BUILD_RC=$? 编译失败，还原宏"; e
 
 编译失败后**还原宏到阶段过渡前值**（`project/traceability/invocations/swe-release-promote/promote.json` 的 `from`）——用 promote-macro 同一单事实源写回，不手改头文件：
 
-```bash
-YXSPEC_PROJECT_ROOT=. python3 project/traceability/mounts/scripts/version_state.py \
-  write-macro --key APP_VERSION --value "<promote_record.from>"
+```
+yxspec_version_state { command: 'write-macro', key: 'APP_VERSION', value: '<promote_record.from>' }
 ```
 
 顺序铁律：**先 `--clean-all` 再 `--build-all`**。BSP/SDK 基线切换后旧预编译产物（`prebuild/libs/*.a`）会与新 SDK 核心符号（`core_*`/`dsc_*`/`fs_*`）不匹配，增量编译在链接期报大量 `undefined reference`；全量清理消除陈旧产物干扰。编译失败 = **不写 state、不提交**，终止等人工修复后重跑。

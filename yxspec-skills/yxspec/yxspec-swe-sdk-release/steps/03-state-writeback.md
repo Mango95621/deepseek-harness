@@ -22,20 +22,17 @@ echo "gate: 输入就绪（4 项）"
 
 **① 回写**（源 Step 6：`reconcile` → 手动编辑 `current.sdk` 与 `gates.bsp_synced` → `state-append-history`）：
 
-```bash
-python3 project/traceability/mounts/scripts/state-writeback.py --workspace-root . \
-  --state project/releases/version-state.json --sdk-submodule project/source/sdk \
-  --bsp-tag-record project/traceability/invocations/swe-sdk-release/bsp-tag.json --main-sync-record project/traceability/invocations/swe-sdk-release/main-sync.json \
-  --event bsp_sync --json
+```
+yxspec_state_writeback { workspaceRoot: '.', state: 'project/releases/version-state.json', sdkSubmodule: 'project/source/sdk', bspTagRecord: 'project/traceability/invocations/swe-sdk-release/bsp-tag.json', mainSyncRecord: 'project/traceability/invocations/swe-sdk-release/main-sync.json', event: 'bsp_sync', json: true }
 ```
 
 | 序 | 动作（源） | 写入内容 |
 |---|---|---|
-| 1 | `version_state.py reconcile`（源第一行） | 宏为准刷新 `current.app_ver_str` / `plat_var_version` / `plat_firmware_version` / `parsed` / `git` |
+| 1 | `yxspec_version_state reconcile`（源第一行） | 宏为准刷新 `current.app_ver_str` / `plat_var_version` / `plat_firmware_version` / `parsed` / `git` |
 | 2 | 置位（源第三段） | `current.sdk = {platform, bsp_tag, submodule_sha, plat_var_version_from, plat_var_version_to, synced_at}`；`gates.bsp_synced = true` |
-| 3 | `version_state.py state-append-history`（源第二行，5 个 field 逐字沿用） | `history += {event: bsp_sync, at, tag, platform, plat_var_version_from, plat_var_version_to, sdk_submodule_sha}` |
+| 3 | `yxspec_version_state state-append-history`（源第二行，5 个 field 逐字沿用） | `history += {event: bsp_sync, at, tag, platform, plat_var_version_from, plat_var_version_to, sdk_submodule_sha}` |
 
-> 置位 2 是源「允许直接 Edit `version-state.json`（机器生成 JSON）」的确定性等价物——`version_state.py` 没有置位子命令，
+> 置位 2 是源「允许直接 Edit `version-state.json`（机器生成 JSON）」的确定性等价物——`yxspec_version_state` 没有置位子命令，
 > 故由本 cell 在 `reconcile` 之后读写该 JSON 补齐 `current.sdk` 与 `gates.bsp_synced`；写入格式与 `save_state` 一致（避免无谓 diff）。
 > `gates.bsp_synced=true` 是本命令对下游发布线的**唯一交付**，且**唯一置位方**在本步。消费方的 gate 口径
 > **不在本命令复述**——两个单源各在各消费命令的 gate 策略正文：`/yxspec-swe-release`（bump-macro 策略）与

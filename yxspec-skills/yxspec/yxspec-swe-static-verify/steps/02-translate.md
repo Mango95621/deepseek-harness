@@ -30,13 +30,10 @@ ROUND_DIR="$SESSION_DIR/round-$LAST_ROUND"
 echo "$ROUND_DIR/html"
 ```
 
-**② 翻译**（misra.csv 与 translator.py 同 assets 根随迁，`configs/` 相对定位）：
+**② 翻译**（misra.csv 与 yxspec_translator 同 assets 根随迁，`configs/` 相对定位）：
 
-```bash
-python3 project/traceability/mounts/scripts/translator.py \
-  --html-dir="$ROUND_DIR/html" \
-  --output-dir="$ROUND_DIR/html_zh" \
-  --misra-csv="project/traceability/mounts/assets/translate-html-zh/misra.csv"
+```
+yxspec_translator { htmlDir: '$ROUND_DIR/html', outputDir: '$ROUND_DIR/html_zh', misraCsv: 'project/traceability/mounts/assets/translate-html-zh/misra.csv' }
 ```
 
 - 逐页转译（index + 数字命名的详情页），附属文件（style.css / stats.html / analysis.xml 等）原样复制。

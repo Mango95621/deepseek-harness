@@ -150,3 +150,5 @@
             name: '@deepseek-ai/dsh-yxspec-uiue-parse'
           - id: yxspec-skill-runtime
             name: '@deepseek-ai/dsh-yxspec-skill-runtime'
+          - id: yxspec-coding-skills
+            name: '@deepseek-ai/dsh-yxspec-coding-skills'

@@ -74,7 +74,7 @@ for d in "$SESSION_DIR"/round-*/; do
 done
 ```
 
-> `analysis.xml` / `html/` / `html_zh/` 在 config `keep_files` 白名单，永不删除；`round-N/.tmp/` 已由 runner.py 扫描结束时自清。
+> `analysis.xml` / `html/` / `html_zh/` 在 config `keep_files` 白名单，永不删除；`round-N/.tmp/` 已由 yxspec_runner 扫描结束时自清。
 
 **⑤ 报告最终结果**（向用户）：
 

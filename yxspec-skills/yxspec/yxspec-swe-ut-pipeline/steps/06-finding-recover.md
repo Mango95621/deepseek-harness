@@ -38,11 +38,8 @@ git checkout FETCH_HEAD -- "project/tests/unit/_cmake_snippet_${MODULE_ID}.txt"
 
 **③ 逐模块回收反检**（rc≠0 按 issues 补正或记 failed；不信任 Worker 摘要口播）：
 
-```bash
-python3 project/traceability/mounts/scripts/collect_check.py --module-id ${MODULE_ID} --queue project/tasks \
-  --tests-dir project/tests/unit --trace-dir project/tests/reports/traceability \
-  --brief project/inputs/extracted/swe-ut/sw-ut-brief-mod-${MODULE_NNN}.md \
-  --summary-file project/traceability/invocations/ut-remote-worker/${MODULE_ID}.json --json
+```
+yxspec_collect_check { moduleId: '${MODULE_ID}', queue: 'project/tasks', testsDir: 'project/tests/unit', traceDir: 'project/tests/reports/traceability', brief: 'project/inputs/extracted/swe-ut/sw-ut-brief-mod-${MODULE_NNN}.md', summaryFile: 'project/traceability/invocations/ut-remote-worker/${MODULE_ID}.json', json: true }
 ```
 
 反检口径（`--json` stats：`test_files / trace_entries / entries_with_source_test_file / snippet_present / summary_present`）：① 三产物落盘（test_*.c / mod-{nnn}_trace.yml / _cmake_snippet_MOD{nnn}.txt）；② trace.yml 硬性原则（每非 N/A 用例一条 entry、`verifies` 不含 `COV-*`/`baseline`/`TBD`、`COV-*` 只出现在 `coverage_obligation_id`、拆分时每条 entry 有 `source_test_file`）；③ brief §1 source scope 与摘要 `source_files_impl_covered` 对账（未覆盖且不在 `excluded_source_files` → 不置 done）；④ 摘要缺失/不可解析 = 非结构化回报 → 记 `failed`，不置 done。rc=0 → 队列行置 `done=true / status=done`，其余字段（test_count 等）取 Worker comment 摘要值。

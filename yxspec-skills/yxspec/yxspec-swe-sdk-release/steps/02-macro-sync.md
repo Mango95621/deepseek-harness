@@ -22,15 +22,11 @@ echo "gate: 输入就绪（3 项）"
 
 **① 宏回灌**（源 Step 4。旧值先取作还原点；写入后回读校验）：
 
-```bash
-python3 project/traceability/mounts/scripts/version-macro-sync.py --workspace-root . \
-  --main-repo project/source/app_src --chip-version config/chip_version.h \
-  --sdk-pointer project/source/sdk --record project/traceability/invocations/swe-sdk-release/bsp-tag.json \
-  --remote origin --commit-message "Added:同步 CHIP_VERSION 到 {bsp_version} [portable: NO]" \
-  --out project/traceability/invocations/swe-sdk-release/main-sync.json --json
+```
+yxspec_version_macro_sync { workspaceRoot: '.', mainRepo: 'project/source/app_src', chipVersion: 'config/chip_version.h', sdkPointer: 'project/source/sdk', record: 'project/traceability/invocations/swe-sdk-release/bsp-tag.json', remote: 'origin', commitMessage: 'Added:同步 CHIP_VERSION 到 {bsp_version} [portable: NO]', out: 'project/traceability/invocations/swe-sdk-release/main-sync.json', json: true }
 ```
 
-脚本内 `version_state.py read-macros` → `write-macro --key CHIP_VERSION --value <bsp_tag_record.bsp_version>` → `read-macros` 回读：
+脚本内 `yxspec_version_state read-macros` → `write-macro --key CHIP_VERSION --value <bsp_tag_record.bsp_version>` → `read-macros` 回读：
 **只替换双引号内的值、保留注释与换行风格**；回读不等于目标值 → 还原旧值并停步。宏值**只认 bsp-tag 凭据**（不重算、不手改头文件）。
 
 **② 两仓提交**（源 Step 5。源写的是单仓一条 `git add config/chip_version.h` + `git add project/source/sdk` + 一次 commit；真实布局里宏文件住 `project/source/app_src` 子模块、SDK 指针住工作区根，**一个提交跨不了两个 git 仓**，故拆为两仓两次提交，提交消息沿用源字面）：

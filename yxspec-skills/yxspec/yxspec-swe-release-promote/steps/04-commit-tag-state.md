@@ -79,15 +79,9 @@ git push origin HEAD || { git reset --soft HEAD~1; echo "主仓 push 失败已�
 
 **① state 台账**（源 Step 7。写失败仅警告不终止——账本可由 reconcile 再收敛）：
 
-```bash
-YXSPEC_PROJECT_ROOT=. python3 project/traceability/mounts/scripts/version_state.py reconcile
-YXSPEC_PROJECT_ROOT=. python3 project/traceability/mounts/scripts/version_state.py state-append-history \
-  --event promote \
-  --field tag="\"<project/traceability/invocations/swe-release-promote/promote.json 的 to>\"" \
-  --field from_stage="\"<promote_record.from_stage>\"" \
-  --field to_stage="\"<promote_record.new_stage>\"" \
-  --field gates="{\"ut\":\"<ut_verdict>\",\"it\":\"<it_verdict>\",\"static\":\"<static_verdict>\",\"critical_defect_count\":<n>}" \
-  --field confirmed=<promote_record.confirmed>
+```
+yxspec_version_state { command: 'reconcile' }
+yxspec_version_state { command: 'state-append-history', event: 'promote', field: ['tag=<promote.json 的 to>', 'from_stage=<promote_record.from_stage>', 'to_stage=<promote_record.new_stage>', 'gates=<promote_record.gates>', 'confirmed=<promote_record.confirmed>'] }
 ```
 
 `ut/it/static` 三个结论与 `critical_defect_count` 取 `project/traceability/invocations/swe-release-promote/changelog-facts.json` 与 `promote_record.gates`（上游一次算完的事实，不重算）。**事件名固定为 `promote`**（源 Step 7 的 `--event promote`）——是 `/yxspec-swe-release` 的 `seq_bump`/`upgrade_bump` 事件的区分点，也是首版/迭代判定回看 tag 序列时的阶段过渡标记。

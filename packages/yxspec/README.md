@@ -35,6 +35,7 @@ The YXSpec package family turns an ASPICE software-process flow from prose each 
 | [`yxspec-remote/`](yxspec-remote/README.md) | Declares build servers and runs compile recipes over OpenSSH | `ctx.yxspecRemote` |
 | [`yxspec-uiue-parse/`](yxspec-uiue-parse/README.md) | Exposes the UIUE parse skill's deterministic MasterGo and UI/UE artifact operations as host tools | registers on `ctx.tools` |
 | [`yxspec-skill-runtime/`](yxspec-skill-runtime/README.md) | Exposes the shared YXSpec skill protocol operations as host tools | registers on `ctx.tools` |
+| [`yxspec-coding-skills/`](yxspec-coding-skills/README.md) | Exposes the YXSpec coding skills' fix-loop, release, static-verify, and UT pipeline operations as host tools | registers on `ctx.tools` |
 | [`ui-yxspec`](../client/ui-yxspec/README.md) | Renders the stage panel and the adoption surface, and gates a blank Conversation behind onboarding | — (browser) |
 
 -----

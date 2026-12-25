@@ -24,13 +24,8 @@ echo "gate: 输入就绪（3 项）"
 
 **① 协调器侧门**（源 §3 前置条件 Gate Check 逐字；任一不过 rc=1 停步上报，issues 即阻塞原因话术）：
 
-```bash
-python3 project/traceability/mounts/scripts/gate_check.py \
-  --source-c-glob "project/source/**/*.c" \
-  --coding-contract-globs "project/specs/sw-mdg/sw-mdg-*-index-simple.md,project/tasks/**/*-plan.json" \
-  --tests-cmake project/tests/CMakeLists.txt \
-  --app-branch "" --repo-url "" \
-  --repo-dir "" --json
+```
+yxspec_gate_check { sourceCGlob: 'project/source/**/*.c', codingContractGlobs: 'project/specs/sw-mdg/sw-mdg-*-index-simple.md,project/tasks/**/*-plan.json', testsCmake: 'project/tests/CMakeLists.txt', appBranch: '', repoUrl: '', repoDir: '', json: true }
 ```
 
 - **G1**（`project/source/**/*.c` 下存在 .c）缺失 → 「编码未完成，请先执行 `/yxspec:swe-coding-do`」。
@@ -72,17 +67,8 @@ evolve/new 模块（默认）」），`--module MOD{NNN}` 单选（源 §2「指
 >    故本步 **status 不作过滤条件**（偏离源在此显式登记；模块行若带 status 字段则随队列行原样保留，
 >    供下游参考，不用于准入判定）。
 
-```bash
-python3 project/traceability/mounts/scripts/scope_scan.py \
-  --source-c-glob "project/source/**/*.c" \
-  --sw-arch-glob "project/specs/sw-arch/**/sw-arch-*.md" --tests-cmake project/tests/CMakeLists.txt \
-  --module-columns "module_id,模块ID,module_name,模块名,baseline_action,module_type,类型,source_files,source_files_impl,实现文件,源文件,source_hint,module_path,interface_doc,接口文档" \
-  --baseline-actions "new,evolve,reuse,delete,deprecated" --target-actions "evolve,new" \
-  --queue-out project/tasks/task_sw_ut.json --unity-root "/opt/test-frameworks/Unity" \
-  --cmake-min 3.16 \
-  --app-branch "" --repo-url "" \
-  --repo-dir "" --no-probe-env \
-  --json
+```
+yxspec_scope_scan { sourceCGlob: 'project/source/**/*.c', swArchGlob: 'project/specs/sw-arch/**/sw-arch-*.md', testsCmake: 'project/tests/CMakeLists.txt', moduleColumns: 'module_id,模块ID,module_name,模块名,baseline_action,module_type,类型,source_files,source_files_impl,实现文件,源文件,source_hint,module_path,interface_doc,接口文档', baselineActions: 'new,evolve,reuse,delete,deprecated', targetActions: 'evolve,new', queueOut: 'project/tasks/task_sw_ut.json', unityRoot: '/opt/test-frameworks/Unity', cmakeMin: '3.16', appBranch: '', repoUrl: '', repoDir: '', probeEnv: false, json: true }
 ```
 
 （可选附加：`--module MOD{NNN}` 单选；`--scope <actions>` 覆盖默认过滤集；

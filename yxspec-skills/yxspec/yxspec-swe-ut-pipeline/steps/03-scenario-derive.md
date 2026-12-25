@@ -1,5 +1,5 @@
 
-> **本步原则**：禁止全函数一刀切 ok/error_path：每个场景必须按矩阵规则从真实原型/返回类型/依赖/协议语义推导，输入事实全部来自 dep-mod-{nnn}.json（SW-IF/源码交叉后的原型），臆造原型即臆造场景。最低场景门是硬约束不是建议——full 模式每个 SW-IF public_api 至少 normal+negative（或明确 N/A/waiver 理由）；changed-api-lite 仅覆盖 changed_api_list 与 minimal_regression_entries；每个 lifecycle_api/callback_api/reachable internal_static/每个 impl .c 各有适用下限；有参数函数必含参数场景、有外部依赖函数必含 dependency_fail、协议/编码/缓冲函数必含 protocol/boundary/overflow。门槛裁决由 scenario_check.py 执行，不自评通过；场景重生成走 reuse_policy 合并（keep/new/stale/na），已存在且触发/预期未变的 scenario_id 必须保留，禁止静默删除。场景矩阵在协调器侧生成后随 brief 注入远端 Worker（Worker 只消费 §3.2 场景矩阵，不重新发明场景）。
+> **本步原则**：禁止全函数一刀切 ok/error_path：每个场景必须按矩阵规则从真实原型/返回类型/依赖/协议语义推导，输入事实全部来自 dep-mod-{nnn}.json（SW-IF/源码交叉后的原型），臆造原型即臆造场景。最低场景门是硬约束不是建议——full 模式每个 SW-IF public_api 至少 normal+negative（或明确 N/A/waiver 理由）；changed-api-lite 仅覆盖 changed_api_list 与 minimal_regression_entries；每个 lifecycle_api/callback_api/reachable internal_static/每个 impl .c 各有适用下限；有参数函数必含参数场景、有外部依赖函数必含 dependency_fail、协议/编码/缓冲函数必含 protocol/boundary/overflow。门槛裁决由 yxspec_scenario_check 执行，不自评通过；场景重生成走 reuse_policy 合并（keep/new/stale/na），已存在且触发/预期未变的 scenario_id 必须保留，禁止静默删除。场景矩阵在协调器侧生成后随 brief 注入远端 Worker（Worker 只消费 §3.2 场景矩阵，不重新发明场景）。
 
 ## 会话台账（Step级）
 
@@ -30,10 +30,8 @@ echo "gate: 输入就绪（2 项）"
 
 **④ 最低场景门**（规则 §6；确定性裁决，rc≠0 按 issues 补场景重写，不得带病进 brief）：
 
-```bash
-python3 project/traceability/mounts/scripts/scenario_check.py --dep project/inputs/extracted/swe-ut/dep-mod-{nnn}.json \
-  --scenarios project/inputs/extracted/swe-ut/mod-{nnn}-scenarios.md \
-  --min-entry 2 --min-file 1 --json
+```
+yxspec_scenario_check { dep: 'project/inputs/extracted/swe-ut/dep-mod-{nnn}.json', scenarios: 'project/inputs/extracted/swe-ut/mod-{nnn}-scenarios.md', minEntry: 2, minFile: 1, json: true }
 ```
 
 裁决口径（`--json` stats：`entries_total / public_total / lifecycle_total / callback_total / static_reachable_total / scenarios_total / na_total / file_coverage_total`）：每个 SW-IF public_api ≥ normal+negative 或明确 N/A/waiver；changed-api-lite 模式仅裁决 changed_api_list（≥ normal+negative）与 minimal_regression_entries（≥ smoke/no-crash/idempotent）；每个 lifecycle_api ≥ normal + dependency_fail/noop 适用项；每个 callback_api ≥ normal + invalid/noop/boundary 适用项；每个 reachable internal_static 被至少一个场景间接覆盖或记 N/A；每个 impl .c ≥ 一个非 N/A 场景/义务/正式 waiver；有参数函数含参数场景、有外部依赖函数含 dependency_fail、协议/编码/缓冲函数含 protocol/boundary/overflow。

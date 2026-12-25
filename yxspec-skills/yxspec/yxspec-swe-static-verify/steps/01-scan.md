@@ -45,12 +45,10 @@ command -v cppcheck >/dev/null 2>&1 || { echo "错误: 未找到 cppcheck，请�
 [ -f "project/traceability/mounts/scripts/cppcheck-htmlreport" ] || echo "警告: 离线 cppcheck-htmlreport 缺失，将回退安装目录 htmlreport/"
 ```
 
-**③ 扫描** —— deps/configs 相对路径可解析的前提是 runner.py 按其所在 assets 根定位（`SKILL_DIR = ops/ 的上级`，即本 cell assets/，其下 `configs/`、`deps/` 原样随迁）：
+**③ 扫描** —— deps/configs 相对路径可解析的前提是 yxspec_runner 按其所在 assets 根定位（`SKILL_DIR = ops/ 的上级`，即本 cell assets/，其下 `configs/`、`deps/` 原样随迁）：
 
-```bash
-python3 project/traceability/mounts/scripts/runner.py \
-  --src="$SRC" --inc="$INC" --round-dir="$ROUND_DIR" \
-  --title="STATIC CHECK REPORT（第{ROUND}轮）"
+```
+yxspec_runner { src: '$SRC', inc: '$INC', roundDir: '$ROUND_DIR', title: 'STATIC CHECK REPORT（第{ROUND}轮）' }
 ```
 
 - `python` 不可用改 `python3`。从输出末尾解析标准行：`ROUND_DIR=` / `ANALYSIS_XML=` / `FILE_COUNT=`。

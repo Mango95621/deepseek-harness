@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-coding-skills/README.md
+/:
+  en: 1ad22759f8e43eff
+  zh: 64f71e41caaa7b18
+/deepseek-ai-dsh-yxspec-coding-skills:
+  en: 39dffd4a7815dca8
+  zh: aea79f50edb31485
+/deepseek-ai-dsh-yxspec-coding-skills/summary:
+  en: c21fd88316e8e4ba
+  zh: ef83fb034c4e842b
+/deepseek-ai-dsh-yxspec-coding-skills/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-coding-skills/use-this-package:
+  en: cb027f07f8c36548
+  zh: d443972559044c26
+/deepseek-ai-dsh-yxspec-coding-skills/use-this-package/when-to-choose-it:
+  en: 964006e4fb7d1a19
+  zh: 85eb68702fdba5d4
+/deepseek-ai-dsh-yxspec-coding-skills/use-this-package/minimal-configuration:
+  en: ba89962e8a7a34c4
+  zh: d0db0ab4c37807f2
+/deepseek-ai-dsh-yxspec-coding-skills/use-this-package/tools:
+  en: 0290e7f8ba2e12f1
+  zh: 70e50bfc721d57f8
+/deepseek-ai-dsh-yxspec-coding-skills/understand-the-implementation:
+  en: 71df64eb5ee1ea19
+  zh: 76304204bbd29c19
+/deepseek-ai-dsh-yxspec-coding-skills/understand-the-implementation/source-map:
+  en: 1ab6a4a1e7aea0c8
+  zh: e909091a7688d877
+/deepseek-ai-dsh-yxspec-coding-skills/further-exploration:
+  en: 433507ed7dea0934
+  zh: 750f01e3dc6e9201
+/deepseek-ai-dsh-yxspec-coding-skills/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-coding-skills/model-experience/yxspec-coding-skill-tool-results:
+  en: 50513946391f0501
+  zh: 51eac3b8b48426ff
+/deepseek-ai-dsh-yxspec-coding-skills/model-experience/yxspec-coding-skill-tool-results/what-the-model-sees:
+  en: a0b6f88c1cd3f72b
+  zh: 5708040c8da842f0
+/deepseek-ai-dsh-yxspec-coding-skills/model-experience/yxspec-coding-skill-tool-results/token-effect:
+  en: 4eb61ea14f46e2f9
+  zh: 48399947971f2808
+/deepseek-ai-dsh-yxspec-coding-skills/model-experience/yxspec-coding-skill-tool-results/kv-cache-effect:
+  en: f7e85ba95b5d30a9
+  zh: f2b12cbb4c3f0dfe
+/deepseek-ai-dsh-yxspec-coding-skills/known-limitations-and-deferred-work:
+  en: 3d68ad43f55fb176
+  zh: 9b0b74867ab223ab
+/deepseek-ai-dsh-yxspec-coding-skills/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

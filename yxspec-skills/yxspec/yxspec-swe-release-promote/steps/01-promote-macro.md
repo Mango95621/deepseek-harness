@@ -22,21 +22,19 @@ echo "gate: 输入就绪（2 项）"
 
 **① 收敛 + Gate Check 四项 + 阶段门控 + promote + 写宏**（源 Step 1/2/3/4 前半。确定性脚本，rc≠0 停步——`issues` 即停步原因，不得带病动宏）：
 
-```bash
-python3 project/traceability/mounts/scripts/version-promote-macro.py --app-src project/source/app_src --app-ver-if project/source/app_src/config/app_version.h \
-  --state project/releases/version-state.json --to rc \
-  --protected "main,master"  --json
+```
+yxspec_version_promote_macro { appSrc: 'project/source/app_src', appVerIf: 'project/source/app_src/config/app_version.h', state: 'project/releases/version-state.json', to: 'rc', protected: 'main,master', json: true }
 ```
 
-脚本内部先 `version_state.py gate-scan` 刷新 UT/IT/static 结论、再 `reconcile` 收敛宏 ↔ `project/releases/version-state.json`（宏为准），随后逐项判定：
+脚本内部先 `yxspec_version_state gate-scan` 刷新 UT/IT/static 结论、再 `reconcile` 收敛宏 ↔ `project/releases/version-state.json`（宏为准），随后逐项判定：
 
 | # | 检查 | 判据 | 失败动作 |
 |---|---|---|---|
-| 1 | `current.app_ver_str` 合法可 parse | `version_state.py parse` rc=0 | 停步报具体项（源「`--to` 是合法后继」判定的前提） |
+| 1 | `current.app_ver_str` 合法可 parse | `yxspec_version_state parse` rc=0 | 停步报具体项（源「`--to` 是合法后继」判定的前提） |
 | 2 | `gates.bsp_synced == true`（**目标 stage ≥ rc 时要求**：`--to rc` / `--to release`；`--to beta` 免） | state 账本 `gates.bsp_synced` | **阻塞**：提示先执行 `/yxspec-swe-sdk-release`（SDK 子模块打 BSP tag + 同步 `CHIP_VERSION` 宏 + 置 `gates.bsp_synced=true`）后再来 |
 | 3 | 当前分支不在保护列表 | `git -C <app_src> branch --show-current` ∉ `main,master` | 停步（不允许在 `main`/`master` 上做阶段过渡） |
 | 4 | 工作区 clean | `git -C <app_src> status --porcelain` 为空 | 停步报具体项（宏更新与 changelog 追加即将产生的变更，此刻必须为零） |
-| 5 | `--to` 是合法后继 | `version_state.py promote --to <to>` rc=0 | 停步——**同级/回退/跳级一律拒绝**（源状态机单向不可逆）；提示回退改用 `/yxspec-swe-release --bump upgrade` 起新 ver |
+| 5 | `--to` 是合法后继 | `yxspec_version_state promote --to <to>` rc=0 | 停步——**同级/回退/跳级一律拒绝**（源状态机单向不可逆）；提示回退改用 `/yxspec-swe-release --bump upgrade` 起新 ver |
 | 6 | 阶段门控（按目标 stage 分级） | 见下表 | 停步并输出门控不达项详情 + 拒绝 |
 
 > **gate 2（`gates.bsp_synced`）口径单源**：本命令**目标 stage ≥ rc 时要求** `gates.bsp_synced == true`——即 beta→rc、rc→release 两个过渡一律要求；**alpha→beta 免**（源状态机表：`--to beta` 是「无（自由过渡）」——早期内部过渡、BSP 尚未落定，故不作为 beta 的前置）。互补口径：`/yxspec-swe-release`（bump-macro）**无条件要求**该项、不分 stage（见其 `bump-macro/strategies/version/bump-macro/strategy.md`）。两处各写一句、互为对方单源，别处不复述。

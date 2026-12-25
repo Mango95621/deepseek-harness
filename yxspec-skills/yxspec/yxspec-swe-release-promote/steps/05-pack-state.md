@@ -22,10 +22,8 @@ echo "gate: 输入就绪（2 项）"
 
 **① 打包**（源 Step 5 复用的 swe-release 打包段。rc 语义：`_build/` 无 `*_release.zip` → **rc=1** 停步「先完成构建」；report 缺失 → **rc=2** 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/release_pack.py \
-  --version "<FULL_VERSION：project/traceability/invocations/swe-release-promote/build.json 的 full_version>" \
-  --report "project/build/<FULL_VERSION>_<YYYYMMDD>/release-report.md"
+```
+yxspec_release_pack { version: '<FULL_VERSION：project/traceability/invocations/swe-release-promote/build.json 的 full_version>', report: 'project/build/<FULL_VERSION>_<YYYYMMDD>/release-report.md' }
 ```
 
 产出 `project/build` 路径（`project/build/<stage_dir>/<FULL>_<date>.zip`，与 report 同父目录；脚本默认从 report 路径推导 out 目录），内含 release-report.md / firmware/ / specs/ / tests/reports|static，并逐件打印交付物清单（文件名 + 大小）。打包属本地动作，失败**不回滚 git**（前步阶段过渡发布已成立，缺包重跑本步即可）。

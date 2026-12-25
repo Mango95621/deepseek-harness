@@ -11,7 +11,7 @@ metadata:
 
 # SDK/BSP 发布与 CHIP_VERSION 回灌命令
 
-> **定位**：编排薄壳。SDK 侧 tag/push、宏回灌、两仓提交推送、state 账本全部下放给各 step cell（version_state.py 单事实源随 cell 自包含，源 Step 1/4/6 借用的子命令即此脚本）；自身只负责流程契约 + 顺序与回滚判定。追溯链：SDK submodule HEAD → bsp/<platform>/v<A.BC> tag → chip_version.h 的 CHIP_VERSION → 主仓 commit → version-state.json（gates.bsp_synced=true）→ swe-release。`gates.bsp_synced=true` 的**唯一置位方**在本命令（state-writeback 步）——消费方的 gate 口径单源不在本命令，见 `/yxspec-swe-release`（bump-macro 策略）与 `/yxspec-swe-release-promote`（promote-macro 策略）。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
+> **定位**：编排薄壳。SDK 侧 tag/push、宏回灌、两仓提交推送、state 账本全部下放给各 step cell（yxspec_version_state 单事实源随 cell 自包含，源 Step 1/4/6 借用的子命令即此脚本）；自身只负责流程契约 + 顺序与回滚判定。追溯链：SDK submodule HEAD → bsp/<platform>/v<A.BC> tag → chip_version.h 的 CHIP_VERSION → 主仓 commit → version-state.json（gates.bsp_synced=true）→ swe-release。`gates.bsp_synced=true` 的**唯一置位方**在本命令（state-writeback 步）——消费方的 gate 口径单源不在本命令，见 `/yxspec-swe-release`（bump-macro 策略）与 `/yxspec-swe-release-promote`（promote-macro 策略）。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
 
 ## 会话台账（命令级）
 

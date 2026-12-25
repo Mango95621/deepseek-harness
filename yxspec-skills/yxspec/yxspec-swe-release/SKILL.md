@@ -11,7 +11,7 @@ metadata:
 
 # 应用层版本发布命令
 
-> **定位**：编排薄壳。把 gate 收敛/宏 bump/编译/三层追溯报告/changelog 与原子提交/打包/state 账本全部下放给各 step cell（version_state.py 单事实源 + release_pack.py 随策略 scripts/ops 自包含），自身只负责流程契约 + 失败回滚判定。追溯链：version-state.json → APP_VERSION 宏 → _build 产物 → release-report.md → changelog.md → app_src tag → <FULL>_<date>.zip。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
+> **定位**：编排薄壳。把 gate 收敛/宏 bump/编译/三层追溯报告/changelog 与原子提交/打包/state 账本全部下放给各 step cell（yxspec_version_state 单事实源 + yxspec_release_pack 随策略 scripts/ops 自包含），自身只负责流程契约 + 失败回滚判定。追溯链：version-state.json → APP_VERSION 宏 → _build 产物 → release-report.md → changelog.md → app_src tag → <FULL>_<date>.zip。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
 
 ## 会话台账（命令级）
 

@@ -31,8 +31,13 @@ echo "gate: 输入就绪（7 项）"
 
 **④ 变更分类（tag 区间）**：
 
+```
+yxspec_version_state { command: 'last-tag' }
+```
+
+以上输出作为 `LAST_TAG`，再运行：
+
 ```bash
-LAST_TAG=$(YXSPEC_PROJECT_ROOT=. python3 project/traceability/mounts/scripts/version_state.py last-tag)
 mkdir -p project/traceability/invocations/swe-release-promote
 cd project/source/app_src
 if [ -z "$LAST_TAG" ]; then

@@ -169,6 +169,7 @@
     "@deepseek-ai/dsh-yxspec-step": "workspace:*",
     "@deepseek-ai/dsh-yxspec-uiue-parse": "workspace:*",
     "@deepseek-ai/dsh-yxspec-skill-runtime": "workspace:*",
+    "@deepseek-ai/dsh-yxspec-coding-skills": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~"
   }
 }
