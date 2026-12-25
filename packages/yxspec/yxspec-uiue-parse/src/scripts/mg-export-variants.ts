@@ -179,7 +179,6 @@ function parseExportOutcome(value: unknown): ExportOutcome {
 
 interface PendingEval {
   resolve: (message: unknown) => void
-  reject: (error: Error) => void
   timer: ReturnType<typeof setTimeout>
 }
 
@@ -281,7 +280,6 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
           const inner = isRecord(result) ? result.result : undefined
           resolvePromise(isRecord(inner) ? inner.value : undefined)
         },
-        reject: rejectPromise,
       })
       socket.send(JSON.stringify({
         id,

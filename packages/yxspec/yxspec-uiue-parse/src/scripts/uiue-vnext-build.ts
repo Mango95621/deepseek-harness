@@ -297,11 +297,11 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       // 拷贝每屏图片与效果图（骨架产物含图，UI 屏文档的 图片/z###.png 引用才可解析）
       const imageDir = path.join(screen.dir, '图片')
       if (isDir(imageDir)) {
-        cpSync(imageDir, path.join(uiDir, '图片'), { recursive: true, force: true })
+        cpSync(imageDir, path.join(uiDir, '图片'), { recursive: true, force: true, preserveTimestamps: true })
       }
       for (const image of ['效果图.png', '真实渲染.png', '校验图.png', '对照_组装vs真实.png']) {
         if (isFile(path.join(screen.dir, image))) {
-          copyFileSync(path.join(screen.dir, image), path.join(uiDir, image))
+          cpSync(path.join(screen.dir, image), path.join(uiDir, image), { preserveTimestamps: true })
         }
       }
 
