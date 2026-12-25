@@ -1,0 +1,251 @@
+{
+  "_schema": "yxspec.review-stage-matrix/v1",
+  "_description": "14 个合法审查 stage 的权威映射表（旧 yxspec-review「阶段映射表」+「门控检查·stage 专属补充」+「机械门禁」+「输出文件」+「按模块审查」声明的单一数据源）。stage_router run.py 读本表判定合法性/产物/检查单/门禁；正文与 run.py 逻辑零 stage 硬编码——新增/调整 stage 只改本表。合法 stage 集合 = 旧 SKILL.md「调用方式与合法 stage」段的 14 值清单（swe_detail / swe_mod_develop_guid 已随基线决策移除，不在此表）。",
+  "_key_notes": {
+    "target_glob": "被审规格产物 glob（workspace 相对；可含 {spec_id} 占位，运行时替换）",
+    "report_dir": "REVIEW/SIGNOFF 报告落盘目录（与被审产物同目录；swe_coding_plan/swe_coding 例外在 project/tasks/coding-do/）",
+    "report_stem": "报告文件名前缀（{stem}-{yyyy}-{nnn}.md / -signoff.md，无 report- 前缀——文件名 = report_stem-{yyyy}-{nnn}.md，与源口径一致）",
+    "checklist": "阶段检查单（本策略 references/checklists/ 下文件名；缺失即门控阻塞，不新造）",
+    "aspice": "对应 ASPICE 过程域（报告头部字段）",
+    "per_module": "true = 模块化审查 stage（走 D0~D5 累加语义，strategy.md 承载）",
+    "mechanical_gates": "机械门禁重跑声明（脚本名 + 用途；执行细节在对应策略 strategy.md/run.py）",
+    "review_token_exception": "报告命名 token 例外（swe_coding 报告在 coding-do 目录，其余与被审产物同目录）"
+  },
+  "stages": {
+    "sys_elicitation": {
+      "target_glob": "project/specs/prd/prd-*.md",
+      "report_dir": "project/specs/prd",
+      "report_stem": "review-sys_elicitation",
+      "checklist": "review-sys_elicitation.yaml",
+      "aspice": "SYS.1/ACQ.4",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "sys_analysis": {
+      "target_glob": "project/specs/sys/sys-req-*.md",
+      "report_dir": "project/specs/sys",
+      "report_stem": "review-sys_analysis",
+      "checklist": "review-sys_analysis.yaml",
+      "aspice": "SYS.2",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "sys_arch": {
+      "target_glob": "project/specs/sys/sys-arch-{spec_id}.md",
+      "report_dir": "project/specs/sys",
+      "report_stem": "review-sys_arch",
+      "checklist": "review-sys_arch.yaml",
+      "aspice": "SYS.3",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "hwe_analysis": {
+      "target_glob": "project/specs/sys/hw-analyse-*.md",
+      "report_dir": "project/specs/sys",
+      "report_stem": "review-hwe_analysis",
+      "checklist": "review-hwe_analysis.yaml",
+      "aspice": "HWE.1",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "swe_analysis": {
+      "target_glob": "project/specs/sw-srs/sw-srs-*.md",
+      "target_glob_fallback": "project/specs/sw-srs/*/sw-srs-*.md",
+      "report_dir": "project/specs/sw-srs",
+      "report_stem": "review-swe_analysis",
+      "checklist": "review-swe_analysis.yaml",
+      "aspice": "SWE.1",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "swe_arch": {
+      "target_glob": "project/specs/sw-arch/sw-arch-{spec_id}.md",
+      "target_glob_fallback": "project/specs/sw-arch/*/sw-arch-{spec_id}-*.md",
+      "report_dir": "project/specs/sw-arch",
+      "report_stem": "review-swe_arch",
+      "checklist": "review-swe_arch.yaml",
+      "aspice": "SWE.2",
+      "per_module": false,
+      "mechanical_gates": [
+        {
+          "id": "GATE-LAYOUT",
+          "script": "scan_arch.py",
+          "subcommand": "layout-check",
+          "covers": "SW-ARCH 章节/表格/模块编号唯一性"
+        },
+        {
+          "id": "GATE-IF-CONSISTENCY",
+          "script": "scan_arch.py",
+          "subcommand": "arch-if-consistency-check",
+          "covers": "IF-MOD 1:1 + 溯源 + freeze"
+        },
+        {
+          "id": "GATE-SHARED-TYPES",
+          "script": "scan_arch.py",
+          "subcommand": "shared-types-validate",
+          "covers": "shared-types 三区分类"
+        },
+        {
+          "id": "GATE-ARCH-COMPLETE",
+          "script": "scan_arch.py",
+          "subcommand": "mapping-validate",
+          "covers": "quality_decisions 齐全 + new 模块 duty 非空",
+          "args": [
+            "--require-arch-complete"
+          ]
+        }
+      ]
+    },
+    "ui_lvgl_bind": {
+      "target_glob": "project/specs/ui-lvgl/ui-trigger-map-*.json",
+      "target_glob_alt": [
+        "project/specs/ui-lvgl/ui-ue-mapping-*.md",
+        "project/specs/ui-lvgl/registry-diff-*.md"
+      ],
+      "report_dir": "project/specs/ui-lvgl",
+      "report_stem": "review-ui_lvgl_bind",
+      "checklist": "review-ui_lvgl_bind.yaml",
+      "aspice": "SWE.3（SWE.4 UI 契约面）",
+      "per_module": false,
+      "mechanical_gates": [],
+      "_note_ui_lvgl_contract": "ui_lvgl_bind 审查对象是「UI↔LVGL 触发绑定契约」三件套（trigger-map JSON + ue-mapping + registry-diff）：target_glob 为主件（触发绑定表），target_glob_alt 为同批配套件（仍须与主件同目录存在才齐套；主件缺失即门控阻塞）。"
+    },
+    "swe_coding_plan": {
+      "target_glob": "project/tasks/coding-*/plan/coding-plan-mod-*.md",
+      "report_dir": "project/tasks/coding-plan",
+      "report_stem": "review-swe_coding_plan",
+      "checklist": "review-swe_coding_plan.yaml",
+      "aspice": "SWE.3→SWE.4",
+      "per_module": true,
+      "mechanical_gates": [
+        {
+          "id": "GATE-PLAN-VALIDATE",
+          "script": "plan_io.py",
+          "subcommand": "validate-tasks",
+          "covers": "阻塞决议闭环 + SWR 覆盖 + evolve 基线 + 字面黑名单 + 集成装配 + upstream_apis"
+        },
+        {
+          "id": "GATE-PLAN-LINT",
+          "script": "plan_lint.py",
+          "subcommand": null,
+          "covers": "R1 符号存在性 + R2 占位值 + R3 契约防漂移 + R4 委托对照 + R5 粒度 + R6 COMMON 引用 + R7 锚点存在性"
+        }
+      ],
+      "report_dir_batch": "plan",
+      "_note_batch": "批次布局：swe-coding-plan 产物落 project/tasks/coding-{seq}/plan/；report_dir_batch=plan 时由 run.py 解析为 <当前批次>/plan"
+    },
+    "swe_coding": {
+      "target_glob": "project/source/**/*.c",
+      "report_dir": "project/tasks/coding-do",
+      "report_stem": "review-swe_coding",
+      "checklist": "review-swe_coding.yaml",
+      "aspice": "SWE.4 impl",
+      "per_module": true,
+      "review_token_exception": "coding_do",
+      "mechanical_gates": [
+        {
+          "id": "GATE-TASKS-STATUS",
+          "script": "coding_review.py",
+          "subcommand": null,
+          "flag": "--check-tasks-status",
+          "covers": "plan tasks[] 全 done + 无 open 阻塞"
+        },
+        {
+          "id": "GATE-TBD-SCAN",
+          "script": "coding_review.py",
+          "subcommand": null,
+          "covers": "源文件 TBD/TODO/FIXME 扫描（前 5 条）"
+        },
+        {
+          "id": "GATE-ORPHAN",
+          "script": "coding_review.py",
+          "subcommand": null,
+          "flag": "--check-orphans",
+          "covers": "反死代码：新增非 static 业务出口须有调用者"
+        },
+        {
+          "id": "GATE-BASELINE-DIFF",
+          "script": "coding_review.py",
+          "subcommand": null,
+          "flag": "--check-baseline",
+          "covers": "evolve baseline_frozen.public_apis 签名级漂移"
+        }
+      ]
+    },
+    "swe_unit_verify": {
+      "target_glob": "project/specs/ts-ut/ts-ut-*.md",
+      "report_dir": "project/specs/ts-ut",
+      "report_stem": "review-swe_unit_verify",
+      "checklist": "review-swe_unit_verify.yaml",
+      "aspice": "SWE.4",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "swe_integration_verify": {
+      "target_glob": "project/specs/ts-it/ts-it-*.md",
+      "report_dir": "project/specs/ts-it",
+      "report_stem": "review-swe_integration_verify",
+      "checklist": "review-swe_integration_verify.yaml",
+      "aspice": "SWE.5",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "sqt_strategy": {
+      "target_glob": "project/specs/sqt-tp/sqt-tp-*.md",
+      "report_dir": "project/specs/sqt-tp",
+      "report_stem": "review-sqt_strategy",
+      "checklist": "review-sqt_strategy.yaml",
+      "aspice": "SYS.5 BP1/MAN.3",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "sqt_tr": {
+      "target_glob": "project/specs/sqt-tr/sqt-tr-*.md",
+      "report_dir": "project/specs/sqt-tr",
+      "report_stem": "review-sqt_tr",
+      "checklist": "review-sqt_tr.yaml",
+      "aspice": "SYS.5 BP2",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "sqt_case_design": {
+      "target_glob": "project/specs/sqt-tc/sqt-tc-*.md",
+      "report_dir": "project/specs/sqt-tc",
+      "report_stem": "review-sqt_case_design",
+      "checklist": "review-sqt_case_design.yaml",
+      "aspice": "SYS.5",
+      "per_module": false,
+      "mechanical_gates": []
+    },
+    "sqt_defect_feedback": {
+      "target_glob": "project/specs/sqt-dr/sqt-dr-index-*.md",
+      "report_dir": "project/specs/sqt-dr",
+      "report_stem": "review-sqt_defect_feedback",
+      "checklist": "review-sqt_defect_feedback.yaml",
+      "aspice": "SUP.8",
+      "per_module": false,
+      "mechanical_gates": [],
+      "target_glob_fallback": "project/specs/sqt-dr/sqt-dr-*.md",
+      "target_glob_domain": "project/specs/sqt-dr/{imei}_{ts}/sqt-dr-{spec_id}.md（分域单域审查）"
+    }
+  },
+  "verdict_rules": {
+    "approved": {
+      "condition": "Major=0 且 Minor=0（全部 pass/na）",
+      "release": "直接放行"
+    },
+    "conditional": {
+      "condition": "Major=0 且 Minor>0",
+      "release": "附条件放行（需人工逐项确认 + 技术负责人签名）"
+    },
+    "rejected": {
+      "condition": "Major>0",
+      "release": "不放行，需修正后重新审查"
+    }
+  },
+  "signoff_verdicts": [
+    "接受",
+    "豁免",
+    "需修正"
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "_comment": "§C source-category → stage 映射 + §D 级联硬规则单源（stage-infer 策略 assets，数据驱动）。categories[].path_keywords 匹配 raw 基线命中路径；name_keywords 匹配 input/基线文件名；entry=入口 stage token；cascade=级联链（null=不级联）；note=触发原因文案；specs_stub=false 表示无 specs 入口，仅记 CR §4 不建 stub（决策 D5）。",
+  "specs_owning_stages": ["prd", "sys", "sw-srs", "sw-arch", "sqt-tr", "sqt-tc", "sqt-tp"],
+  "cascade_full_v": ["sys", "sw-srs", "sw-arch", "sqt-tr", "sqt-tc"],
+  "cascade_sw": ["sw-arch", "sqt-tr", "sqt-tc"],
+  "cascade_reason_full_v": "PRD变更级联",
+  "categories": [
+    {
+      "id": "product-requirement",
+      "label": "产品需求规格书 / 隐性需求 / 用户需求",
+      "path_keywords": ["产品需求"],
+      "name_keywords": ["需求", "规格", "隐性"],
+      "entry": "prd",
+      "cascade": "cascade_full_v",
+      "cascade_reason": "cascade_reason_full_v",
+      "specs_stub": true
+    },
+    {
+      "id": "regulation",
+      "label": "法规要求",
+      "path_keywords": ["法规"],
+      "name_keywords": ["法规", "GB"],
+      "entry": "prd",
+      "cascade": "cascade_full_v",
+      "cascade_reason": "cascade_reason_full_v",
+      "note": "另记合规检查于 CR §4",
+      "specs_stub": true
+    },
+    {
+      "id": "enterprise-standard",
+      "label": "企业标准",
+      "path_keywords": ["企业标准"],
+      "name_keywords": ["企业标准"],
+      "entry": "prd",
+      "cascade": null,
+      "cascade_reason": "企业标准（入口视内容，默认 prd，主 agent 可修正为 sys）",
+      "specs_stub": true
+    },
+    {
+      "id": "dev-protocol",
+      "label": "开发协议",
+      "path_keywords": ["协议"],
+      "name_keywords": ["协议", "protocol"],
+      "entry": "sw-srs",
+      "cascade": "cascade_sw",
+      "cascade_reason": "协议变更软件链级联（不上溯 PRD/SYS）",
+      "specs_stub": true
+    },
+    {
+      "id": "mechanism-analysis",
+      "label": "电源/OTA/ACC/充电 机制分析（基线机制文档）",
+      "path_keywords": ["机制"],
+      "name_keywords": ["机制", "OTA", "ACC", "充电", "电源"],
+      "entry": "prd",
+      "cascade": "cascade_full_v",
+      "cascade_reason": "cascade_reason_full_v",
+      "note": "作 source_ingestion 并入 PRD-ext",
+      "specs_stub": true
+    },
+    {
+      "id": "non-spec",
+      "label": "仅编码/缺陷（不含产品语义）",
+      "path_keywords": [],
+      "name_keywords": [],
+      "entry": null,
+      "cascade": null,
+      "cascade_reason": "无 specs 入口（决策 D5：仅记 CR §4，不建 stub）",
+      "specs_stub": false
+    }
+  ]
+}

@@ -1,0 +1,646 @@
+version: "3.0"
+description: "Generate阶段质量门规则 — yxspec-prd-generate-worker 专用。Agent 引用规则 ID 执行，规则定义集中在本文件维护。"
+applies_to: "Phase 3 Generate"
+references:
+  - "templates/rules/prd/ambiguity-dictionary.yaml"   # 渲染期锚点：框架仓渲染期替换为本包内对应文件路径；源码树内不存在，保留不删
+  - "templates/md/PRD.md.tpl"
+
+# ═══════════════════════════════════════════════
+# IQ 内联质量断言（Step 4 执行，生成时逐项即时校验）
+# ═══════════════════════════════════════════════
+iq_rules:
+  - id: IQ-1
+    name: "章节完整性"
+    severity: mandatory
+    description: "写入后 assert len(section) >= 50，不足则从 prd-merged 补充数据。"
+    auto_fixable: true
+    iq_summary_field: "iq1_section_short"
+
+  - id: IQ-2
+    name: "无占位符"
+    severity: mandatory
+    description: "assert '{{' not in output，有则用 merged 数据替换。"
+    auto_fixable: true
+    iq_summary_field: "iq2_placeholders"
+
+  - id: IQ-3
+    name: "must条目来源"
+    severity: mandatory
+    description: "assert source_cell != '' for all must priority rows。"
+    auto_fixable: false
+    iq_summary_field: "iq3_source_missing"
+
+  - id: IQ-4
+    name: "REQ-ID 格式"
+    severity: mandatory
+    description: |
+      从锚点模板（id_format_spec 段）读取各类型格式逐条验证。
+      F类: REQ-F-{fc:02d}{seq:04d}（6位），P/H/R类同规则，M/T类 {seq:04d}。
+    auto_fixable: true
+    iq_summary_field: "iq4_id_format"
+
+  - id: IQ-5
+    name: "验收准则非空"
+    severity: mandatory
+    description: "F类条目 assert acceptance_criteria != ''。"
+    auto_fixable: false
+    iq_summary_field: "iq5_criteria_empty"
+
+  - id: IQ-6
+    name: "表格列数校验"
+    severity: mandatory
+    description: |
+      逐表校验列数与模板一致：
+      封面4列 | §1.1:2列 | §1.2:6列 | §1.3:5列 | §2.1:2列 | §2.2:3列 | §2.3:5列 |
+      §3.1:4列 | §3.2 F表:9列 | §4~§6,§8 NFR表:6列 | §7.1:5列 | §7.2:6列 |
+      §X.Z SAFETY-NET:7列（豁免NFR=6检查） |
+      A.1:3列 | A.2:7列 | A.3:7列 | A.4:9列 | A.5:5列。
+      偏离 → [COLUMN-MISMATCH]，立即修正。
+    auto_fixable: true
+    iq_summary_field: "iq6_column_mismatch"
+
+  - id: IQ-7
+    name: "冻结保护"
+    severity: mandatory
+    description: "遍历 prd-merged 中 frozen:true 条目，assert frozen_item_in_appendix。"
+    auto_fixable: false
+    iq_summary_field: "iq7_frozen_missing"
+
+  - id: IQ-8
+    name: "NFR 覆盖"
+    severity: blocking
+    description: |
+      Block C 生成后检查 P/H/M/T/R 五章非空（每章 ≥1 条目）。
+      prd-merged 有 NFR 但章节为空 → [IQ-8:NFR-DROPPED]，阻塞。
+      partial-extract 有 TYPE 标记但 prd-merged 无对应章节 → [IQ-8B:TYPE-LOST-IN-MERGE]，阻塞。
+    auto_fixable: false
+    iq_summary_field: "iq8_nfr_dropped"
+
+  - id: IQ-9
+    name: "数值保真"
+    severity: mandatory
+    description: |
+      L1：source_text 逐字匹配 → PASS。L2：exact_value 数值匹配 → PASS。
+      L1+L2 均失败 → 回退原值，标记 [VALUE-AUTO-CORRECTED]。
+    auto_fixable: true
+    iq_summary_field: "iq9_value_mismatch"
+
+  - id: IQ-10
+    name: "类型路由验证"
+    severity: blocking
+    description: "检查 §3 功能需求中无 [TYPE: P/H/M/T/R] 标记条目混入；有 → 回退 Finalizer 重路由。"
+    auto_fixable: false
+    iq_summary_field: "iq10_type_mixed"
+
+  - id: IQ-11
+    name: "来源忠实度"
+    severity: blocking
+    description: |
+      对 must 条目 description 关键断言与 SOR 原文交叉验证。
+      矛盾 → [SOURCE-CONTRADICTION]，冻结条目。>0 → 不得输出最终 PRD.md。
+    auto_fixable: false
+    iq_summary_field: "iq11_source_contradiction"
+
+# ═══════════════════════════════════════════════
+# GQ 质量门规则（Step 6 Master Finalize 执行）
+# ═══════════════════════════════════════════════
+gq_rules:
+  - id: GQ-1
+    name: "完整性检查"
+    severity: mandatory
+    description: |
+      检查生成的PRD文档是否完整覆盖模板要求。
+    checks:
+      - "模板中标注<!-- MANDATORY -->的章节必须存在且≥50字"
+      - "四维约束全覆盖：CON-I(接口)/CON-S(安全)/CON-E(环境)/CON-P(性能)"
+      - "无...占位符残留"
+      - "§3.2状态机/§3.3错误码/§3.4时序 至少基于merged数据自动提取"
+
+  - id: GQ-2
+    name: "一致性检查"
+    severity: mandatory
+    description: |
+      检查文档内部一致性。
+    checks:
+      - "条目间无逻辑矛盾（同功能的不同条目描述不互斥）"
+      - "优先级标注一致（同功能组的Must/Should/May不冲突）"
+      - "接口引用一致（§3.5依赖矩阵中的接口与§3.1功能详解描述一致）"
+      - "同类功能描述格式一致（参照本文件 gq2_description_templates 附录）"
+    desc_templates_source: "本文件 gq2_description_templates 段"
+
+  - id: GQ-3
+    name: "追溯性检查"
+    severity: mandatory
+    description: |
+      检查需求条目的来源追溯完整性。
+    checks:
+      - "每条需求有derived_from字段且非空"
+      - "Must优先级条目100%有原文来源（不允许[AI-INFERRED]）"
+      - "无源项数=0（所有条目至少有一个来源引用）"
+      - "derived_from格式符合EQ-6规范"
+      - "来源列超链接中的路径以../../inputs/parsed/或../../inputs/raw/开头（禁止中间产物路径）"
+
+  - id: GQ-3.1
+    name: "无源幻觉清零"
+    severity: mandatory
+    parent: GQ-3
+    description: |
+      对最终PRD中所有Must级（SHALL）条目执行无源检查：
+      1. derived_from 为 "AI推断" 且标注 [ORPHAN-INFERENCE] → 必须降级为 SHOULD 或从 PRD 中移除
+      2. 所有 [ORPHAN-INFERENCE] 条目须通过人工审核后才能恢复为 Must 级
+      3. 最终门控指标：无源Must级需求数 = 0（强制，不可豬免）
+      4. 违反此门控的PRD不得发布，须返回Merge阶段处理
+    gq_summary_field: "gq31_orphan_must_count"
+    gate_threshold: 0
+
+  - id: GQ-4
+    name: "可验证性检查"
+    severity: mandatory
+    description: |
+      检查需求的可验证性和明确性。
+    checks:
+      - "模糊描述词清零：参照ambiguity-dictionary.yaml#forbidden_words，残留数必须=0"
+      - "性能类条目全量化：所有performance类有数值指标+单位+测试条件"
+      - "非规范约束词清零：参照ambiguity-dictionary.yaml#forbidden_constraint_words"
+      - "acceptance_criteria字段不含ambiguity-dictionary.yaml#forbidden_acceptance_criteria_words中的词汇"
+
+  - id: GQ-5
+    name: "自评分数"
+    severity: mandatory
+    description: |
+      六维评分体系，加权平均≥75分方可通过。
+    pass_threshold: 75
+    scoring_dimensions:
+      - id: CMP
+        name: "完整性(Completeness)"
+        weight: 0.20
+        checklist:
+          - "全部MANDATORY章节覆盖"
+          - "占位符{{}}清零"
+          - "CON-I/S/E/P四维约束全覆盖"
+          - "mandatory锚点覆盖率≥95%"
+      - id: VER
+        name: "可验证性(Verifiability)"
+        weight: 0.20
+        checklist:
+          - "模糊词(快速/稳定/良好等)清零"
+          - "性能指标全量化"
+          - "非规范约束词清零"
+          - "acceptance_criteria可直接转化为测试用例"
+      - id: CON
+        name: "一致性(Consistency)"
+        weight: 0.20
+        checklist:
+          - "条目间无逻辑矛盾"
+          - "优先级标注一致"
+          - "接口引用一致"
+          - "同类功能描述格式统一"
+      - id: TRC
+        name: "追溯性(Traceability)"
+        weight: 0.20
+        checklist:
+          - "无源项数=0"
+          - "Must条目100%有原文来源"
+          - "derived_from指向有效章节"
+          - "编号连续可追溯到下游SYS/SWR/TST层"
+      - id: CLR
+        name: "明确性(Clarity)"
+        weight: 0.15
+        checklist:
+          - "需求描述清晰可理解"
+          - "术语定义完整（§1.3术语表覆盖所有专业术语）"
+          - "缩写展开完整"
+      - id: PRI
+        name: "优先级(Priority)"
+        weight: 0.05
+        checklist:
+          - "优先级分配合理"
+          - "Must/Should/May比例适当（参考：Must 40-60%，Should 25-40%，May 10-20%）"
+
+  - id: GQ-6
+    name: "格式规范检查"
+    severity: mandatory
+    description: |
+      检查输出文档的格式规范性。
+    checks:
+      - "编号连续不跳号：REQ-F-{分类}{序号}递增"
+      - "模板结构完整：PRD.md.tpl的所有一级章节存在"
+      - "章节层级正确：不超过4级标题"
+      - “表格格式正确：A类11字段表头完整”
+      - "附录完整：附录A(需求统计摘要+开放问题)存在"
+
+  - id: GQ-6.1
+    name: "模板章节结构校验"
+    severity: mandatory
+    parent: GQ-6
+    description: |
+      校验输出文档的一级章节标题与PRD.md.tpl完全一致，防止章节重命名/合并/删除偏差。
+    mandatory_chapter_titles:
+      - "第1章：文档信息"
+      - "第2章：产品概述"
+      - "第3章：功能需求 — F类"
+      - "第4章：性能需求 — P类"
+      - "第5章：硬件需求 — H类"
+      - "第6章：结构需求 — M类"
+      - "第7章：试验验证 — T类"
+      - "第8章：法规认证 — R类"
+      - "附录A"
+    mandatory_subsections:
+      - "3.1节子分类数量须与prd-anchor-list.yaml中functional_class数量一致"
+    checks:
+      - "提取输出文档所有一级章节标题，与mandatory_chapter_titles逐项比对"
+      - "3.1节子分类数量须=anchor-list中实际功能域数"
+      - "B类6字段表头校验：所有P/H/M/T/R类表格表头必须为统一6字段"
+      - "REQ-ID分类号复用校验：P/H/M/T/R类条目分类号主体 ∈ `anchor_template.categories[].id` 的域号集合；扩展编号段（域号集合之外的高位段）仅用于已移出功能域锚点的硬件接口/可靠性内容"
+      - "任何章节标题偏离 → GQ-6.1不通过，阻塞发布"
+      - "V8.1新增 — 二级章节模板对齐：生成的 PRD 第3章中所有 ## 二级标题必须在 PRD.md.tpl 中存在对应定义"
+      - "若生成的第3章包含模板中不存在的二级章节 → 标注 [EXTRA-SECTION]，阻塞发布"
+      - "合法二级章节：3.1 功能清单总览、3.2 功能详解（含3.2.N子章节）。状态机/错误码/时序/依赖矩阵/追溯不在模板定义中 → 不得生成"
+    gq_summary_field: "gq61_chapter_mismatches"
+    gate_threshold: 0
+
+  - id: GQ-7
+    name: "冻结条目检查"
+    severity: mandatory
+    description: |
+      检查frozen条目的处理完整性。
+    checks:
+      - "所有frozen=true的条目在附录A.2(开放问题)中有对应条目"
+      - "frozen条目不得无声忽略（必须出现在正文或附录中）"
+      - "frozen条目的conflict_note非空"
+      - "OI清单与frozen条目一一对应"
+
+  - id: GQ-8
+    name: "数值回溯验证（V9.0 两档判定 + L1/L2/L3 校验）"
+    severity: mandatory
+    description: |
+      校验PRD最终输出中的关键数值与extract原始值的一致性，作为最后一道防线。
+      critical 判定 = 上下文分类（依据 param/source_text 语义），**不设「值必须含数字」数字门槛**——
+      设数字门槛会静默解除 LOGIN/$KEY 等无数字组合关键值的 hard 保护（V9.0 R-P0-1）。
+      V9.0：按 value 定位分两档判定（MISSING 恒 hard / 附录档默认 advisory）；
+      L1/L2/L3 三层保真校验保留。
+    critical_classification:
+      definition: >
+        上下文分类：依据 param（参数名）+ source_text（来源文本）语义判定是否为关键值，
+        与值是否含数字无关。critical 关键词表可由 content_gates.gq8.critical_keywords 配置
+        （null = 框架默认正则等价）。
+      examples:
+        - "防护等级（如IP等级）"
+        - "工作电压/电流范围"
+        - "安全相关阈值（过压/欠压/过流/温度上限等）"
+        - "法规强制指标（认证/EMC/安规等）"
+        - "LOGIN/$KEY/$IMEI 等无数字组合关键值（上下文判定，非数字门槛）"
+      no_digit_threshold: true
+    tiers:
+      - id: "MISSING"
+        verdict: "GQ-8-CRITICAL-VALUE-MISSING"
+        severity: "hard"
+        always_hard: true
+        condition: "值命中 extract value_anchors（集合命中），且 PRD 正文与附录均无该值"
+        rationale: "确定性丢失（集合运算判定）；恒 hard 保护 57 关键值（含 12 无数字组合键）"
+      - id: "IN-APPENDIX"
+        verdict_default: "[GQ-8-APPENDIX]"
+        severity_default: "advisory"
+        condition: "critical 值仅存在于 PRD 附录（A.6 OOS 区段等），正文缺失"
+        upgrade: >
+          若 content_gates.gq8.appendix_hard == true（产品回放零误报后升级）：
+          先走 OOS-EXEMPT（机械豁免），未豁免才 GQ-8-CRITICAL-VALUE-IN-APPENDIX hard。
+        rationale: "附录位置判定为最模糊腿，默认 advisory（V8.8 哲学：最硬门不压最模糊判定）"
+      - id: "TOKEN-IN-DESC"
+        verdict: "GQ-8-PROTOCOL-TOKEN-IN-DESC"
+        severity_default: "advisory"
+        condition: "协议编码级 token（EQ-9 定义：0x命令/Bit位图/帧布局/校验细节等）的值在正文区仅出现于描述列，验收准则列与 A.3 审计表均无"
+        upgrade: >
+          若 content_gates.gq8.protocol_token_hard == true（灰度期产品回放零误报后升级）：
+          GQ-8-PROTOCOL-TOKEN-IN-DESC 转 hard。
+        recovery: >
+          只搬家不删值：将 token 逐字迁移至该条目验收准则列（或 A.3 行）后从描述列删除，
+          描述列改写为行为语义概述（EQ-9）。数值在文档中的存在性全程不中断，
+          L1/L2 E2E 回溯不受影响。
+        rationale: "SYS.1 层级分离（描述列=产品行为语义，协议细节归 SWE.1/SW-IF 承载）；灰度首发 advisory 防误伤"
+    oos_exempt:
+      name: "OOS-EXEMPT（机械豁免，仅 appendix_hard=true 时承载附录档清零）"
+      primary: "value(norm_value) 逐字命中 A.6 OOS 表区段文本（norm_ws 归一）"
+      corroboration: "demote 记录可查（merge-finalizer drift-report open_issues）OR CLQ 追溯"
+      rule: "逐字命中（硬条件）AND（demote 可查 OR CLQ 可追溯）；任一佐证缺 → 不豁免"
+      prohibited:
+        - "A.6 全文 REQ-ID 扫描"
+        - "temp_id→REQ-ID 映射链"
+        - "any(o in oos_ids or o for o in owner) 恒真写法"
+        - "review confirmed=0 作佐证"
+      traceability: "豁免记录进 generate.json issues + sign-off 呈现（失败可见）"
+    checks:
+      - "L1: 在PRD文本中搜索 source_text 是否为逐字子串 → 是则PASS"
+      - "L2: 若L1失败，逐项比对 value_anchors.exact_value 与 PRD 中对应数值 → 一致则PASS并标注[L2-MATCH]"
+      - "L3: L1+L2均失败 → 标注[E2E-VALUE-MISMATCH]，生成OI-AMBIGUOUS，confidence降0.15"
+      - "critical 属性（上下文分类）VALUE-MISMATCH → 直接阻塞，不进入L3"
+    critical_attributes:
+      description: |
+        以下属性类别的VALUE-MISMATCH直接阻塞发布（critical 判定本身为上下文分类，不设数字门槛）：
+        - 防护等级（如IP等级）
+        - 工作电压/电流范围
+        - 安全相关阈值（过压/欠压/过流/温度上限等）
+        - 法规强制指标（认证/EMC/安规等）
+      blocking_rule: "critical属性的VALUE-MISMATCH数量必须为0，否则GQ-8不通过"
+    gq_summary_field: "gq8_value_mismatches"
+    gate_threshold: 0
+    references:
+      - "project/inputs/extracted/prd/partial-extract-*.md (source_text + value_anchors 字段)"
+      - "project/inputs/extracted/prd/merge-drift-report.md (OOS demote 佐证源)"
+      - "project/inputs/extracted/prd/prd-merged.yaml"
+      - "project/product/product.yaml (content_gates.gq8.appendix_hard / critical_keywords)"
+
+  - id: GQ-12
+    name: "OI 率门控（V8.0新增 — 替代 SOURCE-PENDING 静默通过）"
+    severity: mandatory
+    description: |
+      按 FC 分类校验 OI 率，防止大量无源条目静默通过。
+      OI-AUTO（来自DEFERRED锚点）不计入OI率——它们是Plan阶段的结构性问题，不反映Extract/Generate质量。
+    checks:
+      - "按FC分类计算：oi_rate = (OI-AMBIGUOUS + OI-MISSING) / 该FC总条目数"
+      - "一般功能域阈值：≤5% GREEN / 5-10% YELLOW / >10% RED。施加对象 = `anchor_template.categories[].id` 的域号集合（不预设域号区间）"
+      - "系统基础域：≤15% GREEN / 15-25% YELLOW / >25% RED（因其天然高OI率）。该域由模板标记（`categories[]` 中 `system_base: true`）确定；**未标记时全部域按一般档，不静默指定某个域号**"
+      - "NFR（P/H/M/T/R）≤5% GREEN / 5-10% YELLOW / >10% RED"
+      - "RED → 阻塞Generate输出，需人工关闭OI后重新生成"
+      - "YELLOW → 输出PRD + 升级报告"
+    gq_summary_field: "gq12_oi_rate"
+    gate_threshold_red: 0  # 任何FC的OI率为RED → 阻塞
+
+  - id: GQ-13
+    name: "验收准则清零检查"
+    severity: mandatory
+    description: |
+      检查所有功能需求条目是否均含验收准则，杜绝零准则条目混入最终PRD。
+      F类条目须每条约有≥1条可验证的验收准则，否则须标注OI待补充。
+    checks:
+      - "遍历第3章(功能需求)所有F类条目"
+      - "acceptance_criteria为空或缺失 → 标注[GQ-13:NO-CRITERIA]，创建OI"
+      - "acceptance_criteria仅有模糊描述(参考ambiguity-dictionary.yaml)→ 标注[GQ-13:WEAK-CRITERIA]，创建OI"
+      - "验收准则清零指标：zero_criteria_count = 0 方可通过"
+      - "weak_criteria_count ≤ F条目总数×10% 方可通过"
+    output_tags:
+      - "[GQ-13:NO-CRITERIA]"
+      - "[GQ-13:WEAK-CRITERIA]"
+    gq_summary_field: "gq13_zero_criteria_count"
+    gate_threshold: 0
+
+  - id: GQ-14
+    name: "差分门禁（Differential Gate）"
+    severity: mandatory
+    description: |
+      V7.0新增。对当前PRD输出与基线PRD执行版本间差异检测，发现以下6类偏差：
+      1. DRIFT — 各FC域/NFR分类条目数超差（阈值读取 anchor-template 的 drift_tolerance）
+      2. MISSING — 基线HIGH严重度条目在当前PRD中丢失
+      3. VALUE-SHIFT — value_anchors中的参数值与基线/源文件不一致
+      4. PRIORITY-REGRESSION — 优先级从must降级为should/may
+      5. ARCH-SHIFT — 产品组成表§2.3的组件型号变更
+      6. APPENDIX-MISSING — 强制附录节缺失（含A.4 ADL/A.5 六维自评）
+    prerequisites:
+      - "基线PRD文件路径从 anchor-template 的 differential_gate.baseline 读取"
+      - "若基线文件不存在 → GQ-14 SKIP（首次生成无基线）"
+      - "value_anchors 从 anchor-list 的 value_anchors 字段读取"
+    checks:
+      - "读取当前PRD YAML frontmatter + 基线PRD frontmatter → 对比 total/F/NF count"
+      - "按FC域分组统计当前PRD条目数 → 对比基线各域条目数 → 超过 drift_tolerance 标记 DRIFT"
+      - "遍历基线中 priority=HIGH/must 条目 → 在当前PRD中搜索对应REQ-ID → 未找到标记 MISSING"
+      - "遍历 anchor-list 中所有 value_anchors → 在当前PRD中搜索 param + value → 值不一致标记 VALUE-SHIFT"
+      - "遍历当前PRD §3功能表 priority 字段 → 与 anchor-list priority 对比 → 降级标记 PRIORITY-REGRESSION"
+      - "读取 anchor-template 的 arch_shift_detection.components → 在当前PRD §2.3 搜索对应组件 → 未找到标记 ARCH-SHIFT"
+      - "检查强制附录节存在性：附录A.4 ADL / A.5 六维自评标题是否存在 → 缺失标记 APPENDIX-MISSING"
+    scoring:
+      rules:
+        - "severity_map 从 anchor-template.differential_gate.severity_map 读取"
+        - "RED项≥1 → GQ-14总分=0.60（阻塞Release，须返回Phase 2 Merge处理）"
+        - "无RED项，YELLOW项≤3 → GQ-14总分=1.00（GREEN，通过）"
+        - "无RED项，YELLOW项≥4 → GQ-14总分=0.85（YELLOW，须在OI中登记待处理）"
+    gq_summary_field: "gq14_differential_violations"
+    gate_threshold: 0  # RED项数量必须为0
+    references:
+      - "锚点模板（differential_gate 节）；路径由 project/product/product.yaml overrides.product.anchor_template 唯一指定（渲染期 {{%product.anchor_template}} 注入，5 步同源）"
+      - "project/tmp/baseline_backup/PRD-2026-001.md (基线PRD)"
+
+  - id: GQ-15
+    name: "架构决策日志完整性（ADL Completeness）"
+    severity: mandatory
+    description: |
+      V7.0新增。检查GQ-14中检测到的ARCH-SHIFT是否在A.4 ADL中有对应记录。
+      防止架构变更（如eSIM→SIM、芯片型号变更）无声通过而未被记录。
+    checks:
+      - "收集GQ-14检测到的所有ARCH-SHIFT项"
+      - "对每条ARCH-SHIFT，在附录A.4 ADL中搜索对应 component.name"
+      - "ADL条目匹配 → 检查 decision_status 是否为 confirmed"
+      - "ADL条目不存在 → 标记 ADL-MISSING，阻塞Release"
+      - "ADL条目存在但 decision_status=pending → 标记 ADL-PENDING，YELLOW警告"
+    scoring:
+      - "ADL-MISSING 数量 = 0（强制）"
+      - "ADL-PENDING 数量 ≤ ARCH-SHIFT 总数 × 50%（允许待决策项不超过半数）"
+    gq_summary_field: "gq15_adl_gaps"
+    gate_threshold: 0  # ADL-MISSING数量必须为0
+
+# 自动修正策略（GQ不通过时）
+auto_fix_policy:
+  max_rounds: 3
+  fixable_issues:
+    - "GQ-1占位符残留→填充或标注COVERAGE-GAP"
+    - "GQ-4模糊词残留→量化替换或标注[AI-INFERRED:MEDIUM]"
+    - "GQ-6编号跳号→重新编号"
+    - "GQ-6格式不完整→补充章节"
+    - "GQ-8非critical属性VALUE-MISMATCH→回退为extract原值"
+    - "GQ-8 PROTOCOL-TOKEN-IN-DESC→将token逐字迁移至验收准则列/A.3后从描述列删除（数值不变，EQ-9）"
+    - "GQ-14 DRIFT→核查条目数偏差原因，调整或补充缺失域"
+    - "GQ-14 VALUE-SHIFT→回退为value_anchors锁定的原始值"
+    - "GQ-14 PRIORITY-REGRESSION→恢复为anchor-list中声明的优先级"
+  non_fixable_issues:
+    - "GQ-3无源Must条目→需人工确认来源"
+    - "GQ-5评分<60→需重新Generate/Merge"
+    - "GQ-7 OI缺失→需人工创建OI"
+    - "GQ-8 critical属性VALUE-MISMATCH→需返回Merge阶段处理"
+    - "GQ-8 CRITICAL-VALUE-MISSING→需从extract value_anchors恢复该值（恒 hard，无自动修复）"
+    - "GQ-14 MISSING→需人工确认是否故意删除，否则须从基线恢复"
+    - "GQ-14 ARCH-SHIFT→需在A.4 ADL中人工填写变更说明"
+    - "GQ-14 APPENDIX-MISSING→需重新Generate恢复附录节"
+    - "GQ-15 ADL-MISSING→须人工确认架构变更决策后在ADL补充"
+
+# ═══════════════════════════════════════════════
+# GQ-2 附录：功能描述句式模板（按**句式形状类别**组织；域数随 `anchor_template.categories[]` 变化，不预设）
+# ═══════════════════════════════════════════════
+gq2_description_templates:
+  general_pattern: "[主语模块] SHALL/SHOULD/MAY [在{条件}时] [执行{动作}] [约束{量化指标}]"
+  protocol_pattern: "[主语模块] SHALL [在{条件}时] [通过{通道}] [执行{动作}]，[周期/响应≤{N}{单位}]（0x命令/帧格式/Bit位图/校验细节一律落验收准则列，EQ-9）"
+
+  mandatory_elements:
+    - "主语模块：明确的模块名称（不允许'系统'作为笼统主语）"
+    - "约束词：SHALL(必须)/SHOULD(应当)/MAY(可以)"
+    - "动作：明确的行为动词"
+  optional_elements:
+    - "触发条件：[在...时/当...后/若...]"
+    - "量化约束：[≤Ns/≥N%/范围N~M]"
+
+  # ★ 匹配方式：worker 按 `anchor_template.categories[].name` / `keywords` 的语义把每个域归入下列**形状类别**；
+  #   域号与域名一律取自 `anchor_template.categories[]`（本项目实测 20 域），**本段不持有任何域号**。
+  #   无类别可归的域 → 走文末 <兜底形状类别>；**不得**因未收录而跳过句式检查。
+  templates:
+    - shape_class: "远程平台/云通信类"
+      applies_to: "`categories[]` 中语义为「经蜂窝网络与远程平台/云端通信」的域（域号随项目变化，不预设）"
+      pattern: "[通信模块] SHALL [在{网络条件}时] [通过{协议/通道}] [执行{动作}]，[响应时间≤{N}s]"
+      examples:
+        - "<通信模块> SHALL 在<网络制式>可用时 通过<协议名> <上报动作>，间隔≤<N>s"
+        - "<通信模块> SHALL 在与<平台/对端>连接丢失时 自动启动重连，首次重试≤<N>s"
+        - "<通信模块> SHALL 在<协议名>连接建立后 <订阅/发布动作>，超时≤<N>s"
+      required_fields: ["模块名称", "协议/通道", "动作", "时间约束"]
+      prohibited_words: ["快速连接", "及时重连", "尽快恢复"]
+
+    - shape_class: "短距无线类"
+      applies_to: "`categories[]` 中语义为「经 BLE / 经典蓝牙 / 近场无线与终端通信」的域"
+      pattern: "[蓝牙模块] SHALL [在{条件}时] [通过BLE/经典蓝牙] [执行{动作}]，[约束{量化指标}]"
+      examples:
+        - "<无线模块> SHALL 在<对端>发起连接请求时 通过<空口协议>建立<通道类型>通道，连接时间≤<N>s"
+        - "<无线模块> SHALL 在<空口协议>连接建立后 以≤<N>ms间隔响应<业务指令>"
+      required_fields: ["模块名称", "蓝牙协议类型", "动作", "时间约束"]
+      prohibited_words: ["快速配对", "及时响应"]
+
+    - shape_class: "有线总线通信类"
+      applies_to: "`categories[]` 中语义为「经单线/串行总线（如 RS485、私有单线）与对端通信」的域"
+      pattern: "[一线通模块] SHALL [在{条件}时] [通过一线通总线] [执行{动作}]，[约束{量化指标}]"
+      examples:
+        - "<总线模块> SHALL 在接收到<对端>请求帧时 在≤<N>ms内返回应答帧"
+        - "<总线模块> SHALL 在<总线名>空闲时 以≤<N>ms间隔发送心跳帧"
+      required_fields: ["模块名称", "帧类型/方向", "动作", "时间约束"]
+      prohibited_words: ["快速通信", "及时回复"]
+
+    - shape_class: "定位类"
+      applies_to: "`categories[]` 中语义为「提供定位/授时能力」的域"
+      pattern: "[定位模块] SHALL [使用{定位方式}] [实现{定位精度}]，[TTFF≤{N}s]"
+      examples:
+        - "<定位模块> SHALL 使用<定位星座/方式> 实现水平精度≤<N>m，冷启动TTFF≤<M>s"
+        - "定位模块 SHALL 在有效定位后 以≤{N}s间隔输出定位数据"
+      required_fields: ["定位方式", "精度指标", "TTFF或更新频率"]
+
+    - shape_class: "电源与低功耗类"
+      applies_to: "`categories[]` 中语义为「供电、休眠/唤醒、功耗约束」的域"
+      pattern: "[电源管理] SHALL [在{条件}时] [进入/退出{模式}]，[功耗≤{N}mA]"
+      examples:
+        - "<电源模块> SHALL 在<触发信号>有效后延迟<M>s 进入低功耗模式，功耗≤<N>mA"
+        - "<电源模块> SHALL 在检测到<唤醒源>时 退出低功耗模式，唤醒时间≤<N>s"
+      required_fields: ["进入/退出条件", "模式名称", "功耗指标"]
+
+    - shape_class: "采集与上报类"
+      applies_to: "`categories[]` 中语义为「周期性采集数据并上报/缓存补传」的域"
+      pattern: "[采集模块] SHALL [以{频率}] [采集{数据类型}]，[精度{量化}]，[上报至{目标}]"
+      examples:
+        - "<采集模块> SHALL 以≤<N>s间隔 采集<物理量>数据，精度±<Δ><单位>，上报至<目标>"
+        - "<采集模块> SHALL 以≤<M>s间隔 采集<数据类型>，上报至<目标>"
+        - "数据采集模块 SHALL 在离线时 缓存采集数据，联网后按序补传"
+      required_fields: ["采集频率", "数据类型", "精度(如适用)", "上报目标"]
+
+    - shape_class: "告警与事件类"
+      applies_to: "`categories[]` 中语义为「异常检测与告警上报」的域"
+      pattern: "[报警模块] SHALL [在{条件}时] [生成{告警类型}]，[通过{通道}通知]"
+      examples:
+        - "<告警模块> SHALL 在<监测量>≤<阈值><单位>时 生成<告警名>告警，通过<通道>推送至<目标>"
+        - "<告警模块> SHALL 在检测到<异常事件>时 生成<告警名>告警，通过<通知通道>通知<接收方>"
+      required_fields: ["触发条件(量化)", "告警类型", "通知通道"]
+
+    - shape_class: "车辆控制与防盗类"
+      applies_to: "`categories[]` 中语义为「锁车/寻车/设防撤防等车辆控制行为」的域"
+      pattern: "[控车模块] SHALL [在收到{指令}后] [执行{动作}]，[响应时间≤{N}s] [确认{反馈}]"
+      examples:
+        - "<控制模块> SHALL 在收到<控制指令>后 通过<总线/通道>发送<命令>，响应时间≤<N>s，执行结果上报<目标>"
+        - "<控制模块> SHALL 在收到<控制指令>后 驱动<执行器>动作≤<N>s，同时<伴随提示>"
+      required_fields: ["指令类型", "执行动作", "响应时间", "结果反馈"]
+
+    - shape_class: "参数与 OTA 类"
+      applies_to: "`categories[]` 中语义为「参数下发与固件升级（含回滚）」的域"
+      pattern: "[参数/OTA模块] SHALL [在收到{配置指令/升级阶段}后] [更新{参数}/执行{动作}]，[生效策略{方式}]"
+      examples:
+        - "<参数模块> SHALL 在收到参数下发指令后 更新<参数名>参数，<生效时机>"
+        - "<升级模块> SHALL 在下载阶段 支持断点续传，最大重试<N>次"
+        - "<升级模块> SHALL 在升级失败时 自动回退至上一版本，回退时间≤<N>s"
+      required_fields: ["配置指令/OTA阶段", "参数项/动作", "生效策略", "校验规则"]
+
+    - shape_class: "安全与鉴权类"
+      applies_to: "`categories[]` 中语义为「加密通道、签名校验、鉴权」的域"
+      pattern: "[安全模块] SHALL [执行{安全动作}]，[遵循{标准}]"
+      examples:
+        - "<安全模块> SHALL 使用<协议及版本> 建立与<对端>的加密通道"
+        - "安全模块 SHALL 在启动时验证固件签名，失败则拒绝启动"
+      required_fields: ["安全动作", "遵循标准(如适用)"]
+
+    - shape_class: "指示灯与视觉提示类"
+      applies_to: "`categories[]` 中语义为「指示灯/背光等视觉状态提示」的域"
+      pattern: "[HMI模块] SHALL [在{状态/事件}时] [驱动{指示灯}] [以{方式}] [指示{含义}]"
+      examples:
+        - "<HMI模块> SHALL 在<事件/状态>满足时 驱动<指示灯>呈<状态/颜色>，指示<语义>"
+        - "<HMI模块> SHALL 在<事件/状态>满足时 驱动<指示灯>以<N>Hz频率<闪烁方式>，指示<语义>"
+      required_fields: ["触发状态/事件", "指示灯", "显示方式", "指示含义"]
+      prohibited_words: ["适当显示", "正常指示"]
+
+    - shape_class: "系统基础与自检类"
+      applies_to: "`categories[]` 中语义为「上电自检、看门狗、产线自检」的域"
+      pattern: "[系统模块] SHALL [在{条件/阶段}时] [执行{操作}] [以{方式}] [满足{验收条件}]"
+      examples:
+        - "<系统模块> SHALL 在上电启动时 执行全模块自检序列，自检完成时间≤<N>s"
+        - "系统模块 SHALL 在看门狗超时时 触发硬件复位，复位原因记录至日志"
+        - "<系统模块> SHALL 在<阶段/时机> 执行<自检范围>并上传检测报告至<目标>"
+      required_fields: ["触发条件/阶段", "执行动作", "验收条件"]
+      prohibited_words: ["稳定运行", "正常工作"]
+
+    - shape_class: "<兜底形状类别>"
+      applies_to: "无法归入以上任一形状类别的域（取值随 `anchor_template.categories[]`，不预设）"
+      pattern: "[模块名] SHALL/SHOULD/MAY [执行{动作}] [约束{量化指标}]"
+      examples:
+        - "[按实际需求填写，确保SHALL句式+量化约束]"
+      required_fields: ["主语模块", "动作", "约束词"]
+      note: "仅当需求无法归入 `anchor_template.categories[].id` 任何功能域时使用"
+
+# ═══════════════════════════════════════════════
+# GQ-14 附录：架构漂移检测模式（ADP-STRUCT）
+# ═══════════════════════════════════════════════
+gq14_arch_drift_patterns:
+  - id: ADP-STRUCT-001
+    name: "产品组成表项数偏差"
+    applies_to: "§2.3"
+    check: "|current_count - baseline_count| / baseline_count > 0.20"
+    severity: "HIGH"
+    action: "追加ADL记录，标记decision_status=pending"
+
+  - id: ADP-STRUCT-002
+    name: "器件描述抽象层级降级"
+    applies_to: "§2.3 §5.1"
+    check: "条目中具体型号/规格值被通用类别词替换"
+    generic_patterns:
+      - "模组"
+      - "天线"
+      - "芯片"
+      - "连接器"
+    severity: "MEDIUM"
+    action: "回溯硬件.md恢复具体型号，或确认降级合理后记录ADL"
+
+  - id: ADP-STRUCT-003
+    name: "表结构列变化"
+    applies_to: "§2.3 §3.1 §4.* §5.* §6.*"
+    check: "baseline与current表的列数或列名不一致"
+    severity: "MEDIUM"
+    action: "列变化记录ADL，确认非列丢失"
+
+  - id: ADP-STRUCT-004
+    name: "关键参数值漂移"
+    applies_to: "§3.* §4.* §5.*"
+    check: "同ID或同描述条目的数值型字段偏差 > 基线值±30%"
+    severity: "HIGH"
+    action: "回溯SOR原文确认，追加ADL"
+
+  - id: ADP-STRUCT-005
+    name: "功能域条目数跨版本偏差"
+    applies_to: "§3.1.*"
+    check: "同FC下条目数偏差 > max(30%, 3条)"
+    severity: "MEDIUM"
+    action: "逐条对比，记录新增/删除/合并的条目"
+
+# ═══════════════════════════════════════════════════════════
+# 条目置信度标注（Worker 产出纪律的阈值单源；与各 gate 的评分门语义不同，勿混用）
+# ═══════════════════════════════════════════════════════════
+confidence_annotation:
+  threshold: 0.90            # 条目置信度低于此值 → 标注 marker
+  marker: "[NEEDS CLARIFICATION]"
+  low_confidence_action: "mark_and_continue"   # 按标注规则处理后继续

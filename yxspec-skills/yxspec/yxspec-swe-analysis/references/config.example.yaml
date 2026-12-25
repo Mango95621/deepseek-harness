@@ -1,0 +1,165 @@
+# ============================================================================
+# swe-swr-config.yaml — 项目侧配置示例（SWE.1 swe-analysis / PRD 直达版）
+# ============================================================================
+#
+# 用法（推荐：自动生成，零人工干预）——gen-config 步策略：
+#   python3 <gen-config 步策略 run.py> --mode gen-config \
+#     --prd project/specs/prd/prd-<spec_id>.md \
+#     --out project/inputs/extracted/swe-swr/swe-swr-config.yaml \
+#     --prd-index-out project/inputs/extracted/swe-swr/prd_index.json \
+#     --clarify-root project/inputs/clarify --parsed-root project/inputs/parsed
+#   → domains/prd_ids/docs/project_name 全部从 PRD 派生，直接可用
+#   → constraint_focus/critical/protocol_anchors 用合理默认（流程不依赖强制值）
+#
+# 或手工编辑：
+#   1. 复制本文件到 project/inputs/extracted/swe-swr/swe-swr-config.yaml
+#   2. 把所有 <...> 占位符替换为本项目的真实值
+#   3. 运行 gen-config 步策略 `--mode validate-config --config <your-config>` 校验
+#   本 example 仅供字段说明与手工精调参考；派生产物以 gen-config 输出为准。
+#
+# 本文件**纯模板**，不绑定任何具体项目。所有项目特定数据（PRD 编号、功能域
+# 名称、约束文本、文档路径）必须由项目方填入。
+# 完整字段说明见 gen-config 步策略正文（strategies/config/from-prd/strategy.md）。
+# ============================================================================
+#
+# 用法（推荐：自动生成，零人工干预）：
+#   python3 pipeline.py gen-config --prd project/specs/prd/prd-<spec>.md
+#   → 产出 $CFG = project/inputs/extracted/swe-swr/swe-swr-config.yaml（约定路径，
+#     与 prd_index/brief/partial 等中间件同级，后续命令 --config 直接引用此路径）
+#   → domains/prd_ids/docs/project_name 全部从 PRD 派生，直接可用
+#   → constraint_focus/critical/protocol_anchors 用合理默认（pipeline 不依赖强制值）
+#
+# 或手工编辑：
+#   1. 复制本文件到 `project/inputs/extracted/swe-swr/swe-swr-config.yaml`
+#   2. 把所有 <...> 占位符替换为本项目的真实值
+#   3. 运行 `python3 pipeline.py gate --config <your-config>` 验证
+#   本 example 仅供字段说明与手工精调参考；派生产物以 gen-config 输出为准。
+#
+# 本文件**纯模板**，不绑定任何具体项目。所有项目特定数据（PRD 编号、功能域
+# 名称、约束文本、文档路径）必须由项目方填入。
+#
+# 完整字段说明见 flow controller 文档 §4。
+# ============================================================================
+
+# ── 项目元信息 ────────────────────────────────────────────────────────
+spec_id: SW-SRS-YYYY-NNN          # 最终 SW-SRS 编号，约定格式 SW-SRS-<year>-<seq>
+prd_file: project/specs/prd/prd-yyyy-nnn.md   # canonical 小写路径（yxspec_naming.py）；历史大写 PRD/ 工程 pipeline 会自动兜底解析
+project_name: "<项目名称>"
+product_model: "<产品型号>"
+version: "V1.0"                   # 写入 SW-SRS 封面的版本号
+
+# ── 项目级约束文档 ────────────────────────────────────────────────────
+# 这些路径会写入 SW-SRS §1.1 的"特殊约束"区域。可以为空。
+# 典型来源：需求获取阶段澄清产出（如 sys_function_partition / 范围裁剪文档 等）
+constraint_files: []
+# constraint_files:
+#   - project/inputs/clarify/system/sys_function_partition.md
+
+# ── 变更履历 markdown 片段（可选） ────────────────────────────────────
+changelog_md: |
+  | 序号 | 日期 | 版本 | 变更内容 |
+  |---|---|---|---|
+  | 1 | YYYY-MM-DD | V1.0 | 初版 |
+
+# ── 域分片方案（核心 — 确定性来源） ───────────────────────────────────
+# 这里直接列出最终采用的分片方案。pipeline 不做自动分片决策，
+# 也就意味着同样的输入永远产出同样的 brief。
+#
+# 每个域必须含字段：
+#   id            -- 域 ID，约定 `domain-<seq>`（seq 可含字母后缀，如 6a、6b），pipeline 自动小写化
+#   name          -- 域名（会出现在 SW-SRS §4~§8 二级子节标题）
+#   prd_ids       -- 本域包含的 PRD 编号列表（必须与 PRD 中实际编号 1:1 匹配）
+#   constraint_focus -- 本域的项目特殊约束文本（注入 brief §1 + Worker prompt）
+#   docs          -- 本域 Worker 应阅读的原始文档清单
+#                    每项包含 name / purpose / parsed_path / raw_path
+#
+# UI/UE 与显示层挂载条目（V2.13/V40，由 gen-config 步的 config-inject-ue 策略自动
+# 注入，人工无需手填；此处说明形态供精调参考）：
+#   - UI+UE 双树（V2.13 A 方案）：purpose 含「UE 界面行为事实源」（parsed_ui_ue/**/ue/）
+#     或「UI 界面外观权威源」（parsed_ui_ue/**/ui/）；界面显示类 FUN 的需求来源须
+#     UI+UE+协议 三链并列（规则 12e / 校验 V36）。
+#   - 显示层链（V40）：按 project/config/uiue-display.json 单源注入，name 统一
+#     `uiue/` 前缀消歧（UI 事实源页 / 显示层接口手册 / UE 动态组件清单等）。
+#   - 音频清单（V2.12 B 方案）：purpose 含「音频资源清单」的 parsed/05_audio/audio-index.md。
+#   - 域的 docs 无任何 parsed_ui_ue 路径条目 = 纯协议域，V36 对该域自动豁免。
+#
+# 分片建议（与 prd_parser 的自动分片规则一致）：
+#   - 单域 PRD 条目 > 40 条 → 建议拆为子域（每片 20~40 条）
+#   - 单域 PRD 条目 ≤ 10 条 → 可与相邻域合并
+#   - 含安全/加密/鉴权关键词 ≥ 3 条 → 独立成域，不合并
+#   - 预估 SWR > 25 条（经验系数 1.5） → 强制拆为两个子域（每子域 ≤ 15 PRD）
+domains:
+
+  - id: domain-1
+    name: <功能域 1 名称>
+    prd_ids:
+      - <PRD-ID-1>
+      - <PRD-ID-2>
+    constraint_focus: |
+      <本域来自项目约束文档的特殊裁剪文本。
+       例如：本域协议只实现 X / 不实现 Y / 仅支持 Z 方向>
+    docs:
+      - name: "<原始文档 1 名称>"
+        purpose: "<本域 Worker 使用此文档做什么>"
+        parsed_path: "../inputs/parsed/<path>"
+        raw_path: null              # 当 parsed 充分时填 null
+        critical: true              # V27：核心协议文档（章节覆盖率 <90% 触发 fail；默认 false 仅 warn）
+      - name: "<原始文档 2 名称>"
+        purpose: "<用途>"
+        parsed_path: "../inputs/parsed/<path>"
+        raw_path: "../inputs/raw/<path>"  # 当需要回退到原始非 .md 文件时
+        # critical 缺省 = false（附录/参考类文档，V27 仅 warn 不阻断）
+
+  - id: domain-2
+    name: <功能域 2 名称>
+    prd_ids: [<PRD-ID-3>, <PRD-ID-4>]
+    constraint_focus: |
+      <...>
+    docs:
+      - name: "<...>"
+        purpose: "<...>"
+        parsed_path: "../inputs/parsed/<...>"
+
+# ── 协议锚点表（B 阶段 — 跨域协议引用自动注入 + V34 校验） ───────────
+# 解决问题：Worker 按域分片，跨域协议（如 FC-06 数据采集中提到的蓝牙 BLE/M2M
+# 时钟下发指令属于 FC-02 蓝牙协议）容易在「需求来源」字段漏引。
+#
+# 工作机制：
+#   1. merger 阶段（inject_protocol_anchors）：扫描每条 SWR body，命中 codes
+#      或 terms 且对应文档未在「需求来源」字段引用 → 自动追加章节链接
+#   2. verifier V34：完成后再扫一次，仍有命中即未引用 → fail
+#   3. brief §2.2：把整张表渲染到所有域的 brief，让 Worker 派生时就有意识
+#
+# 字段说明：
+#   codes:    精确十六进制协议码 / 报文 ID（必须是文档中明确定义的指令码）
+#             命中即追加；优先级高于 terms
+#   terms:    通用术语（如 "BLE/M2M" / "MQTT" / "一线通"）
+#             仅当 codes 未为该文档命中、且文档未已引用时才追加；优先级低
+#   doc:      文档别名 — 必须与 domains[*].docs[*].name 字面一致（merger 据此找路径）
+#   section:  章节锚（"§4.4.6" / "§表A.10"）— 与文档目录保持一致
+#   label:    章节标题（生成 markdown 链接的可读 text）
+#
+# 完整配置可空 — 不配置则 merger / verifier 跳过此机制（向后兼容）。
+protocol_anchors:
+  codes: {}
+  terms: {}
+# 示例（请按本项目原始文档实际指令码与章节填写）：
+# protocol_anchors:
+#   codes:
+#     "0x30F2":
+#       doc: "<产品>蓝牙中控和4GGPS组网协议V1.0.18"
+#       section: "§4.4.6"
+#       label: "蓝牙中控向 4G 设备获取时间（0x30F2）"
+#     "0x4A":
+#       doc: "<产品>智能BMS一线通协议说明A1.4.01"
+#       section: "§表A.8"
+#       label: "私有报文 0x4A（DEVICE 回复报文）"
+#   terms:
+#     "BLE/M2M":
+#       doc: "<产品>蓝牙中控和4GGPS组网协议V1.0.18"
+#       section: "§4.3"
+#       label: "数据指令表"
+#     "MQTT":
+#       doc: "<产品>服务器和设备_通讯协议V1.0.63"
+#       section: "§2.5"
+#       label: "协议 Topic 定义"

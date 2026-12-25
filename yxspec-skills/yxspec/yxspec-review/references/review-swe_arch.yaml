@@ -1,0 +1,134 @@
+# Review Checklist — 软件架构设计审查
+# ASPICE: SWE.2 + SWE.3 接口规范完整性
+# 用于阶段审查 swe_arch 时逐项检查
+
+meta:
+  stage: swe_arch
+  aspice_process: SWE.2 / SWE.3
+  spec_type: "sw-arch-*.md + sw-if/ + sw-contract-registry-*.json"
+  version: "2.0"
+  review_focus:
+    - SW-SRS 到架构模块的覆盖完整性
+    - SWR primary/secondary 模块映射准确性
+    - 模块新增/演进/保留策略合理性
+    - 架构接口边界与后续 SWE.3/SWE.4 可落地性
+  # 机械门禁：审查入口（Step A1 swe_arch 补充）复跑下列脚本，全部 pass 方进入逐项判定。
+  # 复跑而非引用生成期输出——审查须基于产物当前实际状态；门禁 fail 直接记为偏离/阻塞，不进入人工判定。
+  mechanical_gates:
+    - id: GATE-LAYOUT
+      command: scan_arch.py layout-check --spec {spec} --root {ws} --phase post-arch
+      covers: SW-ARCH 章节语义块/表格字段/模块编号唯一性（swe_arch 审查时点，SWE.3 产物未生成，用 post-arch 口径；swe_arch_if 收口后复跑须用 --phase full）
+    - id: GATE-IF-CONSISTENCY
+      command: scan_arch.py arch-if-consistency-check
+      covers: evolve/new 模块与 IF-MOD 1:1 对应 + generated_by 溯源 + freeze.confirmed
+    - id: GATE-SHARED-TYPES
+      command: scan_arch.py shared-types-validate
+      covers: sw-shared-types 三区分类完整性 + upstream_gaps 责任归属
+      phase: post-swe-arch-if
+      on-missing: defer
+      defer_note: 目标产物（sw-shared-types.md / sw-shared-types-classify.json）属 swe_arch_if 阶段产物；swe_arch 审查时点缺失不判 fail，输出 deferred: rerun after swe_arch_if，并记 Minor 偏离要求 swe_arch_if 审查时补跑本门禁；已有产物的项目照常执行
+    - id: GATE-ARCH-COMPLETE
+      command: scan_arch.py mapping-validate --require-arch-complete
+      covers: new/evolve 模块 quality_decisions 字段齐全 + answer∈{是,否}；new 模块 duty 非空（机械兜底防 R3 质量决策静默缺失）
+
+checklist:
+  - id: CHK-ARCH-001
+    category: SWR覆盖完整性
+    item: SW-SRS中的每条SWR是否均已映射到架构模块
+    severity: Major
+    automated: true
+    automation_command: mapping-validate
+    criteria: >
+      每条 active SWR 均存在且仅存在一个 primary 承接模块；skipped SWR 不得分配 primary，
+      且 skip 理由须在追溯矩阵内自包含（注明 PRD 不符/硬件测量项/预留等分类），
+      使读者无须翻查 mapping.json 即可判定 None 是有意跳过而非遗漏；无孤立需求
+    evidence: mod-swr-mapping.json；SW-ARCH需求追溯矩阵；mapping-validate 输出
+
+  - id: CHK-ARCH-002
+    category: SWR归属与接口边界准确性
+    item: SWR与模块职责的映射是否准确，协议/链路/接口边界是否合理
+    severity: Major
+    automated: partial
+    automation_command: mapping-crosscheck
+    criteria: >
+      每条 SWR 的 primary module 与模块职责一致，协议处理/链路复用/业务状态管理/数据源采集
+      等职责未混淆；通讯链路与通道能力可由基础或父模块复用，协议组包/解包归属协议模块，
+      接口边界与模块职责及 primary SWR 一致；crosscheck 无模块职责与 SWR 标题明显错配
+    evidence: mod-swr-mapping.json；mod-swr-titles-crosscheck.md；模块职责说明；依赖矩阵；SW-IF contract
+
+  - id: CHK-ARCH-003
+    category: 职责边界与演进合理性
+    item: 模块职责是否清晰，新增/保留/演进模块是否有合理依据
+    severity: Major
+    criteria: >
+      每个模块有明确职责描述，新增需求未错误塞入 retain 模块；new 模块可追溯到新增 SWR
+      或明确架构拆分理由，evolve 模块说明承接的新增/变化需求，retain 模块保持基线职责
+      且不错误承接新增 primary SWR；允许父/子模块、业务/基础能力模块协作，职责边界以
+      primary SWR 归属和模块说明为准
+    evidence: SW-ARCH模块目录；模块 action 字段与 rationale；derived_from/verifies；primary SWR 列表
+
+  - id: CHK-ARCH-004
+    category: 依赖关系表达
+    item: 模块间调用、复用、回调、事件、父子关系是否表达清楚
+    severity: Minor
+    automated: partial
+    automation_scope: structure_presence_only
+    criteria: >
+      存在依赖矩阵或关系图；依赖关系允许双向协作、回调、发布订阅、父子模块和链路复用；
+      仅未说明类型且会影响实现顺序的强同步互调记为偏离
+    evidence: 模块依赖矩阵；依赖类型说明；parent_module；cross_module_contract
+
+  - id: CHK-ARCH-005
+    category: 质量属性覆盖
+    item: 状态/故障/可测试性等质量属性是否在架构层识别
+    severity: Minor
+    automated: partial
+    automation_scope: structure_presence_only
+    criteria: >
+      识别系统模式、关键业务状态和主流程（详细状态迁移/守卫条件可在 SWE.3 补充）；
+      网络、MQTT、存储、OTA、电源、GNSS、BMS 等关键故障至少有架构级检测/报告/恢复/降级方向；
+      关键模块可通过 mock/stub 或模拟输入隔离验证，协议帧/状态机/通讯链路有可测试边界
+    evidence: 系统模式表与状态机；异常/恢复策略；模块质量决策清单 C1~C5；可测试性说明
+
+  - id: CHK-ARCH-006
+    category: 追溯性
+    item: 模块、接口、架构决策是否具备derived_from或verifies
+    severity: Major
+    automated: partial
+    automation_scope: existing_tools
+    criteria: >
+      new/evolve 模块必须追溯到 SWR 或架构决策；retain 模块可通过 verifies 指向基线职责/
+      基线接口/保留策略；引用的 SWR-ID 必须真实存在
+    evidence: derived_from/verifies字段；mod-swr-mapping.json；SW-ARCH追溯矩阵；基线引用
+
+  - id: CHK-ARCH-007
+    category: 架构决策
+    item: 关键架构决策是否记录
+    severity: Minor
+    criteria: >
+      重要职责划分、模块拆分、链路复用、协议归属、接口生成策略等有决策说明；
+      可采用 ADR 表（内联详细理由）或 ADR 索引表（摘要+引用）两种形式；
+      索引式 ADR 必须确保引用目标存在且可追溯
+    evidence: ADR表；架构决策章节；rationale/action_reason
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC文档是否未遗留任何TBD内容字段
+    severity: Major
+    criteria: >
+      所有 SPEC 文档正文、表格、frontmatter、附录中的内容字段均不得保留"TBD"占位；
+      如内容暂不可定稿，必须改为明确的未决项/CLQ/风险记录并给出责任人或闭环路径
+    evidence: 全文检索TBD（大小写不敏感）命中数为0；命中仅允许出现在检查项规则说明中，不得作为SPEC内容字段值
+
+  - id: IF-CHK-001
+    category: SW-IF契约字段实测
+    item: interface_contract 的 header_path 是否实测回填而非模板推定
+    severity: Minor
+    criteria: >
+      sw-contract-registry 的 validation.semantic 统计中 planned 清单合理（多为 new 模块
+      尚未生成 API）；随机抽样 {sample_n} 条 verified 条目，其 header_path 在 app_src 中
+      确为该 function 的真实声明头（grep 复核）；header_path 系统性失准（多模块全填同一
+      模块主 IF 头）记为偏离
+    params:
+      sample_n: 3
+    evidence: sw-contract-registry-*.json 的 validation.semantic；interface_contract[].header_path_source；app_src grep 复核

@@ -1,0 +1,349 @@
+version: "2.0"
+description: "SYS.2 阶段统一质量门规则 — Worker 自检维度定义 + Finalizer 出口门控 G1~G17 + 映射表。修复动作映射见 SYS-fix-actions-rules.yaml"
+applies_to: "SYS.2 系统需求分析 (yxspec-sys-analysis-worker + yxspec-sys-analysis-finalizer)"
+references:
+  - "templates/rules/sys/SR-granularity-rules.yaml"
+  - "templates/rules/sys/SYS-fix-actions-rules.yaml"
+
+# ══════════════════════════════════════════════════════════════
+# Part A: Worker 11 维自检定义
+# 每条 SR 分解后逐维检查，不通过时查询 SYS-fix-actions-rules.yaml 执行修复
+# ══════════════════════════════════════════════════════════════
+
+worker_self_check:
+
+  - id: DIM-01
+    name: "原子性 (atomic)"
+    description: "一条 SR 只描述一个可独立验证的功能点"
+    check: "不含'并且/同时/以及'连接独立子句；不含多 CMD 码混用"
+    fail_marker: "[ATOMIC-FAIL] 需拆分"
+    maps_to_gate: "G3"
+
+  - id: DIM-02
+    name: "描述深度 (depth)"
+    description: "展开触发条件/处理逻辑/预期行为/异常处理四要素"
+    check: "description 含【行为】标记；≥3步操作含【步骤】编号"
+    fail_marker: "[DEPTH-FAIL] 需补充{缺失要素}"
+    maps_to_gate: "G4"
+
+  - id: DIM-03
+    name: "可验证性 (verifiable)"
+    description: "至少 1 条量化验收准则"
+    check: "acceptance_criteria 非空；含具体数值+单位或 PASS/FAIL 判据"
+    fail_marker: "[VERIFIABLE-FAIL] 验收准则为空或无法量化"
+    maps_to_gate: "G5"
+
+  - id: DIM-04
+    name: "异常处理 (exception)"
+    description: "仅在协议/PRD 有明确定义时写入异常场景"
+    check: "异常处理字段非空时每条异常须有协议/PRD 来源标注；无来源则留空"
+    fail_marker: "[EXCEPTION-UNSOURCED] 异常路径无来源"
+    maps_to_gate: "G4"
+
+  - id: DIM-05
+    name: "步骤编号化 (steps)"
+    description: "≥3 步顺序操作须含【步骤】段编号列表"
+    check: "≥3 步操作时 description 含【步骤】标记且编号连续"
+    fail_marker: "[STEPS-MISSING] 需补充【步骤】段"
+    maps_to_gate: "G4"
+
+  - id: DIM-06
+    name: "资源约束标注 (constraints)"
+    description: "涉及缓冲区/队列/帧/报文时约束字段须标注大小限制"
+    check: "约束字段含 buffer/queue/frame/message 时须标注容量/长度限制"
+    fail_marker: "[CONSTRAINTS-MISSING] 需补充资源约束"
+    maps_to_gate: "G3"
+
+  - id: DIM-07
+    name: "协议可推导性 (protocol)"
+    description: "涉及协议交互的 SR 须展开 L1 系统级参数，禁止笼统描述。执行 PROTO-CHK-1~6"
+    check: "约束字段不含禁止模式('按协议'/'TLV格式'/'等'结尾)；L1 系统级字段已展开；L2 字节级标注 [DEFER-TO-SWE.1]"
+    fail_marker: "[PROTO-FAIL] 协议定义不完整"
+    maps_to_gate: "G3"
+
+  - id: DIM-08
+    name: "来源追溯 (traceability)"
+    description: "约束/验收准则中的数值须标注来源标签。执行 VALUE-SOURCE-GATE"
+    check: "每个具体数值标注【来源锚:doc§X】/{{NOTIONAL}}/[DEFER-TO-*] 之一"
+    fail_marker: "[TRACE-FAIL] 数值无来源标签"
+    maps_to_gate: "G9, G11"
+
+  - id: DIM-09
+    name: "来源缺失标记 (binding_gap)"
+    description: "参数命中 Binding §5 known_gaps 时须标记 [BINDING-GAP]。替代已废弃的 [DESIGN-ASSUMPTION]"
+    check: "命中 Binding known_gaps 的参数标记 [BINDING-GAP: {缺失项}]；未命中但无源的标记 [FABRICATION-RISK] conf=0.3"
+    fail_marker: "[BINDING-GAP-MISSING] 应标记但未标记"
+    maps_to_gate: "G10, G12"
+
+  - id: DIM-10
+    name: "数值来源锚定率 (value_source)"
+    description: "统计 batch 内所有数值的来源标签覆盖率。执行 VALUE-SOURCE-DRIFT"
+    check: "batch 级锚定率 ≥ 80%；数值与 SOR 原文一致(禁止换算/近似)"
+    fail_marker: "[FABRICATION-RISK] 锚定率<80% 或数值漂移"
+    maps_to_gate: "G11"
+
+  - id: DIM-11
+    name: "阶段边界检查 (phase_boundary)"
+    description: "SYS.2 只定义系统级 WHAT。禁止算法选型/芯片寄存器/GPIO 引脚号泄漏"
+    check: "约束/验收准则不含算法名称(Haversine/Kalman)；不含 Byte/bit 级位域；不含 AT 指令；GPIO 引脚标注 [DEFER-TO-SWE.2]"
+    fail_marker: "[PHASE-LEAK] 实现细节泄漏到 SYS.2"
+    maps_to_gate: "G14, G15"
+
+# ══════════════════════════════════════════════════════════════
+# Part B: Worker 自检规则组（引用 SYS-fix-actions-rules.yaml）
+# 定义检查规则名称和触发条件，修复动作见 SYS-fix-actions-rules.yaml
+# ══════════════════════════════════════════════════════════════
+
+worker_check_rules:
+
+  proto_checks:
+    description: "协议展开检查，触发条件：PRD 来源引用协议文档 OR 涉及数据包上报/解析/指令枚举"
+    rules:
+      - { id: "PROTO-CHK-1", desc: "protocol_reference 为空但 PRD 来源含协议引用" }
+      - { id: "PROTO-CHK-2", desc: "约束字段为空但 SR 涉及包上报/解析" }
+      - { id: "PROTO-CHK-3", desc: "枚举含'等'字或不完整" }
+      - { id: "PROTO-CHK-4", desc: "bit 位域定义不完整" }
+      - { id: "PROTO-CHK-5", desc: "缺少精度/偏移/字节序/无效值标注" }
+      - { id: "PROTO-CHK-6", desc: "description 含禁止模式('按协议'/'TLV格式'等)" }
+
+  swd_checks:
+    description: "SW 可分解性检查"
+    rules:
+      - { id: "SWD-001", desc: "阈值描述无数值(含'超阈值'/'可配置'但无默认值)" }
+      - { id: "SWD-002", desc: "检测/估算算法未定义('检测XX'但无方法描述)" }
+      - { id: "SWD-003", desc: "复合 SR 未拆分(多种独立功能合并)" }
+      - { id: "SWD-004", desc: "验收准则含主观词('可接受'/'合理'/'正确'/'正常')" }
+
+  ref_checks:
+    description: "引用规范性检查"
+    rules:
+      - { id: "REF-CHK-1", desc: "PRD 来源引用协议但 normative_references 为空" }
+      - { id: "REF-CHK-2", desc: "normative_references.section 不精确" }
+      - { id: "REF-CHK-3", desc: "normative_references.scope 为空" }
+      - { id: "REF-CHK-4", desc: "有引用但 SR 无摘要级约束" }
+      - { id: "REF-CHK-5", desc: "涉及阈值但无默认值" }
+      - { id: "REF-CHK-6", desc: "涉及算法但无方法描述" }
+
+  depth_checks:
+    description: "描述深度检查"
+    rules:
+      - { id: "DEPTH-STEP", desc: "≥3步操作但无【步骤】段" }
+      - { id: "DEPTH-CONSTRAINT", desc: "涉及缓冲区/帧/队列但无【约束】段" }
+
+  value_source_checks:
+    description: "数值来源检查"
+    rules:
+      - { id: "VALUE-SOURCE-GATE", desc: "约束/验收准则含具体数值但无来源标签", threshold: "锚定率 ≥ 80%", on_fail: "[FABRICATION-RISK]" }
+      - { id: "VALUE-SOURCE-DRIFT", desc: "SR 数值与 PRD 原文不一致(换算/近似/范围变化)", threshold: "漂移率 < 5%", on_fail: "修正为 PRD 原文值" }
+
+  binding_checks:
+    description: "Binding 基线绑定检查（Binding 文件存在 **且** project/inputs/baselines 目录存在时执行）"
+    precondition: "project/inputs/baselines 目录存在。baselines 定位为**参考**：缺席时本段整段 N/A——Binding 照常产出、按 [BINDING-MISSING] 降级，不判 blocking、不触发修复动作（无基线项目不得因此停步）。存在时才校验利用率。"
+    rules:
+      - { id: "BINDING-COVERAGE", desc: "Binding.sources 覆盖 baselines/ 七大类 < 90%（baselines/ 缺席时不适用）", severity: "blocking" }
+      - { id: "BINDING-VERSION", desc: "Binding.version 为空或非递增", severity: "blocking" }
+      - { id: "BINDING-CATEGORY", desc: "Binding 分类有空分类", severity: "blocking" }
+
+# ══════════════════════════════════════════════════════════════
+# Part C: Finalizer 出口质量门 G1~G17
+# Phase-D 执行，G17 BLOCKED 时不得输出最终文件
+# ══════════════════════════════════════════════════════════════
+
+finalizer_gate:
+
+  # ── SR 内容质量 (G1~G8) ──
+  - id: "G1"
+    name: "编号连续"
+    description: "各 CLASS 内 SR 编号无跳号"
+    check_method: "提取所有 SYS-{CLASS}-{seq} 的 seq，检查连续递增"
+    pass_condition: "0 jumps"
+    block_condition: "任意 CLASS 有跳号"
+    severity: "blocking"
+
+  - id: "G2"
+    name: "PRD 覆盖率"
+    description: "各大类 PRD 条目 → SR 条目覆盖率"
+    check_method: "从 A.1.1 覆盖率统计表取值"
+    pass_condition: "各大类 ≥ 80%"
+    block_condition: "任一类别 = 0%"
+    severity: "blocking"
+
+  - id: "G3"
+    name: "颗粒度通过率 (7维)"
+    description: "7维颗粒度评估通过率 + 独立锚定率"
+    check_method: "从 sys-merged.yaml 各 batch granularity_ok_rate 加权平均"
+    pass_condition: "≥ 80%"
+    block_condition: "< 60%"
+    severity: "blocking"
+
+  - id: "G4"
+    name: "description 分段"
+    description: "含【行为】标记的 SR 占比"
+    check_method: "Grep 全部 SR description 字段中的 '【行为】'"
+    pass_condition: "≥ 90%"
+    block_condition: "< 70%"
+    severity: "warning"
+
+  - id: "G5"
+    name: "acceptance_criteria 非空"
+    description: "验收准则非空率，允许 [DEFER-TO-SWE.1] 占位"
+    check_method: "Grep 全部 SR 的 acceptance_criteria 行"
+    pass_condition: "100% 非空（含占位符）"
+    block_condition: "< 80%"
+    severity: "blocking"
+
+  - id: "G6"
+    name: "正向可推导性"
+    description: "PRD→SR 可推导比例"
+    check_method: "从 A.1.2 正向追溯表统计已覆盖条目 / 总 PRD 条目"
+    pass_condition: "≥ 85%"
+    block_condition: "< 70%"
+    severity: "warning"
+
+  - id: "G7"
+    name: "PRD-ID-FMT"
+    description: "来源PRD 字段使用 REQ- 前缀标准格式"
+    check_method: "Grep 全部 SR 的 来源PRD 字段，检查 REQ-{类别}- 前缀"
+    pass_condition: "0 violations"
+    block_condition: "任意 violation"
+    severity: "blocking"
+
+  - id: "G8"
+    name: "PRD-ID-EXIST"
+    description: "每条来源PRD 在 PRD 文件中有对应条目"
+    check_method: "提取全部 来源PRD ID → 在 PRD 文件中搜索 → 标记不存在"
+    pass_condition: "0 orphans"
+    block_condition: "任意 orphan"
+    severity: "blocking"
+
+  # ── 来源追溯质量 (G9~G11) ──
+  - id: "G9"
+    name: "SOR 追溯完整性"
+    description: "原始需求引用缺失率"
+    check_method: "Grep 全部 SR 的 原始需求引用 字段，统计 [SOR-TRACE-MISSING] 数量"
+    pass_condition: "≤ 15%"
+    block_condition: "> 15%"
+    severity: "warning"
+
+  - id: "G10"
+    name: "[FABRICATION-RISK] 清零"
+    description: "无源臆造数值数必须为 0"
+    check_method: "Grep 全部 SR 中 [FABRICATION-RISK] 标记"
+    pass_condition: "0"
+    block_condition: "> 0"
+    severity: "blocking"
+
+  - id: "G11"
+    name: "数值来源锚定率"
+    description: "全部数值中标注来源标签的比例"
+    check_method: "统计全部数值 N + 有标签的数值 S，锚定率 = S/N"
+    pass_condition: "≥ 80%"
+    block_condition: "< 80%"
+    severity: "blocking"
+
+  # ── 标记比例门控 (G12~G13) ──
+  - id: "G12"
+    name: "{{NOTIONAL}} 比例"
+    description: "项目待决占位值比例"
+    check_method: "统计 {{NOTIONAL}} 出现次数 / 总 SR 条目数"
+    pass_condition: "可接受范围（记录但不阻塞）"
+    block_condition: "无硬阻塞，但 > 30% 降级 YELLOW"
+    severity: "warning"
+
+  - id: "G13"
+    name: "格式一致性"
+    description: "全部 SR 使用统一垂直表格式"
+    check_method: "Grep 全部 SR 卡片确认 | 属性 | 值 | 表头"
+    pass_condition: "100% 垂直表"
+    block_condition: "有非表格格式的 SR"
+    severity: "warning"
+
+  # ── 阶段边界门控 (G14~G15) ──
+  - id: "G14"
+    name: "前置/后置 DEFER 率"
+    description: "前置条件/后置条件中含 [DEFER-TO-*] 的比例"
+    check_method: "统计 [DEFER-TO-SWE.1]/[DEFER-TO-SWE.2] 标记数 / 总 SR 条目"
+    pass_condition: "≤ 30%"
+    block_condition: "> 30%（降级 YELLOW）"
+    severity: "warning"
+
+  - id: "G15"
+    name: "F类接口 DEFER 率"
+    description: "F类 SR 接口字段中含 [DEFER-TO-*] 的比例"
+    check_method: "统计 F类 SR 接口字段 [DEFER-TO-*] 标记数 / 总 F类条目"
+    pass_condition: "≤ 20%"
+    block_condition: "> 20%（降级 YELLOW）"
+    severity: "warning"
+
+  # ── 引用完整性 (G16) ──
+  - id: "G16"
+    name: "原始需求引用缺失"
+    description: "原始需求引用字段为空或格式异常"
+    check_method: "Grep 全部 SR 的 原始需求引用 字段，统计空值/格式异常"
+    pass_condition: "≤ 15%"
+    block_condition: "> 15%"
+    severity: "warning"
+
+  # ── 格式净化 (G17) ──
+  - id: "G17"
+    name: "格式净化门"
+    description: "SR 内容层 + 文档结构层双层检查"
+    sub_checks:
+      content_layer:
+        - { id: "G17a", desc: "无 '生成摘要' 字符串残留" }
+        - { id: "G17b", desc: "无重复 chapter 标题" }
+        - { id: "G17c", desc: "无重复子章节序号" }
+        - { id: "G17d", desc: "无 ## N.M 层级错误 (h2/h3)" }
+        - { id: "G17e", desc: "无 {{PRODUCT}} 占位符残留（应已替换为产品名）" }
+        - { id: "G17f", desc: "FC 编号升序 (01→12)" }
+        - { id: "G17g", desc: "FC 标签完整 (含 FC-XX 前缀)" }
+        - { id: "G17h", desc: "FC 名称与 PRD §3.2 一致" }
+        - { id: "G17i", desc: "NFR 后置 (F类之后)" }
+      structure_layer:
+        - { id: "G17j", desc: "前端 6 元数据全部非空" }
+        - { id: "G17k", desc: "§1.2 引用文件表 ≥ 1 行" }
+        - { id: "G17l", desc: "§1.3 术语表 ≥ 1 行" }
+        - { id: "G17m", desc: "§2.1 Mermaid 非空" }
+        - { id: "G17n", desc: "§2.2 运行模式表 ≥ 1 行" }
+        - { id: "G17o", desc: "§9 系统接口表 ≥ 1 行" }
+        - { id: "G17p", desc: "§10 变更历史 ≥ 1 行" }
+        - { id: "G17q", desc: "A.1.2 正向追溯 ≥ 10 行" }
+        - { id: "G17r", desc: "A.1.3 反向追溯行数 = 全量 SR 条目数" }
+        - { id: "G17s", desc: "A.2 开放问题表头存在" }
+    pass_condition: "全部 19 项通过"
+    block_condition: "任一 G17a~G17i 失败；G17j/k/l/m/p 任一完全不填充"
+    severity: "blocking"
+
+# ══════════════════════════════════════════════════════════════
+# Part D: Worker 自检 → Finalizer 门控 映射表
+# ══════════════════════════════════════════════════════════════
+
+gate_mapping:
+  - { worker_dim: "DIM-01 (atomic)", finalizer_gate: "G3 (颗粒度)", relationship: "Worker 原子性检查不通过 → G3 颗粒度降级" }
+  - { worker_dim: "DIM-02 (depth)", finalizer_gate: "G4 (description分段)", relationship: "Worker 深度检查不通过 → G4 降级" }
+  - { worker_dim: "DIM-03 (verifiable)", finalizer_gate: "G5 (acceptance_criteria)", relationship: "Worker 可验证性不通过 → G5 降级" }
+  - { worker_dim: "DIM-04 (exception)", finalizer_gate: "G4 (description分段)", relationship: "Worker 异常处理无源 → G4 降级" }
+  - { worker_dim: "DIM-05 (steps)", finalizer_gate: "G4 (description分段)", relationship: "Worker 步骤缺失 → G4 降级" }
+  - { worker_dim: "DIM-06 (constraints)", finalizer_gate: "G3 (颗粒度)", relationship: "Worker 资源约束缺失 → G3 降级" }
+  - { worker_dim: "DIM-07 (protocol)", finalizer_gate: "G3 (颗粒度)", relationship: "Worker 协议展开不完整 → G3 降级" }
+  - { worker_dim: "DIM-08 (traceability)", finalizer_gate: "G9 (SOR追溯) + G11 (数值锚定)", relationship: "Worker 来源标注缺失 → G9/G11 降级" }
+  - { worker_dim: "DIM-09 (binding_gap)", finalizer_gate: "G10 ([FABRICATION-RISK]) + G12 ({{NOTIONAL}})", relationship: "Worker BINDING-GAP 漏标 → G10/G12 降级" }
+  - { worker_dim: "DIM-10 (value_source)", finalizer_gate: "G11 (数值来源锚定率)", relationship: "Worker 锚定率不达标 → G11 降级" }
+  - { worker_dim: "DIM-11 (phase_boundary)", finalizer_gate: "G14 (DEFER率) + G15 (接口DEFER率)", relationship: "Worker 阶段泄漏 → G14/G15 降级" }
+
+# ══════════════════════════════════════════════════════════════
+# Part E: 综合评级
+# ══════════════════════════════════════════════════════════════
+
+final_rating:
+  method: "统计 G1~G17 的 GREEN / YELLOW / RED 项数"
+  tiers:
+    green:
+      condition: "GREEN 项占比 ≥ 90%"
+      status: "completed"
+    yellow:
+      condition: "GREEN 项占比 70% ~ 89%"
+      status: "completed_with_warnings"
+    red:
+      condition: "GREEN 项占比 < 70% 或任一 blocking 项为 RED"
+      status: "blocked"

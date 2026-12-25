@@ -1,0 +1,483 @@
+version: "1.1"
+description: "SYS.3 系统架构设计质量门规则 — 被 yxspec-sys-arch-worker 加载执行，逐输出项门控。所有检查项引用输入项结构，不硬编码项目特定值"
+applies_to: "SYS.3 系统架构设计"
+references:
+  - "templates/sys-arch.md.tpl"
+
+# ═══════════════════════════════════════════════════════════
+# §1 文档目的与范围
+# ═══════════════════════════════════════════════════════════
+aq_rules:
+
+  - id: AQ-01
+    name: "基线约束引用完整性"
+    severity: blocking
+    applies_to: "§1 基线约束引用"
+    description: |
+      每条基线约束必须有具体来源文档+章节号，禁止AI自由归纳。
+    checks:
+      - "§1 基线约束引用表非空"
+      - "每行约束的「来源」列包含文档名+章节号"
+      - "禁止含AI归纳性文字（无来源引用的抽象描述）"
+    gq_summary_field: "aq01_baseline_ref_incomplete"
+    gate_threshold: 0
+    pass_condition: "aq01_baseline_ref_incomplete = 0"
+
+  - id: AQ-02
+    name: "关键基线溯源"
+    severity: blocking
+    applies_to: "§1 关键基线"
+    description: |
+      关键基线中的芯片型号/核心规格必须从 I2 或 I4 提取。
+    checks:
+      - "每个列出的芯片型号在 I2 或 I4.hardware 中存在"
+      - "芯片清单与 I4.hardware 的 key 集合一致（无遗漏、无多余）"
+      - "核心规格参数有来源标注"
+    gq_summary_field: "aq02_key_baseline_orphan"
+    gate_threshold: 0
+    pass_condition: "aq02_key_baseline_orphan = 0"
+
+# ═══════════════════════════════════════════════════════════
+# §2 硬件原理框图
+# ═══════════════════════════════════════════════════════════
+
+  - id: AQ-03
+    name: "框图数据溯源"
+    severity: blocking
+    applies_to: "§2 硬件原理框图"
+    description: |
+      Mermaid 框图中所有芯片型号、引脚分配、连线关系必须可追溯到 I4/I5/I7。
+    checks:
+      - "Mermaid 中出现的每个芯片在 I4.hardware 中存在对应 key"
+      - "引脚分配与 I5 资源分配表一致"
+      - "芯片间连线与 I7 拓扑一致"
+      - "无资源分配表中不存在的引脚或连线"
+    gq_summary_field: "aq03_diagram_orphan"
+    gate_threshold: 0
+    pass_condition: "aq03_diagram_orphan = 0"
+
+# ═══════════════════════════════════════════════════════════
+# §3 子系统划分
+# ═══════════════════════════════════════════════════════════
+
+  - id: AQ-04
+    name: "子系统框架完整性"
+    severity: blocking
+    applies_to: "§3.1 子系统框架总览"
+    description: |
+      子系统数量必须与 I3 subsystem_derivation 推导结果一致，ID/名称/类型来自推导规则。
+    checks:
+      - "子系统数与 I3 subsystem_derivation 推导结果一致"
+      - "每个子系统的 ID/名称/类型来自推导规则（非硬编码）"
+      - "类型字段值在 I3 定义的枚举范围内"
+      - "子系统 ID 命名规则与 I3 推导规则一致"
+    gq_summary_field: "aq04_subsystem_count_mismatch"
+    gate_threshold: 0
+    pass_condition: "aq04_subsystem_count_mismatch = 0"
+
+  - id: AQ-05
+    name: "SR分配统计准确性"
+    severity: blocking
+    applies_to: "§3.2 子系统SR分配统计"
+    description: |
+      各子系统各类SR合计必须等于 I1 各类SR总数。SR类型名从 I1 §1.1 动态读取。
+    checks:
+      - "每种 SR 类型的合计 = I1 该类型 SR 总数"
+      - "总合计 = I1 SR 总数"
+      - "SR 类型列名与 I1 §1.1 定义一致"
+    gq_summary_field: "aq05_sr_count_mismatch"
+    gate_threshold: 0
+    pass_condition: "aq05_sr_count_mismatch = 0"
+
+  - id: AQ-06
+    name: "SW模块引用有效性"
+    severity: blocking
+    applies_to: "§3.1 SW模块列 / §3.3 典型模块 / §3.4 HAL模块"
+    description: |
+      SW模块列中的 ID 引用必须在 I6 SW-ARCH 基线模块清单中存在。ID 格式从 I6 实际内容提取。
+    checks:
+      - "每个模块 ID 引用在 I6 SW-ARCH 基线中有对应条目"
+      - "模块 ID 格式与 I6 中的格式一致"
+      - "无未带 ID 引用的裸模块名"
+    gq_summary_field: "aq06_mod_id_orphan"
+    gate_threshold: 0
+    pass_condition: "aq06_mod_id_orphan = 0"
+
+  - id: AQ-07
+    name: "禁止函数签名臆造"
+    severity: blocking
+    applies_to: "§3.4 硬件抽象层"
+    description: |
+      HAL表禁止出现伪函数签名，具体API由SWE.2/SWE.3定义。
+    checks:
+      - "HAL表中无'封装接口'列"
+      - "HAL表单元格中无函数调用语法"
+      - "无 C语言函数声明/调用格式"
+    gq_summary_field: "aq07_pseudo_signature_count"
+    gate_threshold: 0
+    pass_condition: "aq07_pseudo_signature_count = 0"
+
+# ═══════════════════════════════════════════════════════════
+# §4 硬件架构
+# ═══════════════════════════════════════════════════════════
+
+  - id: AQ-08
+    name: "芯片选型溯源"
+    severity: blocking
+    applies_to: "§4.1 芯片选型与资源"
+    description: |
+      每颗芯片的型号和规格必须有 I2 或 I4 来源。芯片清单与 I4.hardware keys 一致。
+    checks:
+      - "芯片行数与 I4.hardware key 数一致"
+      - "每个芯片型号与 I4 对应条目中的 model 字段一致"
+      - "核心规格参数在 I4 对应条目中存在"
+      - "未确认外购件标注 [TBD-HUMAN-REVIEW]"
+    gq_summary_field: "aq08_chip_source_orphan"
+    gate_threshold: 0
+    pass_condition: "aq08_chip_source_orphan = 0"
+
+  - id: AQ-09
+    name: "互连拓扑溯源"
+    severity: blocking
+    applies_to: "§4.2 芯片互连拓扑"
+    description: |
+      每条芯片间连接必须有 I5 资源分配表引脚级来源。
+    checks:
+      - "每条连接的端点芯片在 I4.hardware 中存在"
+      - "接口类型/参数在 I5 对应引脚行中有依据"
+      - "Mermaid 图与互连表数据一致"
+    gq_summary_field: "aq09_interconnect_orphan"
+    gate_threshold: 0
+    pass_condition: "aq09_interconnect_orphan = 0"
+
+  - id: AQ-10
+    name: "外设资源计数准确性"
+    severity: blocking
+    applies_to: "§4.3 资源预算（外设行）"
+    description: |
+      外设资源的总量/已分配数必须与 I5 机械计数一致。外设类型由 I5 实际内容决定。
+    checks:
+      - "每种外设类型的总量与 I4 主控芯片对应参数一致"
+      - "每种外设类型的已分配数与 I5 机械计数一致"
+      - "余量 = 总量 - 已分配，利用率 = 已分配/总量 × 100%"
+      - "外设类型列表由 I5 实际引脚功能决定"
+      - "EXT_INT 数量与 I5 中断引脚计数一致"
+    gq_summary_field: "aq10_peripheral_count_mismatch"
+    gate_threshold: 0
+    pass_condition: "aq10_peripheral_count_mismatch = 0"
+
+  - id: AQ-11
+    name: "Flash/RAM无臆造分配值"
+    severity: blocking
+    applies_to: "§4.3 资源预算（Flash/RAM行）"
+    description: |
+      Flash/RAM行仅保留总量（来自 I4 主控芯片 DS），已分配/余量/利用率必须为"—"。主控芯片从 I4.hardware 中 role 字段识别。
+    checks:
+      - "主控芯片从 I4.hardware 中 role 含'主控'或'MPU'的条目识别"
+      - "Flash/RAM 总量列非空且来源为 I4 主控芯片 memory 字段"
+      - "Flash/RAM 已分配/余量/利用率列 = '—'"
+      - "无 TIMER 数据行"
+    gq_summary_field: "aq11_flash_ram_fabrication"
+    gate_threshold: 0
+    pass_condition: "aq11_flash_ram_fabrication = 0"
+
+# ═══════════════════════════════════════════════════════════
+# §5 系统接口设计
+# ═══════════════════════════════════════════════════════════
+
+  - id: AQ-12
+    name: "接口数量完整性"
+    severity: advisory
+    applies_to: "§5.1 / §5.2 / §5.3"
+    description: |
+      接口数量满足动态阈值（N=子系统数，从 I3 推导结果取得）。
+    checks:
+      - "外部接口数 ≥ max(8, N×0.6)"
+      - "内部接口数 ≥ max(5, N×0.4)"
+      - "HSI数 ≥ max(10, N×0.8)"
+    gq_summary_field: "aq12_interface_shortfall"
+    gate_threshold: "# 超阈值警告"
+    pass_condition: "aq12_interface_shortfall = 0（警告：低于期望但不阻塞）"
+
+  - id: AQ-13
+    name: "SYS-IF追溯完整性"
+    severity: blocking
+    applies_to: "§5.1/§5.2/§5.3 verifies列"
+    description: |
+      I1 中 SYS-IF 章节的所有 SYS-IF 必须有对应 SYS-ARCH 接口 verifies。SYS-IF 章节位置由 I1 实际结构确定。
+    checks:
+      - "遍历 I1 中 SYS-IF 章节的全部条目"
+      - "每个 SYS-IF 至少被一个 EXT-IF/INT-IF/HSI verifies"
+      - "[SYS-IF-ORPHAN] 计数 = 0"
+    gq_summary_field: "aq13_sys_if_orphan"
+    gate_threshold: 0
+    pass_condition: "aq13_sys_if_orphan = 0"
+
+  - id: AQ-14
+    name: "HSI引脚溯源"
+    severity: blocking
+    applies_to: "§5.3 HSI HW侧"
+    description: |
+      每条HSI的引脚号/电平/信号名/方向必须可追溯到 I5。列名从 I5 实际表头读取。
+    checks:
+      - "每个 HSI 条目的 Pin 号在 I5 中存在"
+      - "信号名与 I5 中信号名列的值一致"
+      - "方向与 I5 中方向列的值一致"
+      - "电平参数在 I5 或 I4 中有依据"
+    gq_summary_field: "aq14_hsi_pin_orphan"
+    gate_threshold: 0
+    pass_condition: "aq14_hsi_pin_orphan = 0"
+
+  - id: AQ-15
+    name: "HSI无函数名臆造"
+    severity: blocking
+    applies_to: "§5.3 HSI 所属子系统列"
+    description: |
+      HSI表"所属子系统"列填写从 I3 推导的子系统 ID，禁止出现驱动函数名或伪API签名。
+    checks:
+      - "所属子系统列所有值均为从 I3 推导的子系统 ID"
+      - "所属子系统列无 C语言函数调用语法"
+      - "所属子系统列无伪签名格式"
+    gq_summary_field: "aq15_hsi_function_fabrication"
+    gate_threshold: 0
+    pass_condition: "aq15_hsi_function_fabrication = 0"
+
+# ═══════════════════════════════════════════════════════════
+# §6 运行模式与状态机
+# ═══════════════════════════════════════════════════════════
+
+  - id: AQ-16
+    name: "运行模式溯源"
+    severity: advisory
+    applies_to: "§6.1 运行模式定义"
+    description: |
+      每种运行模式必须有 I2 或 I3 operation_modes 来源。
+    checks:
+      - "若 I2 运行模式系列已回答: 模式定义与 CLQ 一致"
+      - "若 I2 未回答: 模式定义与 I3 operation_modes 一致，§6 标题下含 [TBD-HUMAN-REVIEW]"
+      - "典型电流优先来自 I1 性能类SR，无源标注 [TBD]"
+      - "无标注'(估计)'的电流值"
+    gq_summary_field: "aq16_mode_source_orphan"
+    gate_threshold: 0
+    pass_condition: "aq16_mode_source_orphan = 0"
+
+  - id: AQ-17
+    name: "模式约束矩阵完整性"
+    severity: blocking
+    applies_to: "§6.4 模式约束矩阵"
+    description: |
+      矩阵覆盖全部运行模式×全部子系统功能。
+    checks:
+      - "列 = §6.1 全部模式ID（无遗漏）"
+      - "行 = §3.1 全部子系统功能（无遗漏）"
+      - "单元格值从 §6.1 活跃/静止子系统机械推导（活跃→✅, 静止→❌, 条件→⚠️）"
+      - "图例完整"
+    gq_summary_field: "aq17_mode_matrix_incomplete"
+    gate_threshold: 0
+    pass_condition: "aq17_mode_matrix_incomplete = 0"
+
+# ═══════════════════════════════════════════════════════════
+# §7 需求分配矩阵
+# ═══════════════════════════════════════════════════════════
+
+  - id: AQ-18
+    name: "需求分配覆盖率"
+    severity: blocking
+    applies_to: "§7.1 SR分配总表"
+    description: |
+      100% SR已分配至子系统，无遗漏。
+    checks:
+      - "分配SR总数 = I1 SR总数"
+      - "每种SR类型分配数 = I1 该类型SR总数"
+      - "分配覆盖率 = 100%"
+    gq_summary_field: "aq18_allocation_coverage"
+    gate_threshold: 100
+    pass_condition: "aq18_allocation_coverage = 100%"
+
+  - id: AQ-19
+    name: "逐条分配明细完整性"
+    severity: blocking
+    applies_to: "§7.2 SR逐条分配明细"
+    description: |
+      功能类SR全部有逐条分配行。
+    checks:
+      - "功能类SR行数 = I1 功能类SR总数"
+      - "每条SR有 SR-ID/SR标题/主属子系统/分配依据 四列"
+      - "分配依据格式与 I3 categories 的 FC 命名规则一致"
+      - "跳空编号标注'编号跳空，SYS-REQ中不存在'"
+    gq_summary_field: "aq19_detail_allocation_gap"
+    gate_threshold: 0
+    pass_condition: "aq19_detail_allocation_gap = 0"
+
+  - id: AQ-20
+    name: "导航表准确性"
+    severity: blocking
+    applies_to: "§7.0 需求分配导航"
+    description: |
+      SR类型→下游阶段映射表内容与 I1 §1.1 的SR分类定义一致。
+    checks:
+      - "SR类型数量与 I1 §1.1 定义一致"
+      - "每种SR类型名与 I1 一致"
+      - "主要内容与 I1 分类描述一致"
+      - "分配目标子系统与 I3 overrides 规则一致"
+    gq_summary_field: "aq20_nav_table_mismatch"
+    gate_threshold: 0
+    pass_condition: "aq20_nav_table_mismatch = 0"
+
+# ═══════════════════════════════════════════════════════════
+# 全局规则
+# ═══════════════════════════════════════════════════════════
+
+  - id: AQ-21
+    name: "章节结构完整性"
+    severity: blocking
+    applies_to: "全文"
+    description: |
+      文档按 SYS-ARCH.md.tpl 定义的章节结构完整，无残留旧版内容。
+    checks:
+      - "全部章节存在（数量与模板一致，顺序正确）"
+      - "无 ADR 章节残留"
+      - "无基线演进策略数据行残留"
+      - "无封装接口列残留"
+      - "无 Flash已分配/RAM已分配/TIMER 数据行残留"
+    gq_summary_field: "aq21_structure_violation"
+    gate_threshold: 0
+    pass_condition: "aq21_structure_violation = 0"
+
+  - id: AQ-22
+    name: "成本零出现"
+    severity: blocking
+    applies_to: "全文"
+    description: |
+      全文不含任何成本/单价/供应商名称信息。
+    checks:
+      - "Grep 全文无成本/单价关键词（¥/$/元/成本/单价等）"
+      - "Grep 全文无供应商公司全称（芯片原厂名称允许在来源引用中）"
+    gq_summary_field: "aq22_cost_leak"
+    gate_threshold: 0
+    pass_condition: "aq22_cost_leak = 0"
+
+  - id: AQ-23
+    name: "TBD标注完整性"
+    severity: advisory
+    applies_to: "全文"
+    description: |
+      所有不确定项已标注 [TBD-HUMAN-REVIEW]，与 I2 未回答项对应。
+    checks:
+      - "每个 I2 未回答项在对应章节有 [TBD-HUMAN-REVIEW] 标注"
+      - "[TBD-HUMAN-REVIEW] 不在已确认的数据单元格中"
+    gq_summary_field: "aq23_tbd_coverage"
+    gate_threshold: "# 告警"
+    pass_condition: "所有未回答CLQ项均有对应TBD标注"
+
+  - id: AQ-24
+    name: "来源标注格式规范"
+    severity: blocking
+    applies_to: "全文 AI_FILL 产出"
+    description: |
+      所有 AI_FILL 生成的数据点必须有 [源: Ix §Y] 格式的来源标注。
+    checks:
+      - "无孤立 '<!-- AI_FILL -->'（无来源标注的旧格式）"
+      - "所有 AI_FILL 标注含 '[源:' 前缀"
+      - "来源标注中引用的输入编号在有效范围内"
+    gq_summary_field: "aq24_source_tag_missing"
+    gate_threshold: 0
+    pass_condition: "aq24_source_tag_missing = 0"
+
+  - id: AQ-25
+    name: "无硬编码项目特定值"
+    severity: blocking
+    applies_to: "全文"
+    description: |
+      全文无硬编码的项目特定标识符。所有芯片型号/子系统名/SR类型名/层名必须来自输入项。
+    checks:
+      - "芯片型号可在 I4.hardware 或 I2 中找到来源"
+      - "子系统 ID/名称可在 I3 推导结果中找到来源"
+      - "SR 类型名可在 I1 §1.1 中找到来源"
+      - "层名称/目录可在 I4 sw_baseline.layers 或 I6 中找到来源"
+      - "无孤立的项目特定值（无法追溯到任何输入项）"
+    gq_summary_field: "aq25_hardcoded_value_count"
+    gate_threshold: 0
+    pass_condition: "aq25_hardcoded_value_count = 0"
+
+  - id: AQ-26
+    name: "硬件事实与输入源一致性"
+    severity: blocking
+    applies_to: "§2 Mermaid / §4.1 芯片选型"
+    description: |
+      芯片处理器架构、GPIO引脚分配等硬件事实必须与 I4/I5 一致。
+    checks:
+      - "每个芯片的处理器架构与 I4.hardware.<chip>.processor 原文一致"
+      - "Mermaid 中的引脚分配（Pin号/信号名）与 I5 资源分配表一致"
+      - "Mermaid 中外设的 GPIO/PWM 编号与 I5 一致（如红色LED=Pin76/GPIO0/POWER_NET）"
+      - "无 I5 中不存在的 GPIO 编号"
+      - "芯片参数（如 CPU 频率）若不在 I4/I8 中，标注 [TBD] 或留空"
+    gq_summary_field: "aq26_hardware_fact_mismatch"
+    gate_threshold: 0
+    pass_condition: "aq26_hardware_fact_mismatch = 0"
+
+  - id: AQ-27
+    name: "SW模块名存在性验证"
+    severity: blocking
+    applies_to: "§3.1 SW模块列 / §3.3 典型模块 / §3.4 HAL模块"
+    description: |
+      SW模块名必须在 I4 sw_baseline.layers 或 I6 SW-ARCH 模块清单中存在，禁止臆造。
+    checks:
+      - "逐行检查 §3.1 每个子系统的 SW 模块名列表"
+      - "每个模块名 grep I4(sw_baseline.layers.*.modules) 或 I6(SW-ARCH §3 模块清单)"
+      - "未在 I4/I6 中找到的模块名标记为 [FABRICATED]"
+      - "[FABRICATED] 计数 = 0"
+    gq_summary_field: "aq27_fabricated_module_count"
+    gate_threshold: 0
+    pass_condition: "aq27_fabricated_module_count = 0"
+
+  - id: AQ-28
+    name: "禁止(估计)标注"
+    severity: blocking
+    applies_to: "全文"
+    description: |
+      全文禁止出现"(估计)"标注。无源数值必须标注 [TBD] 或留空，不得标注"(估计)"。
+    checks:
+      - "Grep 全文 '(估计)' 计数 = 0"
+      - "所有不确定数值使用 [TBD] 格式"
+    gq_summary_field: "aq28_estimation_marker_count"
+    gate_threshold: 0
+    pass_condition: "aq28_estimation_marker_count = 0"
+
+  - id: AQ-29
+    name: "芯片规格跨章节一致性"
+    severity: blocking
+    applies_to: "§2 Mermaid / §4.1 芯片表 / §4.2 Mermaid"
+    description: |
+      同一芯片的关键规格在 §2 Mermaid、§4.1 芯片表、§4.2 Mermaid 三处必须一致。
+    checks:
+      - "提取 §2/§4.1/§4.2 中同一芯片的处理器架构描述"
+      - "三处数据一致（如均为 '32-bit RISC-V' 或均为 'ARM Cortex-A5'）"
+      - "若某处在 I4 中无依据，三处统一标注 [TBD] 而非各自填不同值"
+    gq_summary_field: "aq29_cross_section_inconsistency"
+    gate_threshold: 0
+    pass_condition: "aq29_cross_section_inconsistency = 0"
+
+# ═══════════════════════════════════════════════════════════
+# 质量门汇总与判定
+# ═══════════════════════════════════════════════════════════
+
+gate_summary:
+  total_rules: 29
+  blocking_rules: 26
+  advisory_rules: 3
+
+  status_determination:
+    - condition: "all blocking_rules PASS"
+      status: "completed"
+    - condition: "blocking_rules fail ≤ 2 AND all advisory_rules addressed"
+      status: "completed_with_warnings"
+    - condition: "blocking_rules fail > 2"
+      status: "blocked"
+      action: "自动修复后重新检查；同一规则重试≤3轮"
+
+  scoring:
+    pass_rate: "PASS_count / 29"
+    green_threshold: 1.00
+    yellow_threshold: 0.90
+    red_threshold: "< 0.90"

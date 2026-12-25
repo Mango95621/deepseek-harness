@@ -1,0 +1,158 @@
+# 产品功能锚点骨架模板（V9.0 GEN-7 / F16 新增）
+# 用途：新品锚点模板的通用骨架基座 + 字段级 schema 契约。
+#   - 由 prd_plan_draft.py --scaffold（从 parse-summary 文件清单 + 模板必需段生成
+#     空骨架+锚点草稿）基于本骨架生成 {product_type}-anchor-template.yaml 初稿
+#     （Plan 阶段显式任务，含时长预算，见 scaffold-report.json）。
+#   - prd_template_slice.validate_skeleton 读取本骨架做必需段存在性校验：
+#     骨架可声明 required_segments（数据驱动优先），否则用默认清单。
+# 设计原则：
+#   - 零客户词：本骨架全部为占位/通用描述，产品差异由项目初始化注入（{product} 等占位符）。
+#   - 与成品锚点模板同构：段名/字段名与成品模板保持一致，避免新品迁移偏差（参考实现见 anchor-templates 目录）。
+#   - 字段级 schema 在 anchor_schema / category_schema / nfr_anchor_schema 集中声明，
+#     各段只留空容器 + 结构注释，具体锚点由脚手架（prd_plan_draft.py --scaffold）
+#     按 parse-summary 文件清单生成草稿。
+
+# 必需段清单（数据驱动；validate_skeleton 读到此键则以其为准，缺失段 → [SKELETON-SEGMENT-MISSING] advisory）
+required_segments:
+  - anchor_schema
+  - channel_enum
+  - channel_routing_priority
+  - categories
+  - non_functional_categories
+  - nfr_sub_anchors
+  - common_base
+
+version: "1.0"
+product_type: "<PRODUCT_TYPE>"   # 项目初始化注入（占位符替换为产品类型）；成品模板文件名即 {product_type}-anchor-template.yaml
+last_updated: "<DATE>"
+
+# ============================================================
+# 锚点结构定义（字段级 schema —— FC 功能锚点）
+# 成品模板 categories 段内每个锚点（`- anchor_id: A-XX-YYY`）须遵守本 schema。
+# ============================================================
+anchor_schema:
+  required_fields:
+    - anchor_id        # 锚点编号 A-XX-YYY（全链路稳定标识；跨 FC 迁移保留原编号）
+    - name             # 功能名称（通用机制描述，不含项目特定名词/品牌）
+    - keywords         # 关键词列表（用于 SOR 匹配，必须唯一——不得与其他锚点 keywords 重叠）
+    - mandatory        # 是否行业必备（true/false）
+    - channels         # 支持的通信通道枚举（channel_enum 键的子集；单通道/多通道语义见 channel_routing_priority）
+    - priority         # 锁定优先级（must/should/may），Generate 阶段禁止降级
+  optional_fields:
+    - typical_count    # 典型需求数量估算（供编号预分配参考；数值用 <PLACEHOLDER> 占位）
+    - industry_standard # 是否行业标准强制要求
+    - note             # 机制级描述（仅允许架构模式/机制名称，禁止具体数值/品牌/型号）
+    - disambiguation   # 与相邻锚点的区分说明（存在语义关联时必填）
+    - value_anchors    # 锁定关键参数值（param/value/source 三元组），GQ-14 逐项校验
+    - nfr_class        # 非空时强制路由到 NFR 章节（"P"/"H"/"M"/"T"/"R"）
+    - tags             # 跨项目适用性标签（如 china/ebike/ble-only），Plan 阶段按项目类型裁剪
+    - route_to_fc      # 显式路由目标 FC（覆盖默认通道路由；与 channel_routing_priority 语义对齐）
+    - scope_boundary   # 边界防御（includes/excludes 列表，防跨域关键词误匹配）
+  prohibited_fields:
+    - prd_refs         # 禁止：项目特定 PRD 编号（由 prd-plan agent 基于 parse-summary 动态生成）
+    - product_name     # 禁止：产品型号/品牌名（由项目初始化注入 {product}）
+    - specific_values  # 禁止：硬编码具体数值（用 <PLACEHOLDER> 占位，项目初始化替换）
+
+# FC 分类条目字段（categories 段内每个 `- id: "XX"` 项）
+category_schema:
+  required_fields:
+    - id               # 2 位功能域编号（如 "01"~"13"）
+    - name             # 功能域名称
+    - description      # 功能域描述（该 FC 收纳的功能范围）
+    - range            # REQ-ID 范围（如 "REQ-F-010001~REQ-F-019999"）
+  optional_fields:
+    - load_weight      # int：merge 分组均衡负载系数（相对；默认 1，密集模块/协议报文多者调高 2~3）
+    - safety           # bool：是否安全关键 FC（含防篡改/鉴权互认/人身财产安全控制逻辑）
+    - anchors          # 锚点列表（每项遵守 anchor_schema）
+  field_semantics:
+    load_weight: "merge 分组均衡用相对负载系数（assign_merge_groups 只读本数据，无 FC 字面量硬编码）"
+    safety: "安全关键标记；审查/仲裁优先级参考（如防篡改互认/鉴权所在 FC 标 true）"
+
+# NFR 子锚点字段（nfr_sub_anchors 段内每个 sub-anchor）
+nfr_anchor_schema:
+  required_fields:
+    - nfr_anchor_id    # NFR 子锚点编号（如 NFR-H-001）
+    - name             # 子锚点名称
+    - keywords         # 关键词列表（用于 SOR 匹配）
+    - typical_count    # 典型数量（<PLACEHOLDER> 占位，项目初始化替换）
+    - matched_files    # 匹配源文件名关键词（parse-summary 文件清单命中依据）
+  optional_fields:
+    - note             # 引导说明（extract worker 的 EXT-01A 逐项匹配用）
+
+# ============================================================
+# 通道枚举定义
+# ============================================================
+channel_enum:
+  # 按产品通道枚举；结构示例（项目初始化时按实际通道增删）：
+  #   <CHANNEL>: { name: "<名称>", description: "<说明>", keywords_hint: ["<关键词>"] }
+  {}
+
+# ============================================================
+# 通道路由优先级规则（V9.0 路由断言数据源，零客户词）
+# ============================================================
+channel_routing_priority:
+  rules: []
+  # 成品模板应声明：
+  #   - 单通道锚点 → 对应模块 FC 的硬路由规则（如 channels=={sif} → '03'，{ble} → '02'）
+  #   - 多通道（含 tsp/ebike 等长途通道）→ 保留行为 FC 的 keep 规则
+  #   - item_extraction_routing.rules（条目级路由，机读字段：
+  #       condition_channels / target_fc / multi_channel_keep），template_slice 机读化为 route-rules.json
+  audit:
+    enable: true
+    purity_check: []   # 通道纯度审计 pattern（数据驱动，无 sif/ble/FC 字面量）
+
+# ============================================================
+# 功能域分类锚点（FC categories）
+# ============================================================
+categories: []
+  # 每个 FC 项结构（category_schema 规定）：
+  # - id: "XX"
+  #   name: "<功能域名称>"
+  #   description: "<功能范围>"
+  #   range: "REQ-F-XX0001~REQ-F-XX9999"
+  #   load_weight: 1
+  #   safety: false
+  #   anchors:
+  #     - anchor_id: A-XX-YYY
+  #       name: "<名称>"
+  #       keywords: ["<关键词>"]
+  #       mandatory: true
+  #       channels: ["<channel>"]
+  #       priority: "must"
+  #       typical_count: "<PLACEHOLDER>"
+  #       note: "<机制级描述>"
+
+# ============================================================
+# 非功能分类（NFR categories，P/H/M/T/R）
+# ============================================================
+non_functional_categories: []
+  # 每个 NFR 分类项结构：
+  # - id: "P"                # P/H/M/T/R
+  #   name: "<分类名称>"
+  #   description: "<覆盖范围>"
+  #   target_chapter: "4"    # 对应 PRD 章节（4~8）
+  #   target_prefix: "P"
+  #   keywords: ["<关键词>"]
+  #   file_hints: ["<源文件名关键词>"]
+
+# ============================================================
+# NFR Sub-Anchor 体系（PRD §4~§8 子节生成的唯一数据源）
+# ============================================================
+nfr_sub_anchors: {}
+  # 按 NFR 分类分组（P/H/M/T/R），每个 sub-anchor 遵守 nfr_anchor_schema：
+  # P:
+  #   description: "<性能子类覆盖范围>"
+  #   anchors:
+  #     - nfr_anchor_id: NFR-P-001
+  #       name: "<子锚点名称>"
+  #       keywords: ["<关键词>"]
+  #       typical_count: "<PLACEHOLDER>"
+  #       matched_files: ["<源文件名关键词>"]
+  #       note: "<引导说明>"
+
+# ============================================================
+# 通用基础锚点（common_base）
+# 与 FC categories 并列的通用锚点集合，适用于所有产品/项目；
+# 由 Plan 阶段按 parse-summary 文件清单裁剪保留。结构同 categories 段内锚点（anchor_schema）。
+# ============================================================
+common_base: []

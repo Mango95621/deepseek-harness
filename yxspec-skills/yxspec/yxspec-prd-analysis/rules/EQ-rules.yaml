@@ -1,0 +1,874 @@
+version: "3.0"
+description: "Extract 阶段质量门规则（锚点线 V2.0）— yxspec-prd-extract-worker 专用。所有条目以 anchor_id 为主标识（格式 [A-Z]-\\d{2}-\\d{3}，功能类前缀 A）。历史：V3.0 为指纹树版（fingerprint 主标识），2026-08-30 迁移至锚点线。"
+applies_to: "Phase 1 Extract (锚点线 V2.0)"
+reference: "包内 rules/ambiguity-dictionary.yaml"
+
+# ═══════════════════════════════════════════════
+# EQ 质量规则（Step 4 执行，逐条强制）
+# ═══════════════════════════════════════════════
+eq_rules:
+  - id: EQ-1
+    name: "原子性强制拆分"
+    severity: mandatory
+    description: |
+      扫描description字段，若包含"并且/同时/以及/和"等连接词，
+      且各子句描述独立可验证功能点，则必须拆分为子条目。
+    trigger_keywords: ["并且", "同时", "以及", "和", "且", "以及还"]
+    action: |
+      1. 判断子句是否独立可验证（各子句可独立推导测试用例）
+      2. 若是→拆分为多条，REQ-ID加后缀a/b/c
+      3. 若子句存在因果依赖（A导致B）→不拆分，保持原子
+      4. 拆分参考: 本文件 eq1_split_examples 附录
+    output_tag: "[SPLIT]"
+    eq_summary_field: "eq1_splits"
+
+  - id: EQ-2
+    name: "模糊词即时拦截"
+    severity: mandatory
+    description: |
+      扫描ambiguity-dictionary.yaml中的forbidden_words表，
+      检测description和acceptance_criteria字段中的模糊描述词。
+    action: |
+      1. 扫描forbidden_words列表中全部词汇
+      2. 若SOR原文有量化依据→替换为量化描述，标注confidence≥0.85
+      3. 若SOR无量化依据但可合理推断→标注[AI-INFERRED:MEDIUM]，confidence=0.75
+      4. 若完全无法推断→标注[AMBIGUOUS]，confidence=0.70
+    forbidden_words_source: "包内 rules/ambiguity-dictionary.yaml#forbidden_words"
+    output_tag: "[AMBIGUOUS]|[AI-INFERRED:MEDIUM]"
+    eq_summary_field: "eq2_ambiguous"
+
+  - id: EQ-3
+    name: "需求描述格式强制（主体/纯语义/长描述）"
+    severity: mandatory
+    description: |
+      功能描述必须遵循规范句式：
+      [主语] SHALL/SHOULD/MAY [行为] [对象] [条件] [量化]
+    prohibited_words: ["需要", "应该", "应当", "希望", "建议", "尽量", "可能", "大概"]
+    subject_rules:
+      product_subjects: ["IVI主机", "IVI", "TBOX", "MCU", "蓝牙模块", "BLE模块", "WiFi模块", "通信模块", "定位模块", "音频模块", "电源模块", "HMI模块"]
+      generic_subject_forbidden: ["接口调用方", "用户", "系统", "操作者", "程序", "调用方", "上位机"]
+      note: "主语必须为产品主体。命中泛指主体 → 改写为实际产品主体，标注 [SUBJECT-GENERIC]。同类主体全文用词必须一致（BLE 与经典蓝牙不可混用）。"
+    pure_semantic_rules:
+      process_markers_forbidden:
+        - "[CLQ-"
+        - "[AI-INFERRED"
+        - "[RESOLVED"
+        - "[CONFLICT-DETECTED"
+        - "[NEEDS CLARIFICATION"
+        - "[PENDING"
+        - "该字段原文为笔误"
+        - "经AI推断"
+        - "经审查"
+      note: "description 列保持纯需求语义。澄清/推断/冲突/审查等过程性内容一律移入 notes 或来源注释；涉及数值处可用 [CLQ-xxxx] 引用已澄清结论，但不得保留未决过程。"
+    length_rule:
+      max_chars: 300
+      split_action: "description > 300 字符 → 拆为『行为描述 + 数据约束』两部分，或把协议细节（帧格式/字段表/枚举值/逐信号清单）移入附录数据表，正文只保留关键约束 → [DESC-SPLIT]"
+    action: |
+      1. 检查description是否以产品主体（subject_rules.product_subjects）开头
+      2. 命中 generic_subject_forbidden 泛指主体 → 改写为产品主体，标注 [SUBJECT-GENERIC]
+      3. 检查是否使用SHALL/SHOULD/MAY（不允许"需要/应该/应当"等）
+      4. 扫描 pure_semantic_rules.process_markers_forbidden 过程性标注 → 移入 notes/来源注释，标注 [PROCESS-MARKER-REMOVED]
+      5. 检查描述长度：> max_chars 字符 → 按 length_rule.split_action 拆分，标注 [DESC-SPLIT]
+      6. 参照ambiguity-dictionary.yaml#forbidden_constraint_words
+      7. 违规→自动改写为规范句式，标注[FORMAT-FIXED]
+    output_tag: "[FORMAT-FIXED]|[SUBJECT-GENERIC]|[PROCESS-MARKER-REMOVED]|[DESC-SPLIT]"
+    eq_summary_field: "eq3_violations"
+
+  - id: EQ-3B
+    name: "触发条件具体化（禁样板词）"
+    severity: mandatory
+    description: |
+      每条 functional 类条目的 trigger_condition 必须写清具体触发事件，
+      能独立回答"什么事件/条件下本需求生效"。
+      禁止使用万能样板词。
+    template_forbidden:
+      - "系统运行"
+      - "操作触发"
+      - "用户操作"
+      - "按需"
+      - "运行中"
+      - "正常工作时"
+      - "使用过程中"
+      - "系统工作时"
+      - "当需要时"
+      - "相关事件发生时"
+      - "触发时"
+      - "相关事件"
+    example_ok:
+      - "收到 TSP 下发控制指令时"
+      - "车辆上电完成时"
+      - "检测到 ACC 信号从 ON 变为 OFF 时"
+      - "蓝牙连接建立且鉴权通过后"
+      - "收到 CAN 报文且信号有效时"
+    action: |
+      1. 检查 trigger_condition 是否命中 template_forbidden 样板词
+      2. 命中 → 从 SOR 原文/关联 description 中提取具体触发事件改写，标注 [TRIGGER-TEMPLATE]
+      3. SOR 无可提取的具体事件 → 保留并登记 OI（标注原因），不得保留为万能样板；
+         EQ-3B2（阻断）：trigger_condition 缺失或为"名称截断+样板词"伪内容 → 禁止用模板话术顶替，
+         改标 [TRIGGER-MISSING] 并将原始歧义登记 OI
+    output_tag: "[TRIGGER-TEMPLATE]|[TRIGGER-MISSING]"
+    eq_summary_field: "eq3b_trigger_template"
+
+  - id: EQ-3C
+    name: "要素列独立表述（禁整段复制）"
+    severity: mandatory
+    description: |
+      description / trigger_condition / expected_output / acceptance_criteria 四列各司其职、表述独立：
+      描述讲行为，触发讲条件，输出讲结果，验收讲判据。
+      禁止把描述整段复制到预期输出/验收准则。
+    duplicate_threshold: 0.80
+    column_roles:
+      description: "行为描述"
+      trigger_condition: "触发条件"
+      expected_output: "预期输出/结果"
+      acceptance_criteria: "验收判据"
+    action: |
+      1. 逐条计算相邻列文本 Jaccard 相似度（description↔expected_output、expected_output↔acceptance_criteria、description↔acceptance_criteria）
+      2. 相似度 > duplicate_threshold → 标注 [COLUMN-DUPLICATED]，按 column_roles 各自独立改写
+      3. 禁止把 description 整段复制到 expected_output / acceptance_criteria
+    output_tag: "[COLUMN-DUPLICATED]"
+    eq_summary_field: "eq3c_column_duplicated"
+
+  - id: EQ-4
+    name: "描述与验收准则完整性（V8）"
+    severity: mandatory
+    description: |
+      所有条目必须同时具备：
+      1. description（行为/规格描述，SHALL 句式）
+      2. acceptance_criteria（验收准则或量化判据）
+    applies_to: "all"
+    action: |
+      1. 检查description字段是否非空且含明确行为动词或规格描述
+      2. 检查acceptance_criteria字段是否非空且含可验证内容
+      3. Mode A (param_mode=A) 条目: description 由锚点 name + params 值拼装 SHALL，非空即满足
+      4. Mode B (param_mode=B) 条目: acceptance_criteria 优先使用锚点声明的 acceptance_tpl
+      5. 缺任一→标注[INCOMPLETE]，列出缺失要素
+    exception: |
+      P/H型条目的 trigger_condition 合并到 description；T型条目的 test_condition
+      合并到 acceptance_criteria。不再单独要求 trigger_condition/expected_output 字段。
+    output_tag: "[INCOMPLETE]"
+    eq_summary_field: "eq4_incomplete"
+
+  - id: EQ-5
+    name: "批次内冲突检测（锚点维度）"
+    severity: mandatory
+    description: |
+      在同一提取批次内，按 anchor_id 分组检测条目间冲突。
+    conflict_types:
+      - type: "quantitative"
+        description: "同 anchor_id 同 param 量化值矛盾"
+        action: "保留严格值，标注[CONFLICT-DETECTED]，记conflict_note"
+      - type: "behavioral"
+        description: "同 anchor_id 行为描述互斥"
+        action: "两条均保留，标注[CONFLICT-BLOCKED]，设frozen=true"
+      - type: "feasibility"
+        description: "性能要求超出硬件能力"
+        action: "标注[FEASIBILITY-CONCERN]，记hardware_limit说明"
+      - type: "type_mismatch"
+        description: "同 anchor_id 但 type_code 不一致"
+        action: "标注[TYPE-CONFLICT]，保留 type_code 更匹配的条目"
+    output_tag: "[CONFLICT-DETECTED]|[CONFLICT-BLOCKED]|[FEASIBILITY-CONCERN]|[TYPE-CONFLICT]"
+    eq_summary_field: "eq5_conflicts"
+
+  - id: EQ-6
+    name: "来源引用规范"
+    severity: mandatory
+    description: |
+      derived_from字段必须包含完整来源信息。
+    format: "{完整文件名(含版本号)} §{章节号}"
+    examples:
+      - "<客户><型号>_产品需求规格书_V1.0.md §4.2.1"
+      - "GB-T32960.3.md §6.3"
+    prohibited:
+      - "简写文件名（如'规格书'）"
+      - "缺少版本号"
+      - "缺少章节号"
+    action: |
+      1. 检查derived_from是否含完整文件名
+      2. 检查是否含版本号或标准编号
+      3. 检查是否含章节号（§X.X）
+      4. 违规→标注[SOURCE-INCOMPLETE]
+    output_tag: "[SOURCE-INCOMPLETE]"
+    eq_summary_field: "eq6_violations"
+
+  - id: EQ-7
+    name: "参数填充完整性"
+    severity: mandatory
+    applies_to: ["all"]
+    description: |
+      含量化值条目必须填写 params 字段。有 value_anchors 参数契约的锚点按契约参数检查。
+      遗漏 mandatory param → 标记 [SLOT-UNFILLED]。
+      无参数契约的锚点 → 含量化值（数值+单位）时必须写入 params。
+    output_tag: "[SLOT-UNFILLED]|[PARAM-MISSING]"
+    eq_summary_field: "eq7_param_missing"
+
+  - id: EQ-7+
+    name: "多条件值完整记录（V8 params）"
+    severity: mandatory
+    applies_to: ["all"]
+    description: |
+      当 source_text 中包含多条件分隔符（"/"、"（）"、"；"、","）或表格多行同属性时，
+      必须将每个条件值作为独立的 param 记录。
+      违反（多条件只记录了其中一个）→ 标注 [VALUE-TRUNCATED]，confidence 降 0.15。
+    detection: "统计 source_text 中数值个数 vs params 条目数，不一致则触发"
+    output_tag: "[VALUE-TRUNCATED]"
+    eq_summary_field: "eq7p_truncated"
+
+  - id: EQ-7A
+    name: "硬件接口完整性检查（H 型）"
+    severity: warning
+    applies_to_type_codes: ["H"]
+    description: |
+      对于 type_code=H 的条目（type_code 查锚点索引），检查 params 是否覆盖：引脚/方向/电气特性/时序约束。
+      缺少任一项标注 [INCOMPLETE-INTERFACE]。
+    output_tag: "[INCOMPLETE-INTERFACE]"
+    eq_summary_field: "eq7a_interface_incomplete"
+
+  - id: EQ-7B
+    name: "验收准则完整性（V1.1 增强：编号化 + 试验方法引用）"
+    severity: mandatory
+    applies_to: ["functional", "performance", "test", "regulatory"]
+    description: |
+      每条条目必须有 ≥1 条可验证的 acceptance_criteria。
+      无 → [NO-CRITERIA]（confidence -0.15）；模糊 → [WEAK-CRITERIA]（confidence -0.10）；
+      AI 臆造 → [CRITERIA-INFERRED]（confidence=0.70）。
+      V1.1 增强：
+      - 多判据必须用 1)...2)...3)... 编号列表，禁止分号拼接
+      - 量化指标（P/T 类）验收准则必须引用具体试验方法（`试验按附录B B3.1.1` / `试验见 EXT-xx §x`），
+        无试验方法引用 → 标注 [CRITERIA-NO-METHOD]（confidence -0.10）
+    output_tag: "[NO-CRITERIA]|[WEAK-CRITERIA]|[CRITERIA-INFERRED]|[CRITERIA-NO-METHOD]"
+    eq_summary_field: "eq7b_criteria"
+
+  - id: EQ-8
+    name: "幻觉生成检测（V8）"
+    severity: mandatory
+    applies_to: ["all"]
+    description: |
+      逐条检查 Extract 输出，识别三种幻觉模式：
+      1. 无源直接生成 → [NO-SOURCE]，禁止输出
+      2. 推断链超过 2 步 → [INFERENCE-CHAIN-TOO-LONG]，禁止输出
+      3. 跨域推断 → [CROSS-DOMAIN-BLOCKED]，禁止输出
+      来源真实性：derived_from.source_path 必须为真实文件路径，
+      匹配 [NO-SOURCE]/[AI-INFERRED] 等伪路径 → 禁止输出。
+    output_tag: "[NO-SOURCE]|[INFERENCE-CHAIN-TOO-LONG]|[CROSS-DOMAIN-BLOCKED]"
+    eq_summary_field: "eq8_hallucination_blocked"
+
+  - id: EQ-8.2
+    name: "原文逐字校验（V8 params）"
+    severity: mandatory
+    applies_to: ["all"]
+    description: |
+      对通过 EQ-8 且 params 含 extracted 来源值的条目：extracted value 必须是 source_text 中可找到的逐字子串。
+      禁止单位换算/精度改变/范围缩放。关键安全参数失败 → [BLOCKED]。
+    output_tag: "[VALUE-FIDELITY-FAIL]"
+    eq_summary_field: "eq82_fidelity_fail"
+
+  - id: EQ-8.3
+    name: "anchor_id 合法性校验"
+    severity: blocking
+    applies_to: ["all"]
+    description: |
+      每个条目的 anchor_id 字段必须在 anchor_index.json（build-anchor-index 产物）的 entries 中存在。
+      UNMATCHED/UNANCHORED 条目豁免此项。非法 anchor_id → [EQ-5:ANCHOR-INVALID]，条目禁止输出。
+    exception: "anchor_id ∈ {UNMATCHED, UNANCHORED} 豁免"
+    output_tag: "[V8-FP-INVALID]"
+    eq_summary_field: "eq83_fp_invalid"
+
+  - id: EQ-8.4
+    name: "L1关键词-条目生成一致性（V8.1 新增）"
+    severity: warning
+    applies_to: ["all"]
+    description: |
+      keyword_contributions 中记录的每个 anchor_id 必须在 entries[] 中有对应条目。
+      分级处理（非无条件强制生成）：
+      1. param_fill_rate > 0（至少 1 个参数已填充）→ 强制生成条目，confidence=0.65
+      2. param_fill_rate = 0 且 keyword_contributions 命中数 >= 3 → 生成条目，confidence=0.55，params 标记 [NEEDS-CLARIFICATION]
+      3. param_fill_rate = 0 且 keyword_contributions 命中数 < 3 → 记录到 _meta.marginal_match，不生成条目也不阻塞
+      目的: 防止 DISCONNECT 类"关键词命中但无条目"的遗漏，同时不因弱匹配产生空壳条目。
+    exception: "keyword_contributions 为空（无L1命中）豁免"
+    output_tag: "[ENTRY-OMITTED]|[MARGINAL-MATCH]"
+    eq_summary_field: "eq84_entry_omitted"
+
+  # ── V1.1 新增：抗臆造 / 语义误读 / CLQ 消费 ─────────────────────────
+  - id: EQ-4B
+    name: "AC 量化规则（V1.1 修订：量化降为建议，禁压过禁臆造）"
+    severity: mandatory
+    applies_to: ["M", "H"]
+    description: |
+      源文档无量化值时，acceptance_criteria 禁止编造整数默认值（如 ≥99%/±x）。
+      必须使用：
+        1. `PASS/FAIL` 判据（"满足源文判据为 PASS，否则 FAIL"）；或
+        2. `[NEEDS CLARIFICATION]` 标记转 OI。
+      量化（EQ-4B 旧规则"强制量化+禁模糊词"）降级为"建议"：仅在源有明确数值时才量化。
+      铁律：**禁止臆造压过禁止臆造**——SOR 中没有的值就是空，不编造。
+    exception: "源文有明确数值/范围 → 可量化，须与源逐字一致"
+    output_tag: "[EQ-4B-HALLUCINATED]|[NEEDS-CLARIFICATION]"
+
+  - id: EQ-8.5
+    name: "AC 数值源回查自检（V1.1 新增，对应 verifier RQ-9b 下沉）"
+    severity: mandatory
+    applies_to: ["all"]
+    description: |
+      Extract 完成前自检：每条 entry 的 acceptance_criteria 中的数值/单位 token
+      必须在 derived_from 引用的源文件全文中可找到。任一 token 未找到 →
+      标记 [EQ-8.5:HALLUCINATED-VALUE]，回修（删除臆造值或改 PASS/FAIL）。
+    exception: "AC 含 [NEEDS CLARIFICATION]/CLQ/AMB 标记的行豁免"
+    output_tag: "[EQ-8.5:HALLUCINATED-VALUE]"
+
+  - id: EQ-9
+    name: "源'预留/暂不做/平台端'语义识别（V1.1 新增）"
+    severity: mandatory
+    applies_to: ["all"]
+    description: |
+      从源文提取时，若片段标注以下语义，禁止按常规需求处理：
+        1. 含"预留/暂不做/暂不需要做/暂无需支持" → 不得产 MUST 条目；如确需保留，
+           优先级降为 SHOULD 并挂 [NEEDS CLARIFICATION]（注明源标注预留）。
+        2. 判定主体为"平台端/服务端"（如电子围栏由平台判断） → 不得改写为设备端动作主体。
+        3. 同一参数多源取值不同 → 不得静默取一值；并列保留多值并标 cross-source-conflict。
+    exception: "源明确标注为正式需求（无预留语义）"
+    output_tag: "[EQ-9-RESERVED]|[EQ-9-SUBJECT]|[EQ-9-CROSSSOURCE]"
+
+  - id: EQ-10
+    name: "CLQ 澄清决议消费（V1.1 新增，配合 gen-briefs CLQ 注入）"
+    severity: blocking
+    applies_to: ["all"]
+    description: |
+      brief §3「澄清决议」小节可能注入 clq_index 中与本 batch 源相关的 CLQ 决议
+      （含 blocking）。Extract 必须消费：
+        1. CLQ 决议值覆盖源原值（如欠压 44/55/66V 覆盖源表述）。
+        2. CLQ-only 修订（源中无该值）→ 必须有注入值才产出条目；无注入值 → 标
+           [CLQ-MISSING] 并登记 OI，禁止按源原值静默产出。
+        3. CLQ-SYS（系统级，如 GB17761-2024 版本、无蓝牙、一线通预留）→ 消费到概述/§2 相关字段。
+    exception: "brief 无 CLQ 注入（clq_index 无相关项）"
+    output_tag: "[CLQ-APPLIED]|[CLQ-MISSING]"
+
+  - id: EQ-10
+    name: "列表式逐项内容合并提取（防逐项拆条，含跨子项/跨控制器扩展）"
+    severity: mandatory
+    description: |
+      同源同节的列表式逐项内容（逐 DTC 故障码、逐 CAN 信号、逐枚举值、逐子命令、逐档位）
+      必须合并提取为 1 条主条目 + item_manifest 清单表，禁止逐项拆条。
+      扩展：同一功能域内**逐子项/逐控制器拆条**（如 BMS0/BMS1 故障解析、
+      ABS/ADAS 故障解析、同一试验的逐序号条目）同样合并，禁止"仅控制器/子项编号不同"的重复条目。
+      本条是 Extract 源头控制的核心：同一行为一次处理，从源头避免条目爆炸。
+      与 EQ-1/EQ-9 的关系：EQ-1 裁决"是否独立行为"（拆分判据），本条裁决"同行为仅子项不同"
+      （合并判据），EQ-9 裁决协议 token 落位（层级分离）。
+    applies_to_patterns:
+      - "同一表格/列表中的多行，每行是同一行为的参数化变体（仅码/名称/枚举值/信号名不同）"
+      - "DTC 故障码列表：每条仅故障码 Bxxxx + 故障名不同"
+      - "同一报文的逐信号/逐枚举值定义表"
+      - "同一命令的逐子命令码定义表"
+      - "同一设置项的逐档位/逐枚举值描述"
+      - "同一功能域内逐控制器/逐故障对象拆条（如 BMS0/BMS1 电池管理故障解析），仅控制器编号/故障对象不同"
+      - "同一试验的逐序号条目（如过电压强度试验同序号从多个源文件重复提取），仅措辞/来源不同"
+    consolidation_rule: |
+      主条目：描述通用解析/处理行为（含统一验收判据）
+      item_manifest：全量列出 码/名称/显示代码/优先级（或信号名/值域/含义/控制器）
+      来源锚点：被合并项的段落/章节并列保留（derived_from.section 取并集）
+    judgement:
+      - "行为实质相同（核心动词+对象一致），仅子项标识（DTC码/信号名/枚举值/子命令码/控制器编号/序号）不同 → 合并为1条主条目 + item_manifest"
+      - "title 仅控制器/子项编号不同（如 BMS0 vs BMS1），且 desc 核心行为相同（归一化后相似度>0.9）→ 合并"
+      - "行为实质不同（不同触发/处理逻辑/通道/验收语义，如故障报警 vs 故障提示、音量调节 vs 亮度调节）→ 即使在同一列表中也拆分独立条目"
+    item_manifest_schema: |
+      item_manifest:
+        - item: "B1000"
+          name: "胎压传感器1故障"
+          display_code: "0x01"
+          priority: "must"
+        - item: "BMS0"
+          name: "BMS0 电池管理故障解析"
+          controller: "BMS0"
+    output_tag: "[LIST-CONSOLIDATED]"
+    eq_summary_field: "eq10_list_consolidated"
+
+# ═══════════════════════════════════════════════
+# WQ 自检规则（Step 4.5 执行，输出前校验）
+# ═══════════════════════════════════════════════
+wq_rules:
+  - id: WQ-1
+    name: "必填字段完整性（V8）"
+    severity: blocking
+    description: |
+      每条条目必须包含 anchor_id / temp_id / title / source_text / description / priority /
+      params / confidence / derived_from（含 source_path + paragraph_id）。
+      缺失 → [WQ-FIELD-MISSING]，补充默认值；paragraph_id 缺失 → [WQ-PARAGRAPH-MISSING]，回溯源文件。
+    output_tag: "[WQ-FIELD-MISSING]|[WQ-PARAGRAPH-MISSING]"
+    wq_summary_field: "wq1_field_missing"
+
+  - id: WQ-2
+    name: "参数值一致性（V8）"
+    severity: mandatory
+    description: |
+      条目 params 中 source=extracted 的参数值必须与 source_text 中对应的数值一致。
+      不一致 → 以 source_text 为准修正 params 值。
+      不一致 → 以 source_text 为准修正 params 值，标注 [WQ-VALUE-CORRECTED]。
+    output_tag: "[WQ-VALUE-CORRECTED]"
+    wq_summary_field: "wq2_value_corrected"
+
+  - id: WQ-3
+    name: "anchor_id 格式校验"
+    severity: mandatory
+    description: |
+      anchor_id 必须匹配 [A-Z]-\d{2}-\d{3} 格式（如 A-01-002 / P-02-003）。
+      TYPE ∈ {F,P,H,M,T,R}。UNANCHORED 条目豁免。违规 → [WQ-FP-FORMAT]。
+    output_tag: "[WQ-FP-FORMAT]"
+    wq_summary_field: "wq3_fp_format"
+
+  - id: WQ-4
+    name: "type_code 枚举校验"
+    severity: mandatory
+    description: "type_code（查锚点索引 entries.type_code，禁止从 anchor_id 前缀推导——功能类前缀是 A）必须为 F/P/H/M/T/R 之一。违规 → [WQ-TYPE-INVALID]。"
+    output_tag: "[WQ-TYPE-INVALID]"
+    wq_summary_field: "wq4_type_violations"
+
+  - id: WQ-5
+    name: "来源真实性检查（V8）"
+    severity: blocking
+    description: |
+      source_text 必须非空且不为占位符。
+      derived_from.source_path 不得为 [NO-SOURCE]/[AI-INFERRED] 等伪路径。
+      derived_from.file_name 不得为伪名称。
+      derived_from.section 不得为 null。
+      任一违反 → [WQ-SOURCE-INVALID]，条目禁止输出。
+    output_tag: "[WQ-SOURCE-INVALID]"
+    wq_summary_field: "wq5_source_invalid"
+
+  - id: WQ-6
+    name: "paragraph_id 格式校验"
+    severity: blocking
+    description: |
+      paragraph_id 必须匹配 L{start}-{end} 或 L{line} 或 ¶{n}。
+      不得为 null/""/"N/A"。违规 → [WQ-PARAGRAPH-FORMAT]。
+      缺失或格式错误 → self_check.passed = false。
+    output_tag: "[WQ-PARAGRAPH-FORMAT]"
+    wq_summary_field: "wq6_paragraph_missing"
+
+  - id: WQ-7
+    name: "枚举字段值域校验（V8）"
+    severity: mandatory
+    description: |
+      priority 必须在 {must, should, could} 内 → 非法默认 should，[WQ-PRIORITY-DEFAULTED]。
+      match_method 必须在 {L1_DIRECT, L2} 内（UNANCHORED 条目豁免）。
+      _meta.param_mode 必须在 {A, B, none} 内。
+    output_tag: "[WQ-PRIORITY-DEFAULTED]|[WQ-METHOD-INVALID]"
+    wq_summary_field: "wq7_priority_defaulted"
+
+  - id: WQ-8
+    name: "标签格式 + params 输出格式"
+    severity: warning
+    description: |
+      tags 每个元素必须匹配 [TAG] 或 [TAG: VALUE] → 违规 [WQ-TAG-FORMAT]。
+      params 每个 entry 必须含 value 字段，unit/source 可选。
+      条目 YAML 结构必须可解析。
+    output_tag: "[WQ-TAG-FORMAT]|[WQ-PARAM-FORMAT]"
+    wq_summary_field: "wq8_tag_format"
+
+  - id: WQ-9
+    name: "参数填充率统计"
+    severity: warning
+    description: |
+      有 value_anchors 参数契约的锚点: 统计必填参数填充比例 → param_fill_rate。
+      有参数契约但全部 param 为 fallback → WARNING，标注 [NEEDS-CLARIFICATION]。
+      记录到 _meta.param_coverage。
+    output_tag: "[SLOT-ALL-FALLBACK]"
+    wq_summary_field: "wq9_param_coverage"
+
+  - id: WQ-10
+    name: "anchor_id 强制门控（最高优先级）"
+    severity: blocking
+    description: |
+      所有条目必须有 anchor_id 字段，且 anchor_id 值必须在 anchor_index.json
+      的 leaf_index 中存在（UNANCHORED 条目豁免）。
+      anchor_id 为空 / null / 字符串"null" / 不在锚点索引中 → BLOCKING。
+      覆盖率 = 含合法 anchor_id 的条目数 / 总条目数，必须 = 100%。
+    output_tag: "[V8-FP-MISSING]|[V8-FP-INVALID]"
+    wq_summary_field: "wq10_fp_blocking"
+
+  # ── G5 增强 self_check（P1，2026-08-12；确定性 Python 脚本执行，见 extract-worker Step 9.5）──
+  - id: WQ-12
+    name: "YAML 单文档自检（G5）"
+    severity: blocking
+    description: |
+      Write partial-extract 后，yaml.safe_load 必须成功（无 ComposerError），
+      且全文仅 frontmatter 起 1 个 '---' 行（禁双 '---' 多文档分隔）。
+      违规 → self_check.passed = false，修复后重新 Write。
+    output_tag: "[G5-YAML-MULTI-DOC]"
+    wq_summary_field: "g5_yaml_single_doc"
+
+  - id: WQ-13
+    name: "锚点成员自检（对应 C-G5-2）"
+    severity: blocking
+    description: |
+      每条 entry 的 anchor_id 必须在 anchor_index.json entries 全集中存在，
+      或为 UNANCHORED。自创 leaf（格式 canonical 但非树成员）→ BLOCKING，改 UNANCHORED 或正确 fp。
+      覆盖 WQ-10/EQ-8.3 未实际执行的盲区（确定性脚本机械比对，不依赖 LLM 判断）。
+    output_tag: "[G5-FP-NOT-IN-TREE]"
+    wq_summary_field: "g5_fp_membership"
+
+  - id: WQ-14
+    name: "params 格式自检（G5）"
+    severity: blocking
+    description: |
+      params 必须为 {param_name: {value, unit, source}} 字典结构。
+      禁止 numeric_values 数组字段（RAW dump 缺陷）；每个 param 值必须是含 value 键的字典。
+      违规 → self_check.passed = false，改字典结构后重新 Write。
+    output_tag: "[G5-PARAMS-BAD-FORMAT]"
+    wq_summary_field: "g5_params_format"
+
+  - id: WQ-15
+    name: "占位符清零自检（G5）"
+    severity: blocking
+    description: |
+      任一 params.*.value 不得含 <XXX> 形式尖括号占位符（如 <GNSS_UPDATE_RATE>）。
+      确无源值时 value 必须为空串 ''（agent Step 4C-V8 已规定，本项确定性强制）。
+      违规 → self_check.passed = false，占位符改空串后重新 Write。
+    output_tag: "[G5-PLACEHOLDER-LEAK]"
+    wq_summary_field: "g5_placeholder"
+
+  - id: WQ-16
+    name: "mandatory F 域零条目自检（G5，防漏提取）"
+    severity: blocking
+    description: |
+      _meta.brief_mandatory_f_domains 中每个 mandatory F 域码，在 entries 中必须有 ≥1 条
+      F:{域}-* 条目，或已记入 _meta.mandatory_gap_unmatched（源文确无内容的 advisory 路径）。
+      两者皆无 → 漏提取 → self_check.passed = false。
+      与 Step 4B.1 mandatory advisory 不冲突：4B.1 禁臆造回填，本项禁漏提取（brief 给了域+源有信号却零条目）。
+    output_tag: "[G5-MANDATORY-DOMAIN-MISSING]"
+    wq_summary_field: "g5_mandatory_domain"
+
+# ═══════════════════════════════════════════════
+# 轻检规则（Step 4.6 执行，确定性快速扫描 + 定向重试）
+# ═══════════════════════════════════════════════
+light_check_rules:
+  - id: LC-EQ1
+    name: "复合词可拆分"
+    based_on: "EQ-1"
+    description: "扫描 description 含复合连接词的可拆分条目（V8 slot_mode=A 条目锁定，不拆分）"
+    auto_fixable: false
+
+  - id: LC-WQ4
+    name: "type_code 范围"
+    based_on: "WQ-4"
+    description: "type_code 在 {F,P,H,M,T,R} 范围内（查锚点索引）"
+    auto_fixable: true
+
+  - id: LC-WQ1
+    name: "必填字段检查"
+    based_on: "WQ-1"
+    description: "18+2 个字段非空"
+    auto_fixable: true
+
+  - id: LC-TYPE
+    name: "type_code 枚举"
+    based_on: "WQ-4"
+    description: "type_code 在 {F,P,H,M,T,R} 范围内（查锚点索引，禁止从前缀推导——功能类前缀为 A）"
+    auto_fixable: true
+
+retry:
+    max_rounds: 3
+    on_escalation: "标记 [ESCALATE-{LC-ID}]，confidence 降 0.15，保留在输出中"
+    escalated_field: "escalated_items"
+
+# ═══════════════════════════════════════════════
+# 输出元数据模板
+# ═══════════════════════════════════════════════
+output_meta_template:
+  _meta:
+    source_file: "{原始文件名}"
+    segment: "{seg-NN}"
+    extracted_count: 0
+    eq_summary:
+      eq1_splits: 0
+      eq2_ambiguous: 0
+      eq3_violations: 0
+      eq3b_trigger_template: 0
+      eq3c_column_duplicated: 0
+      eq4_incomplete: 0
+      eq5_conflicts: 0
+      eq6_violations: 0
+      eq7_anchor_missing: 0
+      eq7p_truncated: 0
+      eq7a_interface_incomplete: 0
+      eq7b_criteria: 0
+      eq8_hallucination_blocked: 0
+      eq82_fidelity_fail: 0
+      eq9_protocol_in_desc: 0
+      eq10_list_consolidated: 0
+    self_check:
+      wq1_field_missing: 0
+      wq2_value_corrected: 0
+      wq3_anchor_invalid: 0
+      wq4_fc_violations: 0
+      wq5_source_invalid: 0
+      wq6_paragraph_missing: 0
+      wq7_priority_defaulted: 0
+      wq8_tag_format: 0
+      # G5 五项确定性自检（g5_* 填 FAIL 计数，0=该项全 PASS）
+      g5_yaml_single_doc: 0
+      g5_fp_membership: 0
+      g5_params_format: 0
+      g5_placeholder: 0
+      g5_mandatory_domain: 0
+      passed: true
+    retry_summary:
+      light_check_total: 0
+      auto_fixed: 0
+      retried: 0
+      retry_rounds_used: 0
+      escalated: 0
+
+# ═══════════════════════════════════════════════
+# EQ-1 附录：原子拆分参考示例（注：示例使用 V7.7 旧字段名，仅作拆分逻辑示意；实际字段以 V8 规则定义为准）
+# ═══════════════════════════════════════════════
+eq1_split_examples:
+  principles:
+    split_when:
+      - "description含'并且/同时/以及/和'连接独立可验证子句"
+      - "一条需求包含多个独立触发条件"
+      - "功能描述与性能约束混合在同一条中"
+      - "一条需求涉及多个独立输出通道"
+    keep_when:
+      - "子句间存在因果依赖（A导致B，B不能独立存在）"
+      - "子句是同一功能的前置条件和后置条件"
+      - "拆分后任一子条目无法独立验证"
+
+  examples:
+    - id: SPLIT-EX-001
+      category: "functional"
+      functional_class: "01"
+      class_name: "TSP平台通信通道"
+      issue: "并且连接词导致非原子"
+      original: |
+        系统SHALL在4G模块初始化完成后自动连接至TSP服务器，
+        并建立MQTT连接，超时10s仍未连接则重启4G模块。
+      problem: "包含3个独立可验证功能点：服务器连接→MQTT连接→超时重启"
+      split_result:
+        - req_suffix: "a"
+          description: "通信模块 SHALL 在4G初始化完成后连接至TSP服务器，超时10s创建告警"
+          trigger_condition: "4G模块初始化完成"
+          verification: "观察TCP连接状态"
+        - req_suffix: "b"
+          description: "通信模块 SHALL 在TSP连接成功后建立MQTT连接，超时10s重试"
+          trigger_condition: "TSP TCP连接成功"
+          verification: "观察MQTT连接心跳"
+        - req_suffix: "c"
+          description: "通信模块 SHALL 在MQTT连接连续3次失败时重启4G模块"
+          trigger_condition: "MQTT连接失败≥3次"
+          verification: "验证4G模块复位信号"
+
+    - id: SPLIT-EX-002
+      category: "mixed"
+      functional_class: "04"
+      class_name: "定位"
+      issue: "性能与功能约束混合"
+      original: |
+        定位模块SHALL在冷启动时获得初始定位结果，TTFF≤30s，
+        精度≤5m且有效性≥95%。
+      problem: "TTFF/精度/有效性是三个独立性能维度，定位结果提供是功能维度"
+      split_result:
+        - req_suffix: "a"
+          description: "定位模块 SHALL 在冷启动时≤30s内获得初始定位结果"
+          category: "performance"
+          verification: "测量TTFF时间"
+        - req_suffix: "b"
+          description: "定位模块 SHALL 提供水平精度≤5m的定位坐标"
+          category: "performance"
+          verification: "与RTK基准站对比"
+        - req_suffix: "c"
+          description: "定位模块 SHALL 保证定位有效性≥95%（24h统计）"
+          category: "performance"
+          verification: "长时间统计有效定位率"
+
+    - id: SPLIT-EX-003
+      category: "functional"
+      functional_class: "07"
+      class_name: "报警"
+      issue: "多重触发条件+多重输出通道"
+      original: |
+        系统SHALL在检测到电压过低(≤11.5V)或温度过高(≥60°C)时，
+        生成告警，通过蜂鸣器和LED提示用户。
+      problem: "两个独立触发条件×两个独立输出通道 = 应拆分"
+      split_result:
+        - req_suffix: "a"
+          description: "电源管理 SHALL 在电池电压≤11.5V时生成POWER_WARNING告警"
+          trigger_condition: "电池电压≤11.5V"
+        - req_suffix: "b"
+          description: "温度监控 SHALL 在MCU温度≥60°C时生成TEMP_WARNING告警"
+          trigger_condition: "MCU温度≥60°C"
+        - req_suffix: "c"
+          description: "告警模块 SHALL 在告警生成后驱动蜂鸣器提示用户"
+          trigger_condition: "任意告警生成"
+        - req_suffix: "d"
+          description: "告警模块 SHALL 在告警生成后驱动对应LED指示灯"
+          trigger_condition: "任意告警生成"
+
+    - id: SPLIT-EX-004
+      category: "functional"
+      functional_class: "09"
+      class_name: "参数与升级"
+      issue: "OTA流程各阶段混合"
+      original: |
+        系统SHALL支持远程OTA升级，包括固件下载、校验、安装和回滚。
+      problem: "OTA的4个阶段各自独立可验证，应拆分"
+      split_result:
+        - req_suffix: "a"
+          description: "OTA模块 SHALL 支持从指定URL下载升级包，支持断点续传"
+          verification: "中断下载后恢复，验证文件完整性"
+        - req_suffix: "b"
+          description: "OTA模块 SHALL 对下载的升级包进行SHA256校验和签名验证"
+          verification: "提供篡改包，验证校验拒绝"
+        - req_suffix: "c"
+          description: "OTA模块 SHALL 将校验通过的升级包写入备份分区并验证写入正确性"
+          verification: "验证分区数据一致性"
+        - req_suffix: "d"
+          description: "OTA模块 SHALL 在升级失败时自动回退至上一版本固件"
+          verification: "注入升级失败，验证回退成功"
+
+    - id: KEEP-EX-001
+      category: "functional"
+      functional_class: "01"
+      class_name: "TSP平台通信通道"
+      issue: "因果依赖不应拆分"
+      original: |
+        通信模块 SHALL 在检测到MQTT连接断开时启动重连，
+        采用指数退避策略（初始2s，最大60s）。
+      reason: "重连和退避策略是同一行为的描述细化，不是独立功能"
+      decision: "KEEP — 退避策略是重连的实现约束，不可独立验证"
+
+    - id: KEEP-EX-002
+      category: "functional"
+      functional_class: "05"
+      class_name: "电源管理"
+      issue: "前置后置条件不应拆分"
+      original: |
+        电源管理 SHALL 在ACC信号从ON变为OFF后延迟30s进入低功耗模式。
+      reason: "触发条件(ACC OFF)+延迟(30s)+动作(进入低功耗)是同一功能的完整描述"
+      decision: "KEEP — 三者构成单一功能点的完整定义"
+
+# ═══════════════════════════════════════════════
+# TYPE-CHECK 附录：六类需求分类规则
+# ═══════════════════════════════════════════════
+type_classification_rules:
+  description: "六类需求的定义、判断关键词、反例和处置动作。Extract Worker 对每个提取条目执行 TYPE-CHECK。"
+
+  categories:
+    - id: F
+      name: "功能需求 (Functional)"
+      applies_to_chapter: "§3"
+      defines: "软件必须执行的行为、逻辑、判断、状态切换、数据处理"
+      positive_keywords:
+        - "采集/上报/发送/接收/推送/透传/回复"
+        - "检测/判断/识别/校验/验证/鉴权"
+        - "连接/断开/重连/建立/释放/维持"
+        - "切换/进入/退出/唤醒/休眠/启动/停止"
+        - "计算/统计/存储/缓存/解析/编码/解码"
+        - "加密/解密/签名/签名验证"
+        - "控制/执行/响应/处理/管理"
+        - "订阅/发布/授权/拒绝"
+        - "初始化/注册/登录/注销"
+        - "显示/点亮/刷新/提示/按键响应/页面切换"
+      negative_keywords:
+        - "模组型号/芯片型号/连接器型号/天线规格/SIM卡规格"
+        - "物理尺寸/mm/cm/m/英寸"
+        - "材质/阻燃等级/IP等级/焊接工艺"
+        - "保护电路/耐受/耐压/绝缘电阻"
+        - "试验方法/测试条件/验证标准"
+        - "CCC/SRRC/认证证书"
+        - "≤/≥/±（作为孤立的性能指标，非行为触发条件）"
+      test_question: "软件代码需要写一个函数来实现这个逻辑吗？"
+      misclassification_examples:
+        - bad: "使用4G CAT.1模组(<平台模组型号>)提供蜂窝网络通信能力"
+          good: "上电后初始化4G模组并完成LTE网络注册，注册失败时自动重试"
+          reason: "硬件选型是H类；软件行为是网络注册和重试"
+        - bad: "使用贴片式SIM卡(5×6mm)存储网络鉴权信息"
+          good: "检测SIM卡在位状态并完成网络鉴权，鉴权失败时上报错误"
+          reason: "SIM卡物理规格是H类；软件行为是检测和鉴权"
+        - bad: "提供内置150mAh电池的硬件支持(充电IC/电量计)"
+          good: "管理内置电池充放电过程：外电正常时充电，外电断开时切换电池供电"
+          reason: "充电IC选型是H类；软件行为是充放电切换逻辑"
+        - bad: "在输入电压超过120V时启动过压保护电路"
+          good: "实时监测输入电压，电压>120V时上报过压告警至TSP"
+          reason: "保护电路是P类指标；软件行为是监测和上报告警"
+      action_on_violation: |
+        条目描述命中 negative_keywords 时：
+        1. 若原始SOR中有软件行为描述 → 重写为软件行为，保留REQ-ID在F类
+        2. 若原始SOR中仅有硬件/性能描述 → 标注真正的类型，移至对应章节
+        3. 无法判定 → 标注 [TYPE-AMBIGUOUS]，设置frozen=true，创建OI
+
+    - id: P
+      name: "性能需求 (Performance)"
+      applies_to_chapter: "§4"
+      defines: "可量化测试的指标值：精度、延迟、时间、电流、电压阈值、频率、速率、灵敏度"
+      positive_keywords:
+        - "≤/≥/±/范围/不超过/不小于"
+        - "精度/延迟/时间/间隔/周期/频率/速率"
+        - "电流/电压/功耗/温度（作为指标值，非行为）"
+        - "灵敏度/dBm/CEP/RMS"
+        - "启动时间/TTFF/重捕获时间"
+        - "亮度(nit)/分辨率/刷新率/对比度/背光电流"
+        - "波特率/响应时间"
+        - "MTBF/设计寿命/可靠性"
+      negative_keywords:
+        - "采集/上报/发送/检测/判断（这些是F类行为）"
+        - "模组型号/芯片型号/连接器型号"
+        - "材质/尺寸"
+      test_question: "这是一个可量化测试的数值指标，不包含软件行为吗？"
+      misclassification_examples:
+        - bad: "工作电流≤150mA（缺少上下文：哪个模式？什么条件下？）"
+          good: "全功能模式下工作电流≤150mA@12V，休眠模式下≤5mA@12V"
+          reason: "带完整测试条件的量化指标才是合格P类"
+      action_on_violation: "缺少测试条件的指标 → 补充条件或合并到相关F类条目中"
+
+    - id: H
+      name: "硬件需求 (Hardware)"
+      applies_to_chapter: "§5"
+      defines: "硬件BOM选型、接口定义、电气特性约束，由硬件工程师负责选型和验证"
+      positive_keywords:
+        - "模组型号/芯片型号/连接器型号/天线规格/SIM卡规格"
+        - "显示屏/TFT/背光/触摸屏/扬声器/功放/收发器/传感器"
+        - "引脚/PIN/接口/阻抗/驻波比"
+        - "LNA/增益/灵敏度（射频前端参数）"
+        - "BOM/器件/料号"
+        - "线束色标/导线颜色/线束颜色/线径/线束规格"
+      negative_keywords:
+        - "采集/上报/发送/检测/判断/切换（这些是F类行为）"
+      test_question: "这是硬件工程师选BOM器件时需要的规格参数吗？"
+      action_on_violation: "硬件参数放进F类 → 移至 §5 或标注后保留引用"
+
+    - id: M
+      name: "结构需求 (Mechanical)"
+      applies_to_chapter: "§6"
+      defines: "机械结构、物理尺寸、材质、防护等级、组装工艺、外观标识"
+      positive_keywords:
+        - "尺寸/长/宽/高/mm/cm/外形"
+        - "材质/ABS/PC/阻燃/UL94"
+        - "IP等级/防护等级/防水/防尘"
+        - "焊接/超声波/组装/安装/固定"
+        - "标签/镭雕/铭牌/丝印/二维码"
+        - "重量/g/kg"
+        - "外壳/壳体/螺钉/防盗螺钉/防拆结构/护套/接插件"
+      test_question: "这是结构工程师设计外壳和标签时需要的参数吗？"
+      action_on_violation: "结构参数放进F类 → 移至 §6"
+
+    - id: T
+      name: "试验验证需求 (Test)"
+      applies_to_chapter: "§7"
+      defines: "验证产品是否符合F/P/H/M/R要求的试验方法、试验条件和判定标准"
+      positive_keywords:
+        - "试验方法/测试条件/验证"
+        - "高低温/湿热/盐雾/振动/冲击/跌落"
+        - "EMC/电磁兼容/传导发射/辐射发射"
+        - "耐久/加速老化"
+      test_question: "这是用来验证产品是否合格的测试方案吗？"
+      action_on_violation: "试验方法放进F类 → 移至 §7"
+
+    - id: R
+      name: "法规认证需求 (Regulatory)"
+      applies_to_chapter: "§8"
+      defines: "法规强制要求的认证、合规声明、安全标准"
+      positive_keywords:
+        - "GB/CCC/SRRC/CE/FCC/UL/ISO"
+        - "认证/合规/法规/强制"
+        - "安全标准/信息安全/隐私保护"
+      test_question: "这是法规标准强制要求的认证项吗？"
+      action_on_violation: "法规认证放进F类 → 移至 §8"

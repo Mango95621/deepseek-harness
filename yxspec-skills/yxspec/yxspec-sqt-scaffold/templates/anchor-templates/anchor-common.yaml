@@ -1,0 +1,492 @@
+# 锚点共享配置段（通用多产品框架）
+# 用途：承载跨产品/跨维度共享的配置段，被功能模板与五份 NFR 模板共同引用
+# 说明：从 tbox-anchor-template.yaml V8.1 剥离，含差分门禁/防遗漏安全网/Extract 安全网/Finalizer 质量门/Generate 参数/ID 格式规范
+# 加载方式：PRD 各阶段 agent 在「功能模板 + 五份 NFR 模板」之外，额外 Read 本文件取共享段
+# 换产品形态：本文件跨产品通用，不随 product_type 切换
+version: "1.1"
+last_updated: "2026-08-28"
+
+differential_gate:
+  enabled: true
+  baseline: "<PROJECT_BASELINE_PATH>"  # 项目初始化时覆盖，如 "project/tmp/baseline_backup/PRD-<YEAR>-<SEQ>.md"
+  drift_tolerance:
+    # 功能域条目数变动容忍度（±%）
+    FC-01: 0.20    # TSP平台通信通道
+    FC-02: 0.35    # 蓝牙通信模块（V7.6: 收纳全部BLE单通道需求，条目数增加）
+    FC-03: 0.40    # 一线通通信模块（V7.6: 收纳全部SIF单通道需求，条目数增加）
+    FC-04: 0.20    # 定位
+    FC-05: 0.15    # 电源管理
+    FC-06: 0.15    # 数据采集与上报
+    FC-07: 0.25    # 报警
+    FC-08: 0.25    # 控车与设防
+    FC-09: 0.25    # 参数与升级
+    FC-10: 0.20    # 安全
+    FC-11: 0.25    # 蜂鸣音效
+    FC-12: 0.25    # 系统基础
+    FC-13: 0.50    # 其他（新域允许较大浮动）
+    # NFR分类条目数变动容忍度（±%）
+    NFR-P: 0.15    # 性能需求
+    NFR-H: 0.30    # 硬件需求
+    NFR-M: 0.25    # 结构需求
+    NFR-T: 0.20    # 试验验证
+    NFR-R: 0.15    # 法规认证
+  severity_map:
+    drift_exceeded: "YELLOW"      # 条目数超差 → YELLOW（提醒审查）
+    missing_item_critical: "RED"  # 基线HIGH严重度条目缺失 → RED（阻塞Release）
+    value_shift: "YELLOW"        # 参数值偏移 → YELLOW（需确认）
+    priority_regression: "YELLOW" # 优先级降级 → YELLOW（需确认）
+    arch_shift: "YELLOW"         # 架构变更 → YELLOW（需追加ADL）
+    appendix_missing: "RED"      # 附录节缺失 → RED（阻塞Release）
+  arch_shift_detection:
+    # 产品组成表§2.3的检测规则
+    # 每个条目定义组件名称在PRD中的搜索匹配逻辑
+    # 项目初始化时根据实际 BOM 填写。示例保留一条，其余按项目增删
+    components:
+    - name: "<COMPONENT_NAME>"
+      search_pattern: "<REGEX_OR_KEYWORD>"
+      fail_if_not_found: true
+      adl_required: true
+      # - name: "..."
+      #   search_pattern: "..."
+      #   fail_if_not_found: false
+      #   adl_required: false
+    # ADL决策状态约束
+    adl_rules:
+    - condition: "arch_shift_detected AND component.adl_required=True"
+      action: "GQ-15检查ADL中对应条目decision_status是否为confirmed"
+      blocking_if: "adl_entry.missing OR adl_entry.decision_status='pending'"
+
+# ============================================================
+# 提取模式配置（V7.0新增）
+# 用途：Phase 0 Plan 阶段分配 segment extraction_mode 的依据
+#       文件名匹配逻辑外移到模板，避免 agent 硬编码
+# ============================================================
+
+unmatched_safety_net:
+  enabled: true
+  description: >
+    SOR 条目无法匹配任何 FC anchor 或 NFR sub-anchor 的 keywords 时，
+    标记为 unmatched 而非丢弃。Extract → Generate 两阶段协作处理。
+
+  # ---- Extract 阶段规则 ----
+  extract_rules:
+    on_unmatched:
+      action: "MARK_NOT_DISCARD"
+      label_format: "[UNMATCHED:{category}:{confidence}]"
+      category_detection:
+      - try: "段落中出现 P/H/M/T/R 类关键词 → 标记对应 NFR category"
+      - try: "段落中出现功能描述词 → 尝试匹配 FC category keywords（宽松模式）"
+      - fallback: "无法判定 → 标记 [UNMATCHED:UNKNOWN]"
+      mandatory_fields:
+      - original_text
+      - source_file
+      - source_path
+      - line_range
+      - anchor_search_log
+
+  # ---- Generate 阶段规则 ----
+  generate_rules:
+    priority: "先按锚点聚合 → 再处理 unmatched"
+    steps:
+    - step: 1
+      action: "按 nfr_sub_anchors 生成匹配条目的标准子节"
+    - step: 2
+      action: "扫描所有 [UNMATCHED] 条目"
+      classification:
+      - case: "可归入已有锚点子节"
+        action: "AI 判断内容属于已有锚点语义范围 → 并入对应子节表格，追加行"
+        label: "[UNMATCHED-MERGED:{anchor_id}]"
+      - case: "不可归入，AI 建议新增子节"
+        action: >
+          AI 基于 unmatched 条目内容，生成临时子节：
+          名称格式「{建议名称} [AI-SUGGESTED]」，
+          所有 AI 建议子节追加在对应章节的锚点驱动子节之后。
+        label: "[AI-SUGGESTED-NFR:{category}]"
+      - case: "无法判定归属"
+        action: "追加到对应章节末尾的「待分类需求」表格"
+        label: "[UNMATCHED-PENDING]"
+    - step: 3
+      action: "汇总输出 unmatched_summary 到 PRD 附录 A.2 开放问题表"
+
+  # ---- 反馈闭环 ----
+  feedback_loop:
+    description: "AI-SUGGESTED 子节经人工确认后应回写为正式锚点"
+    actions:
+    - "人工确认 → 提取 name+keywords 回写到 prd-anchor-list.yaml 的 pending_anchors 段"
+    - "下一轮 Plan 阶段将 pending_anchors 升级为正式锚点"
+    - "锚点升级后对应 [AI-SUGGESTED] 标记移除，子节变为锚点驱动"
+
+
+# ============================================================
+# Extract 安全网配置（V7.7新增）
+# 用途：Extract Worker 和 Finalizer 读取此段获取
+#       聚合上限、降级策略、抽象层级检查的参数
+# 所有阈值均可按源文件类型独立配置，禁止 agent prompt 硬编码
+# ============================================================
+
+extract_safety_net:
+  # --- 聚合控制 ---
+  # 控制 Extract Worker P-3 聚合规则的行为参数
+  aggregation:
+    enabled: true
+    # 全局默认：单条目最多聚合 N 条 SOR 原文需求
+    default_max_merge: 5
+    # 按源文件类型覆盖（匹配 source_file 关键词，命中则用该类型的 max_merge）
+    per_source_type:
+    - pattern: "线束要求|线束"
+      max_merge: 1            # 线束工艺每条独立，禁止聚合
+      note: "线束类需求每条工艺参数独立，不聚合"
+    - pattern: "镭雕要求|镭雕"
+      max_merge: 1            # 镭雕每条独立
+      note: "镭雕类需求每条内容独立，不聚合"
+    - pattern: "标签要求|标签"
+      max_merge: 1            # 标签每条独立
+      note: "标签类需求每条规则独立，不聚合"
+    - pattern: "通讯协议|组网协议|OTA协议"
+      max_merge: 5            # 协议类指令码/消息ID可有限聚合
+      note: "协议指令码和消息ID可适度聚合为指令集条目"
+    - pattern: "一线通协议|BMS协议"
+      max_merge: 3            # BMS报文定义可有限聚合
+      note: "BMS报文帧定义可有限聚合，保留行为语义"
+    # 占位符检测正则（由 Finalizer MQ-2B-PLACEHOLDER 使用）
+    # 注意："—" 不作为占位符关键词（表格空值的合法表示）
+    placeholder_patterns:
+    - "详见.*(?:完整规格表|源文件|原文)"
+    - "参见.*原文"
+    - "^TBD$"
+    - "^略$"
+
+  # --- 混合文档识别 ---
+  # 当源文件同时包含多个类别内容（功能+性能+硬件+...）时，
+  # 可能被误分配 protocol_behavioral 模式导致 P-2 过滤丢失内容。
+  # Worker 检测但不自动切换 extraction_mode，仅打标记供 Finalizer 决策。
+  mixed_content_detection:
+    enabled: true
+    # 触发条件：一级+二级标题匹配到 ≥N 个不同类别
+    min_category_headers: 5
+    # 类别同义词组（每组内的词命中任意一个即算该类别命中）
+    category_keywords:
+    - ["功能需求", "功能清单", "功能描述", "功能规格"]
+    - ["性能指标", "性能要求", "性能参数", "电气性能", "电气特性"]
+    - ["硬件规格", "硬件配置", "接口定义", "元器件", "线束"]
+    - ["结构", "外形尺寸", "外壳", "防护等级", "IP"]
+    - ["试验", "测试", "验证", "可靠性"]
+    - ["法规", "认证", "标准"]
+    - ["通信", "协议", "报文"]
+    - ["定位", "GNSS", "GPS", "北斗"]
+    # 共8个类别组，min_category_headers=5 表示需 ≥5 个不同类别同时命中
+    # Worker 动作：检测命中后在 _meta 设置 mixed_content_detected=true + matched_categories 列表
+    # Finalizer 动作：在 MQ-2C 中检查此标记，决定是否需要 spec_full 模式重提取
+
+  # --- 抽象层级检查 ---
+  # Worker 提取完成后逐条匹配 pattern，命中则打对应标签。
+  # Worker 不做合并——合并决策由 Finalizer MQ-13 基于全局视角执行。
+  granularity_guard:
+    enabled: true
+    # 检测模式（正则，匹配条目的 acceptance_criteria 或 description）
+    patterns:
+      register_level:
+        regex: "bit\\d.*=.*(?:允许|禁止|合法|连接|状态|开关|打开|关闭)"
+        label: "[GRANULARITY:REGISTER-LEVEL]"
+        note: "寄存器位域级别定义，属于实现细节"
+      byte_offset:
+        regex: "字节偏移\\d+|byte\\s*\\d+.*偏移"
+        label: "[GRANULARITY:BYTE-OFFSET]"
+        note: "字节偏移量级别定义，属于实现细节"
+      microsecond_timing:
+        regex: "T\\d\\s*=\\s*\\d+\\s*[μu]s"
+        label: "[GRANULARITY:MICROSECOND-TIMING]"
+        note: "微秒级时序参数，属于硬件实现细节"
+      single_opcode:
+        regex: "^仅描述.*(?:1条|一条|单个).*指令"
+        label: "[GRANULARITY:SINGLE-OPCODE]"
+        note: "单条指令码独立提取，建议合并为指令集"
+    # 合并触发条件：同一 anchor_id 下命中 ≥N 条同类型低层级条目
+    merge_trigger:
+      register_level: 3
+      byte_offset: 3
+      microsecond_timing: 3
+      single_opcode: 5
+    # 合并后条目占比上限（合并后条数/原始条数），按 FC 独立配置
+    merge_ratio_limit:
+      FC-02: 0.70    # 蓝牙模块：合并后不超过原70%
+      FC-03: 0.50    # 一线通模块：合并后不超过原50%
+      default: 0.40  # 其他FC默认上限
+    # 合并前置条件（必须同时满足才触发合并）
+    preconditions:
+    - "same_anchor_id"           # 必须属于同一锚点
+    - "same_channels"            # 必须使用相同通道
+    - "same_trigger_category"    # 触发条件类别必须相同
+
+  # --- FC→NFR 跨类型路由关键词 ---
+  # 用途：FC-BOUNDARY-CHECK 的条目级跨类型检测从此段读取关键词列表，
+  #       不硬编码在 agent prompt 中。与 P-5 category 映射保持同源。
+  cross_type_routing:
+    enabled: true
+    description: >
+      当锚点级 route_to_nfr 未设置时，条目级检测使用以下关键词判断
+      内容本质是否属于 NFR 而非 F 类功能行为。
+    h_keywords:
+    - "材质"
+    - "尺寸"
+    - "型号"
+    - "规格"
+    - "电压"
+    - "电流"
+    - "PIN"
+    - "连接器"
+    - "线径"
+    - "线束"
+    - "插拔力"
+    - "耐温"
+    - "端子"
+    - "接插器"
+    m_keywords:
+    - "标签"
+    - "镭雕"
+    - "二维码"
+    - "外壳"
+    - "螺钉"
+    - "焊接"
+    - "阻燃"
+    - "安装固定"
+    - "超声波"
+    - "不可拆卸"
+    f_behavior_keywords:
+    - "SHALL"
+    - "SHOULD"
+    - "检测"
+    - "上报"
+    - "触发"
+    - "响应"
+    - "告警"
+    - "校验"
+    - "判定"
+    - "识别"
+    detection_rule: >
+      统计 description 中 h_keywords + m_keywords 命中数 vs f_behavior_keywords 命中数。
+      若 H/M 命中数 > F 行为命中数 → 条目重分类为 hardware/mechanical。
+      若 H/M 命中数 = F 命中数 → 保留 F 类 + 标注 [TYPE-BOUNDARY-AMBIGUOUS]。
+      若 H/M 命中数 < F 命中数 → 保留 F 类。
+
+  # --- P-6 功能声明提取句式 ---
+  # 用途：P-6 规则的功能声明识别句式从此段读取，不硬编码在 agent prompt 中
+  function_declaration_patterns:
+    enabled: true
+    description: >
+      spec_full 模式下识别"支持X功能"一句话声明的中文句式模板。
+      Extract Worker 从模板加载此列表，禁止 Worker 硬编码句式。
+    patterns:
+    - "支持"
+    - "具备"
+    - "具有"
+    - "集成"
+    - "内嵌"
+    - "内置"
+    - "可支持"
+    - "提供"
+
+# ============================================================
+# Finalizer 质量门参数（V7.7新增）
+# 用途：Merge Finalizer 的 MQ-8C/MQ-2B-PLACEHOLDER/MQ-10A/MQ-12C
+#       从此段读取检测规则和严重度判定，不硬编码在 agent prompt 中
+# ============================================================
+
+finalize_gates:
+  # --- 枚举型状态定义一致性检查 ---
+  # 检测非数值型参数的跨源冲突（状态机/报警类型等）
+  enum_consistency:
+    enabled: true
+    check_types:
+    - id: "state_machine"
+      name: "工作模式状态机定义"
+      detect_keywords: ["状态机", "工作模式", "进入条件", "退出条件", "状态转换", "SM-0", "ST-0"]
+      extract_tuple: ["state_name", "enter_condition", "exit_condition"]
+      on_conflict: "MARK_OI_P1"
+      conflict_resolution: "MANUAL"
+      note: "状态机模式名/进入条件/退出条件三元组跨源一致性"
+    - id: "alarm_types"
+      name: "报警类型枚举定义"
+      detect_keywords: ["报警类型", "报警码", "故障码", "异常码", "震动报警", "轮动报警", "非法电门报警", "超速报警", "碰撞报警"]
+      extract_tuple: ["alarm_name", "trigger_condition", "code"]
+      on_conflict: "MARK_OI_P1"
+      conflict_resolution: "MANUAL"
+      note: "报警类型名称/触发条件/编码三元组跨源一致性（来源：UART 0x02 BYTE2 + <产品线主协议> B.13/B.22/B.24 位图）"
+    - id: "operation_modes"
+      name: "工作模式定义"
+      detect_keywords: ["休眠模式", "正常工作", "断电模式", "设防模式", "解防模式", "OTA升级模式"]
+      extract_tuple: ["mode_name", "enter_condition", "behavior"]
+      on_conflict: "MARK_OI_P1"
+      conflict_resolution: "MANUAL"
+      note: "工作模式名称/进入条件/行为三元组跨源一致性"
+
+  # --- 源文件全覆盖检查 ---
+  source_coverage:
+    enabled: true
+    # 排除规则（文件名正则，不区分大小写）
+    skip_patterns:
+    - "(?i)README"
+    - "(?i)CHANGELOG"
+    - "(?i)目录"
+    - "(?i)索引"
+    - "(?i)_INDEX"
+    - "(?i)merge-drift-report"
+    # 最小行数阈值（低于此行数的文件不强制提取）
+    min_lines: 10
+    # 未覆盖的严重度处理
+    on_uncovered_mandatory: "BLOCK"    # mandatory 文件未覆盖 → 阻塞
+    on_uncovered_optional: "WARN"      # optional 文件未覆盖 → 仅警告
+
+  # --- 空表检测 ---
+  empty_table_detection:
+    enabled: true
+    # 空表定义：表格体所有数据列全为 "—" 的比例 ≥ 此阈值
+    empty_threshold_ratio: 0.8
+    # 排除：章节开头有明确缺口说明块引用的不算空表
+    exempt_if_gap_note: true
+    on_empty: "MARK_OI_P1"
+
+  # --- 时序去重 ---
+  # 确保同一时序约束不在 F 类和 P 类中重复定义
+  timing_dedup:
+    enabled: true
+    # 去重键：(normalized_event_desc, normalized_time_value)
+    # 仅当 derived_from.source_path 相同时才视为重复
+    require_same_source: true
+    # 去重后保留策略
+    on_duplicate: "KEEP_P_CLASS"  # P类保留数值，F类改为引用 "(参见 REQ-P-XXXXXX)"
+
+# ============================================================
+# Generate 阶段参数（V7.7新增）
+# 用途：Generate Worker 从此段读取生成行为参数
+# ============================================================
+
+generate_params:
+  # --- ADL 空状态处理 ---
+  adl:
+    on_empty: "EXPLICIT_EMPTY"
+    empty_message: >
+      首版PRD，无基线对比，无架构决策记录。
+      后续版本如有架构变更（组件替换/接口变更/协议升级），须在此追加ADL条目。
+
+  # --- 功能总览截断策略 ---
+  summary_truncation:
+    method: "first_sentence"  # 截断到第一个中文句号/分号
+    max_chars: 80             # 回退：若无合适标点则截断到80字
+
+  # --- 产品组成表（§2.3）数据源 ---
+  bom_source:
+    # 从哪些 REQ 前缀聚合 BOM 信息
+    source_prefixes: ["REQ-H-01", "REQ-H-02"]
+    # 字段映射规则
+    field_mapping:
+      part_name: "title"                       # 零部件名称 ← 条目标题
+      part_number: "spec_value"                # 零部件图号 ← 规格值
+      quantity: "extract_from_description"     # 数量 ← 从描述中提取（默认=1）
+      description: "description_first_sentence" # 描述 ← 条目描述首句
+
+# ============================================================
+# ID 格式规范（V7.7新增）
+# 用途：Merge Finalizer Step 3 分配编号时从此段读取格式
+#       Generate Worker 生成 REQ-ID 时从此段验证格式
+# ============================================================
+
+id_format_spec:
+  F:
+    format: "REQ-F-{fc:02d}{seq:04d}"
+    example: "REQ-F-010001"
+    note: "fc=2位功能域编号, seq=4位域内序号"
+  P:
+    format: "REQ-P-{domain:02d}{seq:04d}"
+    example: "REQ-P-040001"
+    note: "domain=2位关联功能域编号, seq=4位域内序号"
+  H:
+    format: "REQ-H-{domain:02d}{seq:04d}"
+    example: "REQ-H-030001"
+    note: "domain=2位硬件域编号, seq=4位域内序号"
+  M:
+    format: "REQ-M-{seq:04d}"
+    example: "REQ-M-0001"
+    note: "seq=4位全局序号"
+  T:
+    format: "REQ-T-{seq:04d}"
+    example: "REQ-T-0001"
+    note: "seq=4位全局序号"
+  R:
+    format: "REQ-R-{domain:02d}{seq:04d}"
+    example: "REQ-R-040001"
+    note: "domain=2位法规域编号, seq=4位域内序号"
+  # P类 domain 编码映射
+  domain_map_P:
+    01: "TSP通信性能"
+    02: "蓝牙通信性能"
+    04: "定位性能"
+    05: "电源性能"
+    06: "EMC电磁兼容"
+    07: "环境适应性"
+    08: "可靠性"
+  # H类 domain 编码映射
+  domain_map_H:
+    01: "硬件配置"
+    02: "接口定义"
+    03: "线束要求"
+    04: "镭雕要求"
+    05: "标签要求"
+  # R类 domain 编码映射（V2.0：与 regulation-anchor-template.yaml 12 法规域分类一一对应）
+  domain_map_R:
+    01: "国家监测与平台"
+    02: "排放与环保"
+    03: "信息安全与软件升级"
+    04: "通信终端与定位"
+    05: "紧急呼叫eCall/ERA"
+    06: "电磁兼容"
+    07: "行驶记录与EDR"
+    08: "座舱感知"
+    09: "营运车辆强制装备"
+    10: "两轮车专项"
+    11: "通用基础标准"
+    12: "认证目标"
+
+# ============================================================
+# applies_to 形态裁剪规则（V2.0 新增）
+# 用途：六份锚点模板 V2.0 起新增 `applies_to` 可选字段（锚点级），
+#       Plan 阶段按项目形态裁剪锚点清单；本段为唯一规则源，禁止 agent 硬编码
+# 依据：project/feedback/perf-test-anchor-final-v3-20260828.md（重叠裁定 H>P>T）
+# ============================================================
+
+applies_to_rules:
+  enabled: true
+  description: >
+    锚点级 `applies_to` 字段声明适用产品形态代号列表；
+    缺省（字段不存在或为空）= 全形态适用，不裁剪。
+    Plan 阶段在关键词匹配之前先做形态裁剪；被裁锚点标注 status: FORM-EXCLUDED。
+  # 项目形态代号读取：project/config/yxspec.json → prd.form_factor（缺省回退 prd.product_type 并按下表映射）
+  form_factor_source: "prd.form_factor"
+  fallback: "prd.product_type"
+  # 13 形态代号表（applies_to 专用）
+  form_factors:
+    tbox: "TBOX/车载通信控制器（乘用+商用）"
+    era: "ERA/eCall 紧急呼叫终端"
+    dvr: "行驶记录仪"
+    gw-can: "独立网关（传统 CAN）"
+    gw-eth: "以太网/中央网关"
+    gw-sec: "L2/信息安全网关"
+    adas: "ADAS 控制器"
+    idc: "智能座舱域控"
+    ivi: "车机/IVI/HMI/显示屏（含独立中控屏）"
+    ebike-ic: "两轮车仪表"
+    ebike-comm: "两轮车通信模块"
+    ext-led: "外采件/LED 屏与结构件"
+    part-switch: "操作部件（按键开关/扬声器）"
+  # 旧 product_type → 形态代号回退映射（form_factor 缺省时使用）
+  product_type_mapping:
+    tbox: "tbox"
+    bcm: "tbox"      # BCM 需求域与 TBOX 重叠度最高，回退 tbox；项目可显式配 form_factor 覆盖
+    ic: "ebike-ic"   # IC 产品缺省按两轮车仪表形态回退（21 功能域）；座舱类项目请显式配 form_factor: idc 覆盖
+  # 裁剪动作（Plan 阶段）
+  trim_rule: "applies_to 声明且 form_factor 不在列表 → excluded，status: FORM-EXCLUDED"
+  # 下游约定
+  downstream:
+    extract: "从 prd-anchor-list 读裁剪后清单；直读原始模板时按本规则跳过 FORM-EXCLUDED 锚点"
+    merge_finalizer: "FORM-EXCLUDED 锚点不计入 MQ 覆盖缺失"
+    generate: "FORM-EXCLUDED 锚点不生成 NFR 子节"

@@ -1,0 +1,25 @@
+﻿# spinner example
+
+Purpose: keep reference examples for the spinner component.
+
+Paste one or more .bkprj component object snippets for spinner below. These examples should describe practical use cases, common property values, layout choices, style choices, and child/component relationships when relevant.
+
+AI usage rules:
+
+- Read spinner.md first. It is the strict source of truth for allowed fields, property names, property types, style parts, states, and style names.
+- Use this .example file only as a reference for intent and usage patterns.
+- Do not copy examples blindly. Adapt ids, names, layout, properties, styles, assets, and children to the user's current project and request.
+
+Example snippets:
+
+Scenario description:
+
+This is a `spinner` component usage example. The `arc_length` property controls how far the `INDICATOR` arc can reach along the circular track. The `anim_time` property controls the animation timing; use it to tune how fast or slow the loading spinner feels for the current UI.
+
+Use the correct parts when styling the spinner. The `indicator` (`INDICATOR`) part in the `default` state controls the moving arc, including its arc color, width, opacity, and rounded style. The `main` (`MAIN`) part controls the background/static arc behind the indicator.
+
+Use this pattern for loading states, waiting for network or device responses, scanning, refreshing, initialization, progress without a known percentage, or any UI that needs to show that work is ongoing. When adapting this example, keep the spinner size visible but not distracting, and choose indicator colors that contrast clearly with the background arc.
+
+```text
+Paste spinner component snippets from a .bkprj file here.
+```

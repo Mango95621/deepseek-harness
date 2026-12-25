@@ -1,0 +1,73 @@
+# Review Checklist — 软件编码实现符合性审查
+# ASPICE: SWE.4 implementation
+# 用于阶段审查 swe_coding：确定性机械门禁（零 LLM 判定）
+# 不编译、不烧录、不跑测试；编译器 / verify 测试链 / 集成测试承担功能正确性验证
+#
+# 数据契约（全部读字段，禁止拼路径/猜命名/假设结构）：
+#   模块清单+plan路径 ← coding-plan-index.md modules[].plan_file
+#   模块源码文件      ← plan frontmatter module_dir 下 *.c/*.h
+#   tasks 状态        ← plan frontmatter tasks[].{id,status,type}
+#   基线符号          ← baseline_frozen.public_apis[].{name,signature,file,line}
+#   零调用者          ← coding_review.py orphan_function 检查
+
+meta:
+  stage: swe_coding
+  aspice_process: "SWE.4 implementation"
+  spec_type: "project/source/**/*.c,*.h（按模块）"
+  version: "3.0"
+  review_mode: per_module          # 走本审查控制器的按模块审查 Step D0~D5
+  review_type: mechanical_only     # 纯机械门禁，无 LLM 逐项判定
+
+  # 机械门禁：本审查控制器 swe_coding 门控补充段逐模块执行，全部 pass 即放行。
+  # 四项检查由 coding_review.py 单次调用完成，输出 JSON 判定。
+  # 功能正确性（接口签名/调用传参/协议字段/架构边界/防御性编程）由下游验证链承担：
+  #   编译器（签名/传参）→ verify 设备测试（协议/运行时）→ 集成测试（架构/跨模块）→ SQT（系统级）
+  # 编码规范（命名/注释/文件头/头文件保护）由 编码规则 + worker self-check 在编码时约束。
+  mechanical_gates:
+    - id: GATE-TASKS-STATUS
+      command: coding_review.py --module {module_id} --source-files {source_files} --plan-file {plan_file} --check-tasks-status
+      covers: 计划兑现 + 需求覆盖
+      description: >
+        plan frontmatter tasks[] 全量状态扫描：
+        所有 type=business 的 task status==done；
+        无 blocked/pending/in_progress 状态残留；
+        unresolved[] 无 open 阻塞项。
+      severity: Major
+      on_fail: 编码未完成，禁止进入 verify。回退至编码执行流程补齐。
+
+    - id: GATE-TBD-SCAN
+      command: coding_review.py --module {module_id} --source-files {source_files}
+      covers: 遗留标记 + TBD占位
+      description: >
+        源文件 grep \b(TBD|TODO|FIXME)\b，命中即 fail。
+        仅记录前 5 条命中以避免 JSON 过长。
+        --since-commit 模式仅扫 worker 本次新增行，baseline 已有标记不计入。
+      severity: Major
+      on_fail: 存在未完成的代码标记，回退修复后重新扫描。
+
+    - id: GATE-ORPHAN
+      command: coding_review.py --module {module_id} --source-files {source_files} --check-orphans --search-root {search_root}
+      covers: 无死代码
+      description: >
+        反死代码门：source_files 中新增的非 static 业务出口函数
+        （pub_/report_/handle_/on_/mqtt_pub_ 前缀）若在 search_root
+        下全部 .c 中既无 name() 调用也无 &name 取地址也无回调表注册 → 死代码。
+        需接入运行期驱动源（tick/dispatch/事件点）。
+      severity: Major
+      on_fail: 存在零调用者业务函数，在集成装配 task 中接入驱动源。
+      optional: true  # --check-orphans + --search-root 均传时启用
+
+    - id: GATE-BASELINE-DIFF
+      command: coding_review.py --module {module_id} --source-files {source_files} --plan-file {plan_file} --check-baseline --source-root {source_root}
+      covers: 基线保持（签名级）
+      description: >
+        evolve 模块基线符号保持性检查：
+        baseline_frozen.public_apis[] 中每个符号的 name/signature
+        在 file 指定头文件中仍存在且签名未变。
+        new 模块（无 baseline_frozen）自动跳过。
+        行为级漂移（签名不变语义变）由集成测试兜底。
+      severity: Major
+      on_fail: 基线符号被破坏性修改，恢复冻结签名或走变更管理流程。
+      optional: true  # 仅 evolve 模块（baseline_frozen 非空）时启用
+
+checklist: []

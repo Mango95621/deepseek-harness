@@ -1,0 +1,107 @@
+{
+  "version": "1.0",
+  "date": "2026-09-17",
+  "note": "需求边界判定规则单点权威：SKILL.md §2.5（controller 分组层）、srs-worker-prompt.md（worker 提炼层）、collect_check.py --check boundary（merge 校验层）三层共同引用本文件。改规则只改这里。",
+  "keep_whitelist": [
+    "MODULE_ID_BML_POWER_MGT",
+    "MODULE_ID_BML_POWER_MGT_CLT"
+  ],
+  "keep_whitelist_note": "电源控制类：任何 scope 下优先保留（含休眠投票/电压监控/唤醒源/功耗协同）",
+  "classes": {
+    "A_platform_mechanism": {
+      "desc": "平台框架机制——软件实现决策而非产品需求（框架注册/日志/消息循环/IPC机制/SPP机制/定时器/监控）",
+      "modules": [
+        "MODULE_ID_BSL_FRAMEWORK",
+        "MODULE_ID_BSL_LOG",
+        "MODULE_ID_BSL_MSGBOX",
+        "MODULE_ID_BSL_IPC_CLT",
+        "MODULE_ID_BSL_IPC_SRV",
+        "MODULE_ID_BSL_TIMER",
+        "MODULE_ID_BSL_MONITOR_AGENT",
+        "MODULE_ID_BSL_MONITOR_MASTER",
+        "MODULE_ID_BSL_SPP",
+        "MODULE_ID_BSL_LITEIPCD_PROC"
+      ],
+      "title_patterns": [
+        "进程装配", "模块编排", "模块顺序", "模块注册", "g_module_order",
+        "初始化顺序", "生命周期编排", "进程级启动", "主循环编排"
+      ],
+      "title_patterns_guard": "标题模式仅当条目实现追溯命中本类模块、或条目位于平台机制域时才判 A（防止误裁业务条目如『呼叫生命周期状态机』）",
+      "action": "drop",
+      "residual": "平台语义压缩为 §3.1 全局约束文字（≤10 行）：框架注册与 order 依赖方向、SPP 读写语义、topic 发布订阅机制、日志/监控机制各一句话；业务条目的『前置条件』字段引用该约束"
+    },
+    "B_internal_middleware": {
+      "desc": "进程内数据中间件——data_center/dc_sigshm/pe 的机制行为（加载/分发/缓存），对外不可观察",
+      "modules": [
+        "MODULE_ID_BML_DATA_CENTER_SRV",
+        "MODULE_ID_BML_DATA_CENTER_CLT",
+        "MODULE_ID_BML_DC_SIGSHM_SRV",
+        "MODULE_ID_BML_DC_SIGSHM_CLT",
+        "MODULE_ID_BML_PE"
+      ],
+      "action": "drop",
+      "residual": "中间件的对外效果（如『业务模块可订阅 CAN 信号』）并入使用方业务条目『前置条件』字段，不立独立条目"
+    },
+    "C_fs_log_facility": {
+      "desc": "文件系统/日志配置平台设施——纯支撑设施，无产品级外部行为",
+      "modules": [
+        "MODULE_ID_BSL_FILESYS",
+        "MODULE_ID_BML_LOG_CONFIG"
+      ],
+      "action": "drop",
+      "residual": "业务模块的文件读写/日志行为在其自身条目『处理规则』中体现"
+    },
+    "D_test_debug": {
+      "desc": "测试/调试支撑模块——DV 验证项与空壳调试通道，非量产产品需求",
+      "modules": [
+        "MODULE_ID_APP_DV_TEST",
+        "MODULE_ID_APP_RMT_DIAG",
+        "MODULE_ID_APP_DBG_TOOL",
+        "MODULE_ID_APP_IMITATE_TOOL",
+        "MODULE_ID_APP_SPP_TOOL",
+        "MODULE_ID_APP_SELF_CHECK"
+      ],
+      "action": "drop",
+      "residual": "无（量产 SRS 不含 DV 验证项）"
+    },
+    "E_skeleton_stub": {
+      "desc": "骨架/占位实现——代码为桩（未完成功能），不构成已实现需求",
+      "title_patterns": ["骨架占位", "空壳", "占位桩", "（骨架）"],
+      "file_patterns": ["*_impl_dummy.c", "*_stub.c"],
+      "action": "to_tbd",
+      "residual": "移入第 7 章『规划中能力（代码骨架）』小节登记（保留追溯价值），不占需求编号、不立 15 字段条目"
+    },
+    "F_internal_iface_detail": {
+      "desc": "内部接口明细——同模块 >merge_threshold 条**同构 topic 通道**（同 provider→consumer 对、负载结构相同，如 m2m RSP 族逐条罗列），粒度低于产品接口需求。注意：同模块 IF 数量多≠同构（gb32960 的 23 条不同协议报文不属此类）",
+      "action": "merge_hint",
+      "merge_threshold": 5,
+      "merge_threshold_note": "阈值为触发人工复核的密度提示；实际归并以同构性（方向对+负载结构）人工判定为准，keep_whitelist 模块（电源控制）豁免归并",
+      "residual": "确认同构的通道族归并为 1~2 条族级 IF（统一描述负载结构与路由机制），逐条明细留代码证据链接"
+    }
+  },
+  "scopes": {
+    "business": {
+      "desc": "默认：聚焦产品业务与电源控制",
+      "apply_classes": ["A", "B", "C", "D", "E", "F"]
+    },
+    "business+platform": {
+      "desc": "保留平台机制为需求（对外委托平台层的场景）",
+      "apply_classes": ["B", "C", "D", "E", "F"]
+    },
+    "full": {
+      "desc": "全量逆向（含平台机制与测试支撑），仅用于资产盘点",
+      "apply_classes": []
+    }
+  },
+  "judge_order": [
+    "1. 实现追溯模块 ∈ keep_whitelist → KEEP（最高优先，电源控制类豁免一切排除）",
+    "2. 模块 ∈ A.modules → drop(A)",
+    "3. 标题命中 A.title_patterns → drop(A)（patterns 措辞保持特定性防误裁业务条目，见 title_patterns_guard；禁止加入裸词如『生命周期』『注册』）",
+    "4. 模块 ∈ B.modules → drop(B)",
+    "5. 模块 ∈ C.modules → drop(C)",
+    "6. 模块 ∈ D.modules → drop(D)",
+    "7. 标题命中 E.title_patterns → to_tbd(E)",
+    "8. 同模块 IF 条数 > F.merge_threshold → merge_hint(F)",
+    "9. 其余 → KEEP"
+  ]
+}

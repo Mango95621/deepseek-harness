@@ -1,0 +1,307 @@
+﻿# line example
+
+Purpose: keep reference examples for the line component.
+
+Paste one or more .bkprj component object snippets for line below. These examples should describe practical use cases, common property values, layout choices, style choices, and child/component relationships when relevant.
+
+AI usage rules:
+
+- Read line.md first. It is the strict source of truth for allowed fields, property names, property types, style parts, states, and style names.
+- Use this .example file only as a reference for intent and usage patterns.
+- Do not copy examples blindly. Adapt ids, names, layout, properties, styles, assets, and children to the user's current project and request.
+
+Example snippets:
+
+Scenario description:
+
+This is a `line` component usage example. The `Y Invert` property can be adjusted to decide whether the line is drawn above or below the selected bounding box reference. Edit the line point coordinates to change the line length and tilt angle: the start and end X coordinates mainly determine the line length, while different Y coordinates create an inclined line.
+
+Use this pattern for separators, dividers, underlines, arrows or simple direction hints, chart markers, connection lines, decoration, layout guides, or any UI that needs a lightweight drawn line. A horizontal line is useful for grouping content, while an inclined line can show direction, trend, or connection.
+
+When adapting this example, modify line color, line width, background color, opacity, and point coordinates according to the design. Keep the line inside the component bounds, and make sure the line width is visible enough on the target screen without making nearby text or controls look crowded.
+
+        "components": [
+          {
+            "wid": "page_1_line_1",
+            "type": "line",
+            "name": "line_1",
+            "description": "LVGL Line component for drawing lines",
+            "category": {
+              "id": "visualization",
+              "name": "可视化",
+              "description": "Visualization components"
+            },
+            "properties": [
+              {
+                "pid": "x",
+                "name": "x",
+                "type": "Common/Number",
+                "value": 164,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "y",
+                "name": "y",
+                "type": "Common/Number",
+                "value": 98,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "width",
+                "name": "width",
+                "type": "Common/Number",
+                "value": 226,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "height",
+                "name": "height",
+                "type": "Common/Number",
+                "value": 38,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex",
+                "name": "flex",
+                "type": "Common/Enum",
+                "value": "NO_LAYOUT",
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_flow",
+                "name": "flex_flow",
+                "type": "Common/Enum",
+                "value": "ROW",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_main_align",
+                "name": "flex_main_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_cross_align",
+                "name": "flex_cross_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_track",
+                "name": "flex_track",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "y_invert",
+                "name": "y_invert",
+                "type": "Common/Boolean",
+                "value": true,
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "flags",
+                "name": "flags",
+                "type": "LVGL/FLAGS",
+                "value": [
+                  "SCROLL_CHAIN_HOR",
+                  "SCROLL_ELASTIC",
+                  "SCROLL_CHAIN",
+                  "SNAPPABLE",
+                  "CLICK_FOCUSABLE",
+                  "SCROLL_CHAIN_VER",
+                  "PRESS_LOCK",
+                  "SCROLL_WITH_ARROW",
+                  "SCROLLABLE",
+                  "GESTURE_BUBBLE",
+                  "SCROLL_MOMENTUM"
+                ],
+                "isVisible": true,
+                "category": "behavior"
+              },
+              {
+                "pid": "state",
+                "name": "state",
+                "type": "LVGL/STATE",
+                "value": [],
+                "isVisible": true,
+                "category": "behavior"
+              }
+            ],
+            "style": {
+              "parts": [
+                {
+                  "id": "main",
+                  "name": "MAIN",
+                  "target": "main",
+                  "states": [
+                    {
+                      "id": "default",
+                      "name": "DEFAULT",
+                      "enabled": true,
+                      "styles": [
+                        {
+                          "pid": "bg_color",
+                          "name": "bg_color",
+                          "type": "LVGL/Color",
+                          "value": "#ffffffff",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_opa",
+                          "name": "bg_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_dir",
+                          "name": "bg_grad_dir",
+                          "type": "Common/Enum",
+                          "value": "NONE",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_color",
+                          "name": "bg_grad_color",
+                          "type": "LVGL/Color",
+                          "value": "#ffffffff",
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_opa",
+                          "name": "bg_grad_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_main_stop",
+                          "name": "bg_main_stop",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_stop",
+                          "name": "bg_grad_stop",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_src",
+                          "name": "bg_img_src",
+                          "type": "LVGL/ImageSrc",
+                          "value": "",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_opa",
+                          "name": "bg_img_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_recolor",
+                          "name": "bg_img_recolor",
+                          "type": "LVGL/Color",
+                          "value": "#ffffff00",
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_recolor_opa",
+                          "name": "bg_img_recolor_opa",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "line_color",
+                          "name": "line_color",
+                          "type": "LVGL/Color",
+                          "value": "#000000ff",
+                          "isVisible": true,
+                          "category": "line"
+                        },
+                        {
+                          "pid": "line_width",
+                          "name": "line_width",
+                          "type": "Common/Number",
+                          "value": 7,
+                          "isVisible": true,
+                          "category": "line"
+                        },
+                        {
+                          "pid": "line_opa",
+                          "name": "line_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "line"
+                        },
+                        {
+                          "pid": "line_rounded",
+                          "name": "line_rounded",
+                          "type": "Common/Boolean",
+                          "value": true,
+                          "isVisible": true,
+                          "category": "line"
+                        }
+                      ],
+                      "enabledGroups": {
+                        "background": true,
+                        "line": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "extraData": {
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  217,
+                  10
+                ]
+              ]
+            },
+            "children": [],
+            "layout": {
+              "parent": "",
+              "zIndex": 0,
+              "isLocked": false,
+              "isVisible": true
+            },
+            "events": []
+          }
+        ]

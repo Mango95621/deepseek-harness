@@ -1,0 +1,547 @@
+# Review Checklist — 系统合格性测试用例设计审查
+# ASPICE: SYS.5 BP3
+# 用于阶段审查 sqt_case_design 时逐项检查
+# 版本号说明（MIN-10）：本字段为该检查单自身的独立修订计数器，随本检查单条目增删/重大修正递增；与 sqt-case-design.md 命令文件版本无 1:1 对应关系，4 份 SQT 检查单各自独立演化，版本号不同属正常
+
+meta:
+  stage: sqt_case_design
+  aspice_process: SYS.5
+  spec_type: "sqt-tc-*.md"
+  version: "3.6"
+
+checklist:
+  - id: CHK-SQTC-001
+    category: 覆盖完整性
+    item: 测试用例是否覆盖SQT-TR中全部可测试需求
+    severity: Major
+    criteria: SQT-TR中每条可测试需求在SQT-TC中有对应的详细用例，覆盖率100%
+    evidence: SQT-TR测试需求ID与SQT-TC用例的verifies字段映射完整
+
+  - id: CHK-SQTC-002
+    category: 追溯性
+    item: 每条TC的需求追溯(verifies)是否指向有效的SQT-TR条目
+    severity: Major
+    criteria: 每条TC的verifies字段引用的TR-ID在SQT-TR中存在；verifies唯一合法值为SQT-TR的TR-ID，出现SYS-REQ的SR-前缀即判不合规
+    evidence: verifies字段非空、引用TR-ID在SQT-TR中可查、无SR-前缀残留
+
+  - id: CHK-SQTC-003
+    category: 追溯性
+    item: 每条TC的架构追溯是否指向有效的SYS-ARCH组件/接口
+    severity: Major
+    criteria: 每条TC的架构追溯字段引用的组件/接口ID在SYS-ARCH中存在
+    evidence: 架构追溯字段非空（ENV/REG类别可为TBD）
+
+  - id: CHK-SQTC-004
+    category: 两层结构
+    item: 每条TC是否包含完整的Meta/Logic两层
+    severity: Major
+    criteria: 每条用例包含Meta（元数据表）、Logic（Gherkin BDD：Scenario Outline + Examples 承载数据）两个子章节，无独立 Data 段（基线=两层；改制前生成的三层存量为历史格式、待回灌，不计本项 Major 拦截）
+    evidence: 两个子章节均非空（Logic 内含 Scenario Outline + Examples）
+
+  - id: CHK-SQTC-005
+    category: Gherkin语法
+    item: Logic层是否使用合法的Gherkin BDD语法
+    severity: Major
+    criteria: Logic层包含Feature/Scenario Outline+Examples/Given-When-Then结构，语法可被Behave解析
+    evidence: gherkin代码块包含Feature和至少一个Scenario Outline（配套Examples），步骤使用Given/When/Then关键字
+
+  - id: CHK-SQTC-006
+    category: 测试设计
+    item: 预期结果(Then步骤)是否明确可量化
+    severity: Major
+    criteria: Then步骤包含具体数值或可判定的状态描述，禁止模糊表述
+    evidence: Then步骤包含量化指标（数值/阈值/状态枚举），无"正常""正确"等模糊词
+
+  - id: CHK-SQTC-007
+    category: 数据参数化
+    item: Logic层Scenario Outline是否配套有效的Examples参数化数据
+    severity: Major
+    criteria: Logic层统一Scenario Outline并配套Examples承载等价类/边界值数据（原Data层并入）
+    evidence: 每个Scenario Outline含Examples表；单值存在性≥1行，存在可区分边界/等价类/负向取值时≥2行且禁同值充数
+
+  - id: CHK-SQTC-008
+    category: ASIL一致性
+    item: ASIL-C/D用例是否包含特定安全要求
+    severity: Major
+    criteria: ASIL-C/D用例包含故障注入Scenario、MC/DC覆盖要求、独立验证要求
+    evidence: 安全性测试用例中ASIL-C/D条目Meta层有ASIL特定要求字段
+
+  - id: CHK-SQTC-009
+    category: 标识规范
+    item: TC编号是否唯一且按类别+功能域连续
+    severity: Major
+    criteria: "编号符合 TC-{CAT}-{FD}-{SEQ:3} 格式（格式权威见 sqt-strategy §0.7；全大写，不内嵌 spec_id 前缀；FUNC用TC-FUNC-{FD}-xxx，NFR用TC-NFR-{SUB}-{FD}-xxx，IF用TC-IF-{FD}-xxx），FD为2~5字符大写功能域短码（规则见 sqt-strategy §0.3），各FD内序号连续"
+    evidence: 编号格式校验通过，各FD内无重复无缺号，FD短码与SQT-TR功能域/协议类型一致；用例ID字段格式 {spec_id}-TC-{CAT}-{FD}-{SEQ:3}（禁 sqt-tc- 等多余前缀）
+
+  - id: CHK-SQTC-010
+    category: 分类完整性
+    item: 三分法+8 NFR 子类章节是否均存在
+    severity: Major
+    criteria: "§5 FUNC（TC-FUNC-{FD}，正向主武器结构 + 辅助武器边界/异常，按 SQT-TR 功能域分节）+ §6 NFR（8 子类：PERF/ENV/COMPAT/SAFE/REL/USAB/REG/OTHER，清单权威见 sqt-strategy §0.2；OTHER 可空但章节锚点必须存在）+ §7 IF 章节均存在"
+    evidence: 各三分法顶层章节与 8 NFR 子类子章节非空或存在空锚点，无章节缺失
+
+  - id: CHK-SQTC-011
+    category: 测试策略一致性
+    item: 测试方法是否与SQT-TP策略一致
+    severity: Major
+    criteria: 每条用例的测试方法和自动化级别与SQT-TP中该类别的策略定义一致
+    evidence: Meta 层"测试方法"字段按"<主>; <辅>"分号格式填（分号前为主武器、分号后为辅助武器，无辅助填 —）；FUNC 抄 SQT-TR 对应 TR-FUNC 行字面值；NFR/IF 按各子类候选方法清单选；字段值不得出现"主武器:"/"辅助武器:"字眼
+
+  - id: CHK-SQTC-012
+    category: 自动化友好性
+    item: 用例结构是否可直接驱动Python+Behave脚本生成
+    severity: Major
+    criteria: Gherkin语法规范、参数化数据完整、步骤可映射为step definitions
+    evidence: Logic层Gherkin可被behave --dry-run解析，Logic层Examples表列名与步骤<参数槽>对应
+
+  - id: CHK-SQTC-013
+    category: 格式一致性
+    item: 文档格式是否符合模板规范
+    severity: Major
+    criteria: 文档结构与 sqt-tc-{func/nfr/if}.md.tpl 模板一致：含 frontmatter YAML 前言块、用例标题层级为 "#### TC-{CAT}-{FD}-{SEQ:3}"、文件尾含追溯矩阵/覆盖率统计/待澄清项章节（能力缺口统一聚合于主索引 §10，分类文件不重复承载）
+    evidence: frontmatter 存在且字段完整；无 "##" 级用例标题（须 "####"）；尾部追溯矩阵等章节齐全；裸用例堆叠（无 frontmatter/## 标题/缺尾章）判不合格
+
+  - id: CHK-SQTC-014
+    category: 功能域覆盖
+    item: 每条 TR-FUNC 是否归入对应功能域并生成 TC-FUNC-{FD}
+    severity: Major
+    criteria: 每条 TR-FUNC 至少有 1~2 条正向 TC-FUNC-{FD}（Happy Path，主武器结构落地，对齐 SQT-TP §11.2）；TR-FUNC「辅助武器」非空时另有 ≥1 条边界/异常 TC-FUNC-{FD}（同 FD 编号，标 @known-fail @needs-mcp-{cap}-negative）；均按所属 SQT-TR 功能域归入对应 §5.x 子章节；FD 短码与功能域名称一致
+    evidence: TR-FUNC → TC-FUNC-{FD} 映射矩阵完整，无任一 TR-FUNC 缺失正向用例；辅助武器非空的 TR-FUNC 无缺失边界/异常用例；FD 短码匹配。负向用例靠标签识别、不另立编号
+
+  - id: CHK-SQTC-015
+    category: BDD原子性
+    item: 每个 Scenario 是否仅验证一个业务功能点
+    severity: Major
+    criteria: 单 Scenario 的 Then/And 断言不跨越多个业务功能（Step 数不设硬上限，多外设融合联动 / 端到端业务链按业务时序自然展开）
+    evidence: 核验断言归属（不跨业务功能），符合 BDD 原子性约束
+
+  - id: CHK-SQTC-016
+    category: BDD确定性
+    item: 输入数据与预期结果是否量化，禁用模糊词
+    severity: Major
+    criteria: Given 输入含具体数值/单位/编码；Then 预期含量化阈值或枚举状态；全文无"正常/正确/合理/适当/一段时间/差不多"等模糊词
+    evidence: 正则扫描未命中模糊词列表，Given/Then 均含可机器判定值，符合 BDD 确定性约束
+
+  - id: CHK-SQTC-017
+    category: BDD独立性
+    item: 每个 Scenario 是否自带 Given 前置条件，无跨用例依赖
+    severity: Major
+    criteria: Scenario 的 Given（或 Background）能独立建立所需初始状态，不出现"继上个用例""承接场景 X""在 TC-xxx 完成后"等跨用例依赖表述
+    evidence: 逐条 Scenario 检查前置条件闭包，符合 BDD 独立性约束
+
+  - id: CHK-SQTC-018
+    category: 标签完整性与互斥
+    item: Scenario/Feature 是否同时具备 4 类标签，且标签互斥合法（SQT-TP §11.5.2）
+    severity: Major
+    criteria: |
+      每条 Scenario/Feature 顶部具备 @REQ-* 需求追溯 + @P0|@P1|@P2|@P3 优先级 + @smoke|@regression|@full 测试阶段 + @automated|@manual 自动化状态 四类标签（取值域权威见 `sqt-strategy §0.15`）；
+      且标签互斥合法（依 SQT-TP §11.5.2 互斥矩阵）：@automated 仅可与 @known-fail 叠加，不与 @needs-onsite-verify / @needs-{cap} / @blocked_by_capability_gap / @untested-by-design / @closed / @risky 任一共存；@closed / @untested-by-design 不与任何其他条件标签叠加；
+      生成阶段不得出现 `sqt-strategy §0.15` 全集外标签：真孤儿（@semi-auto / @semi-automated / @known-defect）一律禁用；@executable / @needs-mcp / @needs-step-impl / @needs-translation / @{grade}-stage 为 §0.15 登记的下游工装中间态标签（sync 后注入），生成阶段产物中不应出现
+    evidence: Gherkin 顶部 4 类标签齐全（标签以 Gherkin 块为唯一权威，Meta 表不再单设"标签"行）；逐 TC 校验无互斥对共存（如 @automated 与 @needs-onsite-verify 同标）、无全集外孤儿标签
+
+  - id: CHK-SQTC-019
+    category: Step Capability
+    item: Given/When/Then/And 每一步是否直接取自 step_capability.md step 清单
+    severity: Major
+    criteria: |
+      Gherkin 步骤的每一步表达式（含 Given/And/When/Then）必须为 step_capability.md 现有 step 之一，仅允许将参数槽替换为具体值；禁止使用 PUBLISH_MSG / ASSERT_EQUAL / INJECT_FAULT 等抽象 DSL 动词；禁止凭空发明清单中没有的 step；测试目标无对应 step 时标 @untested-by-design + 注释 capability_gap，并登记到 capability_gap[]
+    evidence: 逐 TC 校验 Logic 块 Gherkin 步骤逐行命中 step_capability.md 现有 step（Meta 表不再单设"Step 清单"行）；缺 step 项出现在 capability_gap 列表
+
+  - id: CHK-SQTC-020
+    category: 优先级标注
+    item: Meta 层是否标注通过率优先级
+    severity: Major
+    criteria: 每条 TC 的 Meta 层含"优先级"(P0/P1/P2/P3，tc_priority 域) 字段，取自其 verifies 的 SQT-TR §4 逐条优先级字段（D1a：逐条评定权威在 SQT-TR，非 SQT-TP；D1a 定义见 sqt-strategy §0.19「D 编号族三体系声明」）；矩阵/门槛框架对齐 SQT-TP §10.2~§10.3；5 域边界见 sqt-strategy §0.12
+    evidence: Meta 层"优先级"字段非空，且与 SQT-TR §4 中对应 TR-ID 的优先级字段标注一致
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC文档是否未遗留任何"裸TBD"（无责任人/无闭环路径的占位）内容字段
+    severity: Major
+    criteria: 所有SPEC文档正文、表格、frontmatter、附录中的内容字段均不得保留无说明的"裸TBD"占位；如内容暂不可定稿，必须改为明确的未决项/CLQ/风险记录并给出责任人或闭环路径
+    evidence: |
+      全文检索TBD（大小写不敏感），对每处命中判定：
+      - 白名单（不计违规）：命中文本紧跟破折号/连字符 + 责任人或下游闭环路径说明，如 `TBD — 待测试工程师确认`——本命令「模板引用」章节明文规定的标准占位写法即属此类，视为已登记未决项
+      - 违规（计入本检查项）：命中文本为裸 `TBD` / `<TBD>` 且其后无任何责任人或下游承接说明；或出现在本检查项规则说明、历史变更记录以外的裸占位，且不得作为SPEC内容字段值
+      裸TBD命中数为0即通过；不要求全文TBD字符串命中数为0（既定合规占位写法不算违规）
+
+  - id: CHK-SQTC-022
+    category: Mock 与观察者视角
+    item: Mock 设备交互场景是否正确初始化，且主判据锚定 DUT 产物
+    severity: Major
+    criteria: |
+      Background或Given步骤必须包含Mock设备状态初始化（如"Mock BLE外设状态为'已配对'"）
+      When步骤必须包含触发MCP与Mock设备交互的动作
+      Then步骤主判据必须锚定DUT侧可观测产物（上报字段/响应帧/状态迁移/驱动输出，依SQT-TP §6.3.8 test oracle 归属），Mock设备状态变化仅作辅助佐证，不得作为唯一PASS判据
+      禁止直接观测DUT内部实现状态（观察角色为 black-box-platform，取值见 `sqt-strategy §0.18`）
+      禁止使用真实硬件（如真实GPS模块、真实电池）
+    evidence: |
+      Background/Given包含"Mock {设备类型}状态为"或"初始化Mock {设备类型}"步骤；
+      Then包含锚定DUT产物的断言（DUT上报/响应帧/状态迁移/驱动输出）；
+      Meta层"环境依赖"字段标注Mock设备类型（如Mock-MQTT/Mock-BLE/Mock-CAN）
+
+  - id: CHK-SQTC-023
+    category: 断言规范化
+    item: 断言是否具体可验证，禁止模糊表述
+    severity: Major
+    criteria: |
+      禁止模糊词：有效值/正常/正确/合理/适当/一段时间/较短/较长/差不多/大约/接近
+      断言必须量化：具体数值（"应等于42"）/范围（"应在10到100之间"）/正则（"应匹配正则'^0x[0-9A-F]{4}$'"）/枚举（"应为'已设防'或'已撤防'"）
+      位操作断言必须显式指定位位置和预期值（如"字段'ability_mask'的第3位应为1"）
+      QoS=0类断言必须使用条件表述（如"如果收到响应，则字段'cmd_id'应等于'0x0A02'"）
+    evidence: |
+      正则扫描未命中模糊词列表；
+      Then步骤包含量化值或枚举状态；
+      位操作断言包含位索引（如"第N位"）和预期值（0/1）；
+      QoS=0断言包含条件前缀（如"如果收到响应"）
+
+  - id: CHK-SQTC-024
+    category: 断言规范化
+    item: 状态变化断言是否包含初始状态和最终状态
+    severity: Major
+    criteria: |
+      涉及状态变化的断言必须使用"实体应从状态'{旧状态}'变为'{新状态}'"格式
+      禁止仅验证最终状态而不验证初始状态（如禁止"设备应为已设防"，改为"设备应从'已撤防'变为'已设防'"）
+      Given/Background必须显式定义初始状态
+    evidence: |
+      Then步骤包含"应从状态'X'变为'Y'"或"应保持状态'Z'不变"模式；
+      Given/Background包含状态初始化步骤（如"设备状态为'已撤防'"）
+
+  - id: CHK-SQTC-025
+    category: 测试隔离性
+    item: Background是否定义完整的状态初始化，Scenario是否自包含
+    severity: Major
+    criteria: |
+      Feature级Background必须包含：系统初始状态（如"设备已启动"）、网络状态（如"MQTT已连接"）、Mock设备状态或真实设备状态
+      每个Scenario的Given必须补充该场景特有的前置条件
+      禁止隐式状态依赖（如假设"设备已在线"但不在Given中声明）
+      After Hook必须包含状态清理逻辑（注释说明，如"# After Hook: 重置Mock设备状态，断开MQTT连接"）
+    evidence: |
+      Background包含至少3项前置条件（系统/网络/设备）；
+      Scenario的Given步骤非空或Background已覆盖全部前置条件；
+      Feature末尾包含After Hook清理注释
+
+  - id: CHK-SQTC-026
+    category: 测试隔离性
+    item: Scenario是否依赖其他用例的副作用或执行顺序
+    severity: Major
+    criteria: |
+      禁止跨用例状态污染：禁止出现"继上个用例""承接场景X""在TC-xxx完成后""假设前面的测试已执行"等表述
+      禁止依赖执行顺序：每个Scenario必须能独立执行且顺序无关
+      禁止共享可变状态：禁止多个Scenario共享同一Mock设备实例而不在Background中重新初始化
+      Logic层Examples表必须自包含：每行数据必须能独立驱动一次完整测试
+    evidence: |
+      全文检索无跨用例依赖关键词（"继上""承接""完成后""前面的测试"）；
+      Background包含状态重置步骤；
+      Examples表每行数据包含完整的输入参数和预期输出
+
+  - id: CHK-SQTC-027
+    category: 参数化设计
+    item: Logic 统一 Scenario Outline + Examples 是否正确参数化（数据驱动）
+    severity: Major
+    criteria: |
+      Logic 统一使用 Scenario Outline，每个 Scenario Outline 必须配套 Examples 表
+      数据驱动覆盖：存在可区分取值时 Examples 覆盖正常/边界/异常等价类；纯存在性/单值类（字段存在性、解析通过等）允许单行 Examples
+      参数槽命名必须清晰（如<cmd_id>/<latitude>/<timeout_ms>）
+      Examples表列名必须与Scenario Outline中的参数槽一致
+      禁止把可参数化的字面值硬编码到Given/When/Then步骤中（应上提至 Examples）
+    evidence: |
+      每个 Scenario Outline 配套 Examples 表存在；
+      单值存在性 ≥1 行；存在可区分边界/等价类/负向取值时 ≥2 行且各行取不同值（禁同值充数）；
+      判「各行是否同值」时须排除纯描述列（说明/备注/场景/描述/case/用例），仅以激励/输入/观测数据列判定——去描述列后各行完全同值即判同值充数（决策表触发维度专项见 CHK-SQTC-042）；
+      Examples表列名与步骤中<参数槽>完全匹配；
+      可参数化的字面值已上提至 Examples（超时/重试等配置常量可保留）
+
+  - id: CHK-SQTC-028
+    category: 可测试性
+    item: 每条TC是否包含结构化PASS/FAIL判定准则
+    severity: Major
+    criteria: |
+      Meta层必须包含"判定准则"字段，明确PASS条件和FAIL条件
+      PASS条件必须量化（如"所有Then断言通过 且 响应时间<500ms 且 Mock设备状态转换符合预期"）
+      FAIL条件必须穷尽（如"任一Then断言失败 或 超时未收到响应 或 Mock设备状态异常 或 抛出异常"）
+      禁止模糊表述（如"测试通过即为PASS"）
+    evidence: |
+      Meta层"判定准则"字段非空；
+      PASS条件包含所有Then断言和观测点验证；
+      FAIL条件覆盖超时/异常/状态错误/断言失败等场景
+
+  - id: CHK-SQTC-029
+    category: 协议报文完整性
+    item: IF用例的协议报文参数是否完整（禁止使用省略号）
+    severity: Major
+    criteria: |
+      所有协议报文参数（hex 字符串）必须是 byte-level 精确的完整报文，禁止使用省略号（...）或简写
+      强制包含：协议头（cmd_id/length/address）+ 数据域（完整 payload）+ 校验位（CRC/XOR/Checksum）+ 帧尾（如 SIF 的 0xAA）
+      可执行性：报文可直接用于 MCP 注入，无需运行时补全或计算
+      可追溯性：测试失败时，可从用例文档直接看出注入的完整报文
+      例外：协议报文长度 > 100 字节时，允许换行展示（保持完整性）或引用外部数据文件
+    evidence: |
+      正则扫描 Logic 层所有 hex 参数，无省略号（...）模式；
+      每个 hex 参数长度符合协议定义（如 SIF 0x11 = 14 字节）；
+      每个 hex 参数包含 CRC 校验位（如协议要求）；
+      每个 hex 参数包含帧尾（如 SIF 固定帧尾 0xAA）；
+      协议头正确（cmd_id + length 符合协议规范）
+
+  - id: CHK-SQTC-030
+    category: 协议报文完整性
+    item: IF用例是否通过协议报文完整性自检（S1-S5）
+    severity: Major
+    criteria: |
+      S1: 无省略号 - 所有 hex 参数无 "..." 模式
+      S2: 长度匹配 - hex 字符串字节数符合协议定义（如 SIF 0x11 多包报文 = 14 字节）
+      S3: CRC 存在 - 倒数第 2 字节为 CRC 校验位且非 0x00 或 0xFF（如协议要求）
+      S4: 帧尾存在 - 最后 1 字节为协议定义帧尾（如 SIF 固定 0xAA）
+      S5: 协议头正确 - 前 N 字节的 cmd_id + length 符合协议规范
+      Worker 输出必须包含 self_check 章节，含 S1-S5 检查结果表格
+    evidence: |
+      Worker 输出包含"§0 Worker 自检报告（self_check）"章节；
+      self_check 章节包含协议报文完整性检查表格，列出每条 TC 的 S1-S5 检查结果；
+      统计：自检通过率 = 100%，所有 IF TC 的协议报文均通过 S1-S5 检查；
+      如存在例外（报文长度 > 100 字节），已使用方式 A（换行）或方式 B（外部文件）
+
+  - id: CHK-SQTC-031
+    category: 协议报文完整性
+    item: 协议报文来源是否可追溯
+    severity: Minor
+    criteria: |
+      Worker 输出必须包含"协议报文来源说明"章节
+      每个协议报文标注来源：协议文档原文（页码）> 实际设备抓包 > 手工构造（含 CRC 计算依据）
+      手工构造的报文必须说明 CRC 算法、加密算法（如适用）、帧尾定义
+      能力缺口阻塞的用例（如多包并联硬件不可达）必须标注 capability_gap 原因
+    evidence: |
+      Worker 输出包含"协议报文来源说明"表格或章节；
+      每条 TC 的报文标注来源（如"协议文档原文 p.12"或"手工构造，CRC-8/MAXIM"）；
+      能力缺口用例在 capability_gap 列表中有记录
+
+  - id: CHK-SQTC-032
+    category: 功能域闭环
+    item: FUNC/NFR/IF 分文件集是否与本轮 SQT-TR 功能域/子类/协议集闭环（无孤儿/无悬挂）
+    severity: Major
+    criteria: |
+      project/specs/sqt-tc/{func,nfr,if}/ 下每个分类文件的 fd/子类/协议必须属于本轮 SQT-TR 功能域/子类/协议集（一一对应）；
+      verifies 一律指向 SQT-TR 的 TR-（不得出现 SYS-REQ 的 SR- 前缀）；
+      超出本轮 SQT-TR 集合的过期/孤儿文件（如历史 SR 派生简版 sqt-tc-func-vcc/cfg/gps）须被识别并列入 warnings 待人工处置，不得静默残留
+    evidence: |
+      func/ 文件 fd 集合 ⊆ sqt-tr-func-*.md 功能域集；无任一 TC 的 verifies 命中 SR- 前缀；
+      孤儿/过期文件清单（若有）已在覆盖率报告或阶段 warnings 中列出
+
+  - id: CHK-SQTC-033
+    category: 电源状态收尾
+    item: 断电/下电类 TC 是否在场景末（或 After Hook）配对恢复供电收尾，防止设备掉电拖垮后续用例
+    severity: Major
+    criteria: |
+      识别断电/下电类 Scenario：When/Given 步骤含"断开主电""继电器主电下电""主电下电""断电""下电""切断供电"等电源切断动作。
+      此类 Scenario 必须满足以下之一：
+        (a) 场景末尾（Then/And 之后）含配对的恢复供电收尾步骤（"恢复主电""继电器复位""恢复供电""主电上电"）；
+        (b) Feature 末 After Hook 注释显式声明断电类场景的电源恢复（如 "# After Hook: 恢复主电供电/复位继电器"）。
+      禁止只断电不恢复——设备掉电会致后续 TC 报警器扫不到/参数超时/ALARM 不报，连带拖垮同域及后续域（实证 fc07 ALM-008/014）。
+      纯软件掉电模拟（不真正切断 DUT 供电）可判 na，但须在 Meta「环境依赖」注明。
+    evidence: |
+      对每条含电源切断动作的 Scenario：定位其配对恢复步骤或 After Hook 恢复声明；
+      断电 step 与恢复 step 在同一 Scenario 内成对出现，或 After Hook 注释覆盖；
+      缺恢复收尾的断电类 Scenario 列为 deviation（Major）。
+
+  - id: CHK-SQTC-034
+    category: 主武器结构一致性
+    item: 每条 TC-FUNC 的 Logic 结构是否与其 verifies 的 TR-FUNC「主武器」一致；辅助武器非空时是否派生边界/异常用例
+    severity: Major
+    criteria: |
+      正向 TC-FUNC 的 Scenario Outline + Examples 行结构必须匹配其 verifies 的 TR-FUNC「主武器」字段（SQT-TR §4）：
+        ECP+BVA → Examples 含等价类代表值 + 边界点 ≥2 行不同值（禁单行 happy / 单点 range）；
+        STT → 每个声明状态转换 ≥1 行 Examples（旧态→新态）；
+        STT+时间标注 → Examples 含时序三点（下界/标称/上界）3 行不同时间值；
+        决策表-rowN / 分类树-t2·t3 → 每行 = 规则行 / Pairwise 组合，覆盖最小组合集；
+        MSC+E2E-BVA → 关键路径 happy 全链 + E2E 时延上界断言行。
+      辅助武器非空（≠ —）的 TR-FUNC 必须另有 ≥1 条边界/异常 TC-FUNC（BVA on timeout→超时边界 / FI→故障注入 / 状态序列测试→无效转换 / MCDC→条件独立影响 / 关键路径STT+FI→单点失效降级），标 @known-fail @needs-mcp-{cap}-negative，接负向隔离规则。
+      受可观测性退化标 @manual/@untested-by-design 的用例，结构意图仍须按主武器保留。
+    evidence: |
+      逐条 TC-FUNC 比对其 verifies 的 TR-FUNC 主武器与 Examples 行结构，无结构缺失（如 ECP+BVA 仅单行、STT 无转换行、T4 无三点）；
+      辅助武器非空的 TR-FUNC 均有对应边界/异常 TC-FUNC 且标签合法；
+      worker 返回 self_check.E2_main_weapon_structure = pass
+
+  - id: CHK-SQTC-035
+    category: 因果边界
+    item: wait/logs/fallback 类断言是否带 action_ts 时间下界（禁历史报文当命中）
+    severity: Major
+    criteria: |
+      涉及"等待上报/日志匹配/fallback 查 logs"的断言必须显式或经 step 隐式带 action_ts 时间下界（ts ≥ last_action_ts − 安全余量）；wait/logs/fallback 三类共用同一时间下界。
+      异步旁路（ms 级响应、wait_msg 跟不上）主断言用外设协议层 logs API 按 received_at ≥ action_ts 过滤，不被动轮询。
+      对齐 SQT-TP §6.3.2 / §6.3.6、命令 15-A、worker 自检 [P]。
+    evidence: |
+      含"等待上报/响应/日志匹配"的 Then/fallback 断言可定位到 action_ts 时间下界（step 参数或前置动作时间戳）；
+      无把 scenario 之前历史报文当命中的用例；worker self_check.P_causal_boundary = pass
+
+  - id: CHK-SQTC-036
+    category: silent-pass 防护
+    item: 上行/穿透型 TC 是否含至少 1 条锚定 DUT 的外设协议层字段断言（防"解析通过即 PASS"）
+    severity: Major
+    criteria: |
+      每条上行/穿透型 IF TC 的 PASS 条件至少包含 1 条「字段值/范围/枚举/raw_hex 非空」的外设协议层可观测断言，且断言数据来自 DUT 侧产物。
+      "解析通过/收到响应"不得作为唯一 PASS 准则；wait-only 无任何 DUT 侧字段断言的 TC 不合格。
+      与 CHK-SQTC-022（主判据锚 DUT）互补：本项把关"兜底字段断言存在性"。对齐 SQT-TP §6.3.5、命令 15-B、worker 自检 [Q]。
+    evidence: |
+      逐条上行/穿透 TC 的 Then 链含 ≥1 条字段值/范围/枚举/raw_hex 非空断言；
+      无 wait-only（仅等到报文不校验字段）用例；worker self_check.Q_silent_pass_guard = pass
+
+  - id: CHK-SQTC-037
+    category: 用例/Step 职责切分
+    item: TC 期望值是否仅用业务单位/业务字段名（禁 raw byte / 内部嵌套路径）
+    severity: Major
+    criteria: |
+      TC 仅用业务单位（%/V/A/°）和业务字段名（soc/voltage/latitude）写期望值；单位归一化（SOC 0.5%/unit→%）、字段别名映射（status/located/bms_data.soc→soc）、协议层 raw→业务解析由 step 库承担。
+      TC 中出现 raw byte / 内部嵌套路径（如 bms_data.soc）/ 原始量纲（0.5%·unit）视为反例。
+      对齐 SQT-TP §6.3.7、命令约束 22、worker 自检 [R2]。
+    evidence: |
+      扫描 Then/Examples 无 raw byte 期望、无 bms_data.soc 式嵌套路径、无 0.5%/unit 原始量纲；
+      期望字段名为业务字段名；worker self_check.R2_business_unit = pass
+
+  - id: CHK-SQTC-038
+    category: NFR 方法论
+    item: NFR 用例是否落实采样/容差准则 + 标准依据（对齐 SQT-TP §6.2.2）
+    severity: Major
+    criteria: |
+      NFR 用例判据须按 SQT-TP §6.2.2 子类方法论落地：PERF 多负载级别 + 范围带容差禁单点；ENV 温振湿阶梯 + 标准依据（如 ISO 16750）；SAFE ASIL-C/D MC/DC 100% + ISO 26262；REL 长稳/MTBF；REG 法规条款逐项 + 证据。
+      量化指标须带采样容差区间（禁单点 range min=max）；台架做不了的子类标 [需采购/配置] 或 @manual，禁静默跳过。
+    evidence: |
+      NFR 各子类 TC 的 Then 含带容差范围断言（非单点）；ENV/SAFE/REG 标注标准依据；
+      台架不可行子类已标 @manual/[需采购]，无静默跳过
+
+  - id: CHK-SQTC-039
+    category: 严格契约
+    item: IF 用例是否遵循严格契约（feature ↔ api_calls 严格对应，框架不补发/抬 timeout/重试）
+    severity: Minor
+    criteria: |
+      feature 文本是 scenario 与 DUT 的契约：step 库 / MCP 框架不得自行补发 cmd、抬高 timeout、重试。
+      仅当 scenario 自身未显式 send 任何 cmd 时，step 库才允许"兜底触发"；否则严格契约模式（feature 显式 send/wait ↔ api_calls 严格对应）。
+      对齐 SQT-TP §6.3.1。
+    evidence: |
+      双向请求-响应类 TC 含显式 send + 显式 wait 步骤，不依赖框架隐式触发；
+      无依赖"框架自动重试/补发"才能通过的用例
+
+  - id: CHK-SQTC-040
+    category: 外设能力一致性
+    item: Meta「自动化覆盖等级」是否与 SQT-TP §8.7 外设依赖矩阵的自动化可行性一致
+    severity: Minor
+    criteria: |
+      每条 TC 的 Meta「自动化覆盖等级」(full-auto/partial-auto/manual/blocked_by_capability_gap，取值见 `sqt-strategy §0.17`) 须与 SQT-TP §8.7 外设依赖矩阵对应测试类别的"自动化可行性"(全自动/部分自动/需人工介入)取最保守一致，并与 verified 分流 / §11.5 标签不矛盾。
+      §8.7 标"需人工介入"的类别，其 TC 不得标 full-auto / @automated。
+    evidence: |
+      抽样 TC 的自动化覆盖等级与 §8.7 同类别可行性一致（取最保守）；
+      "需人工介入"类别 TC 标 manual / @manual，无误标 full-auto
+
+  - id: CHK-SQTC-041
+    category: Step Capability
+    item: Examples 列是否禁止装载整条 step 文本；Background/Given 是否禁止自造叙述 step（worker 禁 21 配套，治静态 lint/sync-tc 翻译/dry-run 盲区）
+    severity: Major
+    criteria: |
+      【反模式 1：Examples 列装载整条 step 文本】Scenario Outline 的 <占位> 仅限替换 step 内「参数槽的具体值」（数字/字符串/枚举值），严禁用 Examples 列装载「整条 step 文本 / 激励 step / 断言 step / 前置 step」。
+      禁止形态（运行时虽 behave 文本替换可匹配注册 step，但静态 step lint（逐字匹配注册 pattern）、sync-tc 翻译（按受控动词逐 step 翻译）、behave --dry-run 均无法识别 <占位> 字面 → 审查假阳性 / 翻译失败进 Tier D / 可能 undefined）：
+        - step 行为纯占位：`Then <assertion_step>` / `Given <setup_step>` / `When <注入step>` / `Then <assertion>` 等（regex `^(Given|When|Then|And)\s+<[^>]+>\s*$`）；
+        - step 内含占位片段且对应 Examples 同名列的值是完整 step 文本（非参数值），如 Examples 表含列名 assertion_step/setup_step/注入step/step_text 等「装载 step 文本」语义的列。
+      分支化场景（BVA 边界预期不同 / 决策表前置不同 / FI 激励不同）合规写法：① 拆成多个 Scenario Outline，每个 Outline 的 step 固定，Examples 只装载参数值（首选）；② 改用「参数化分支受控 step」（如 `Then 去重窗口内报警 {alarm_code:d} {expect}重发 msg_type="{msg_type}" 超时 {timeout:d}s`，expect∈{应,不应}，需该 step 已在 step_capability 注册），Examples 列装载枚举值。
+      【反模式 2：Background/Given 自造叙述 step】（与 CHK-SQTC-019 互补，本项显式点名 Background 区）Background/Given 步骤禁止「自造自然语言叙述 step」（如 `Given 首次震动已触发并上报 ALARM alarm_code=3` / `And 定位异常 GB_ALARM 已开始周期上报`）——此类 step 未在 step_capability 注册且未标 capability_gap，所在 Feature 标 @automated 时必 behave undefined（前置不满足致假失败）。须改注册 step 序列（如 `When 我推送报警类型 0 参数 60` + `Then 等待设备上报 msg_type="ALARM" alarm_code=3 超时 30s` 建基线，两 step 均已注册），或标 `# capability_gap:` + 降 @manual @needs-onsite-verify。
+      对齐 yxspec-sqt-case-worker 禁 21、命令约束 23、worker 自检 [E3]、审查报告 audit-step-compliance §5。
+    evidence: |
+      扫描 gherkin 块：
+      (a) 无 step 行为纯 <占位>（regex `^(Given|When|Then|And)\s+<[^>]+>\s*$` 命中数为 0）；
+      (b) 无 Examples 列装载完整 step 文本（列名形如 assertion_step/setup_step/注入step/step_text，或同名列值含「等待/上报/不应/推送」等 step 动词的判 deviation）；
+      (c) Background/Given 无「自造叙述 step」（逐行命中 step_capability 注册 pattern；未命中的须在 step 上方有 `# capability_gap:` 注释，否则判 deviation）；
+      分支化场景已用拆分 Scenario Outline 或参数化分支 step（如去重窗口 TC 用 `去重窗口内报警 ... {expect}重发 ...`）；
+      （可选佐证）worker self_check.E3_examples_column_compliance = pass；worker 未实现该自检项时以上述 (a)~(c) 静态扫描结论为准
+
+  - id: CHK-SQTC-042
+    category: 决策表触发维度落地
+    item: 决策表/分类树 TC 的 Examples 行间差异是否落在「激励/输入维度」上（禁触发源/条件维度塌缩到观测/描述列）
+    severity: Major
+    criteria: |
+      【触发范围】主武器为「决策表（≤3维）/ 分类树 / Pairwise」且声称验证 N 个触发源/条件/事件/规则行的 TC（典型自陈：「N 触发源任一发生」「N 类事件」「N 规则行」「N 状态分支」）。
+      【核心准则】每条规则行必须在「激励/输入维度」上互异——即承载触发源/输入条件的 When 激励 step 参数槽值、或 Examples 输入列值，在行间取不同值；维度不得仅落在观测/输出/描述列。
+      【三类同病（命中即 deviation）】（判定逻辑与确定性扫描同源，可机器化为 lint）：
+        类A 同值充数：去除纯描述列（说明/备注/场景/描述/case/用例）后 Examples 各行完全同值（实证 DAQ-004 4 触发源 trigger_cmd 全 0A17/timeout 全 30；DAQ-023 FIFO 3 场景激励全同仅说明列变）；
+        类B 维度落观测列：激励列同值，仅在观测/输出列（field / msg_type / 期望值）区分——多个不同触发源却发同一拉取指令、只换观测字段；
+        类C 激励 step 写死：When 激励 step 无参数槽（写死字面值），Examples 维度落在无关的观测/描述列（实证 DAQ-031 3 触发源激励全 0A17 写死、仅 field 列 soc/voltage/current 变；SEC-002/010/011 篡改/凭据/ClientID 多类 When 全写死 device_reset、仅描述列变）。
+      【激励 vs 观测拉取 区分铁律】trigger_cmd / 主动查询 cmd_hex（0A17/0A13/0A0E 等）是 DUT 产物的「观测拉取手段」，**不是「触发激励」**；决策表的触发源应由独立激励 step 承载（SIF 注入 send_public/send_realtime/热更新、BLE 0x31Fx 推送、车辆状态置位、配置参数变更、充电器应答 0x4B 等），trigger_cmd 仅作观测出口、不得充当行间区分维度。
+      【语义对齐】TC 声称的维度（触发源/条件/认证方式类型）必须 == Examples 实际区分列的语义；声称「N 触发源/N 认证方式」却只在 param_name / 观测 field 上区分 = 维度错位（实证 SEC-021 声称 apiKey vs code 认证方式、实际只变 param_name），判 deviation。
+      【合理例外（不判 deviation）】
+        ① 维度本身即「多输出 Topic / msg_type」（如车辆检测 0A01→多 ECU Topic 编排），Examples 在 msg_type 观测列区分属维度正确落地；
+        ② @manual + capability_gap 致激励通道不可达时，**禁用多行 Examples 装饰假装覆盖**，应降为单 Scenario + intent 注释 + @needs-onsite-verify，或显式声明该维度不可自动验证（诚实降级）——保留 N 行去描述列后同值的 Examples 仍判 deviation（worker 在 @manual 路径系统性偷懒把 Examples 当装饰，实证 SEC 域 5 条）。
+      与 CHK-SQTC-034（主武器结构「行数」）互补：本项管「行内激励是否真区分」；与 CHK-SQTC-027（通用禁同值充数）互补：本项专项判定决策表触发维度是否落在激励列。对齐 SQT-TP §11.2 主武器落地、命令约束 5-B/5-C、worker 禁 5（禁同值充数）。
+    evidence: |
+      对每条决策表/分类树 TC（按 Meta「测试方法」含「决策表/分类树」筛选）：
+      (a) 去除描述列（说明/备注/场景/描述/case/用例）后，Examples 各行不完全同值 —— 类A 命中数为 0；
+      (b) 行间差异列中至少 1 列为「激励/输入维度」（对应 When 激励 step 参数槽 / 承载输入条件的列），而非全部落在观测/输出/描述列 —— 类B/C 命中数为 0；
+      (c) When 激励 step 含参数槽（<...>）且参数槽值随 Examples 行变化，或以多个 Scenario Outline 分别承载各分支（非单一写死激励 step）；
+      (d) TC 自陈维度（标题/Feature 描述行声称的触发源数）与 Examples 实际区分列语义一致，无维度错位；
+      (e) @manual/capability_gap 路径无「多行去描述列后同值的 Examples 装饰」，已诚实降级为单 Scenario + intent + @needs-onsite-verify 或显式声明不可自动验证；
+      （可选佐证）worker self_check.E4_decision_table_stimulus_variance = pass；worker 未实现该自检项时以上述 (a)~(e) 静态扫描结论为准
+
+  - id: CHK-SQTC-043
+    category: non-testable 替代验证登记（TRC-02）
+    item: 主索引 §11「non-testable 替代验证登记表」是否存在且与 SQT-TR non-testable 清单一致
+    severity: Major
+    criteria: |
+      主索引文档必须含 §11「non-testable 替代验证登记表」章节（紧邻 §10 之后）。
+      若上游 SQT-TR 存在 TR-STATUS=non-testable 的条目，§11 表格须逐条列出对应 TR-ID，且「替代验证方式」列非空（取自 SQT-TR G5 字段：代码审查/静态分析/实车路测等）；不得遗漏任一 non-testable TR-ID。
+      若上游 SQT-TR 无 non-testable 条目，§11 允许为空表 + 显式"本轮无 non-testable 需求"说明，不得整节缺失。
+    evidence: 主索引 §11 章节存在；表格 TR-ID 集合与全量 SQT-TR 中 TR-STATUS=non-testable 的 TR-ID 集合一致（diff 为空）；每行「替代验证方式」列非 TBD 空值（责任人/证据位置/状态列允许 TBD 占位，待后续跟踪）
+
+  - id: CHK-SQTC-044
+    category: Logic 判别力
+    item: 每个 Scenario 是否含 ≥1 个锚定 DUT 产物的量化 Then 断言，且末位 step 为断言（非查询/读取动作后无下文）
+    severity: Major
+    criteria: |
+      治 Logic-标题脱节·模式①（核心断言缺失/空壳 Scenario，治"假绿"）。每个 Scenario Outline 必须满足：
+      ① 整 Scenario 含 ≥1 个锚定 DUT 产物的量化 Then 断言（值/范围/枚举/raw_hex/状态迁移）；“协议解析通过”不得作唯一 PASS 准则；
+      ② 末位 step 必须是 Then 断言，不得是查询/读取取证动作（`查询 LED 状态` / `读取系统信息` / `读取关键状态位 key_flags` 等）后无后续断言——查询/读取必须紧跟对应断言；
+      ③ 整 Scenario 无任何 Then 断言（只有 Given/When + 注释）判不合格。
+      behave 执行后必须能据 Then 断言区分 PASS/FAIL，否则该 TC 无判别力。对齐 Worker 禁 22 / 命令约束 24 / worker 自检 [E5]。与 CHK-SQTC-036（silent-pass，wait-only 无字段断言）互补：本项治 read-only 无 Then / 无 Then 空壳。
+    evidence: |
+      逐 Scenario 扫描：
+      (a) 整 Scenario 至少 1 个 Then 断言 step（非纯 Given/When+注释空壳）；
+      (b) 末位 step 关键字为 Then 且为断言语义（非查询/读取/发送等 When 语义动作被误置末位）；
+      (c) 锚定 DUT 产物的断言（上报字段/状态迁移/驱动输出），非仅“解析通过”；
+      命中 SYS-002/004（无 Then）、LED-016/017（查询后无断言）、GPS-010/011（核心验证在注释）类形态即 deviation；
+      （可选佐证）worker self_check.E5_scenario_assertion_power = pass；worker 未实现该自检项时以上述 (a)~(c) 静态扫描/AI 判读为准
+
+  - id: CHK-SQTC-045
+    category: Logic 判别力
+    item: 判定准则的每个量化指标是否在 Logic 有对应 Then 断言；是否禁“待补充 step”注释当判据
+    severity: Major
+    criteria: |
+      治 Logic-标题脱节·模式①③（判定准则与 Logic 解耦）。判定准则（PASS/FAIL 文字段）与 Logic（gherkin step）不得各说各话：
+      ① 判定准则里每个量化指标（时延/耗时/计数/恢复/比对/间隔/周期/N 次/N 条/N 秒）必须在 Logic 有对应 Then 断言 step——判“时延≤Ns”须有 `操作 ... 耗时应小于等于` 或等价时序断言（禁只“等 Ns 后查状态”）；判“计数=N / 恢复默认值 / 持久化”须有值比对断言（禁两次硬编码同一期望、禁仅字段存在性）；
+      ② 严禁把 `# 待补充 step` / `# TODO step` / `# 预期:` 注释当判据（注释不被 behave 执行=无判据）；
+      ③ 缺对应 step 时必须 @manual+@needs-onsite-verify+保留 intent 断言骨架+`# capability_gap:`，禁用存在性/解析通过填满 Scenario 冒充覆盖。
+      对齐 Worker 禁 23 / 命令约束 25 / worker 自检 [E6]。
+    evidence: |
+      逐 TC 比对判定准则关键词（时延/耗时/计数/恢复/比对/间隔/周期/N 次）与 Logic Then 断言：
+      (a) 判定准则含量化指标时，Logic 有对应断言 step；
+      (b) Logic 无“# 待补充 step / TODO step / 预期:”注释充当判据；
+      (c) 缺 step 的 TC 已标 @manual+gap 留 intent 骨架，未用存在性填满且未标 @automated；
+      命中 EVT-009（恢复无比对）/SYS-005（持久化硬编码）/GPS-008（时延无耗时断言）类形态即 deviation；
+      （可选佐证）worker self_check.E6_acceptance_logic_mapping = pass；未实现时以上述 (a)~(c) 为准
+
+  - id: CHK-SQTC-046
+    category: Logic 判别力
+    item: 标题/Feature 声称“N 种/N 次/N 触发源”时，Examples 去描述列后行数是否 ≥ N
+    severity: Major
+    criteria: |
+      治 Logic-标题脱节·模式⑦（Examples 覆盖不足/装饰假装覆盖）。标题或 Feature 描述行声称“N 种/N 次/N 触发源/N 规则/N 边界”等数量时，去除纯描述列（说明/备注/场景/描述/case/用例）后 Examples 实际行数必须 ≥ 声称数 N；不足时必须标 @manual+@needs-onsite-verify+在判定准则区显式声明该维度不可自动验证（诚实降级）；禁止用 N 行同值/单值 Examples 装饰假装覆盖。与 CHK-SQTC-027（通用禁同值充数）/CHK-SQTC-042（决策表触发维度）互补：本项专项比对“标题声称数 N vs Examples 实际行数”。对齐 Worker 禁 16 强化 / 命令约束 5-D / worker 自检 [E2]。
+    evidence: |
+      对标题/Feature 含“N 种/N 次/N 触发源/N 规则/N 边界”数量声明的 TC：
+      (a) 去描述列后 Examples 行数 ≥ 声称数 N；
+      (b) 不足时已标 @manual+@needs-onsite-verify 且判定准则显式声明降级（非默不作声留 N 行同值/单值）；
+      命中 EVT-001（10 种→2 行）/PWR-023（3 源→1 行）/BLE-070（全范围→单值）类形态即 deviation
+
+  - id: CHK-SQTC-047
+    category: Logic 判别力
+    item: 负面/边界 TC（标题含“非法/畸形/拒绝/违反/极端/超界”）的 When 步是否含对应负面注入激励
+    severity: Major
+    criteria: |
+      治 Logic-标题脱节·模式④（负面 TC 退化为正向发合法激励，治“假测试”）。标题/Feature 含“非法/畸形/拒绝/违反/极端/超界/越界/异常/无效”等负面/边界语义时，Scenario 的 When 步必须含对应负面注入激励 step（畸形帧/边界值/篡改/非法码/错误密钥类，如 `注入畸形 BMS 报文` / `注入边界 BMS 数据` / `我发送鉴权请求使用密钥 "<错误密钥>"`），或标 @manual+@needs-mcp-{cap}-negative+intent 骨架；禁止 When 步只有正向受控 step（如正常 `我发送车辆状态` / 正常查询 cmd）却靠 @known-fail/@needs-step-impl 占位伪装负面覆盖——判定准则承诺的负面行为在 Logic 无激励支撑即“假测试”。对齐 Worker 禁 16（标题声称须有激励支撑）/ 命令约束 5-C / worker 自检 [Q1]。
+    evidence: |
+      对标题/Feature 含负面/边界语义的 TC：
+      (a) When 步含对应负面注入激励 step（畸形/边界/篡改/非法/错误密钥类），或已标 @manual+@needs-mcp-{cap}-negative+intent 骨架；
+      (b) 非仅有正向受控 step + @known-fail/@needs-step-impl 占位；
+      命中 BLE-070/071/072/073（标题负面、Logic 仅正向车辆状态）类形态即 deviation

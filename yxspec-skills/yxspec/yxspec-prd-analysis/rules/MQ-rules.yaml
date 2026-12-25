@@ -1,0 +1,856 @@
+version: "2.0"
+description: "Merge阶段质量门规则 — yxspec-prd-merge-worker + yxspec-prd-merge-finalizer 共用。Agent 引用规则 ID 执行，规则定义集中在本文件维护。"
+applies_to: "Phase 2 Merge (Worker + Finalizer)"
+references:
+  - "templates/rules/prd/ambiguity-dictionary.yaml"
+
+# ═══════════════════════════════════════════════
+# Merge Worker 质量规则（Step 4 执行，类内质量门控）
+# ═══════════════════════════════════════════════
+mq_worker_rules:
+
+  - id: MQ-1
+    name: "跨文件冲突检测"
+    severity: mandatory
+    description: |
+      不同源文件对同功能的量化/行为定义不一致时自动裁定或冻结。
+      优先级：法规 > 客户规格 > 开发协议 > 企业标准 > 内部基线。
+    action: |
+      1. 按 assigned_classes 分组检测同类条目冲突
+      2. 量化矛盾 → 保留严格值，标注 [CONFLICT-DETECTED]，记 conflict_note
+      3. 逻辑互斥 → 两条均保留，标注 [CONFLICT-BLOCKED]，设 frozen=true，创建 High OI
+      4. 接口不一致 → 按 source_priority_order 裁定
+      5. 覆盖范围冲突 → 采纳产品职责边界（product_scope）内交集；越界条款 demote 至附录并标 [OUT-OF-SCOPE]
+         交集判定唯一权威源 = project/product/product.yaml 的 product_scope（in_scope/out_of_scope）；
+         禁止前向引用 PRD 正文范围章节（merge 时刻 PRD 尚不存在）；
+         配置缺失 → 记 [SCOPE-CONFIG-MISSING] 冻结该冲突，禁止猜测。
+      【V8.8 反激励修正】覆盖范围裁决由"采纳并集(更广)"翻转为"采纳产品职责边界（product_scope）内交集、越界 demote"，
+      从源头止住规则与范围外清单对冲，防范围膨胀；越界（产品职责外）条款不进正文，
+      移入附录并标 [OUT-OF-SCOPE] 保留可追溯。
+    scope_note: |
+      MQ-1 保留在 mq_worker_rules（functional 跨文件冲突仍有效）；NFR/R 类条目不经 merge worker，
+      范围裁决由 Finalizer NFR 路由（merge-finalizer 契约）+ prd_gate_scope 范围门承接。
+    output_tag: "[CONFLICT-DETECTED]|[CONFLICT-BLOCKED]|[OUT-OF-SCOPE]"
+    mq_summary_field: "mq1_conflicts"
+
+  - id: MQ-1B
+    name: "同FC语义去重（含行为实质判定）"
+    severity: mandatory
+    description: |
+      对每个 assigned FC 内条目执行语义去重。相似度 >0.90 强制合并，0.75~0.90 候选冻结，<0.75 保留。
+      同源同章节 → 相似度权重 ×1.2。合并规则：title 保留更具体、description 去冗拼接、
+      acceptance_criteria 取并集、derived_from 合并数组、value_anchors 合并（冲突取严格值）。
+      行为实质判定：同FC + 同行为核心动词/对象 + 同触发 + 同类验收判据 + 同源同节
+      → 判定为"行为实质相同仅子项不同"，即使文本相似度 <0.90 也强制合并（仅子项并入
+      item_manifest，与 EQ-10 源头合并口径一致；折叠判据同 MQ-17 V 型）。
+    output_tag: "[DEDUP-ABSORBED]|[DEDUP-CANDIDATE]|[DEDUP-BEHAVIORAL-MERGE]"
+    mq_summary_field: "mq1b_dedup"
+    thresholds:
+      high_merge: 0.90
+      candidate_freeze: 0.75
+
+  - id: MQ-2d
+    name: "TYPE-CONSISTENCY"
+    severity: mandatory
+    description: |
+      同 FC 内 TYPE 标记一致性校验。混入 [TYPE: P/H/M/T/R] 的条目按项目层
+      project/product/source-catalog.yaml 处理（缺失时回退框架层 templates/rules/prd/source-catalog.yaml
+      schema 占位并发迁移告警）：可重写 → [REWRITE-NEEDED]；不可重写 → 保留标记传 Finalizer。
+      TYPE 标记丢失 → 从源条目恢复 [TYPE-RECOVERED]。
+    output_tag: "[REWRITE-NEEDED]|[TYPE-RECOVERED]"
+    mq_summary_field: "mq2d_type_consistency"
+
+  - id: MQ-3
+    name: "置信度分级"
+    severity: mandatory
+    description: |
+      confidence ≥ 0.90 → 正常；0.70 ≤ confidence < 0.90 → [AI-INFERRED:MEDIUM]；
+      confidence < 0.70 → [AI-INFERRED:LOW]，frozen=true，创建 OI。
+    output_tag: "[AI-INFERRED:MEDIUM]|[AI-INFERRED:LOW]"
+    mq_summary_field: "mq3_inferred"
+
+  - id: MQ-4
+    name: "原子性二次校验"
+    severity: mandatory
+    description: |
+      合并后条目重新校验 EQ-4 三要素。合并导致三要素缺失 → 拆分并重新分配编号。
+    output_tag: "[RE-SPLIT]"
+    mq_summary_field: "mq4_splits"
+
+  - id: MQ-5
+    name: "禁止行为检查"
+    severity: mandatory
+    description: |
+      无源 SHALL → 全量检查，降级为 SHOULD 或补充来源。
+      模糊词残留 → 抽样 20% 核查，命中上调至 50%（EQ-2 已全量过滤，此为抽样回归）。
+      非规范约束词 → 抽样 20% 核查，替换为 SHALL/SHOULD/MAY。
+    output_tag: "[SOURCE-MISSING]|[AMBIGUOUS-RESIDUAL]"
+    mq_summary_field: "mq5_violations"
+
+  - id: MQ-7
+    name: "幻觉条目检测"
+    severity: mandatory
+    description: |
+      对所有来源含 AI 推断标记的条目进行检测和隔离。
+      行业参数范围引用 _domain-knowledge.yaml，超出范围且无 SOR 支撑 → [AI-INFERRED:LOW]。
+    output_tag: "[AI-INFERRED:LOW]"
+    mq_summary_field: "mq7_hallucinations"
+
+  - id: MQ-11
+    name: "数值锚点合并审计"
+    severity: mandatory
+    description: |
+      三维审计：计数审计（合并后 ≥ 合并前 − 已裁定折叠数 folded_count）、
+      值审计（exact_value 在源条目中存在精确匹配）、
+      冲突审计（同 attribute 不同值必须有 conflict_note）。丢失 → [ANCHOR-LOSS]，
+      修改 → [ANCHOR-MODIFIED]，未裁定 → [ANCHOR-CONFLICT-UNDECIDED]。
+      【V8.8 反激励修正】计数判据由"合并后 ≥ 合并前"改为"合并后 ≥ 合并前 − folded_count"，
+      目的是消除对去重折叠的天然惩罚：原规则奖励保留、惩罚折叠，是重复登记的激励源；
+      folded_count 为 MQ-1B 语义去重 + MQ-13 抽象合并裁定折叠掉的锚点数（须可复算、逐条登记），
+      扣减后仍不足才判 [ANCHOR-LOSS]。
+    folded_count_source: "MQ-1B [DEDUP-ABSORBED] + MQ-13 [GRANULARITY-MERGED] 裁定折叠数"
+    output_tag: "[ANCHOR-LOSS]|[ANCHOR-MODIFIED]|[ANCHOR-CONFLICT-UNDECIDED]"
+    mq_summary_field: "mq11_anchor_audit"
+
+  - id: MQ-13
+    name: "抽象层级合并"
+    severity: mandatory
+    description: |
+      收集 [GRANULARITY:*] 标签条目，按 same_anchor_id + same_channels + same_trigger_category 分组。
+      同组 ≥ merge_trigger 阈值 → 合并为高层级条目。合并后检查 merge_ratio_limit，超限停止。
+      产生空壳条目 → 回退合并。
+    output_tag: "[GRANULARITY-MERGED]"
+    mq_summary_field: "mq13_merged"
+
+# ═══════════════════════════════════════════════
+# Merge Finalizer 质量规则（Step 4 执行，跨分类质量门控）
+# ═══════════════════════════════════════════════
+mq_finalizer_rules:
+
+  - id: MQ-2
+    name: "完整性 + 覆盖度检查"
+    severity: mandatory
+    description: |
+      三层检查：
+      MQ-2a 锚点覆盖度：mandatory 锚点逐一核查，无匹配 → [COVERAGE-GAP] placeholder（confidence=0.50）。
+      MQ-2b PM 完整性：逐条 PM-rules.yaml 规则检查，无对应 → [COMPLETENESS-GAP]。
+      MQ-2c 颗粒度匹配：actual/estimated，ratio >2.0 → [OVER-EXTRACTED]，<0.3 → [UNDER-EXTRACTED]
+      （V9.2 收紧：>3.0 → >2.0，遏制逐值/逐 CMD 过提取；阈值可由 config content_gates 覆盖）。
+    output_tag: "[COVERAGE-GAP]|[COMPLETENESS-GAP]|[OVER-EXTRACTED]|[UNDER-EXTRACTED]"
+    mq_summary_field: "mq2_gaps"
+
+  - id: MQ-2B
+    name: "锚点空洞精确检查"
+    severity: blocking
+    description: |
+      遍历所有 mandatory anchor_id 精确匹配条目。无匹配 → [ANCHOR-VOID]。
+      must 级空洞 → 阻塞输出，输出 HIGH OI。may/should 级 → MEDIUM OI，不阻塞。
+      DEFERRED+SKIP 锚点不计入。内容在但归入其他锚点 → [ANCHOR-MISROUTED]。
+    output_tag: "[ANCHOR-VOID]|[ANCHOR-MISROUTED]"
+    mq_summary_field: "mq2b_void"
+
+  - id: MQ-2C
+    name: "缺口重提取分析"
+    severity: warning
+    description: |
+      对 ANCHOR-VOID 逐一分析：P2-FILTERED → 可重提取（生成 re_extraction_request）；
+      GENERAL-MISS / CONTENT-ABSENT → 不可重提取。最大 2 轮重提取。
+    output_tag: "[VOID-CAUSE:P2-FILTERED]|[VOID-CAUSE:GENERAL-MISS]|[VOID-CAUSE:CONTENT-ABSENT]"
+    mq_summary_field: "mq2c_re_extraction"
+
+  - id: MQ-2D
+    name: "UNANCHORED 条目处理"
+    severity: mandatory
+    description: |
+      处理 tags 含 UNANCHORED 的条目：channels → Channel-Priority Routing；
+      topic/指令码 → FC 映射表；无法自动分配 → [UNANCHORED-UNROUTED] 人工裁决。
+      关键词相似度 ≥0.6 → 分配 anchor_id，移除 UNANCHORED，confidence 恢复 0.85。
+    output_tag: "[UNANCHORED-ROUTED]|[UNANCHORED-UNROUTED]"
+    mq_summary_field: "mq2d_unanchored"
+
+  - id: MQ-2E
+    name: "占位符检测"
+    severity: blocking
+    description: |
+      扫描 description/acceptance_criteria 匹配 placeholder_patterns 正则。
+      [PLACEHOLDER-ROW] > 0 → 阻塞 Generate 阶段。有缺口说明标注 → 降级 MEDIUM。
+      检出率 >10% → 判定为系统性问题，告警但不阻塞。
+    output_tag: "[PLACEHOLDER-ROW]"
+    mq_summary_field: "mq2e_placeholders"
+
+  - id: MQ-8
+    name: "黄金源回溯校验（L1/L2/L3）"
+    severity: blocking
+    description: |
+      L1 精确匹配：merged description 中包含 extract source_text 逐字子串 → PASS。
+      L2 数值匹配：exact_value 数值+单位归一化比对 → PASS，标注 [L2-MATCH]。
+      L3 AI 裁决：合法冲突裁定 → 保留；AI 行业惯例覆盖 → [VALUE-DRIFT:HALLUCINATION]，回退+OI；
+      无法判定 → [VALUE-DRIFT:UNRESOLVED]，回退+OI。
+      critical 属性（IP/电压电流/安全阈值/法规指标）→ 不进入 L3，直接阻塞。
+    output_tag: "[VALUE-DRIFT]|[VALUE-DRIFT:HALLUCINATION]|[VALUE-DRIFT:UNRESOLVED]"
+    mq_summary_field: "mq8_drifts"
+
+  - id: MQ-8B
+    name: "独立抽样交叉验证（分层）"
+    severity: blocking
+    description: |
+      按 FC 分层抽样 20%（每层 ≥2，总 5~30 条）。优先高风险 FC（FC-12/FC-10/NFR）。
+      L1：source_text 在 SOR 中逐字子串；L2：exact_value 逐字子串。
+      L1/L2 均失败 → [E2E-VALUE-MISMATCH]，阻塞。
+    output_tag: "[E2E-VALUE-MISMATCH]"
+    mq_summary_field: "mq8b_mismatches"
+
+  - id: MQ-8C
+    name: "枚举一致性检查"
+    severity: mandatory
+    description: |
+      非数值参数（LED状态/报警类型/工作模式等）跨源一致性。
+      三元组差异 → [ENUM-CONFLICT]；来源模糊 → 升级 [UNVERIFIABLE-SOURCE]。
+      裁定方式一律 MANUAL，冲突 >20 → 熔断告警。
+    output_tag: "[ENUM-CONFLICT]|[ENUM-CONFLICT:UNVERIFIABLE-SOURCE]"
+    mq_summary_field: "mq8c_enum_conflicts"
+
+  - id: MQ-9
+    name: "数值保持硬约束"
+    severity: mandatory
+    description: |
+      精确数值只读（禁止改写/换算/近似）→ [VALUE-MODIFIED]，回退；
+      禁止生成第三种值（裁定结果必须是某一方 exact_value）→ [FABRICATED-VALUE]，创建 OI；
+      试验参数禁止简化 → [PARAM-SIMPLIFIED]，恢复原值；
+      数值变更 → confidence 衰减 0.15。
+    output_tag: "[VALUE-MODIFIED]|[FABRICATED-VALUE]|[PARAM-SIMPLIFIED]"
+    mq_summary_field: "mq9_violations"
+
+  - id: MQ-10
+    name: "源文件覆盖完整性"
+    severity: blocking
+    description: |
+      复用覆盖矩阵：mandatory 文件未覆盖 → [FILE-MISSED]，阻塞。
+      mandatory 大文件 batch 缺失 → [BATCH-MISSED]，阻塞。optional → 警告，reference+SKIP → 通过。
+    output_tag: "[FILE-MISSED]|[BATCH-MISSED]"
+    mq_summary_field: "mq10_file_missed"
+
+  - id: MQ-10A
+    name: "源文件全覆盖检查"
+    severity: blocking
+    description: |
+      Glob parsed/**/*.md，skip_patterns + min_lines 过滤。未覆盖 mandatory → [SOURCE-UNEXTRACTED]，阻塞。
+      未覆盖 >30% → 熔断降级 WARN。
+    output_tag: "[SOURCE-UNEXTRACTED]"
+    mq_summary_field: "mq10a_uncovered"
+
+  - id: MQ-10P
+    name: "段落级覆盖矩阵"
+    severity: blocking
+    description: |
+      基于 paragraph_id 计算段落覆盖率。spec_full ≥98%，protocol_behavioral ≥85%。
+      <85% → 阻塞。段落覆盖矩阵写入 merge-drift-report。
+    output_tag: "[PARAGRAPH-COVERAGE-LOW]"
+    mq_summary_field: "mq10p_low_coverage"
+
+  - id: MQ-12
+    name: "NFR 覆盖断言"
+    severity: mandatory
+    description: |
+      对每个 NFR 分类统计条目数：=0 → [MQ-12:EMPTY]，HIGH OI；
+      <expected_min_items → [MQ-12:LOW]，MEDIUM OI；≥expected_min_items → PASS。
+      含 TYPE-LOST 检测（partial-extract 有 TYPE 但 prd-merged 无 → 阻塞）和
+      空表检测（空值行比例 ≥0.8 → [EMPTY-TABLE]）。
+    output_tag: "[MQ-12:EMPTY]|[MQ-12:LOW]|[MQ-12B:TYPE-LOST]|[EMPTY-TABLE]"
+    mq_summary_field: "mq12_nfr_gaps"
+
+  - id: MQ-14
+    name: "字段级输出校验"
+    severity: mandatory
+    description: |
+      priority 枚举 {must,should,could}；cross_refs 结构（fc+reason）；
+      derived_from.version 非空（空 → 从 file_name 提取/[VERSION-PENDING]）；
+      spec_value 关联（interface/hardware 类缺值 → 标注）。
+      全部非阻塞，passed 仅统计用。
+    output_tag: "[PRIORITY-DEFAULTED]|[CROSSREF-FORMAT]|[VERSION-PENDING]|[SPEC-VALUE-MISSING]"
+    mq_summary_field: "mq14_field_validation"
+
+  - id: MQ-15
+    name: "压缩行检测"
+    severity: blocking
+    description: |
+      一行一条目，禁止压缩行（多条目合并为单行斜杠分隔摘要，表现为 REQ-ID 列含编号范围）。
+      与脚本 verify.py（merge-finalize 收尾门）口径统一：只查条目表首列（ID 列）——该列
+      **形如 REQ-<类型>-数字 起头**却不满足单条 ID 严格形态者判违规：编号范围
+      （如 REQ-F-070001-070011）、~ 拼接（REQ-F-010001 ~ REQ-F-010009）、多 REQ-ID 拼接
+      → passed=False（确定性计数门，hard 语义）；表头行 |REQ-ID|、来源列强制超链接
+      （../../parsed/...）与条目列合法斜杠（TCP/MQTT、B1/B3/B5 等）不参与判定
+      （6 列表格契约下按整行管道符/斜杠计数必然误报，已废）。
+      条目表定位用章标题语义标记（`## ` 标题含 REQ- 前缀的需求章），不依赖硬编码章节号。
+    output_tag: "[MQ-15-COLLAPSED-ROWS]"
+    mq_summary_field: "mq15_collapsed_rows"
+
+  - id: MQ-16
+    name: "条目数保留率对账"
+    severity: blocking
+    description: |
+      prd-merged 条目数 / merge 文件条目数（functional 同口径）≥80%。
+      与脚本 verify.py（merge-finalize 收尾门）口径统一：functional 同口径 = merged 需求章
+      （`## ` 标题含 REQ- 前缀）条目表中首列为 REQ-F-<两位FC号><四位序号> 的表格行数
+      / merge YAML functional 条目数（functional_class 两位号）；比率 <80% → passed=False
+      （确定性计数门，阻塞强度 = blocking，与脚本 hard_blocks 治理清单 MQ-16-RETENTION 对齐）。
+      比率 >100%（UNANCHORED 补录等）按上限曝光不判失败。
+    output_tag: "[MQ-16-RETENTION]"
+    mq_summary_field: "mq16_retention"
+
+  - id: MQ-17
+    name: "同能力多 CMD 收敛与反值域 hoard"
+    severity: mandatory
+    description: |
+      同一 anchor_id 下多个命令条目（独立触发 + 独立期望行为）→ 保留独立 REQ 行，各自承载自身
+      value_anchors，仅用 cross_refs 互链；禁止因同 anchor 把所有命令值锚点 union 进第一条
+      "能力行/帧格式/链路配置"聚合行（反例 REQ-F-120001 把同一锚点的命令值 union 成 41 锚点
+      值域 hoard、抽干兄弟专条——正确为各命令独立成条、值归各真属主专条）。
+      仅当被合并条目与聚合行同 title 主干 + 同 trigger_condition + 同 FC + 同行为语义域、仅值/字段/
+      枚举/位图/字节序粒度不同（V 型）才可折叠进聚合行（标 [FOLDED: 源REQ-IDs]）；**不满足任一 →
+      保留独立 REQ 行 + cross_refs 互链，禁止并入单行 AC**（反例 REQ-F-090004 折四个不同
+      title/trigger/domain 独立行为致编号空洞——禁止）。禁把 V 型矩阵/枚举当 B 型拆（会造成逐字段
+      424 细分）。与 merge-finalizer「F 类双轨收口」规则同源（唯一源；generate-worker 无独立合并规则、其折叠判据逐字同本规则，R7 对抗审查 cross-reference-precision）——merge-worker
+      （splice=false 回退路线）的宽松 MERGE-03 句仅为回退实现，收紧版以本规则与 finalizer 为准。
+      判定（双 OR，勿漏源段散度臂）：锚点数>=8 且（跨互斥语义域>=3 **或** value extract 源段散度>=4）
+      （value-attr hoard 判据，阈值 config value_attr.hoard 注入；030006 型"多命令 union 但值域窄"
+      仅靠源段散度 OR 臂命中——纯 AND(域>=3&锚>=8) 会漏它）→ PRIORITY advisory 曝光，交 review Step 2D
+      按 B/V 裁决（B 型拆归各命令专条，V 型 KEEP）。
+      V 型折叠附加约束：折叠必须以 item_manifest 全量承载被折叠子项（码/名称/显示代码/优先级），
+      验收判据零丢失，来源锚点（derived_from.section/paragraph_id）并列保留；
+      Extract 已按 EQ-10 合并的清单式条目（含 item_manifest）识别后**不得再拆分**，直接透传。
+    output_tag: "[MQ-17-CMD-CONVERGE]"
+    mq_summary_field: "mq17_cmd_converge"
+
+  - id: MQ-18
+    name: "DUAL-SOURCE 多源合理并存判别"
+    severity: mandatory
+    description: |
+      对"同参数/同行为跨源但合理并存"的条目执行判别，防止误合并或留裸重复。
+      与 MQ-1B/MQ-17 协作：MQ-1B/MQ-17 处理"应合并的重复"，本条处理"应标注合理并存的跨源条目"。
+    check_items: |
+      1. 同参数不同数值，各有法规/客户/企标依据（如 GB/T 32960 基准值 vs 客户更严格指标、
+         定位精度 95%置信度 vs RMS 表述、法规基准值 vs 客户严格指标）
+         → 双源独立保留，标注 [DUAL-SOURCE] + 建 OI（记录双源、数值、裁定"合理并存"理由、被采纳为设计基准的一侧）
+      2. 同行为同 title 不同源，行为实质相同（归一化相似度>0.9）→ 不判 DUAL-SOURCE，回 MQ-1B/MQ-17 合并（[CROSS-FILE-MERGE]）
+      3. 同行为同 title 不同源，但触发/判据/通道不同 → 判独立（MERGE-01 保护），可标注 [DUAL-SOURCE] 或独立保留 + OI
+      4. DUAL-SOURCE 条目禁止与 MQ-1B 合并组重复计入（去重保护）
+    output_tag: "[DUAL-SOURCE]"
+    mq_summary_field: "mq18_dual_source"
+
+# ═══════════════════════════════════════════════
+# Merge Worker 自检规则（Step 6 执行，输出前校验）
+# ═══════════════════════════════════════════════
+wq_worker_rules:
+
+  - id: WQ-1
+    name: "必填字段完整性"
+    severity: mandatory
+    description: |
+      标识类：temp_id/anchor_id/category/functional_class
+      内容类：title/source_text/description/priority/channels/trigger_condition/expected_output/acceptance_criteria
+      追溯类：derived_from（含 source_path + paragraph_id）/confidence
+      锚定类：value_anchors/tags
+      可选类：spec_value/postcondition
+      缺失 → [WQ-FIELD-MISSING]
+    output_tag: "[WQ-FIELD-MISSING]"
+    wq_summary_field: "wq1_field_missing"
+
+  - id: WQ-2
+    name: "数值锚定一致性"
+    severity: mandatory
+    description: |
+      L1：exact_value 与 source_text 一致 → PASS；L2：与 description 一致 → PASS。
+      L1+L2 均不一致 → 以 exact_value 修正 description，[WQ-VALUE-CORRECTED]。
+    output_tag: "[WQ-VALUE-CORRECTED]"
+    wq_summary_field: "wq2_value_corrected"
+
+  - id: WQ-3
+    name: "临时编号格式"
+    severity: mandatory
+    description: "temp_id 符合 F-{class}-T{seq}，class 在 assigned_classes 范围内。"
+    output_tag: "[WQ-ID-FORMAT]"
+    wq_summary_field: "wq3_id_format_errors"
+
+  - id: WQ-4
+    name: "分类归属正确"
+    severity: mandatory
+    description: "functional_class 在 assigned_classes 范围内，否则 [WQ-CLASS-OVERFLOW]。"
+    output_tag: "[WQ-CLASS-OVERFLOW]"
+    wq_summary_field: "wq4_class_overflow"
+
+  - id: WQ-4B
+    name: "内容非空校验"
+    severity: mandatory
+    description: |
+      title/description 必须非空且不为 N/A。空 → 回溯 extract 条目的 source_text 填充。
+      回溯失败 → [WQ-CONTENT-MISSING]。
+    output_tag: "[WQ-TITLE-RECOVERED]|[WQ-DESC-RECOVERED]|[WQ-CONTENT-MISSING]"
+    wq_summary_field: "wq4b_content_missing"
+
+  - id: WQ-5
+    name: "Markdown 格式正确"
+    severity: mandatory
+    description: "输出文件必须是合法 Markdown，YAML frontmatter 可正确解析。"
+    output_tag: "[WQ-FORMAT-INVALID]"
+    wq_summary_field: "wq5_format_valid"
+
+  - id: WQ-6
+    name: "标签丢失检测"
+    severity: blocking
+    description: |
+      合并后条目标签与源条目标签对比。TYPE/UNMATCHED/GRANULARITY/AI-INFERRED/UNANCHORED 任一丢失 → [TAG-LOST]。
+      >0 → self_check.passed=false。
+    output_tag: "[TAG-LOST]"
+    wq_summary_field: "wq6_tag_lost"
+
+# ═══════════════════════════════════════════════
+# Merge Worker 轻检规则（Step 6.5 执行，确定性快速扫描 + 定向重试）
+# ═══════════════════════════════════════════════
+light_check_rules:
+  - id: LC-MQ4
+    name: "原子性"
+    based_on: "MQ-4"
+    description: "合并后 description 含复合连接词且子句独立可验证"
+    auto_fixable: false
+
+  - id: LC-MQ5
+    name: "禁止词"
+    based_on: "MQ-5"
+    description: "含 ambiguity-dictionary.yaml 中 forbidden_words"
+    auto_fixable: false
+
+  - id: LC-WQ1
+    name: "必填字段"
+    based_on: "WQ-1"
+    description: "18+2 个字段任一为空"
+    auto_fixable: true
+
+  - id: LC-WQ2
+    name: "数值一致"
+    based_on: "WQ-2"
+    description: "value_anchors.exact_value 与 description 中数值不一致"
+    auto_fixable: true
+
+  - id: LC-WQ3
+    name: "编号格式"
+    based_on: "WQ-3"
+    description: "temp_id 不符合 F-{class}-T{seq} 格式"
+    auto_fixable: true
+
+retry:
+    max_rounds: 3
+    on_escalation: "标记 [ESCALATE-{LC-ID}]，confidence 降 0.15，保留在输出中"
+
+# ═══════════════════════════════════════════════
+# 输出元数据模板
+# ═══════════════════════════════════════════════
+output_meta_template:
+  _meta:
+    merge_date: "{ISO-8601}"
+    total_merged: 0
+    mq_summary:
+      mq1_conflicts: 0
+      mq1b_dedup: 0
+      mq2d_type_consistency: 0
+      mq3_inferred: 0
+      mq4_splits: 0
+      mq5_violations: 0
+      mq7_hallucinations: 0
+      mq11_anchor_audit: 0
+      mq13_merged: 0
+      mq17_cmd_converge: 0
+      mq18_dual_source: 0
+    self_check:
+      wq1_field_missing: 0
+      wq2_value_corrected: 0
+      wq3_id_format_errors: 0
+      wq4_class_overflow: 0
+      wq4b_content_missing: 0
+      wq5_format_valid: true
+      wq6_tag_lost: 0
+      passed: true
+    retry_summary:
+      light_check_total: 0
+      auto_fixed: 0
+      retried: 0
+      retry_rounds_used: 0
+      escalated: 0
+
+# ═══════════════════════════════════════════════
+# MQ-7 附录：行业参数基准（幻觉检测用）
+# ═══════════════════════════════════════════════
+mq7_parameter_baseline:
+  description: "行业常见参数范围，用于MQ-7幻觉检测的差值判断基准"
+  source: "YXSpec V3 行业基线 V1.0"
+  ranges:
+    heartbeat_interval:
+      description: "心跳间隔"
+      min: 30
+      max: 120
+      unit: "s"
+    connection_timeout:
+      description: "连接超时"
+      min: 60
+      max: 300
+      unit: "s"
+    positioning_accuracy:
+      description: "定位精度（CEP）"
+      min: 2.5
+      max: 10.0
+      unit: "m"
+    sleep_current:
+      description: "休眠电流"
+      max: 1.0
+      unit: "mA"
+
+# ═══════════════════════════════════════════════
+# MQ-1 附录：冲突裁定详细算法
+# ═══════════════════════════════════════════════
+mq1_conflict_priority:
+  source_priority_order:
+    - rank: 1
+      source_type: "regulatory"
+      source_name: "法规要求"
+      examples: ["GB/T 32960", "GB/T 17626", "IEC 61508", "UN R155", "UN R156"]
+      weight: 1.0
+      rule: "法规要求与其他来源冲突时，始终采纳法规要求（保留严格值）"
+
+    - rank: 2
+      source_type: "customer_spec"
+      source_name: "客户规格书/合同"
+      examples: ["客户产品规格书", "采购协议", "技术要求书"]
+      weight: 0.9
+      rule: "法规无明确规定时，采纳客户规格书的要求（保留严格值）"
+
+    - rank: 3
+      source_type: "development_agreement"
+      source_name: "开发协议/集成协议"
+      examples: ["平台接口协议", "硬件接口规范", "通信协议文档"]
+      weight: 0.8
+      rule: "采纳开发协议的约束，与客户规格相悖时需创建OI"
+
+    - rank: 4
+      source_type: "enterprise_standard"
+      source_name: "企业标准/行业标准"
+      examples: ["企业内部规范", "企业产品基线", "行业最佳实践"]
+      weight: 0.7
+      rule: "采纳企业标准但优先级低于前三级"
+
+    - rank: 5
+      source_type: "baseline"
+      source_name: "产品基线/先前版本"
+      examples: ["PRD-2025-xxx", "上一版本PRD"]
+      weight: 0.6
+      rule: "基线项在增量模式下保持不变，仅标注变更"
+
+  conflict_types:
+    - type_id: "QUANT-CONFLICT"
+      type_name: "量化矛盾"
+      description: "同一属性的量化值不一致（如性能指标/时间约束）"
+      examples:
+        - "TTFF≤30s vs TTFF≤20s"
+        - "功耗≤100mA vs 功耗≤80mA"
+      resolution:
+        primary: "保留较严格值（更小的时间、更低的功耗、更高的精度）"
+        action: "合并为一条，标注[CONFLICT-DETECTED]和conflict_note"
+        oi_required: false
+
+    - type_id: "LOGIC-CONFLICT"
+      type_name: "逻辑互斥冲突"
+      description: "同一触发条件下的行为描述互斥"
+      examples:
+        - "低电压时进入低功耗模式 vs 低电压时保持正常运行"
+        - "故障时上报错误码 vs 故障时静默处理"
+      resolution:
+        primary: "不自动裁定，必须创建High级OI待人工决策"
+        action: "两条均保留，标注[CONFLICT-BLOCKED]，设frozen=true"
+        oi_required: true
+        oi_priority: "High"
+
+    - type_id: "INTERFACE-CONFLICT"
+      type_name: "接口定义不一致"
+      description: "不同文件定义的接口协议/格式/参数不一致"
+      examples:
+        - "心跳间隔120s vs 60s"
+        - "GPS格式WGS84 vs GCJ02"
+      resolution:
+        primary: "按source_priority_order裁定"
+        action: "合并为一条，记conflict_note指向裁定依据"
+        oi_required: true
+        oi_priority: "High"
+
+    - type_id: "COVERAGE-CONFLICT"
+      type_name: "覆盖范围冲突"
+      description: "不同文件对功能覆盖范围的理解不一致"
+      examples:
+        - "支持4G+BLE vs 仅支持4G"
+        - "支持GPS+BDS vs 仅支持GPS"
+      resolution:
+        primary: "采纳产品职责边界（product_scope）内交集（并集→交集）；越界条款 demote 至附录并标 [OUT-OF-SCOPE]"
+        action: "以 project/product/product.yaml product_scope（in_scope/out_of_scope）为准取交集，正文标注[CONFLICT-DETECTED]；产品职责外的越界条款移入附录并标 [OUT-OF-SCOPE] 保留可追溯；配置缺失 → 记 [SCOPE-CONFIG-MISSING] 冻结该冲突，禁止猜测"
+        oi_required: false
+
+  decision_algorithm:
+    steps:
+      - step: 1
+        name: "识别冲突类型"
+        action: "根据冲突表现分类为QUANT/LOGIC/INTERFACE/COVERAGE"
+      - step: 2
+        name: "提取来源"
+        action: "提取冲突条目各自的derived_from来源"
+      - step: 3
+        name: "排序来源"
+        action: "根据source_priority_order为各来源排优先级"
+      - step: 4
+        name: "应用裁定规则"
+        action: |
+          按冲突类型应用对应resolution：
+          QUANT → 保留严格值
+          LOGIC → 保留两条并冻结
+          INTERFACE → 按来源优先级择优
+          COVERAGE → 采纳产品职责边界（product_scope）内交集，越界条款 demote 至附录并标 [OUT-OF-SCOPE]
+      - step: 5
+        name: "记录决策"
+        action: "在merged.yaml中填充conflict_note字段"
+      - step: 6
+        name: "创建OI"
+        action: "需要时创建OI，标注优先级和责任人"
+
+  conflict_note_format:
+    template: |
+      冲突类型: {type_id}
+      冲突条目: {req_id_1} ({source_1}) vs {req_id_2} ({source_2})
+      冲突内容: {description}
+      来源优先级: {higher_source} (rank={rank1}) > {lower_source} (rank={rank2})
+      裁定结果: {decision}
+      OI状态: {oi_status}
+
+# ═══════════════════════════════════════════════
+# MQ-2b 附录：PM 领域经验完整性检查规则
+# ═══════════════════════════════════════════════
+mq2b_pm_rules:
+  accumulation_policy: "渐进积累：初始版本从现有PRD提取→每次review人工补充→跨项目复用"
+
+  completeness_rules:
+    - id: PM-COMP-001
+      name: "通信链路完整性"
+      domain: "TSP平台通信通道(01)"
+      check_items:
+        - "4G/5G模组初始化与网络注册"
+        - "TCP/MQTT连接管理（建连/断连/重连）"
+        - "断线重连策略（退避算法/最大重试次数）"
+        - "心跳保活机制（间隔/超时判定）"
+        - "多链路切换（主备链路/WiFi降级）"
+      severity: mandatory
+      typical_gap: "断线重连和心跳保活经常在SOR中被遗漏"
+
+    - id: PM-COMP-002
+      name: "电源管理完整性"
+      domain: "电源管理(05)"
+      check_items:
+        - "上电序列（各模块上电顺序/时序）"
+        - "低功耗模式进入条件（电压阈值/时间条件）"
+        - "唤醒源定义（CAN唤醒/ACC唤醒/远程唤醒/定时唤醒）"
+        - "各模式功耗指标（正常/低功耗/休眠/关机）"
+        - "电压监测（过压/欠压/恢复阈值/迟滞）"
+      severity: mandatory
+      typical_gap: "唤醒源定义和功耗指标量化经常不完整"
+
+    - id: PM-COMP-003
+      name: "OTA完整性"
+      domain: "参数与升级(09)"
+      check_items:
+        - "升级包下载（断点续传/完整性校验）"
+        - "升级包验证（签名校验/版本号校验）"
+        - "固件写入（A/B分区/写入验证）"
+        - "升级后验证（启动校验/功能自检）"
+        - "回滚机制（失败回退/版本降级策略）"
+        - "版本管理（当前版本/目标版本/历史记录）"
+      severity: mandatory
+      typical_gap: "回滚机制和断点续传是最常遗漏的OTA子功能"
+
+    - id: PM-COMP-004
+      name: "异常处理完整性"
+      domain: "通用"
+      check_items:
+        - "看门狗机制（软件/硬件看门狗、喂狗策略）"
+        - "故障降级策略（各功能模块的降级方案）"
+        - "离线数据缓存（缓存容量/淘汰策略）"
+        - "上线补传机制（补传优先级/顺序/确认）"
+        - "错误码体系（分类/编码规则/上报方式）"
+      severity: mandatory
+      typical_gap: "故障降级策略几乎在所有初始SOR中缺失"
+
+    - id: PM-COMP-005
+      name: "安全完整性"
+      domain: "安全(10)"
+      check_items:
+        - "密钥管理（生成/存储/更新/销毁）"
+        - "加密通道（TLS版本/证书管理）"
+        - "安全启动（Secure Boot链/完整性校验）"
+        - "防篡改（固件签名/配置保护）"
+        - "访问控制（鉴权机制/权限管理）"
+      severity: mandatory
+      typical_gap: "密钥生命周期管理和安全启动常被忽略"
+
+    - id: PM-COMP-006
+      name: "数据管理完整性"
+      domain: "数据采集与上报(06)"
+      check_items:
+        - "离线缓存策略（缓存条件/容量/格式）"
+        - "上线补传（补传触发/优先级/确认机制）"
+        - "数据压缩（压缩算法/压缩率/适用场景）"
+        - "存储管理（Flash管理/磨损均衡/空间回收）"
+        - "数据完整性（CRC校验/序号连续性）"
+      severity: mandatory
+      typical_gap: "Flash存储管理和数据完整性校验常被忽略"
+
+    - id: PM-COMP-007
+      name: "参数管理完整性"
+      domain: "参数与升级(09)"
+      check_items:
+        - "远程参数下发（协议/格式/确认机制）"
+        - "出厂参数恢复（恢复条件/保护参数）"
+        - "参数校验（范围/类型/依赖关系校验）"
+        - "参数版本控制（版本号/变更记录）"
+        - "参数生效策略（立即/重启/条件生效）"
+      severity: mandatory
+      typical_gap: "参数校验规则和生效策略常被简化处理"
+
+    - id: PM-COMP-008
+      name: "SOR溯源完整性"
+      domain: "通用"
+      check_items:
+        - "每条需求的sor_classification字段与SOR来源类型匹配"
+        - "customer_input类型必须有明确的客户SOR文档引用"
+        - "baseline_reference类型必须标注'非客户SOR'说明"
+        - "开发协议类(通讯协议/BMS协议等)不得误标为customer_input"
+      severity: mandatory
+      typical_gap: "开发协议误标为客户需求，导致后续范围争议"
+
+    - id: PM-COMP-009
+      name: "术语一致性"
+      domain: "通用"
+      check_items:
+        - "缩写首次出现时定义全称，全称可追溯至SOR原文"
+        - "禁止AI臆造缩写定义（无SOR来源的缩写定义标记[HALLUCINATION-RISK]）"
+        - "同一术语在全文中使用一致（如BLE用'连接'不用'绑定'，除非指配对流程）"
+      severity: mandatory
+      typical_gap: "术语定义无SOR来源，或不同章节术语不一致"
+
+    - id: PM-COMP-010
+      name: "通信协议真实存在性"
+      domain: "TSP平台通信通道(01)"
+      check_items:
+        - "PRD中声明的通信协议必须在项目SOR文档中有对应原文"
+        - "禁止引入项目SOR中不存在的协议（如项目中无808协议却声明支持）"
+        - "协议名称必须与SOR原文一致，不得使用同义替换"
+      severity: mandatory
+      typical_gap: "AI根据领域知识臆造协议（如给非808项目写入808协议）"
+
+    - id: PM-COMP-011
+      name: "法规引用可追溯性"
+      domain: "通用"
+      check_items:
+        - "PRD中引用的国标/行标/企标须有SOR原文提及的证据"
+        - "法规条款号精确到节（如GB/T 32960 §6.3.2而非仅GB/T 32960）"
+        - "法规要求与产品实际功能之间存在对应关系说明"
+        - "无法追溯SOR原文的法规引用标记[HALLUCINATION-RISK]"
+      severity: mandatory
+      typical_gap: "AI根据训练数据臆造法规要求，实际项目SOR中未提及"
+
+  decomposability_rules:
+    - id: PM-DEC-001
+      name: "系统边界明确"
+      description: "每条需求应标注涉及的子系统边界"
+      check_items:
+        - "明确标注涉及子系统：产品内部 / 平台侧(TSP) / APP侧 / 第三方"
+        - "跨子系统交互有接口描述"
+        - "责任方明确（谁发起/谁响应/谁存储）"
+      severity: mandatory
+
+    - id: PM-DEC-002
+      name: "接口可识别"
+      description: "外部交互点有明确的协议和格式定义"
+      check_items:
+        - "通信协议（MQTT/HTTP/CAN/UART/SPI）"
+        - "数据格式（JSON/Protobuf/二进制帧结构）"
+        - "时序要求（请求-响应超时/周期性上报间隔）"
+      severity: mandatory
+
+    - id: PM-DEC-003
+      name: "模块可归属"
+      description: "需求能确定由哪个软件模块实现"
+      check_items:
+        - "能对应到至少一个软件模块（通信模块/定位模块/CAN模块等）"
+        - "不存在'系统整体'这样的模糊归属"
+        - "多模块协作的需求已拆分到各模块维度"
+      severity: mandatory
+
+    - id: PM-DEC-004
+      name: "系统边界标注"
+      description: "跨系统/跨ECU需求标注产品职责边界（product_scope）"
+      check_items:
+        - "物理执行方不在产品职责内的需求标注[SCOPE]职责边界"
+        - "产品仅负责监测/采集/上报/转发时，明确标注[SCOPE: 产品仅负责{具体职责}]"
+        - "涉及整车级/法规级需求时，区分产品职责与外部执行方职责"
+      severity: mandatory
+
+  verifiability_rules:
+    - id: PM-VER-001
+      name: "性能可测"
+      applies_to: "performance类条目"
+      check_items:
+        - "有明确的量化指标（数值+单位）"
+        - "有测试条件定义（环境温度/网络条件/负载状态）"
+        - "有Pass/Fail判据（≤/≥/=/范围）"
+      severity: mandatory
+
+    - id: PM-VER-002
+      name: "功能可测"
+      applies_to: "functional类条目"
+      check_items:
+        - "有明确的触发条件（输入/事件/状态转换）"
+        - "有预期输出/后置条件"
+        - "有验证方法提示（观察/测量/注入/模拟）"
+      severity: mandatory
+
+    - id: PM-VER-003
+      name: "法规可测"
+      applies_to: "regulatory类条目"
+      check_items:
+        - "引用具体法规条款编号（如GB/T 32960 §6.3.2）"
+        - "有认证测试标准引用（如测试方法/判定准则）"
+        - "有合规声明方式（自测/第三方认证/声明符合）"
+      severity: mandatory
+
+  granularity_criteria:
+    required_count: 5
+    rules:
+      - id: "atomic"
+        name: "原子性"
+        description: "描述一个且仅一个独立可验证功能点"
+        check: "不含'并且/同时/以及'连接独立子句"
+      - id: "decomposable"
+        name: "可分解性"
+        description: "能识别涉及的子系统/模块(≥1个)"
+        check: "已标注子系统边界和模块归属"
+      - id: "verifiable"
+        name: "可验证性"
+        description: "能推导至少1条测试用例"
+        check: "有量化指标或可观察预期输出"
+      - id: "interface_clear"
+        name: "接口明确"
+        description: "涉及外部交互已标注协议/格式"
+        check: "跨子系统条目有接口定义"
+      - id: "constraint_complete"
+        name: "约束完整"
+        description: "标注相关性能/安全/环境约束"
+        check: "非functional类约束已关联"
+    pass_threshold: 0.80
+    block_threshold: 0.80
+    evaluation: |
+      granularity_ok_rate = 满足全部5条的条目数 / 总条目数
+      ≥ 0.80 → pass，允许进入Merge
+      < 0.80 → blocked，返回Extract重新处理

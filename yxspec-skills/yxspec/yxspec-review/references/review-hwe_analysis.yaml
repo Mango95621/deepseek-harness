@@ -1,0 +1,122 @@
+# Review Checklist — 硬件需求分析审查
+# ASPICE: HWE.1
+# 用于 /yxspec.review hwe_analysis 时逐项检查
+
+meta:
+  stage: hwe_analysis
+  aspice_process: "SYS.3"
+  spec_type: "hw-analyse-*.md"
+  version: "1.0"
+
+checklist:
+  - id: CHK-HW-001
+    category: 需求覆盖
+    item: 硬件分析是否完整覆盖SYS-REQ中所有HW相关需求
+    severity: Major
+    criteria: 每条HW分配需求在HW-ANALYSE中有对应分析条目，覆盖率100%
+    evidence: 追溯矩阵中HW需求覆盖率，无未分析的需求
+
+  - id: CHK-HW-002
+    category: 选型合理性
+    item: 芯片/模组选型是否有明确的评估依据和结论
+    severity: Major
+    criteria: 关键芯片/模组（MCU/4G/GNSS/BLE）均有选型分析表，含需求满足性、风险评估、结论
+    evidence: 选型分析章节覆盖所有关键模组，每项有verdict字段
+
+  - id: CHK-HW-003
+    category: 接口完整性
+    item: 外部接口分析是否完整（电源/通信/天线/调试）
+    severity: Major
+    criteria: 所有外部接口均有独立分析条目，含引脚定义、电气特性、连接器选型建议
+    evidence: 接口分析章节完整，无遗漏接口类型
+
+  - id: CHK-HW-004
+    category: 风险识别
+    item: 是否识别并记录所有硬件相关风险（供应链/技术/认证）
+    severity: Major
+    criteria: 风险汇总表存在且非空，每项风险有编号、描述、影响范围、建议行动
+    evidence: 风险汇总章节存在，风险条目数量 ≥ 1
+
+  - id: CHK-HW-005
+    category: 阻塞项管理
+    item: CLQ阻塞项是否正确标记并跟踪
+    severity: Major
+    criteria: 所有阻塞项在blockers字段中有记录，关联的需求ID正确，严重级别合理
+    evidence: blockers字段存在，CLQ编号与澄清日志一致
+
+  - id: CHK-HW-006
+    category: 环境合规
+    item: 环境与可靠性分析是否覆盖温度/防护/EMC/ESD/振动等要求
+    severity: Major
+    criteria: 环境分析章节覆盖温度、IP等级、EMC、ESD、振动、MTBF等关键指标
+    evidence: 环境分析章节存在且覆盖SYS-REQ中环境相关需求
+
+  - id: CHK-HW-007
+    category: 安全需求
+    item: 硬件分配的安全需求是否分析并给出实现方案
+    severity: Major
+    criteria: SR-SAF-* 系列安全需求中HW分配条目有对应分析和实现建议
+    evidence: 安全需求章节覆盖HW分配的安全需求
+
+  - id: CHK-HW-008
+    category: 功耗分析
+    item: 电源与功耗分析是否完整（输入范围/低功耗/看门狗/掉电保护）
+    severity: Major
+    criteria: 电源分析章节覆盖输入电压范围、睡眠电流、看门狗、掉电安全关机
+    evidence: 电源与功耗章节存在，关键参数有数值定义
+
+  - id: CHK-HW-009
+    category: 可追溯性
+    item: 是否建立与上游SYS-REQ/HW-REQ的追溯关系
+    severity: Major
+    criteria: parent字段正确引用上游规格文件，需求条目有source映射
+    evidence: parent字段存在且指向有效上游文件
+
+  - id: CHK-HW-010
+    category: 行动项
+    item: 是否生成明确的下一步行动项
+    severity: Minor
+    criteria: 行动项列表存在且非空，每项有编号、描述、负责人、优先级
+    evidence: action_items字段存在，条目数量 ≥ 1
+
+  - id: CHK-HW-011
+    category: 结论明确
+    item: 整体结论（verdict）是否明确且有依据
+    severity: Major
+    criteria: overall_verdict字段存在且值为pass/conditional_pass/fail，有verdict_reason说明
+    evidence: overall_verdict字段非空，有结论依据描述
+
+  - id: CHK-HW-012
+    category: 格式一致性
+    item: .md文档结构是否符合模板规范
+    severity: Minor
+    criteria: HW-ANALYSE文档包含模板定义章节，关键字段完整且无矛盾
+    evidence: 与hw-analyse.md.tpl章节和字段逐项比对无差异
+
+  - id: CHK-HW-013
+    category: 认证合规
+    item: 法规认证需求是否识别并规划（SRRC/CCC/入网许可）
+    severity: Major
+    criteria: 认证需求章节存在，列出需申请的认证类型和预计周期
+    evidence: 法规合规章节存在，认证列表非空
+
+  - id: CHK-HW-014
+    category: placeholder标注
+    item: 受CLQ阻塞的placeholder需求是否正确标注
+    severity: Minor
+    criteria: placeholder需求在.md文档中有placeholder标记，关联CLQ编号
+    evidence: placeholder_items字段存在且与blockers对应
+
+  - id: CHK-HW-015
+    category: 模块覆盖
+    item: 硬件模块覆盖率是否100%
+    severity: Major
+    criteria: modules_covered = modules_total，无遗漏模块
+    evidence: dimension_2_module_coverage.coverage_rate = 100.0
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC文档是否未遗留任何TBD内容字段
+    severity: Major
+    criteria: 所有SPEC文档正文、表格、frontmatter、附录中的内容字段均不得保留"TBD"占位；如内容暂不可定稿，必须改为明确的未决项/CLQ/风险记录并给出责任人或闭环路径
+    evidence: 全文检索TBD（大小写不敏感）命中数为0；若命中，仅允许出现在本检查项规则说明或历史变更记录中，且不得作为SPEC内容字段值

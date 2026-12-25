@@ -1,0 +1,48 @@
+# ambiguity-exclusions.yaml — 不视为需求歧义的类别（框架默认规则集）
+#
+# 定位：rules-as-data。把"识别歧义时应排除什么"从 worker 硬编码抽到数据文件。
+# 加载方：init worker（native/convert）启动时经 brief 注入；merge-amb filter-false（A4）复检引用。
+# 扩展方：项目可在 project/config/ambiguity-exclusions.yaml 覆盖/追加同结构文件。
+#
+# 每条规则：
+#   id         — 稳定标识（brief 与 filter-false 引用用）
+#   category   — 排除类别名（展示用）
+#   description— 判定依据（worker 据此排除）
+#   examples   — 典型样例（仅示意，非穷举；不得理解为仅排除这些字面）
+
+version: 1
+rules:
+  - id: EX-TYPO
+    category: 排版与标点
+    description: 中文文档里的排版空格、全半角标点偏差、缩进/换行差异，不涉及字段语义。
+    examples: ["全角/半角逗号混用", "表格对齐空格", "标题前后空行"]
+
+  - id: EX-CASE
+    category: 专有名词大小写
+    description: 英文专有名词/缩写的大小写差异（同一术语），不构成定义冲突。
+    examples: ["Bluetooth / BLUETOOTH", "ble / BLE", "wifi / WIFI", "rs485 / RS485", "can / CAN"]
+
+  - id: EX-PLACEHOLDER-DEMO
+    category: 明显的示例占位
+    description: 代码块/示例 URL/示意值里明显的占位内容，非真实待填字段。
+    examples: ["example.com", "192.168.1.1 示例地址", "<your-key-here>"]
+
+  - id: EX-SELF-DEFINED
+    category: 已自洽定义的技术术语
+    description: 文档已在本处或明确引用处给出完整定义的术语，不得再以"定义不清"上报。
+    examples: []
+
+  - id: EX-LAYOUT
+    category: 文档结构与排版
+    description: 目录编号错乱、标题层级合并/错排、序号跳号、页眉页脚等**非字段语义**的排版问题。
+    examples: ["目录序号 2.1/2.2 无正文但正文实际存在", "标题行被合并到同一物理行"]
+
+  - id: EX-RESERVED
+    category: 保留/备用/预留项
+    description: 资源表中明确标注"保留/备用/预留/reserved"的行，属合理设计留白，非缺失。
+    examples: ["GPIO 预留", "功能保留位", "备用管脚"]
+
+  - id: EX-OUT-OF-SCOPE
+    category: 产品责任范围外
+    description: 落在 brief「产品责任范围」节 out_of_scope 列举之内的属性/功能，即便 TBD/缺失也不属本产品需求歧义。此条依赖 project_scope 配置，配置缺失时自动失效。
+    examples: []

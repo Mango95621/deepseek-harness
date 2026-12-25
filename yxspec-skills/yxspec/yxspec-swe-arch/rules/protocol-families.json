@@ -1,0 +1,23 @@
+{
+  "_schema": "yxspec.swe-arch.protocol-families/v1",
+  "_note": "协议族关键词表（领域级数据，随域维护）：cohesion 门据此从 SWR 标题识别协议族。关键词取协议名/主题前缀/典型帧标识，不写具体产品型号。",
+  "mqtt": {
+    "keywords": ["mqtt", "tl_a", "tl_s", "topic", "主题", "平台协议", "broker"]
+  },
+  "ble": {
+    "keywords": ["蓝牙", "ble", "组网", "gatt", "广播", "characteristic"]
+  },
+  "intercore": {
+    "_note": "核间协议族（协处理器↔主处理器，如《协处理器与主处理器通信协议V3.0》§6.5.x）：与 ble 共用「蓝牙」字面标题，靠 100xH 帧/主机-从机措辞区分；命中 >1 族的行交人工裁决，机械门不阻断（见 run.py _check_cohesion）。",
+    "keywords": ["核间", "主处理器", "协处理器", "主机↔", "m2m", "1002h", "1005h", "1006h"]
+  },
+  "sif": {
+    "keywords": ["一线通", "sif", "onewire", "单线半双工"]
+  },
+  "rs485": {
+    "keywords": ["rs485", "485", "can 总线", "modbus"]
+  },
+  "http": {
+    "keywords": ["http", "https", "开放接口", "apiname", "restful", "url 下载"]
+  }
+}

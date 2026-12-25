@@ -1,0 +1,168 @@
+{
+  "schema": "yxspec-config/v1",
+  "spec_id": "【必填】项目唯一编号，格式：<项目短名全小写>-<年份>（如 xxx-2026）。本键是全流程产出文件命名前缀与追溯 ID 根，各阶段 Gate Check 强制读取，禁止从文件名推断或硬编码；下放包运行期读产品工作区本文件取值",
+  "naming_version": "lowercase-paths/v1",
+
+  "anchor_template": "【PRD 阶段必填】锚点模板路径，取值 = project/config/anchor-templates/ 下的模板文件名或仓根相对路径。PRD 解析链：prd.anchor_template（若配置 prd 节）→ 顶层本键，未配置即 rc=1 ANCHOR_TEMPLATE_UNSET 中止；SYS.3 worker 固定在该目录 Glob *-anchor-template.yaml 发现（优先 tbox- 回退 sys-），目录缺失 escalated",
+  "anchor_template_dir": "【可选】锚点模板目录（仓根相对路径）；默认 project/config/anchor-templates，通常无需填写",
+  "anchor_template_anchor": "【可选】锚点模板在源 prompt 正文里的字面写法（完整路径或裸文件名），用于派发时重映射旧字面；缺省自动扫包内 prompts/ 抽取",
+
+  "project_name": "【可选】项目名称；init gen-summary 项目名注入链 = --project-name 实参 > product_scope.product > 本键 > spec_id；swe-arch-if 文档头同源",
+  "product_name": "【可选】产品名称（短名）；UT 报告（swe-unit-verify / swe-ut-pipeline）产品名取值优先级 product_name > project_name",
+  "customer": "【可选】客户名称；init gen-summary 文档抬头与发布类文档使用",
+  "hw": {
+    "main_chip": "【可选】主控芯片型号（产品硬件概要记录，供人读与报告引用）",
+    "mcu": "【可选】MCU 型号（同上）"
+  },
+
+  "residue_tokens": ["【可选】产品残留门守卫输入：旧产品身份 token 列表（大小写不敏感），check_product_residue.py 对 steps/ core/ 逐文件扫描、任何命中即 fail；不配置则该门按空表通过（换产品时建议开启）"],
+
+  "init_buckets": {
+    "max_files": "【可选】ACQ.4 解析单桶最大文件数（yxspec-init scan_init.py 调度键）",
+    "max_kb": "【可选】ACQ.4 解析单桶最大体积（KB）",
+    "partition_depth": "【可选】解析分区深度"
+  },
+  "init_concurrency": "【可选】ACQ.4 解析并发数",
+  "init_file_kinds": {
+    "native": "【可选】按原生文档处理的扩展名列表",
+    "convert": "【可选】需转换文档的扩展名列表",
+    "attachment": "【可选】按附件处理的扩展名列表"
+  },
+
+  "clarify_partitions": {
+    "customer_partitions": ["【可选】客户输入分区名，每分区一项；CLQ 受众与分类判定的分区基表（本节各键均可选，缺失时退 yxspec-clarify 包内 partition-fallback.json）"],
+    "audience_map": [["【来源分区名或关键词】", "【受众/责任角色，如 客户/系统工程师】"]],
+    "category_map": [["【分区名】", "【CLQ 类别名】"]],
+    "category_rules": [
+      {
+        "category": "【CLQ 类别名】",
+        "src": ["【对 source_path 的子串探测位，每词一项】"],
+        "desc": ["【对 description 的小写子串探测位，每词一项；同组任一命中即归该类别】"]
+      }
+    ],
+    "blocking_keywords": ["【可选】阻断关键词（命中即 blocking 级必答），每词一项"]
+  },
+  "clq_priority_rules": {
+    "_说明": "【可选】clarify 命令 CLQ 判定表（priority_rules.py 规则引擎直读本节；缺失时退包内 partition-fallback.json）。原生键如下，另兼容 source 键 customer_partitions / audience_map / category_map / category_rules",
+    "audience_rules": [{"match": "【分区名或关键词】", "audience": "【受众/责任角色】"}],
+    "interface_partitions": ["【接口/协议类分区名】"],
+    "safety_partitions": ["【安全/法规类分区名】"],
+    "requirement_partitions": ["【需求类分区名】"]
+  },
+
+  "product_scope": {
+    "product": "【必填】产品一句话定位：客户+项目+型号+产品形态+核心职责概括；init/clarify 项目名注入的首选取值",
+    "in_scope": [
+      "【必填】范围内功能域条目，格式建议『功能域名：关键能力点列举』，每功能域一项；clarify/prd 阶段范围过滤的语义输入"
+    ],
+    "out_of_scope": [
+      "【必填】范围外条目：排除对象+排除理由+『输入文档中相关内容均不作为需求』约束，建议附 [SCOPE-EXCLUDED: 大写TAG] 标记；由其他 ECU 承担而本产品仅透传的职责也在此声明，每项一条"
+    ],
+    "note": "【必填】补充裁定说明：文档优先级（最高权威文档、冲突时以谁为准）、out_of_scope 项即便 TBD/缺失也不作为歧义上报、硬件类歧义以冻结双文件为裁决基准",
+    "standard_version_policy": "【可选】标准版本取信口径（多版本标准并存时以哪个版本为准的裁定说明）",
+    "scope_revision": {
+      "revised_at": "【可选】范围修订日期",
+      "reason": "【可选】修订原因（如上游输入资料变更）",
+      "change": "【可选】变更内容摘要",
+      "decided_by": "【可选】裁决人/裁决时间",
+      "prior_scope_archive": "【可选】旧范围归档位置"
+    },
+    "scope_corrections": [
+      {
+        "corrected_at": "【可选】订正日期",
+        "trigger": "【可选】触发来源（如歧义指出配置与源文档不符）",
+        "root_cause": "【可选】根因",
+        "correction": "【可选】订正内容（依源文档哪张表哪个字段订正为什么）",
+        "decided_by": "【可选】裁决人/裁决时间",
+        "note": "【可选】影响面与留痕说明（哪些下游产物不重派、哪些历史证据按原样留存）"
+      }
+    ],
+    "open_scope_questions": ["【可选】待澄清的范围问题，每项一条"],
+    "disabled_anchor_domains": ["【可选】整域禁用的锚点域（如 F:11），brief 生成期过滤、重提取不再产生该域条目"]
+  },
+
+  "workspace_layout": {
+    "baseline_root": "【可选】基线文档根目录；默认 project/inputs/baselines",
+    "sw_arch_docs_dir": "【SWE.2 前必填】软件架构基线文档所在子目录名（baseline_root 之下）；swe-arch Gate Check 以此定位基线架构文档，禁硬编码目录名"
+  },
+
+  "prd": {
+    "_说明": "【可选节】PRD 流程行为拨盘（prd_config.py 三级取值链：CLI 实参 > 本节 > 代码缺省；按键合并，缺键回退默认）。本节 anchor_template 缺键时回退顶层同名键",
+    "anchor_template": "【可选】锚点模板路径（覆盖顶层同名键）",
+    "anchor_template_dir": "【可选】锚点模板目录（覆盖顶层同名键）",
+    "anchor_template_anchor": "【可选】源字面（覆盖顶层同名键）",
+    "extract_workers": "【可选】Phase 1 sliding-window 槽位数；默认 7",
+    "retry_limit_phase": "【可选】每 Phase 独立 retry 上限；默认 3",
+    "spawn_backoff": {
+      "base_sec": "【可选】spawn 失败退避基础秒数；默认 15",
+      "factor": "【可选】退避倍数；默认 2.0",
+      "max_sec": "【可选】退避上限秒数；默认 300",
+      "max_attempts": "【可选】最大尝试次数；默认 5",
+      "jitter_ratio": "【可选】抖动比例；默认 0.2"
+    },
+    "watchdog": {
+      "stall_sec": "【可选】派发看门狗停摆判定秒数；默认 900",
+      "max_redispatch": "【可选】总派发次数上限（含首发）；默认 2"
+    },
+    "coverage": {
+      "min_file_coverage": "【可选】行段覆盖门-文件覆盖率；默认 0.98",
+      "min_line_coverage": "【可选】行段覆盖门-行覆盖率；默认 0.95"
+    },
+    "signoff_required": "【可选】Sign off 前置门是否强制；默认 true（false 仅调试用）",
+    "product_type": "【可选】产品类型短名（旧 PRD 管线记录键；新链路 product_type 从锚点模板 yaml 的 product_type 字段读取，本键不设）",
+    "form_factor": "【可选】产品形态短名（旧 PRD 管线记录键）",
+    "function_template": "【可选】功能锚点模板路径（旧 PRD 管线记录键）",
+    "nfr_templates": ["【可选】非功能锚点模板路径列表（旧 PRD 管线记录键）"]
+  },
+
+  "anchor_overlay": "【可选】锚点覆盖层文件路径（旧 PRD 管线记录键；对锚点模板做逐条覆盖）",
+
+  "prd_pipeline_overrides": {
+    "_说明": "【可选节】PRD 管线项目级覆盖（OI 默认值 + 条目级范围订正表；由 PRD 生成/splice 期确定性消费）",
+    "oi_owner_default": "【可选】OI 默认责任人",
+    "oi_date_default": "【可选】OI 默认答复日期",
+    "prd_scope_corrections": {
+      "schema": "【可选】订正表版本号（整数）",
+      "authority": "【可选】裁定依据（谁在何时裁定了什么）",
+      "authority_ref": "【可选】裁定引用（指向 config 的口径出处）",
+      "criterion": "【可选】范围排除判据（什么主体排除、什么主体保留）",
+      "run3_disposition": {
+        "decided_at": "【可选，裁定留痕位】换源/重导处置日期",
+        "decision": "【可选】处置决定（停用哪些语义操作、哪些键按哪轮重导）",
+        "basis": ["【可选】处置依据，每条一项（为何旧表过期/为何模板层已承载）"],
+        "evidence": ["【可选】处置证据，每条一项（扫描零命中、id 冲突统计、旧表归档位置）"],
+        "retained_semantics": "【可选】保留哪些键作为裁定留痕"
+      },
+      "fc_pin_domains": ["【可选】钉位的 F 域集（两位域号字符串），稳定 §3.2.N 编号位"],
+      "fc_pin_reason": "【可选】钉位理由",
+      "drop": ["【可选】要丢弃的条目（req_id 列表）"],
+      "reassign": ["【可选】要改域的条目"],
+      "retype": ["【可选】要改类型的条目"],
+      "display_order_domain_20": {
+        "note": "【可选】排序来源/清空理由说明",
+        "seq_order": ["【可选】域 20 条目呈现顺序"]
+      },
+      "domain_desc_overrides": {"【域号】": "【可选】域简述改写"},
+      "domain_desc_override_note": "【可选，裁定留痕位】domain_desc_overrides 改写/清空的理由说明",
+      "sec12_ref_fixes": {
+        "note": "【可选】本表状态说明（如清空待 splice 后按新编号重导）",
+        "criterion": "【可选】逐条重新定位的判据",
+        "framework_gap": "【可选】框架验证缺口登记（本表须人工覆盖的原因）",
+        "fixes": {"【正文引用位】": "【可选】订正指向"}
+      },
+      "scope_excluded_channel": "【可选】范围排除登记通道的机制说明与先例留痕"
+    }
+  },
+
+  "overrides": {
+    "_说明": "【可选节】渲染覆盖链（render.py load_slots：与 stage 的 slots/defaults 深合并，离执行越近越赢）。steps=项目级换策略实现；cells=策略 config 现场值；product=改写 product 槽投影值的尾端通道（一般留空——直接改顶层键）；workspace={{%workspace.*}} 数据槽",
+    "steps": {
+      "【step 名】": {"strategies": {"【槽名】": "【cap:impl，项目级换策略实现】"}}
+    },
+    "cells": {
+      "【step 名】": {"【capability】": {"config": {"【键】": "【策略现场值】"}}}
+    },
+    "product": {},
+    "workspace": {}
+  }
+}

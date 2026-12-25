@@ -1,0 +1,619 @@
+# 硬件锚点模板（通用多产品框架）
+# 用途：PRD Phase 0 Plan 阶段生成硬件锚点清单的基础模板
+# 字段 schema 与其余五份锚点模板同构（见 anchor_schema 段）；V2.0 新增 applies_to 可选字段
+# V2.1（2026-08-29）：applies_to 锚点级落地——note 中有明确产品形态限定语义的锚点补填 applies_to
+#   （13 形态代号）；落地清单：H-11-001 / H-11-002 → [ebike-ic, idc, ivi]
+#   （note 明示「仪表/带屏产品适用」：仪表→ebike-ic，带屏产品→idc+ivi）；
+#   无形态限定的锚点保持缺省（全形态适用，不加字段）；note 表述模糊者（如"部分车型"类）不加
+# 样例填充来源：硬件需求规范（车载网关，SOC+MCU 车载网关控制器）
+# 说明：锚点名称/分类为通用机制描述，关键数值以 <TBOX_*> 占位，value_anchors 保留样例值供项目 init 覆盖
+# 版本依据：project/feedback/perf-test-anchor-final-v3-20260828.md（重叠裁定：优先级 硬件>性能>试验）
+#   - P↔H 重叠内容归硬件承载：工作电压/静态休眠电流/额定制式（H-02-001）、异常电压耐受与低压策略（H-02-002）、
+#     GNSS 定位指标（H-05-001）、显示面板参数（H-11-001）、算力/存储容量（H-01）、EMC 限值等级（H-10-005）、温度范围量化（H-10-001）
+# 三方分工：H=器件/硬件规格与选型（含量化硬件规格）→ P=系统能力与性能量化要求 → T=验证方法与执行
+# applies_to 形态代号（13 类）：tbox/era/dvr/gw-can/gw-eth/gw-sec/adas/idc/ivi/ebike-ic/ebike-comm/ext-led/part-switch；省略=全形态适用
+product_type: common
+dimension: hardware
+version: "2.1"
+last_updated: "2026-08-29"
+total_anchors: 48
+anchor_schema:
+  required_fields:
+  - anchor_id
+  - name
+  - keywords
+  - mandatory
+  - priority
+  - note
+  optional_fields:
+  - applies_to
+  - channels
+  - industry_standard
+  - typical_count
+  - disambiguation
+  - value_anchors
+  - tags
+  - matched_files
+  - scope_boundary
+  - route_to_fc
+  - route_to_nfr
+  - route_to_nfr_anchor
+  - cross_file_synthesis
+  - synthesis_sources
+  - layer
+  - cross_refs
+  - nfr_class
+  prohibited_fields:
+  - prd_refs
+  - product_name
+  - specific_values
+
+categories:
+
+# 01 主控与存储（SOC/MCU/存储器件选型）
+- id: "01"
+  name: "主控与存储"
+  description: "SOC/MCU 主控芯片与 EMMC/UFS/DDR 存储器件选型与关键参数"
+  range: "REQ-H-010001~REQ-H-019999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-01-900
+    name: 主控与存储(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：主控与存储域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-01-001
+    name: "SOC芯片选型"
+    keywords: ["SOC芯片", "SOC选型", "内核需求", "算力需求", "GPU处理性能", "AI算力需求", "编解码硬件加速", "端口资源", "虚拟化隔离", "车规级等级"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "主控 SOC 芯片选型与关键参数：内核/算力/GPU/AI 算力/编解码硬件加速/端口资源/虚拟化或硬件隔离/车规级等级。通用机制锚点，具体芯片型号由项目 SOR 确定；【分工】算力（KDMIPS/GFLOPS/Tops）与端口资源量化归本锚点（V3 裁定），启动/交互时序要求归P-17-001/002"
+    value_anchors:
+    - param: "车规级等级"
+      value: "<TBOX_SOC_AECQ_GRADE>"
+      source: "硬件需求规范（样例）"
+    - param: "系统时钟频率"
+      value: "<H011_SYSTEM_CLOCK_FREQ>"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-01-002
+    name: "MCU芯片选型"
+    keywords: ["MCU型号", "MCU选型", "MCU内核", "主频需求", "MCU端口资源", "存储需求", "MCU车规等级", "看门狗功能"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "MCU 芯片选型与关键参数：型号/内核/主频/端口资源/存储/车规等级/看门狗功能。样例：MCU 采用示例芯片（示例客户）"
+    value_anchors:
+    - param: "MCU型号"
+      value: "示例芯片（示例客户样例）"
+      source: "硬件需求规范"
+    - param: "内核电压"
+      value: "<H012_CORE_VOLTAGE>"
+      source: "硬件需求规范"
+    - param: "备用电池测试指令"
+      value: "<H012_BACKUP_BATTERY_TEST_CMD>"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-01-003
+    name: "存储器件（EMMC/UFS/DDR）"
+    keywords: ["EMMC", "UFS", "DDR", "存储容量", "存储材质", "存储规格", "存储车规等级"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "EMMC/UFS 与 DDR 存储器件选型：容量/材质/规格/车规等级需求；【分工】存储容量量化归本锚点（V3 裁定），数据保留年限/擦写次数要求归P-07-005"
+    matched_files: ["硬件需求规范"]
+
+# 02 电源管理（工作电压/电流/异常电压/备用电池）
+- id: "02"
+  name: "电源管理"
+  description: "工作电压电流、异常电压处理机制、备用电池"
+  range: "REQ-H-020001~REQ-H-029999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-02-900
+    name: 电源管理(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：电源管理域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-02-001
+    name: "工作电压与电流"
+    keywords: ["工作电压范围", "静态工作电流", "额定工作电流", "静态电流", "休眠电流", "深睡电流", "供电制式", "额定电压等级", "发动起启停功能"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "工作电压范围、静态/休眠/额定工作电流、供电制式（DC 12V/24V）、发动起启停功能等基本电气参数；【分工】电压/电流量化规格归本锚点（V3 裁定 H>P），动态/峰值电流指标归P-02-001，静态电流实测归T-04-007"
+    value_anchors:
+    - param: "工作电压范围"
+      value: "<TBOX_VOLTAGE_RANGE>（样例 DC 9V~16V）"
+      source: "硬件需求规范"
+    - param: "静态工作电流"
+      value: "<TBOX_STATIC_CURRENT>（样例 <1mA）"
+      source: "硬件需求规范"
+    - param: "工作温度范围"
+      value: "<T021_WORKING_TEMP_RANGE>"
+      source: "试验规范"
+    - param: "静态电流"
+      value: "<T021_STATIC_CURRENT_MEASURED>"
+      source: "试验规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-02-002
+    name: "异常电压处理"
+    keywords: ["欠压", "过压", "缓升缓降", "抛负载耐受", "异常电压处理机制", "过压耐受", "反接耐受", "低电模式策略", "外设断电策略"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "异常电压处理机制与耐受值：欠压/过压（36V/60min 族）/反接耐受、缓升缓降、抛负载耐受、低电模式/外设断电/深睡进入策略；【分工】耐受值与处理策略归本锚点（V3 裁定），波形试验执行归T-04-002/003/006"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-02-003
+    name: "备用电池"
+    keywords: ["备用电池", "备份电池", "电池选型", "电池容量", "电池类型", "备电电池规格"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "备用电池选型与关键参数（eCall/断电保持等场景：类型/容量/充电模式）；【分工】电池选型归本锚点，备电能力指标（通话/待机时长）归P-07-004，放电实测归T-04-009"
+    matched_files: ["硬件需求规范"]
+
+# 03 总线通信硬件（LIN/CAN/以太网）
+- id: "03"
+  name: "总线通信硬件"
+  description: "LIN/CAN/以太网总线通道数量、类型与节点设计"
+  range: "REQ-H-030001~REQ-H-039999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-03-900
+    name: 总线通信硬件(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：总线通信硬件域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-03-001
+    name: "LIN总线"
+    keywords: ["LIN", "LIN通道数", "LIN收发器选型", "LIN节点设计", "LIN负载电容", "LIN保护器件", "LIN终端电阻", "LIN通信速率", "LIN诊断"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "LIN 总线硬件：通道数/唤醒需求/收发器选型/节点设计（负载电容/保护器件/终端电阻）/通信速率/总线诊断"
+    value_anchors:
+    - param: "LIN通道数"
+      value: "<TBOX_LIN_CHANNEL>（样例 2 路）"
+      source: "硬件需求规范"
+    - param: "LIN通信速率"
+      value: "<TBOX_LIN_BAUD>（样例 19.2kbps）"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-03-002
+    name: "CAN总线"
+    keywords: ["CAN", "CAN通道数", "CAN-FD", "低速容错CAN", "高速CAN", "CAN收发器选型", "CAN终端电阻", "CAN共模电感", "CAN静电防护", "CAN诊断", "CAN唤醒"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "CAN 总线硬件：通道数/总线种类（低速容错/高速/CAN-FD）/唤醒需求/节点设计（终端电阻/收发器/共模电感/静电防护/响应时间）/总线诊断；【分工】CAN硬件（含通道数/速率/终端电阻）归本锚点，总线负载率/路由时延等通讯性能指标归P-13-001（V3 编号）"
+    value_anchors:
+    - param: "CAN通道数"
+      value: "<TBOX_CAN_CHANNEL>（样例 8 路）"
+      source: "硬件需求规范"
+    - param: "CAN速率"
+      value: "<TBOX_CAN_BAUD>（样例 CANFD 2Mbps / CAN 500kbps）"
+      source: "硬件需求规范"
+    - param: "终端电阻"
+      value: "<T322_CAN_TERMINAL_RESISTOR>（样例 120Ω）"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-03-003
+    name: "以太网"
+    keywords: ["以太网", "以太网通道", "100BASE-T1", "100BASE-TX", "以太网SWITCH", "以太网节点收发器", "LPF选型", "共模扼流圈", "以太网唤醒", "PHY标准", "PHY选型"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "以太网硬件：通道数/Type（100BASE-T1/TX、1000BASE、10000BASE）/PHY 标准/节点设计（收发器/LPF/静电保护/共模扼流圈/共模终端电路）/SWITCH 设计（通道数量/带宽）/唤醒需求；【分工】以太网硬件（含 PHY 标准选型）归本锚点，以太网性能指标（速率/时延/TC8 要求）归P-13-002（V3 编号）"
+    value_anchors:
+    - param: "以太网通道数"
+      value: "<TBOX_ETH_CHANNEL>（样例 6 路）"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+# 04 无线通信硬件（蜂窝/Wi-Fi/BT/ECALL/SIM/天线）
+- id: "04"
+  name: "无线通信硬件"
+  description: "蜂窝通讯、Wi-Fi/BT、ECALL、SIM、天线等无线通信硬件"
+  range: "REQ-H-040001~REQ-H-049999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-04-900
+    name: 无线通信硬件(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：无线通信硬件域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-04-001
+    name: "蜂窝通讯"
+    keywords: ["蜂窝通讯", "CAT-1", "CAT-4", "5G", "5G RedCap", "制式", "通讯模块"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "蜂窝通讯模组硬件：Type（CAT-1/CAT-4/5G/5G RedCap）/模式支持（制式）/诊断需求（备用电池/扬声器/MIC/按键/自检）"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-04-002
+    name: "Wi-Fi/BT"
+    keywords: ["Wi-Fi", "BT", "蓝牙协议版本", "BT Profile", "Wi-Fi组网模式", "Wi-Fi频段", "天线设计"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "Wi-Fi/BT 硬件：协议版本/Profile 需求/组网模式/频段支持/天线设计要求/蓝牙音频测试指标"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-04-003
+    name: "ECALL功能硬件"
+    keywords: ["ECALL", "休眠唤醒", "ECALL音频输出", "MIC输入"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "ECALL 功能硬件：是否支持休眠唤醒/音频输出需求/MIC 输入需求"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-04-004
+    name: "SIM卡座与E-SIM"
+    keywords: ["SIM卡座", "E-SIM", "eSIM", "SIM"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "SIM 卡座与 E-SIM 硬件需求（卡座类型/贴片式/eSIM）"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-04-005
+    name: "天线"
+    keywords: ["天线数量", "天线连接器", "天线信号诊断", "蜂窝天线", "蓝牙天线"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "天线硬件：数量/连接器型号/信号诊断（蜂窝/GNSS/BT 等各类天线）"
+    matched_files: ["硬件需求规范"]
+
+# 05 定位硬件（GNSS/辅助定位/天线）
+- id: "05"
+  name: "定位硬件"
+  description: "GNSS 定位模式、精度、灵敏度与辅助定位硬件"
+  range: "REQ-H-050001~REQ-H-059999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-05-900
+    name: 定位硬件(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：定位硬件域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-05-001
+    name: "GNSS定位"
+    keywords: ["GNSS", "定位模式", "定位精度", "刷新率", "捕获灵敏度", "跟踪时间", "冷启动定位时间"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "GNSS 定位硬件：模式需求/定位精度/支持刷新率/捕获灵敏度/跟踪时间/冷启动定位时间/A-GPS 能力；【分工】定位量化指标归本锚点（V3 裁定 H>P），场景实测归T-11-001，惯导/六轴陀螺仪硬件归H-05-002"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-05-002
+    name: "辅助定位"
+    keywords: ["惯导", "六轴陀螺仪", "A-GPS", "辅助定位需求"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "辅助定位硬件：惯导需求/六轴陀螺仪选型/A-GPS 需求"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-05-003
+    name: "GNSS天线"
+    keywords: ["GNSS天线", "天线供电要求", "天线诊断要求", "GNSS天线连接器"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "GNSS 天线硬件：供电要求/诊断要求/连接器"
+    matched_files: ["硬件需求规范"]
+
+# 06 音频硬件（处理器/功放/扬声器/MIC/降噪）
+- id: "06"
+  name: "音频硬件"
+  description: "音频处理器、功放、扬声器、MIC、语音降噪"
+  range: "REQ-H-060001~REQ-H-069999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-06-900
+    name: 音频硬件(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：音频硬件域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-06-001
+    name: "音频处理器"
+    keywords: ["音频处理器", "声道数量", "音频测试指标"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "音频处理器硬件：声道数量/音频测试指标需求"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-06-002
+    name: "功放"
+    keywords: ["内置功放", "功放声道数", "输出功率", "喇叭规格", "功放类别", "功放诊断"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "内置功放硬件：声道数量/输出功率/适配喇叭规格/功放类别/诊断要求"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-06-003
+    name: "扬声器"
+    keywords: ["扬声器", "直流阻抗", "共振周波数", "额定功率", "最大功率", "频率范围", "声压"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "扬声器硬件：重量/直流阻抗/最低共振周波数/额定功率/最大功率/频率范围/声压"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-06-004
+    name: "MIC"
+    keywords: ["内置MIC", "外置MIC", "MIC灵敏度", "信噪比", "频率响应", "拾音方向", "MIC指向性", "最大输入声压"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "内置/外置 MIC 硬件：Type/灵敏度/信噪比/频率响应范围/拾音方向/最大输入声压/安装限制/数量"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-06-005
+    name: "语音降噪"
+    keywords: ["语音降噪", "降噪硬件需求", "音频降噪"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "语音降噪拆解的硬件需求信息汇总"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-06-006
+    name: "模拟音频输入输出"
+    keywords: ["模拟音频输出", "模拟音频输入", "RMS需求", "模拟音频接口信号", "模拟音频控制逻辑"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "其他模拟音频输出/输入接口：接口信号/RMS 需求/诊断需求/功能说明/控制逻辑/参数参照"
+    matched_files: ["硬件需求规范"]
+
+# 07 车身硬线信号（A/D输入/三态/脉冲/功率IO）
+- id: "07"
+  name: "车身硬线信号"
+  description: "A/D 输入、三态、脉冲、功率输入输出等车身硬线信号"
+  range: "REQ-H-070001~REQ-H-079999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-07-900
+    name: 车身硬线信号(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：车身硬线信号域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-07-001
+    name: "A/D输入信号"
+    keywords: ["A/D输入", "电压型信号", "电阻型信号", "上拉电源", "电阻精度", "功能对照表"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "车身 A/D 输入信号（电压型/电阻型）：功能需求说明/误差需求/电压值或电阻值 VS 功能对照表/上拉电源需求/保护设计/诊断"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-07-002
+    name: "三态信号"
+    keywords: ["三态输入信号", "三态输出信号", "Vil", "Vih", "Vol", "Voh", "功能真值表"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "三态输入/输出信号：功能需求/Vil/Vih（输入）、Vol/Voh（输出）/功能真值表/保护设计/诊断"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-07-003
+    name: "脉冲信号"
+    keywords: ["脉冲输入信号", "脉冲输出信号", "峰值电压", "脉冲信号VS功能定义"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "脉冲输入/输出信号：功能需求/Vih/Vil/峰值电压/脉冲信号 VS 功能定义/外设端口设计电路/保护设计/诊断"
+    value_anchors:
+    - param: "线径截面"
+      value: "<H073_WIRE_CROSS_SECTION>"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-07-004
+    name: "功率输入输出"
+    keywords: ["高边开关", "低边开关", "负载类型", "软起动", "恒流源", "负载功率", "功率IO"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "功率输入输出（高边/低边开关）：负载类型/上电默认状态/负载功率/控制逻辑/软起动/恒流源输出/保护设计/功能安全/诊断/负载电气参数"
+    matched_files: ["硬件需求规范"]
+
+# 08 接口与连接器（接插件）
+- id: "08"
+  name: "接口与连接器"
+  description: "接插件型号与拔插力等接口硬件"
+  range: "REQ-H-080001~REQ-H-089999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-08-900
+    name: 接口与连接器(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：接口与连接器域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-08-001
+    name: "接插件"
+    keywords: ["接插件", "接插件型号", "拔插力要求", "连接器检查技术条件"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "接插件硬件：型号/拔插力要求（插入拔脱力/保持力）/其他要求（符合连接器检查技术条件）"
+    value_anchors:
+    - param: "接插件拔插力"
+      value: "<TBOX_CONN_FORCE>（样例 插入/拔脱力≤40N，保持力≥110N）"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+# 09 存储与扩展（TF-CARD/USB）
+- id: "09"
+  name: "存储与扩展"
+  description: "TF-CARD、USB 等存储与扩展接口"
+  range: "REQ-H-090001~REQ-H-099999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-09-900
+    name: 存储与扩展(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：存储与扩展域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-09-001
+    name: "TF-CARD"
+    keywords: ["TF-CARD", "TF容量要求", "TF速率要求", "TF诊断功能", "TF连接器"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "TF-CARD 硬件：容量/速率/其他要求/诊断功能/连接器要求"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-09-002
+    name: "USB接口"
+    keywords: ["USB", "USB类型", "OTG需求", "充电协议", "USB诊断", "USB连接器"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "USB 接口硬件：类型/OTG 需求/充电协议要求/诊断需求/用户面板照明/连接器要求"
+    matched_files: ["硬件需求规范"]
+
+# 10 其他硬件（温度/RTC/加密/升级/EMC）
+- id: "10"
+  name: "其他硬件"
+  description: "温度管理、RTC、加密、升级策略、EMC 等其他硬件需求"
+  range: "REQ-H-100001~REQ-H-109999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-10-900
+    name: 其他硬件(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：其他硬件域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-10-001
+    name: "温度管理"
+    keywords: ["工作温度范围", "特殊器件温度偏差", "操作面温升"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "温度管理硬件：工作温度范围/特殊器件温度偏差许可/操作面温升需求/散热设计；【分工】工作/存储温度范围量化归本锚点（V3 裁定 H>P），温度循环试验执行归T-06-002/003，结构侧安装热边界待 structure 模板定版后核对"
+    value_anchors:
+    - param: "工作温度范围"
+      value: "<TBOX_TEMP_RANGE>（样例 -40℃~+85℃）"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-10-002
+    name: "RTC模块"
+    keywords: ["RTC模块", "RTC精度需求", "实时时钟"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "RTC 模块硬件：精度需求"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-10-003
+    name: "加密管理"
+    keywords: ["加密管理", "加密需求描述", "安全芯片"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "加密管理硬件：加密需求描述（安全芯片/加密算法承载硬件）"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-10-004
+    name: "升级策略"
+    keywords: ["升级方式", "线刷", "USB盘升级", "在线升级", "以太网升级", "待升级功能模块"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "升级策略硬件：升级方式（线刷/USB盘/在线升级/以太网）/待升级功能模块（SOC/MCU/蓝牙/蜂窝通讯模块/触摸固件/屏固件/收音机固件/DAB模块/其他）"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-10-005
+    name: "EMC要求"
+    keywords: ["EMC要求", "EMC总体要求", "电磁兼容性要求", "传导发射限值", "辐射发射限值", "EMC等级", "CISPR25等级", "抗扰度等级要求"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "EMC 电磁兼容总体要求与限值等级（传导/辐射发射限值、CISPR 25/企标等级、抗扰度等级要求）；【分工】EMC 限值等级归本锚点（V3 裁定，修复原 P-08-001 悬空），EMC 试验执行归T-05，EMC 防护硬件实现归本锚点，电磁兼容法规条款归R-06-001（regulation V2.0）"
+    value_anchors:
+    - param: "EMC标准"
+      value: "<TBOX_EMC_STD>（样例 Q-SK J07.21-2020）"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+# 11 显示与交互硬件（仪表/带屏产品特有）
+- id: "11"
+  name: "显示与交互硬件"
+  description: "显示面板与按键交互等带屏产品特有硬件"
+  range: "REQ-H-110001~REQ-H-119999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: H-11-900
+    name: 显示与交互硬件(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：显示与交互硬件域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: H-11-001
+    name: "显示面板规格"
+    keywords: ["显示面板", "TFT", "分辨率", "全贴合", "常黑", "AG-AR-AF", "屏幕尺寸规格", "屏幕刷新率", "面板类型", "LTPS"]
+    mandatory: false
+    priority: "should"
+    applies_to: [ebike-ic, idc, ivi]
+    typical_count: null
+    note: "显示面板规格：尺寸/比例/分辨率/刷新率/常黑/全贴合/AG-AR-AF 等面板光学与贴合工艺参数（仪表/带屏产品适用）；【分工】面板规格与显示参数归本锚点（V3 裁定），亮度/对比度等光学指标要求归P-14-002，光学实测归T-09-001"
+    value_anchors:
+    - param: "亮度带镜片"
+      value: "<H111_BRIGHTNESS_WITH_LENS>"
+      source: "硬件需求规范"
+    - param: "亮度无镜片"
+      value: "<H111_BRIGHTNESS_NO_LENS>"
+      source: "硬件需求规范"
+    - param: "色深"
+      value: "<H111_COLOR_DEPTH>"
+      source: "硬件需求规范"
+    - param: "显示模式"
+      value: "<H111_DISPLAY_MODE>"
+      source: "硬件需求规范"
+    matched_files: ["硬件需求规范"]
+
+  - anchor_id: H-11-002
+    name: "按键与交互硬件"
+    keywords: ["按键", "组合开关", "AD按键", "电阻分压", "滚轮", "交互硬件"]
+    mandatory: false
+    priority: "should"
+    applies_to: [ebike-ic, idc, ivi]
+    typical_count: null
+    note: "按键与交互硬件：组合开关 AD 按键（电阻分压识别）、滚轮等交互硬件规格（仪表/带屏产品适用）"
+    matched_files: ["硬件需求规范"]

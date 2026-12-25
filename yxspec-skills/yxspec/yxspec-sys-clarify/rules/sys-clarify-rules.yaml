@@ -1,0 +1,245 @@
+# SYS CLQ 规则定义
+# 由 sys-clarify-worker Step 1a/1b/3a/4/5 加载（随 matrix-gen 策略 cell assets 自包含；worker 派发时按绝对路径注入）
+# 版本: V1.1 / 2026-09-22
+
+version: "1.1"
+
+# ===================================================================
+# §1 阶段边界过滤器
+# Step 1 检测到的空白项命中 include → 生成 CLQ
+# 命中 exclude → 不生成 CLQ，记录 defer
+# ===================================================================
+phase_boundary_filter:
+
+  include:
+    - id: BOUND-01
+      blank_type: "协议版本/引用缺失"
+      reason: "影响系统接口定义"
+    - id: BOUND-02
+      blank_type: "Scope 边界不清"
+      reason: "影响 SR 实施主体分配"
+    - id: BOUND-03
+      blank_type: "系统行为策略待决"
+      reason: "影响系统异常处理定义"
+    - id: BOUND-04
+      blank_type: "协议映射关系待确认"
+      reason: "影响系统数据结构"
+    - id: BOUND-05
+      blank_type: "系统级阈值未量化"
+      reason: "标记 L2 {{NOTIONAL}}"
+      action: "notional"
+    - id: BOUND-06
+      blank_type: "系统性能指标不完整"
+      reason: "标记 L2 {{NOTIONAL}}"
+      action: "notional"
+    - id: BOUND-07
+      blank_type: "协议矩阵/信号级定义原件缺失"
+      reason: "阻塞系统接口定义与整车联调，需向供方索取原件（缺失项随 Binding.protocols[] 声明的协议族变化；≠ 布局细节，后者见 exclude DEFER-05）"
+    - id: BOUND-08
+      blank_type: "基线产品规格与PRD功能域不一致"
+      reason: "影响 SR 完整性和覆盖范围"
+    - id: BOUND-09
+      blank_type: "法规标准条款无对应PRD需求"
+      reason: "影响法规类 SR 验收准则（仅当条款本体实现主体在交付范围内；否则本类型不适用）"
+
+  exclude:
+    - id: DEFER-01
+      blank_type: "硬件接口选型"
+      reason: "属 HWE.2 架构设计"
+      target_stage: "HWE.2"
+    - id: DEFER-02
+      blank_type: "引脚/GPIO 分配"
+      reason: "属 SWE.2/HWE.2"
+      target_stage: "SWE.2/HWE.2"
+    - id: DEFER-03
+      blank_type: "芯片型号/规格参数"
+      reason: "属 HWE.1 选型验证"
+      target_stage: "HWE.1"
+    - id: DEFER-04
+      blank_type: "队列/缓存替换策略"
+      reason: "属 SWE.1 实现决策"
+      target_stage: "SWE.1"
+    - id: DEFER-05
+      blank_type: "信号布局细节"
+      reason: "属 SWE.2 接口设计（仅原件已到齐后适用；原件缺失见 include BOUND-07）"
+      target_stage: "SWE.2"
+    - id: DEFER-06
+      blank_type: "算法选型"
+      reason: "属 SWE.1 实现决策"
+      target_stage: "SWE.1"
+    - id: DEFER-07
+      blank_type: "硬件Pin资源不足或冲突"
+      reason: "属 SYS.3 架构设计阶段"
+      target_stage: "SYS.3"
+    - id: DEFER-08
+      blank_type: "SW基线模块与PRD功能缺口"
+      reason: "属 SYS.3/SWE.2 架构分配"
+      target_stage: "SYS.3/SWE.2"
+    - id: DEFER-09
+      blank_type: "编码规范与PRD安全需求冲突"
+      reason: "属 SWE.2/SWE.4 编码阶段"
+      target_stage: "SWE.2/SWE.4"
+
+# ===================================================================
+# §2 阶段标签分配规则
+# 每个通过边界过滤的空白项，按 sub_type 匹配 phase_label
+# ===================================================================
+phase_label_assignment:
+  rules:
+    # -- SYS.2 标签 --
+    - sub_type: "协议版本/引用缺失"
+      phase_label: "SYS.2-P0"
+      rationale: "阻塞 SYS.2 接口定义"
+    - sub_type: "Scope 边界不清"
+      phase_label: "SYS.2-P0"
+      rationale: "阻塞 SYS.2 实施主体分配"
+    - sub_type: "系统行为策略待决"
+      phase_label: "SYS.2-P1"
+      rationale: "影响 SR 完整性"
+    - sub_type: "协议映射关系待确认"
+      phase_label: "SYS.2-P1"
+      rationale: "影响 SR 精度"
+    - sub_type: "基线产品规格与PRD功能域不一致"
+      phase_label: "SYS.2-P0"
+      rationale: "阻塞 SR 分解，需先对齐基线"
+    - sub_type: "法规标准条款无对应PRD需求"
+      phase_label: "SYS.2-P1"
+      rationale: "影响法规类 SR 验收准则"
+    - sub_type: "协议矩阵/信号级定义原件缺失"
+      phase_label: "SYS.2-P1"
+      rationale: "阻塞系统接口定义，需索取原件（非实现决策，不进 SWE.2）"
+    - sub_type: "系统级阈值未量化"
+      phase_label: "SYS.2-P2"
+      rationale: "可带 {{NOTIONAL}} 继续"
+    - sub_type: "系统性能指标不完整"
+      phase_label: "SYS.2-P2"
+      rationale: "可带 {{NOTIONAL}} 继续"
+
+    # -- SYS.3 标签 --
+    - sub_type: "MCU 选型/Flash/RAM"
+      phase_label: "SYS.3-P1"
+      rationale: "SYS.3 架构决策（芯片 / 存储选型）"
+    - sub_type: "子系统框架 / SEC 边界"
+      phase_label: "SYS.3-P1"
+      rationale: "SYS.3 架构决策（子系统划分）"
+    - sub_type: "功能安全等级分配"
+      phase_label: "SYS.3-P1"
+      rationale: "SYS.3 架构决策（功能安全）。仅当 Binding 或 PRD 出现功能安全等级要求（ASIL / SIL 等）时启用；否则本类型不适用"
+    - sub_type: "通信方案（UART/物理层）"
+      phase_label: "SYS.3-P2"
+      rationale: "SYS.3 架构决策（物理层 / 通信方案）"
+    - sub_type: "电源/模式策略"
+      phase_label: "SYS.3-P2"
+      rationale: "SYS.3 架构决策（电源与运行模式）"
+    - sub_type: "SW基线模块与需求不匹配"
+      phase_label: "SYS.3-P1"
+      rationale: "SYS.3 模块分配决策"
+    - sub_type: "硬件资源分配冲突"
+      phase_label: "SYS.3-P1"
+      rationale: "SYS.3 架构设计校验"
+
+    # -- IFACE 标签 --
+    - sub_type: "硬件外设选型"
+      phase_label: "IFACE-P2"
+      rationale: "HWE.1 选型验证"
+    - sub_type: "SW 模块接口边界"
+      phase_label: "IFACE-P1"
+      rationale: "SWE.1 接口分析"
+    - sub_type: "算法选型"
+      phase_label: "IFACE-P2"
+      rationale: "SWE.1 实现决策"
+    - sub_type: "信号布局细节"
+      phase_label: "IFACE-P2"
+      rationale: "SWE.2 接口设计"
+    - sub_type: "SW-IF 接口冲突/缺失"
+      phase_label: "IFACE-P1"
+      rationale: "SWE.2 接口设计"
+    - sub_type: "基线编码规范约束"
+      phase_label: "IFACE-P2"
+      rationale: "SWE.4 编码阶段遵循"
+
+# ===================================================================
+# §3 优先级排序规则
+# P0 仅出现在 SYS.2-P0（真阻塞）
+# SYS.3 最大 P1，IFACE 最大 P2
+# ===================================================================
+priority_sorting:
+  rules:
+    - clq_type: "协议版本/引用缺失"
+      default_label: "SYS.2-P0"
+    - clq_type: "Scope 边界不清"
+      default_label: "SYS.2-P0"
+    - clq_type: "基线产品规格与PRD功能域不一致"
+      default_label: "SYS.2-P0"
+    - clq_type: "系统行为策略待决"
+      default_label: "SYS.2-P1"
+    - clq_type: "协议映射关系待确认"
+      default_label: "SYS.2-P1"
+    - clq_type: "法规标准条款无对应PRD需求"
+      default_label: "SYS.2-P1"
+    - clq_type: "协议矩阵/信号级定义原件缺失"
+      default_label: "SYS.2-P1"
+    - clq_type: "系统级阈值未量化"
+      default_label: "SYS.2-P2"
+    - clq_type: "系统性能指标不完整"
+      default_label: "SYS.2-P2"
+
+  stage_priority_caps:
+    - stage: "SYS.3"
+      max_priority: "P1"
+    - stage: "IFACE"
+      max_priority: "P2"
+
+# ===================================================================
+# §4 CLQ 条目模板约束
+# ===================================================================
+clq_entry_template:
+  required_fields:
+    - clq_id
+    - phase_label
+    - category         # PROTO / HW / SW / BOUNDARY
+    - question         # 聚焦系统级 WHAT
+    - ai_suggestion    # Scope 类须含 [SCOPE: {产品具体职责}]
+    - notional_flag    # 布尔，涉及量化且无确定值时 true
+    - derived_from     # PRD ID 或 Binding 引用
+    - priority         # P0 / P1 / P2
+
+  constraints:
+    - "question 聚焦系统级 WHAT，禁止追问实现细节"
+    - "涉及量化的 CLQ，options 含 {{NOTIONAL}} 标注"
+    - "Scope 类 CLQ 须给出 [SCOPE: {产品具体职责}]"
+    - "每条必含 phase_label"
+
+# ===================================================================
+# §5 数值来源锚定
+# 从 SYS.2 Worker Rule 12 下沉到 SYS 澄清阶段
+# CLQ 的 question / ai_suggestion / 默认推荐中的数值按四级标注（L1 / L2 / L3 / UNANCHORED）
+# ===================================================================
+value_source_anchoring:
+  levels:
+    L1:
+      name: "行业标准"
+      criteria: "国际协议/法规规定固定值"
+      annotation: "【来源锚:{doc}§{section}】"
+      confidence: 1.0
+    L2:
+      name: "项目待决"
+      criteria: "来自 PRD 但无原始文档支撑或 AI 推断"
+      annotation: "{{NOTIONAL}}"
+      confidence: 0.7
+    L3:
+      name: "实现决策"
+      criteria: "属于 SWE.1/SWE.4 实现参数"
+      annotation: "[DEFER-TO-SWE.1]"
+      confidence: 0.5
+    UNANCHORED:
+      name: "无法追溯"
+      criteria: "无任何来源依据"
+      annotation: "[FABRICATION-RISK]"
+      confidence: 0.3
+
+  gate:
+    name: "VALUE-SOURCE-GATE"
+    pass: "锚定率 ≥ 80%"
+    fail_action: "标记 [BATCH-ALERT]，阻塞 Matrix 发布"
+  confidence_threshold: 0.90   # 低置信度标注门：低于此值标注 [NEEDS CLARIFICATION]

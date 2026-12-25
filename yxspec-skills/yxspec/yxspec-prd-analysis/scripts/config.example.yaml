@@ -1,0 +1,155 @@
+# ============================================================================
+# config.example.yaml — PRD Analysis Pipeline **字段字典与填写说明**
+# ============================================================================
+#
+# ⚠️ 本文件**不再是**「复制到项目里用」的模板。
+#    自 chg-config-autogen（2026-09-15）起，项目配置 `prd-pipeline-config.yaml`
+#    由 `pipeline.py gen-config` **自动生成**，人工不再维护它。
+#
+# 真值来源（按优先级）：
+#   ① 框架基线      : @pkg/scripts/config.base.yaml
+#                     （框架级默认值的唯一落点，随框架演进；勿在项目侧复制）
+#   ② 项目宪法      : project/config/yxspec.json
+#                     （prd.product_type / prd.form_factor / spec_id —— 项目身份）
+#   ③ 约定探测      : anchor-overlay-{project_id}.yaml（存在即启用）
+#   ④ 项目覆盖层    : 生成文件里偏离基线的键（人工可改；下次生成被吸收并原样保留）
+#
+# 生成/校验：
+#   python3 .../pipeline.py gen-config --check   # 漂移检查（rc=0 一致 / 1 漂移 / 2 阻断）
+#   python3 .../pipeline.py gen-config --write   # 生成或覆盖
+#
+# 本文件的作用：列出**全部可用键**及其语义/默认值，供人查阅与排查。
+# 新增键时请同时更新 config.base.yaml（若为框架级默认）与本说明。
+# ============================================================================
+
+# ── 项目元信息 ────────────────────────────────────────────────────────
+spec_id: PRD-YYYY-NNN          # 最终 PRD 编号（由 yxspec.json 自动派生，此处仅作参考）
+project_name: "<项目名称>"
+product_type: "tbox"
+customer_name: ""              # 留空则从 parse-summary 自动提取
+
+# ── 路径配置（默认值通常无需修改） ───────────────────────────────────
+# 锚点线 V2.0：anchor_templates 指向 6 大板块锚点模板目录（功能模板按 product_type
+# 自动选择 {product_type}-function-anchor-template.yaml；五份 NFR 模板 + anchor-common
+# 固定加载）。模板只读——项目级增补走人工编辑模板 + review 提交，无 overlay。
+anchor_templates: "@pkg/templates/anchor-templates"
+# product_type：产品形态族（tbox/bcm/ic…），决定功能锚点模板
+# `{product_type}-function-anchor-template.yaml` 的**整份选择**——取错即功能域全错。
+# UF-20260921-002：原由 yxspec.json 的 `prd.product_type` 派生，现为 **PRD 专有配置**
+# 直接声明于此（auto=required；空值 → Step 0.5 阻断 + resolve_product_type 抛错）。
+product_type: "tbox"
+# form_factor：NFR 锚点 applies_to 形态裁剪用的形态代号（anchor-common.yaml 13 形态表）。
+# 留空 = 按 product_type 映射（bcm→tbox / ic→ebike-ic）。
+form_factor: ""
+source_catalog: "@pkg/rules/prd/source-catalog.yaml"
+parse_summary: "project/inputs/parse-summary.md"
+parsed_dir: "project/inputs/parsed"
+extracted_dir: "project/inputs/extracted/prd"
+specs_dir: "project/specs/prd"
+
+# ── 项目级约束文档 ────────────────────────────────────────────────────
+constraint_files: []
+# constraint_files:
+#   - project/inputs/clarify/system/sys_function_partition.md
+
+# ── Extract 阶段配置 ──────────────────────────────────────────────────
+extract:
+  max_lines_per_batch: 1500    # 每 batch 最大行数（**模型相关**；缺省 1500 = 13 文件 0 拆分。换模型 MUST 重跑校准回归看 §S2.1 全类别命中 + UNANCHORED 真需求漏提。参考：deepseek≈1500 / Claude≈1200 / GLM≈550 / 弱模型≈300）
+  model: deepseek              # S9: 当前后端模型标识（deepseek/glm/claude/weak/...），人填；配 model_overrides 自动选 max_lines
+  model_overrides:             # S9: 按模型自动覆盖 max_lines_per_batch（避免换模型静默漏提）
+    deepseek: 1500
+    glm: 550
+    claude: 1200
+    weak: 300
+  concurrency: 7               # 滑动窗口并发数（**按后端分叉**：deepseek 默认 7 / glm 默认 4 —— config.py 识别 model=glm 时自动下调；0 或省略 = 全批并行）
+  l1_deterministic: true       # L1 确定性引擎：hit-map 进 brief（任务清单模式）
+  skip_data_tables: true       # 协议纯数据表前置剔除（extraction_mode 分派）
+  worker_params:               # Worker 可调参数（content-first 增补 split_sub_semantics）
+    mode_b_max_items: 3
+    split_sub_semantics: true  # content-first（2026-09-01）：强命中行的独立次语义 cell
+                               # （协议字段列如 ASIL/校时）须拆独立 REQ，不得仅作备注并入聚合条目
+
+# ── content-first 需求句判别器（2026-09-01，治锚点不完整 → 静默漏提）──
+# 锚点关键词是"归类建议"而非"提取准入筛网"；需求句判定是捕获网入口。
+# 双阈值：admit=进 unmatched_req/登记网；strong=C-G5-8 硬任务口径。
+# 全部特征/权重/阈值可配（零硬编码，全产品形态通用）。
+requirement_detector:
+  admit_threshold: 1            # 进捕获网门槛（原 is_requirement_sentence 硬编码 2）
+  strong_threshold: 2           # C-G5-8 硬任务 / source_recall_strong 分母口径
+  feature_weights: {hex: 2, modal: 2, topic: 2, unit: 1, verb: 1, field_def: 1, symbol: 1}
+  enable_field_def: true        # 协议字段定义特征（SYSTEM_POWER_OFF: 0x10 / ASIL: B）
+  enable_symbol: true           # 裸信号标识符 + 冒号/等号（RECEIVEUNIT_ID=）
+  enable_table_field: true      # 表格字段行：大写标识符 ∧ 同行 hex（BCM_TBOX_ClockInfo | 0x14201011）
+  extra_patterns: []            # 项目级追加 [{name, pattern, weight}]（禁止产品特定词内置）
+
+# ── content-first L1 捕获上限（2026-09-01，截断配置化）──
+# 原硬编码：unmatched_req 200 条 / S2.3 渲染 30 条 / 单锚点命中 40 行——大协议文档超限
+# 即静默丢失。全部配置化。
+l1_capture:
+  unmatched_req_cap: 500        # 无锚点需求句收集上限（0=无上限）
+  s2_3_max_items: 100           # brief S2.3 渲染条数（0=全量，脚注指 worker 读 hitmap JSON）
+  max_hits_per_anchor: 200      # 单锚点收集命中数上限
+
+# ── Generate 阶段配置 ──────────────────────────────────────────────────
+generate:
+  block_count: 3               # 并行 Block 数
+  concurrency: 3
+  render_mode: scripted        # scripted=表格段确定性渲染（推荐）；worker=legacy
+  # U-02: unmatched_to_body 键已废弃（无消费点，UNMATCHED 路由由 splice 二分承载）；配置残留会被 validate-config 报错
+
+# ── LLM 语义域判定配置（UNMATCHED 归类判定点，可选） ─────────────────────
+# 对 UNMATCHED 条目批量做 LLM 语义归类（判定对象=既有类别 type_code+domain_code）。
+domain_judge:
+  batch_size: 20                 # 每批 UNMATCHED 条目数
+  confidence_threshold: 0.70     # LLM 置信度 ≥ 此值 → 直接采纳；否则回退启发式
+  results_dir: ""                # 留空 = project/inputs/extracted/prd/domain_judge_results
+  whitelist_overlay: []          # 追加白名单: [{type_code, domain_code, name, description}]
+
+# ── 域排除（可选，默认从锚点模板全量加载） ──────────────────────────────
+# domains:
+#   - type: F
+#     exclude: []
+#   - type: P
+#     exclude: []
+#   - type: H
+#     exclude: []
+#   - type: M
+#     exclude: []
+#   - type: T
+#     exclude: []
+#   - type: R
+#     exclude: []
+
+
+# ── UNIF（FB-PRD-UNIFIED-001 V2.2，2026-08-31）+ content-first（2026-09-01）──
+verify:
+  source_recall_threshold: 0.85   # UNIF-09：Strong 需求句召回率硬阈值（≤0 禁用硬门）
+  source_recall_fail: false       # 校准期 WARNING；true 后转 issue 阻断（与 gq5_fail 同策略）
+  l1_hitmap_required: true        # content-first：l1_deterministic 开但 hitmap 缺失 → C-G5-7/8 FAIL
+                                  #（不再静默跳过——管线错配须显式暴露）
+  source_recall_gate:             # content-first：U-10 全源文句子级正向召回门并入 cmd_verify
+    enabled: true                 #   （原仅手动子命令，不进四层）
+    strict: false                 #   校准期 WARNING；L3 落地后转 true（uncovered>0 → FAIL）
+    prd_path: ""                  #   缺省 specs_dir/prd-{project_id}.md
+
+supplement:
+  bases: [strong_hit, golden_claims, req_sentence]  # UNIF-05 三重基准可开关
+  register_base: true           # content-first（2026-09-01）：基准③ 并入 line_register
+                                #   全量登记召回对账（治 ASIL/TBOX校时等 score 特征不足的
+                                #   零锚点候选）；Phase 2（content-first）落地后 strong_hit
+                                #   退役，req_sentence 并入 C-G5-8 常态
+
+# anchor_gen:                       # K-AG1~4（Phase 1 试点起用；缺省即可跑）
+#   auto_merge_threshold: 0.85      # 高置信自动并入 overlay；中置信并入+[AUTO-GENERATED] 抽审
+#   min_cluster: 2                  # P1 簇级：簇 ≥N 条才晋升真锚点，孤条域占位
+#   shingle_sim_min: 0.34           # 语义 shingle Jaccard 同簇阈值
+#   auto_loop: false                # content-first（2026-09-01，L3.4）：supplement 后强制
+#                                   #   反哺闭环——PENDING 聚类→anchor_gen→overlay 落库→重 merge；
+#                                   #   true 时编排器在 supplement-plan 后自动执行（治锚点模板
+#                                   #   盲区自动补，全产品形态通用）
+
+# ── 变更履历 ──────────────────────────────────────────────────────────
+changelog_md: |
+  | 序号 | 日期 | 版本 | 变更内容 |
+  |---|---|---|---|
+  | 1 | YYYY-MM-DD | V1.0 | 初版 |

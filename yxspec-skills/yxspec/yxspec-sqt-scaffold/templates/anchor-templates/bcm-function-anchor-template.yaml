@@ -1,0 +1,2448 @@
+# 功能锚点模板（BCM 车身控制器 · 14 功能域扩展版）
+# 用途：PRD Phase 0 Plan 阶段生成功能锚点清单的基础模板
+# 字段 schema 与其余七份锚点模板完全同构（见 anchor_schema 段）
+# 说明：V2.0 — 由 9 功能域 97 锚点扩展为 14 功能域 128 锚点，补齐 UART 通信 / 蓝牙通信 / 防盗报警 / 感知与算法 / 系统基础与指示HMI 五个缺失功能域
+# 变更依据：SOR《X1项目BCM技术要求书 V1.9》§3.2.3.3 UART 通信 / §3.3.4.12 蓝牙功能 / §3.3.4.7 轮动检测报警 / §3.3.4.14 姿态感应报警 / §3.3.4.18 胎压监测 / §3.3.5 感知算法
+product_type: BCM
+dimension: function
+version: "2.1"
+last_updated: "2026-08-31"
+total_anchors: 142
+# V2.1（2026-08-31）：NFR V3 分工适配 + keywords 泛词治理（对齐 tbox V1.2 三层防线基线）——
+# ①A-05-007 route_to_nfr_anchor P-01-002(已删)→P-02-001（静态/休眠电流分工注明归 H-02-001）；
+# ②17 个 ≤2 字裸词限定化（转速/小端/双闪/寻车/迎宾/开机/关机/锁车/爆闪/喇叭/中控/缺相/霍尔/
+# 温差/回馈/堵转/过流）；③6 组跨域重复词消歧（蓝牙唤醒删除/异动报警→灯效限定/碰撞等级→设置
+# 限定/误报率→识别限定/边撑感应+驾驶模式反馈补对偶disambiguation/锁电机补报警联动vs执行机构
+# 对偶）；④banned_standalone 增补 4 词（锁电机/误报率/边撑感应/驾驶模式）；⑤4 个 keywords<3
+# 锚点补词；⑥FC-10 补三职混域显式声明。NFR 五份模板为定版基线，本次仅功能域侧适配。
+
+anchor_schema:
+  required_fields:
+  - anchor_id
+  - name
+  - keywords
+  - mandatory
+  - priority
+  - note
+  optional_fields:
+  - channels
+  - industry_standard
+  - typical_count
+  - disambiguation
+  - value_anchors
+  - tags
+  - matched_files
+  - scope_boundary
+  - route_to_fc
+  - route_to_nfr
+  - route_to_nfr_anchor
+  - cross_file_synthesis
+  - synthesis_sources
+  - layer
+  - cross_refs
+  - nfr_class
+  prohibited_fields:
+  - prd_refs
+  - product_name
+  - specific_values
+
+extraction_mode_rules:
+  protocol_behavioral:
+    description: "协议类文档 — 启用 P-2 过滤，排除字段定义表"
+    file_patterns:
+      - "CAN通信协议|通讯协议|RS485|Tx矩阵|_Tx_"
+      - "升级流程|升级功能|CRC|故障代码"
+  regulatory_exact:
+    description: "法规文档 — 禁用 P-2 过滤，逐字提取"
+    file_patterns:
+      - "GB_|国标|法规"
+  spec_full:
+    description: "非协议文档 — 禁用 P-2 过滤，全量提取"
+    catch_all: true
+
+# ============================================================
+# 协议文档提取设置（protocol_behavioral 模式专用）
+# ============================================================
+
+protocol_settings:
+  behavioral_exceptions:
+    - section_keyword: "权限"      # 访问权限/授权控制
+    - section_keyword: "时序"      # 时序约束（BCM 灯效/路由时序关键）
+    - section_keyword: "超时"      # 超时处理（路由 3S 判定、应答超时）
+    - section_keyword: "重试"      # 重试机制（升级重试≤5）
+    - section_keyword: "状态切换"  # 状态机（设防/转向灯/睡眠）
+    - section_keyword: "鉴权"      # 鉴权（升级/配置/互认）
+    - section_keyword: "指令"      # 指令集（路由/升级命令字）
+    - section_keyword: "报警类型"  # 故障码枚举表
+    - section_keyword: "连接"      # 链路连接/总线状态
+    - section_keyword: "恢复"      # 故障恢复/通讯恢复
+    - section_keyword: "升级"      # 升级/OTA/IAP/刷写
+    - section_keyword: "校验"      # 校验（CRC16/32、MD5）
+    - section_keyword: "回滚"      # 软件回滚/A-B分区
+    - section_keyword: "轮询"      # 轮询机制（RS485 250ms）
+    - section_keyword: "路由"      # 报文路由/透传
+    - section_keyword: "掩码"      # DTC 掩码
+    - section_keyword: "点亮"      # 灯效点亮/熄灭行为
+  p2_exemption_anchors:
+    - A-01-008   # 轮询 payload 映射
+    - A-02-011   # 查询类路由
+    - A-02-012   # 配置类路由
+    - A-02-014   # 读控制器配置
+    - A-01-012   # 电池数据同步报文
+    - A-02-020   # 充电器配置透传
+    - A-01-004   # 内存表机制
+    - A-02-006   # CRC16 校验
+    - A-10-005   # RS485 OTA 命令集
+    - A-10-006   # 升级阶段流程
+    - A-10-007   # CAN IAP 流程
+    - A-10-008   # 校验方式选择
+    - A-10-019   # DTC 掩码与记忆管理
+    - A-10-022   # DTC→CAN 报文映射
+  p2_exemption_rule: >
+    当 extract worker 处理 protocol_behavioral 模式文件时，
+    若当前段落匹配 p2_exemption_anchors 列表中锚点的 keywords，
+    P-2 过滤对该段落不生效，必须提取为独立需求条目。
+    豁免锚点提取的条目标记 [P2-EXEMPTED: {anchor_id}]
+  table_behavioral_keywords:
+    timing: ["秒","分钟","小时","ms","S","min","h","周期","间隔","频率","Hz"]
+    threshold: ["≥","≤",">","<","V","A","dB","km/h","bar","℃","%","超过","低于","不低于","不大于","kbps"]
+    strategy: ["触发","上报","停止","断开","恢复","切换","锁定","解锁","重试","超时","立即","禁止","允许","点亮","熄灭"]
+    conditional: ["当","若","状态下","时","否则","则"]
+    config_management: ["配置","参数设置","恢复出厂","默认值","重启生效","立即生效","读写","查询","下发","保存","持久化","烧录","产测","产线"]
+    ota_behavior: ["升级","下载","校验","断点续传","固件","OTA","版本","更新包","回滚","升级锁","双通道","分批","IAP","刷写"]
+    storage_behavior: ["存储","日志","记录","缓存","Flash","循环覆盖","离线","补传","EEPROM","NVM"]
+
+# ============================================================
+# 通道路由优先级（BCM：CAN 2.0B + RS485 + UART 三通道；蓝牙/NFC 经 UART 或独立模组接入）
+# ============================================================
+
+channel_routing_priority:
+  description: >
+    BCM 通信特征为 CAN 2.0B + RS485 总线 + UART 三通道；蓝牙（BLE 模组，选型厂商由项目配置集成）与 NFC（单模组）经 UART/K 线与 BCM 主控通信，
+    不占独立物理总线。路由规则聚焦「纯协议定义 vs 行为逻辑」二分：纯协议报文/帧格式/命令字/物理层 → 通信 FC；
+    行为逻辑（执行动作/状态机/策略）→ 行为 FC；多通道业务 → 保留行为 FC 加 cross_ref。
+  rules:
+    - id: "ROUTE-CAN-DEF"
+      rule: "纯 CAN 协议定义（帧格式/节点ID/命令字/内存表/物理层）→ 强制 functional_class = '01'"
+      exception: "无例外。含 CAN 控车指令、CAN 升级 IAP 在内的行为锚点保留在行为 FC"
+      cross_ref_from: ["FC-06","FC-11"]
+    - id: "ROUTE-RS485-DEF"
+      rule: "纯 RS485 协议定义（帧格式/地址表/CRC/拓扑/广播机制）→ 强制 functional_class = '02'"
+      exception: "无例外。轮询行为/升级行为/路由透传保留在行为 FC"
+      cross_ref_from: ["FC-06","FC-12"]
+    - id: "ROUTE-UART-DEF"
+      rule: "纯 UART 协议定义（帧格式/波特率/连接对象）→ 强制 functional_class = '03'"
+      exception: "UART 承载的蓝牙/NFC 业务行为归 FC-04 蓝牙 / FC-07 防盗 / FC-08 锁具"
+    - id: "ROUTE-BLE-DEF"
+      rule: "蓝牙协议/鉴权/唤醒/指令交互 → functional_class = '04'"
+      exception: "蓝牙指示灯输出归 FC-14；蓝牙唤醒后的控车行为归对应行为 FC"
+    - id: "ROUTE-MULTI"
+      rule: "条目同时涉及 can+rs485 或多通道 → 保留行为 FC，加 cross_ref_channels"
+      exception: "路由/升级/诊断类本身多通道，保留各自行为 FC"
+    - id: "ROUTE-BEHAVIOR"
+      rule: "行为类条目（有执行动作/状态机/策略）→ 保留行为 FC，不路由到通信 FC"
+      exception: "纯协议定义除外（见 ROUTE-CAN-DEF / ROUTE-RS485-DEF / ROUTE-UART-DEF）"
+  item_extraction_routing:
+    description: "条目级路由（Extract Worker 硬路由）"
+    rules:
+      - id: "ITEM-ROUTE-CAN-DEF"
+        condition: "条目为纯 CAN 帧格式/命令字/内存表/节点ID/物理层定义且无行为语义"
+        action: "硬路由 functional_class = '01'，无例外"
+        cross_ref_note: "添加 cross_refs 标注原行为FC"
+        rationale: "CAN 协议正本集中到 CAN 通信 FC"
+      - id: "ITEM-ROUTE-RS485-DEF"
+        condition: "条目为纯 RS485 帧格式/地址/CRC/转义/物理层定义且无行为语义"
+        action: "硬路由 functional_class = '02'，无例外"
+        rationale: "RS485 协议正本集中到 RS485 通信 FC"
+      - id: "ITEM-ROUTE-UART-DEF"
+        condition: "条目为纯 UART 帧格式/波特率/连接对象定义且无行为语义"
+        action: "硬路由 functional_class = '03'"
+        rationale: "UART 协议正本集中到 UART 通信 FC"
+      - id: "ITEM-ROUTE-MULTI-CHANNEL"
+        condition: "条目同时含多通道且为行为语义"
+        action: "保留行为 FC，添加 cross_ref_channels"
+        rationale: "BCM 路由/升级/诊断天然跨通道"
+      - id: "ITEM-ROUTE-BEHAVIOR"
+        condition: "条目为行为语义（执行/状态机/策略/时序约束）"
+        action: "保留行为 FC"
+        rationale: "行为逻辑不因来源通道而迁移到通信FC"
+  audit:
+    enable: true
+    purity_check:
+      - pattern: "纯 CAN 帧格式/命令字/物理层 被归到行为 FC"
+        severity: "WARN"
+        action: "标记 [CHANNEL-PURITY-VIOLATION: expected FC-01]"
+      - pattern: "纯 RS485 帧格式/地址/CRC 被归到行为 FC"
+        severity: "WARN"
+        action: "标记 [CHANNEL-PURITY-VIOLATION: expected FC-02]"
+      - pattern: "纯 UART 帧格式/波特率 被归到行为 FC"
+        severity: "WARN"
+        action: "标记 [CHANNEL-PURITY-VIOLATION: expected FC-03]"
+
+# ============================================================
+# 通道枚举（BCM）
+# ============================================================
+
+channel_enum:
+  - id: "can"
+    name: "CAN通信协议"
+    description: "CAN 2.0B 扩展帧（500kbps），整车节点间报文交互，BCM 节点 ID=0x07"
+    keywords_hint: ["CAN","帧","报文","命令字","内存表","Tx","0x"]
+  - id: "rs485"
+    name: "RS485总线协议"
+    description: "RS485 半双工总线（38400 轮询），中控为唯一主机，BCM 地址=0x09(灯控)"
+    keywords_hint: ["RS485","轮询","设备地址","帧头","0xEF","CRC"]
+  - id: "uart"
+    name: "UART通信"
+    description: "UART 点对点（115.2kbps），BCM 与仪表 / NFC 单模组 / 蓝牙模组信息交互"
+    keywords_hint: ["UART","仪表","NFC","蓝牙模组","115.2kbps","K线"]
+  - id: "ble"
+    name: "蓝牙通信（BLE 模组）"
+    description: "蓝牙 BLE 模组（选型由项目配置，厂商集成，经 UART 连 BCM 主控），远程控车/无感解锁/实时唤醒"
+    keywords_hint: ["蓝牙","BLE","无感解锁","远程控车","蓝牙指令","互认鉴权"]
+  - id: "local"
+    name: "本地逻辑"
+    description: "本地 IO/ADC/PWM/H桥/内部逻辑，不涉及外部通信"
+    keywords_hint: ["本地","输入","输出","ADC","PWM","H桥","检测","按键"]
+
+# ============================================================
+# 关键词冲突注册表（禁止裸用，需加限定词）
+# ============================================================
+
+keyword_conflict_registry:
+  banned_standalone:
+    - {kw: "灯效", note: "需加场景限定（寻车/迎宾/开机/来电/HELLO/充电/锁车/异动）"}
+    - {kw: "灯光", note: "需加具体灯具（近光/远光/转向/刹车/牌照/双闪/爆闪）"}
+    - {kw: "路由", note: "需加对象（轮询/查询/配置/电池/控制器）"}
+    - {kw: "升级", note: "需加通道（RS485 OTA / CAN IAP / UART / 链路）"}
+    - {kw: "诊断", note: "需加类别（B类/C类/P类/U类）"}
+    - {kw: "故障", note: "需加对象（灯光开短路/通信丢失/电机/电池）"}
+    - {kw: "唤醒", note: "需加来源（TBOX/轮动/充电/蓝牙/NFC/IMU异动）"}
+    - {kw: "配置", note: "需加对象（灯效/控制器/充电器/使能/驾驶模式）"}
+    - {kw: "CAN", note: "需加上下文（帧格式/命令字/报文/IAP）"}
+    - {kw: "CRC", note: "需加参数（RS485 0x5555 / CAN IAP 0x1021 / 0xA8B3）"}
+    - {kw: "UART", note: "需加对象（仪表/NFC/蓝牙模组）"}
+    - {kw: "蓝牙", note: "需加语义（唤醒/指令控车/数据交互/鉴权/指示灯）"}
+    - {kw: "NFC", note: "需加语义（唤醒/开锁/供电/UART通信/K线）"}
+    - {kw: "识别", note: "需加对象（姿态/震动/倾倒/碰撞/转向归位/压弯）"}
+    - {kw: "报警", note: "需加类型（轮动/姿态/震动/碰撞/异动/声光）"}
+    # V2.1 增补（泛词治理：跨域重复词收编，对齐 tbox banned 三层防线）
+    - {kw: "锁电机", note: "需加视角（报警联动→A-07-004 / 执行机构本体→A-08-004）"}
+    - {kw: "误报率", note: "需加视角（识别算法误报率→A-09-002 / 报警去重防误报→A-07-006）"}
+    - {kw: "边撑感应", note: "需加视角（RS485设置透传→A-02-015 / 称重业务本体→A-09-008）"}
+    - {kw: "驾驶模式", note: "需加视角（反馈透传→A-02-017 / 模式管理本体→A-12-003）"}
+
+# ============================================================
+# 跨域冲突仲裁规则
+# ============================================================
+
+anchor_conflict_rules:
+  CR-001: {kw: ["断电","电源断开"], rule: "电源树管理→A-05-006, 硬件电源规格→NFR-P/NFR-H, 两者均含→拆分"}
+  CR-002: {kw: ["转向灯","左右转"], rule: "开短路故障→A-11-001, 正常转向控制→A-06-004, 双闪→A-06-006"}
+  CR-003: {kw: ["灯效","氛围灯"], rule: "场景灯效（寻车/迎宾/开机/充电/异动）→A-06-009~017 场景灯效锚点，基础灯光（近远光/转向/刹车）→A-06-001~008 基础灯光锚点"}
+  CR-004: {kw: ["轮询","报文"], rule: "轮询透传机制→A-02-009, 轮询 payload 数据项→A-01-008, 轮询回执→A-02-010"}
+  CR-005: {kw: ["升级","OTA","IAP"], rule: "RS485 OTA 命令→A-10-005, CAN IAP 流程→A-10-007, 升级链路拓扑→A-10-001, 回滚→A-10-009"}
+  CR-006: {kw: ["电池","BMS"], rule: "电池数据路由→A-01-010~012, 电池诊断 DTC→A-11-004, 电池硬件规格→NFR-H"}
+  CR-007: {kw: ["休眠","唤醒"], rule: "状态机→A-05-005, 唤醒源管理→A-05-004, 保持源并入状态机→A-05-005, 静态电流→A-05-007"}
+  CR-008: {kw: ["姿态","震动","倾倒","碰撞","异动"], rule: "感知识别算法→A-09-001~004, 防盗报警行为→A-07-002~004, 硬件六轴IMU→NFR-H"}
+  CR-009: {kw: ["蓝牙","BLE"], rule: "蓝牙通信协议/鉴权→A-04-00x, 蓝牙唤醒源→A-05-004, 蓝牙指示灯→A-11-001, 蓝牙模组UART→A-03-003"}
+  CR-010: {kw: ["NFC"], rule: "NFC开锁→A-08-005, NFC唤醒源→A-05-004, NFC模组UART/K线→A-03-002, NFC功能交互→A-11-002"}
+  CR-011: {kw: ["陡坡缓降","推行助力","坡道辅助","胎压"], rule: "感知算法功能→A-09-005~007, 功能开关/状态透传→A-02 配置类路由"}
+
+# ============================================================
+# 功能分类（categories）— 14 功能域
+# ============================================================
+
+categories:
+- id: '01'
+  name: CAN 总线通信路由
+  description: CAN 2.0B 500kbps（intel 字节序、节点 ID 0x07、终端电阻）；与控制器/ABS/BMS/充电器数据交互；电池 40+ 信号、控制器 60+ 信号 485→CAN 路由（按客户对照表）
+  range: REQ-F-010001~REQ-F-019999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-01-900
+    name: CAN 总线通信路由(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：CAN 总线通信路由域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-01-001
+    name: CAN帧格式定义
+    keywords:
+    - CAN帧格式
+    - 扩展帧
+    - 29位ID
+    - 仲裁字段
+    - 帧格式定义
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: CAN 2.0B 扩展帧格式（29 位 ID：子网掩码[28] + 源 ID[27:22] + 目标 ID[21:16] + 命令字[15:8] + 数据索引[7:0] + DLC + Data 8B，小端存储）
+    value_anchors:
+    - param: CAN波特率
+      value: <BCM_CAN_BAUD_RATE>
+      source: <PROJECT_CAN_PROTOCOL>
+
+  - anchor_id: A-01-002
+    name: 节点ID分配
+    keywords:
+    - 节点ID
+    - CAN节点
+    - 节点地址
+    - 广播地址
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: CAN 节点 ID 分配（广播 0x00、BCM 0x07、MCU 0x0B、ABS 0x0F、充电器 0xA5、BMS0 0xA7、BMS1 0xA8、雷达 0x10、预留 [0x20,0x3F]）
+    value_anchors:
+    - param: BCM节点ID
+      value: '0x07'
+      source: SCOOX CAN通信协议格式 V1.2.1 §4
+
+  - anchor_id: A-01-003
+    name: 命令字定义
+    keywords:
+    - CAN命令字
+    - 命令字
+    - 内存表命令
+    - IAP命令
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 4
+    note: 命令字定义（B 版 13 个：内存表 0x01~0x06 + IAP 0x11~0x14 + 事件 0x16 + 特殊 0x20；E 版独有 CMD_IAP_RESERVED 0x15、CMD_TIME_SYNC_SET 0x17、CMD_ERR_REPORT 0x18）
+
+  - anchor_id: A-01-004
+    name: 内存表机制
+    keywords:
+    - 内存表
+    - 内存表访问
+    - 数据索引
+    - 512字节
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: 内存表机制（每地址 2 字节有符号整型，数据索引 CAN 范围 [0x00,0x08]，最大 512 字节，小端）
+
+  - anchor_id: A-01-005
+    name: CAN硬件过滤器
+    keywords:
+    - CAN过滤器
+    - 硬件过滤
+    - 目标ID过滤
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 2
+    note: CAN 硬件过滤器（匹配目标 ID [21:16]，子网掩码=0，错误检测重启）
+
+  - anchor_id: A-01-006
+    name: 报文周期管理
+    keywords:
+    - 报文周期
+    - Tx矩阵
+    - 发送周期
+    - 整车状态周期
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: 报文周期（Tx 矩阵按报文周期发送：BCM SN/版本 5s、整车状态 500ms、故障信息等）
+    cross_file_synthesis: true
+    synthesis_sources:
+    - 04_信号矩阵/BCM_Tx_20251121.md
+    - 04_信号矩阵/ABS_Tx_20251115.md
+    - 04_信号矩阵/Charger_Tx_20251115.md
+    - 04_信号矩阵/控制器_Tx_20251121.md
+
+  - anchor_id: A-01-007
+    name: CAN物理层配置
+    keywords:
+    - CAN物理层
+    - ISO11898
+    - 终端电阻
+    - CAN收发器
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: CAN 物理层（波特率 500kbps、CAN 2.0B intel 字节序；CAN 收发器 ISO11898、终端电阻 2×60Ω 串联+对地滤波）
+    value_anchors:
+    - param: CAN波特率
+      value: <BCM_CAN_BAUD_RATE>
+      source: <PROJECT_CAN_PROTOCOL>
+
+  - anchor_id: A-01-008
+    name: 轮询payload映射
+    keywords:
+    - 轮询payload
+    - payload映射
+    - 转速数据项
+    - 母线电压
+    - SOC
+    - 能量回收数据
+    - 轮询数据项
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 6
+    note: 轮询 payload 映射（约 60 条：转速/工作模式/P档/制动/TCS/刹车故障/零力推行/超车/倒车/巡航/车型/母线电压电流/控制器故障温度/电机缺相霍尔/转把故障/欠过压/SOC/坡道辅助/ABS/TCS/陡坡缓降/能量回收/充电检测）。payload 索引重复见 AMB-006/007
+    cross_file_synthesis: true
+    synthesis_sources:
+    - 03_通信协议/X1 485-CAN主要功能对照表(优先级标注).md
+    - 01_需求规格书/系统需求规格书-BCM.md
+
+  - anchor_id: A-01-009
+    name: 电池类型路由前提
+    keywords:
+    - 铅酸电池
+    - 电池类型路由
+    - 路由前提
+    - 铅酸路由前提
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 2
+    note: 电池类型路由前提：铅酸电池数据路由（DETC/工作状态/SOC/回馈电流/放电电流 → 0x14010B07~11，使能前提）；锂电池数据路由（遵循 07 设备代码路由）
+    disambiguation: 电池类型判定逻辑（BMS 通信故障→铅酸）归 A-12-002；具体电池数据项路由归 FC-01
+
+  - anchor_id: A-01-010
+    name: 铅酸电池数据路由
+    keywords:
+    - 铅酸电池数据
+    - 铅酸SOC
+    - 回馈电流
+    - 放电电流
+    - 铅酸路由
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 3
+    note: 铅酸电池数据路由（DETC/工作状态/SOC/回馈电流/放电电流 → 0x14010B07~11），按使能前提转发
+
+  - anchor_id: A-01-011
+    name: 锂电池数据路由
+    keywords:
+    - 锂电池数据
+    - 锂电路由
+    - 07设备代码
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 2
+    note: 锂电池数据路由（遵循 07 设备代码路由，BMS0→BCM 0x1010FFA7 / BMS1 0x1010FFA8，地址 0x07/0x0B）
+
+  - anchor_id: A-01-012
+    name: 电池数据同步报文
+    keywords:
+    - 电池数据同步
+    - BMS报文
+    - DETD
+    - MOS
+    - 总压电流
+    - 单体电压温度
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 4
+    note: 电池数据同步报文（BMS0→BCM 0x1010FFA7 / BMS1 0x1010FFA8，DETC/DETD/MOS/SOC/SOH/总压电流/单体电压温度/电池型号编码/请求充电电压电流 等约 40 项）
+    cross_file_synthesis: true
+    synthesis_sources:
+    - 03_通信协议/X1 485-CAN主要功能对照表(优先级标注).md
+    - 04_信号矩阵/BMS0_Tx_20251115.md
+    - 04_信号矩阵/BMS1_Tx_20251115.md
+
+  - anchor_id: A-01-013
+    name: 电池型号编码与SOH数据
+    keywords:
+    - 电池型号编码
+    - SOH
+    - 电池SOH
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 2
+    note: 电池型号编码与 SOH（健康度）数据同步透传
+
+  - anchor_id: A-01-014
+    name: 请求充电电压电流透传
+    keywords:
+    - 请求充电电压
+    - 请求充电电流
+    - 充电参数透传
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 2
+    note: BMS 请求充电电压/电流参数透传（BCM 转发至充电器链路）
+
+- id: '02'
+  name: RS485 总线通信路由
+  description: RS485 38400bps（0xEF/0xEE 帧格式、LSB 排序、120Ω 终端）；中控↔MCU 主从链路（轮询 0x00/查询 0x01/配置 0x02）；网关透传转发（按客户对照表）
+  range: REQ-F-020001~REQ-F-029999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-02-900
+    name: RS485 总线通信路由(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：RS485 总线通信路由域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-02-001
+    name: RS485帧格式定义
+    keywords:
+    - RS485帧格式
+    - 帧头标识
+    - 帧尾标识
+    - 帧结构
+    - 流水号
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 3
+    note: RS485 帧格式（帧头 + 流水号 + 设备地址 + 命令 + 数据单元 + CRC16 + 帧尾，以 0xEE 判断帧完成）
+    value_anchors:
+    - param: RS485帧头宽度
+      value: <BCM_RS485_HDR_BYTES>
+      source: SCOOX RS485 协议 V1.51（协议表 L309-317）
+
+  - anchor_id: A-02-002
+    name: 通信参数与总线时序
+    keywords:
+    - RS485波特率
+    - 波特率配置
+    - 8N1
+    - 小端LSB
+    - 轮询周期
+    - 应答时间
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 4
+    note: 通信参数（RS485 38400bps、8 数据位+无校验+1 停止位、小端 LSB）；总线时序（轮询周期 250ms、从机 10ms 内应答、帧间隔≥5ms、帧内字节间隔≤2ms）
+    value_anchors:
+    - param: RS485波特率
+      value: <BCM_RS485_BAUD_RATE>
+      source: <PROJECT_RS485_PROTOCOL>
+
+  - anchor_id: A-02-003
+    name: 命令类型定义
+    keywords:
+    - RS485命令类型
+    - 命令类型
+    - 轮询命令
+    - 查询命令
+    - 设置命令
+    - 调试命令
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 命令类型（主机 0x00 轮询 / 0x01 查询 / 0x02 设置控制 / 0x03 预留 / 0x04 调试；从机应答 0x80~0x84、0x90）
+
+  - anchor_id: A-02-004
+    name: 设备地址表
+    keywords:
+    - RS485设备地址
+    - 设备地址
+    - BCM灯控地址
+    - 设备地址分配
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 设备地址表（广播 0x00、中控 0x03、仪表 0x04、控制器 0x05、充电器 0x06、电池1 0x07、BCM(灯控) 0x09、4G 云盒 0x0A、电池2 0x0B、DSR 0x0C、雷达 0x0E 等）
+    value_anchors:
+    - param: BCM RS485地址
+      value: <BCM_RS485_ADDR>
+      source: <PROJECT_RS485_PROTOCOL>
+
+  - anchor_id: A-02-005
+    name: 转义规则
+    keywords:
+    - 转义规则
+    - 转义字节
+    - 帧内转义
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 转义规则（0xED=ED+00、0xEE=ED+01、0xEF=ED+02）
+
+  - anchor_id: A-02-006
+    name: CRC16校验
+    keywords:
+    - CRC16校验
+    - 校验初始值
+    - 查表法
+    - RS485 CRC
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 2
+    note: CRC16 校验（查表法，初始 0x5555，计算区间 [帧头~数据单元]）。注意与 CAN IAP 的 CRC-CCITT-FALSE 0x1021 为两套参数
+    value_anchors:
+    - param: RS485 CRC16初值
+      value: <BCM_RS485_CRC_INIT>
+      source: <PROJECT_RS485_PROTOCOL>
+
+  - anchor_id: A-02-007
+    name: 广播机制
+    keywords:
+    - RS485广播
+    - 广播机制
+    - 主机切换从机
+    - 故障代码广播
+    mandatory: false
+    channels:
+    - rs485
+    priority: should
+    typical_count: 2
+    note: 广播机制（中控→从设备 0x02，子命令 0x01 主机切换从机、0x02 故障代码）
+
+  - anchor_id: A-02-008
+    name: RS485硬件电路
+    keywords:
+    - RS485硬件
+    - TP8485E
+    - 终端电阻120
+    - TVS
+    - 半双工收发器
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 3
+    note: RS485 硬件电路（TP8485E 半双工收发器、120Ω 终端电阻在总线两端、TVS SMAJ6.0CA、PTC 60V/20mA）
+    value_anchors:
+    - param: 终端电阻
+      value: 120Ω
+      source: SCOOX RS485总线通讯协议 V1.51 §1.2
+
+  - anchor_id: A-02-009
+    name: 轮询数据透传
+    keywords:
+    - 轮询透传
+    - 轮询数据
+    - 485到CAN透传
+    - 路由透传
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 3
+    note: 轮询数据透传（485→CAN，EF count 05 00 23 01 帧格式），RS485 中控轮询 BCM 转发至 CAN 总线
+
+  - anchor_id: A-02-010
+    name: 轮询回执透传
+    keywords:
+    - 轮询回执
+    - 回执透传
+    - CAN到485回执
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 2
+    note: 轮询回执透传（CAN→485，EF count 03 00 20 01），CAN 从设备应答回执由 BCM 转发至 RS485 中控
+
+  - anchor_id: A-02-011
+    name: 查询类路由
+    keywords:
+    - 查询版本
+    - 查询功能开关
+    - 查询功能配置
+    - 查询调节范围
+    - 查询动力曲线
+    - 查询类路由
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 5
+    note: 查询类路由：版本号（01，MCU 0x1201FF0B SW/HW、485 协议版本、部品码）；功能开关（03）；功能配置（09）；调节范围与当前数据（0C~10）；动力曲线（20）
+
+  - anchor_id: A-02-012
+    name: 配置类路由
+    keywords:
+    - 配置使能
+    - 配置路由
+    - 功能开关配置
+    - 控制器配置路由
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 4
+    note: 配置类路由：使能状态/功能开关/控制器配置（路由 01/02/0F，成功/失败回执 3S 判定）；配置母线电流/过压/欠压/相线电流（10/11/12/13）
+
+  - anchor_id: A-02-013
+    name: 路由超时与错误处理
+    keywords:
+    - 路由超时
+    - 回执超时
+    - 3S判定
+    - 路由错误
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 2
+    note: 路由超时与错误处理：配置/查询类路由以 3S 内回执判定成功/失败，超时向上游返回失败状态
+
+  - anchor_id: A-02-014
+    name: 读控制器配置
+    keywords:
+    - 读控制器配置
+    - 上电获取配置
+    - EPROM
+    - 控制器配置读取
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 3
+    note: 读控制器配置（上电获取写 EPROM，0x1201FF0B bit32~42；氮气加速/超级ECO/转把校准/坡道辅助/动力曲线/能量回收/TCS/ABS/自定义档位/陡坡缓降）
+
+  - anchor_id: A-02-015
+    name: 乘坐与边撑感应设置
+    keywords:
+    - 乘坐感应
+    - 边撑感应设置
+    - 解P判断
+    - 乘坐感应设置
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 3
+    note: 乘坐/边撑感应设置（解 P 档判断，0x14000B07 / 0x1215FF0B 链路）
+    disambiguation: 仅指乘坐/边撑感应设置经RS485总线的指令透传与解P档判断链路；边撑感应业务本体（称重/超重预警/路面分析/信息分发）归FC-09(A-09-008 坐垫与边撑感应)
+
+  - anchor_id: A-02-016
+    name: 档位与驻车档位反馈
+    keywords:
+    - 档位反馈
+    - 驻车档位
+    - 档位设置
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 2
+    note: 档位/驻车档位反馈与设置透传
+
+  - anchor_id: A-02-017
+    name: 驾驶模式与定速巡航反馈
+    keywords:
+    - 驾驶模式反馈透传
+    - 定速巡航
+    - 转速反馈
+    - 温度反馈
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 3
+    note: 驾驶模式/定速巡航/转速/温度/母线电压电流反馈透传
+    disambiguation: 仅指驾驶模式/定速巡航等状态反馈经RS485的透传；驾驶模式管理本体（模式识别/切换/灯效联动）归FC-12(A-12-003 驾驶模式管理)
+
+  - anchor_id: A-02-018
+    name: 超级ECO与油门转把校准
+    keywords:
+    - 超级ECO
+    - 驻车辅助
+    - 油门转把校准
+    - 转把校准
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 2
+    note: 超级 ECO/驻车辅助/油门转把校准设置透传
+    disambiguation: 仅指超级ECO/驻车辅助/油门转把校准经RS485总线的设置指令透传行为；设置业务本体归FC-10(A-10-003 功能开关设置)
+
+  - anchor_id: A-02-019
+    name: 动力曲线与辅助驾驶设置
+    keywords:
+    - 动力曲线
+    - 能量回收设置
+    - TCS设置
+    - ABS设置
+    - 坡道辅助
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 3
+    note: 动力曲线/能量回收/TCS/ABS/档位速度设置（含到 ABS 链路透传）
+    disambiguation: 仅指动力曲线/能量回收/TCS/ABS等设置经RS485的透传行为与ABS链路路由；设置业务本体归FC-10(A-10-003 功能开关设置)
+
+  - anchor_id: A-02-020
+    name: 充电器配置透传
+    keywords:
+    - 充电限制
+    - 充电器输出电压
+    - 充电器输出电流
+    - 充电器配置
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 2
+    note: 充电限制查询/设置、充电器输出电压/电流（CHG→BCM 0X1002FFA5，地址 0x06）
+
+- id: '03'
+  name: UART 通信
+  description: UART 点对点（115.2kbps），BCM 与仪表 / NFC 单模组 / 蓝牙模组信息交互（SOR §3.2.2 硬件规格 + §3.3.3.3 UART 通信功能）
+  range: REQ-F-030001~REQ-F-039999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-03-900
+    name: UART 通信(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：UART 通信域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-03-001
+    name: 仪表UART通信
+    keywords:
+    - 仪表UART
+    - 仪表通信
+    - 仪表信息交互
+    - UART与仪表
+    mandatory: true
+    channels:
+    - uart
+    priority: must
+    typical_count: 2
+    note: 仪表 UART 通信（BCM 与仪表之间经 UART 进行信息交互，速率 115.2kbps，参照 UART 通信协议）
+    value_anchors:
+    - param: UART波特率
+      value: 115.2kbps
+      source: X1项目BCM技术要求书 §3.2.2
+
+  - anchor_id: A-03-002
+    name: NFC模组UART通信
+    keywords:
+    - NFC模组UART
+    - NFC通信
+    - NFC K线
+    - NFC单模组
+    mandatory: true
+    channels:
+    - uart
+    priority: must
+    typical_count: 2
+    note: NFC 模组 UART/K 线通信（V1.5 起因 NFC 距离太远改为 NFC 单模组与 BCM 进行 K 线通信；NFC 供电 12V/0.5A）
+
+  - anchor_id: A-03-003
+    name: 蓝牙模组UART通信
+    keywords:
+    - 蓝牙模组UART
+    - 蓝牙芯片UART
+    - 蓝牙模组连接
+    mandatory: true
+    channels:
+    - uart
+    - ble
+    priority: must
+    typical_count: 2
+    note: 蓝牙模组 UART 通信（BLE 通信模组或芯片选型由需求方提供，厂商集成；蓝牙芯片通过 UART 与 BCM 主控芯片通信）
+
+  - anchor_id: A-03-004
+    name: UART协议帧处理
+    keywords:
+    - UART帧处理
+    - UART协议
+    - 串口帧
+    mandatory: false
+    channels:
+    - uart
+    priority: should
+    typical_count: 2
+    note: UART 协议帧处理（帧解析/校验/超时，参照 UART 通信协议定义）
+
+- id: '04'
+  name: 蓝牙通信
+  description: 蓝牙 BLE 模组（选型由项目配置，厂商集成，经 UART 连 BCM 主控）；远程控车/无感解锁/实时唤醒（SOR §3.3.4.12 蓝牙功能）
+  range: REQ-F-040001~REQ-F-049999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-04-900
+    name: 蓝牙通信(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：蓝牙通信域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-04-001
+    name: BLE实时唤醒
+    keywords:
+    - BLE唤醒
+    - 蓝牙靠近唤醒
+    - 无感解锁唤醒
+    mandatory: true
+    channels:
+    - ble
+    priority: must
+    typical_count: 2
+    note: BLE 实时唤醒（手机蓝牙靠近车辆时 BCM 被唤醒，控制输出 ACC 和蓝牙指示灯信号）
+
+  - anchor_id: A-04-002
+    name: BLE指令接收与控车
+    keywords:
+    - 蓝牙指令
+    - BLE控车
+    - 远程控车
+    - 蓝牙控制ACC
+    - 蓝牙控制灯
+    mandatory: true
+    channels:
+    - ble
+    - uart
+    priority: must
+    typical_count: 3
+    note: BLE 指令接收与控车（实时被蓝牙唤醒、接收蓝牙指令控制 ACC、灯、CAN、UART 通信）
+
+  - anchor_id: A-04-003
+    name: BLE数据交互
+    keywords:
+    - 蓝牙数据交互
+    - BLE数据传输
+    - 蓝牙控制信息
+    mandatory: true
+    channels:
+    - ble
+    - uart
+    priority: must
+    typical_count: 2
+    note: BLE 数据交互（实时与外设蓝牙之间传输控制信息与数据）
+
+  - anchor_id: A-04-004
+    name: BLE互认鉴权
+    keywords:
+    - 蓝牙鉴权
+    - BLE互认
+    - 蓝牙互认鉴权
+    mandatory: false
+    channels:
+    - ble
+    priority: should
+    typical_count: 2
+    note: BLE 互认鉴权（蓝牙连接鉴权，防止非授权设备控制车辆）
+
+- id: '05'
+  name: 电源管理
+  description: 低压上下电（ACC 输出、龙头锁联动）；TBOX/轮动/充电/蓝牙/NFC/IMU 异动 6 类唤醒；15s 睡眠状态机；12V 常电/可控/bypass 电源输出分配
+  range: REQ-F-050001~REQ-F-059999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-05-900
+    name: 电源管理(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：电源管理域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-05-001
+    name: 低压上电流程
+    keywords:
+    - 低压上电
+    - 上电流程
+    - 中控开机请求
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 低压上电（设防未报警，中控开机请求 + 72V 有效，龙头锁解锁 3S H+/H-）
+
+  - anchor_id: A-05-002
+    name: 低压下电流程
+    keywords:
+    - 低压下电
+    - 下电流程
+    - 龙头锁上锁
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 低压下电（中控经 RS485 链路下发下电请求『UART 01==00/01』，龙头锁上锁 3S）
+
+  - anchor_id: A-05-003
+    name: 设防状态机
+    keywords:
+    - 设防状态机
+    - 关机设防
+    - 关机解防
+    - 关机充电
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 设防状态机（关机设防/关机解防/开机/关机充电 四态）；下电自动进入设防状态
+
+  - anchor_id: A-05-004
+    name: 唤醒源管理
+    keywords:
+    - 唤醒源
+    - TBOX唤醒
+    - 轮动唤醒
+    - 充电唤醒
+    - 蓝牙唤醒
+    - NFC唤醒
+    - IMU异动唤醒
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 6
+    note: 唤醒源（TBOX 4V/轮动/充电/蓝牙/NFC 12V/IMU 异动信号 6 类）；蓝牙、NFC 经对应模组触发唤醒
+
+  - anchor_id: A-05-005
+    name: 睡眠唤醒休眠状态机
+    keywords:
+    - 睡眠状态机
+    - 休眠状态
+    - 15S睡眠
+    - RTC
+    - 休眠关电源
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 4
+    note: 睡眠/唤醒/休眠状态机（15S 无保持源→睡眠切断 CAN TX；唤醒源无效 15S→休眠关电源切 RTC，维持 DSR 供电；唤醒保持源：72V 低压输出供电、防盗激活）
+
+  - anchor_id: A-05-006
+    name: 电源树与电源输出
+    keywords:
+    - 电源树
+    - 主电源
+    - bypass
+    - DCDC
+    - 高压输出规格
+    - 低压输出规格
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 4
+    note: 主电源（36V~100V，72V@2A）、bypass 可控（72V@1A）、DCDC-12V 可控（12V@50mA）/常电 DSR（12V@1A）、GND 通道（12V@10A）；电源链（72V 输入→滤波→DC-DC 12V→DC-DC 5V→LDO 3.3V，功率驱动独立 12V 供电）
+    value_anchors:
+    - param: 主电源电压范围
+      value: <BCM_MAIN_VOLTAGE_RANGE>
+      source: <PROJECT_HW_RESOURCE>
+
+  - anchor_id: A-05-007
+    name: 静态与动态电流约束
+    keywords:
+    - 静态电流
+    - 动态电流
+    - 休眠电流
+    - 功耗约束
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 静态/动态电流约束（休眠 <0.5mA@72V、待机 ≤10mA、报警/全功率 ≤400mA）。V2.1 对齐 NFR V3 分工：工作/峰值电流→P-02-001；静态/休眠电流量值规格→H-02-001
+    route_to_nfr_anchor: P-02-001
+    route_to_nfr: P
+    value_anchors:
+    - param: 休眠静态电流
+      value: <BCM_SLEEP_CURRENT>
+      source: <PROJECT_PERF_SPEC>
+
+  - anchor_id: A-05-008
+    name: 高边输入与硬线唤醒
+    keywords:
+    - 高边输入
+    - HDI
+    - 轮动输入
+    - TBOX唤醒输入
+    - NFC唤醒输入
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 高边输入 HDI（轮动 1.5V~B+、TBOX 唤醒 1.5~5V、NFC 12V 高有效，支持硬线唤醒）
+
+- id: '06'
+  name: 灯光控制
+  description: 远近光/超车灯、转向灯（双频故障提示）、双闪、位置灯（后兼刹车灯）、氛围灯（3 区多灯效）、辅助灯光（防盗/寻车/爆闪）；灯效记忆与恢复（EEPROM）
+  range: REQ-F-060001~REQ-F-069999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-06-900
+    name: 灯光控制(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：灯光控制域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-06-001
+    name: 近光灯控制
+    keywords:
+    - 近光灯
+    - 近光开启
+    - 自动大灯
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 近光灯开启（自动大灯 SIG_ALED_IN、硬线 SIG_SLED_IN 双触发源）
+    disambiguation: 近光驱动电气规格归 A-06-024；开短路诊断归 A-11-001
+
+  - anchor_id: A-06-002
+    name: 远光灯控制
+    keywords:
+    - 远光灯
+    - 远光开启
+    - 远近光切换
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 远光灯开启/切换（SIGN_HLED_IN 自锁，远光开启不关近光）；远/近光关闭（关机/设防，float 悬空）
+
+  - anchor_id: A-06-003
+    name: 超车灯控制
+    keywords:
+    - 超车灯
+    - 超车灯开启
+    - 超车灯记忆回归
+    mandatory: false
+    channels:
+    - local
+    priority: should
+    typical_count: 2
+    note: 超车灯开启/关闭（记忆当前灯光状态并在超车后回归）
+
+  - anchor_id: A-06-004
+    name: 转向灯控制
+    keywords:
+    - 转向灯
+    - 左右转向
+    - 左转向
+    - 右转向
+    - 点触自锁
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 4
+    note: 左/右转向灯：点触开关翻转，上电默认关；转向灯驱动周期与闪烁灯效频率分属驱动/灯效两个层面
+    value_anchors:
+    - param: 转向灯周期
+      value: <BCM_TURN_DUR_MS>
+      source: <PROJECT_LIGHT_TABLE>
+    - param: 转向灯驱动周期
+      value: <BCM_TURN_PERIOD_MS>
+      source: 系统需求规格书 SR002-7
+
+  - anchor_id: A-06-005
+    name: 转向灯故障检测与保护
+    keywords:
+    - 转向故障双频
+    - 短路停驱
+    - 转向灯故障
+    - 转向灯短路
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 转向灯故障双频（开/短路 → 350ms/350ms，120 次/min）；转向灯短路停驱（高阈值短路关闭该信道）
+    value_anchors:
+    - param: 转向灯效频率
+      value: <BCM_TURN_FREQ>
+      source: 灯效应用说明 V1.0 闪烁灯效
+
+  - anchor_id: A-06-006
+    name: 双闪控制
+    keywords:
+    - 双闪控制
+    - 双闪开启
+    - 危险报警灯
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 双闪：左+右同时按下或总线信号触发，70~100 次/min，转向灯特性状态机（双闪优先、直接跳转）；双闪判定 debounce 50ms
+
+  - anchor_id: A-06-007
+    name: PWM输出驱动
+    keywords:
+    - PWM输出
+    - 前位置灯
+    - 氛围灯PWM
+    - 反相器
+    - 驱动电压规格
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 前/后位置灯 PWM 调光（前位置灯 PWM 1mA；后位置灯 12V 1A 低边 PWM，兼作刹车灯）；开关机动效（开关窗动画）；氛围灯 PWM 5V@1mA 经反相器
+
+  - anchor_id: A-06-008
+    name: 刹车灯控制
+    keywords:
+    - 刹车灯
+    - 刹车灯亮度
+    - 制动灯
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 刹车灯：左/右刹任一有效即点亮后位置灯（100% 亮度），并将刹车信号发总线；后位置灯兼作刹车灯共灯设计
+
+  - anchor_id: A-06-009
+    name: 声光寻车灯效
+    keywords:
+    - 声光寻车
+    - 寻车灯效
+    - 声光寻车指令
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 声光寻车灯效（P0 优先级，紫/白双色，持续 4s，灯效 31/32/12/35 组合；重复指令只执行一次，下电设防态触发）
+    disambiguation: 寻车灯光（双闪闪灯）归 A-06-021；此处为灯效（含声音+氛围灯组合）
+
+  - anchor_id: A-06-010
+    name: 迎宾灯效
+    keywords:
+    - 迎宾灯效
+    - 迎宾1
+    - 迎宾2
+    - 迎宾3
+    - 解防迎宾触发
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 迎宾 1/2/3 灯效（P3 优先级，解防触发，持续 3s，标准/简易双模式；灯效 1/11/23/12/21 组合）
+    value_anchors:
+    - param: 迎宾灯效时长
+      value: <BCM_GREETING_DUR_S>
+      source: <PROJECT_LIGHT_TABLE>
+
+  - anchor_id: A-06-011
+    name: 开机灯效
+    keywords:
+    - 开机灯效
+    - 开机模式回显
+    - ACC开机
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 开机灯效（P0 优先级，ACC&开机触发，持续 3s；按驾驶模式回显：sport=科技蓝/eco=白/normal=紫）
+
+  - anchor_id: A-06-012
+    name: 来电提示灯效
+    keywords:
+    - 来电提示
+    - 来电灯效
+    - 来电闪烁
+    mandatory: false
+    channels:
+    - rs485
+    priority: should
+    typical_count: 2
+    note: 来电提示灯效（P1 优先级，持续闪烁，1 秒 3 次，直到忽略/挂断/接听）
+
+  - anchor_id: A-06-013
+    name: HELLO灯效
+    keywords:
+    - HELLO灯效
+    - HELLO1
+    - HELLO2
+    - HELLO
+    mandatory: false
+    channels:
+    - local
+    - rs485
+    priority: should
+    typical_count: 2
+    note: HELLO 1/2 灯效（P0 优先级，1s 内连续轻捏 2 次刹车触发，持续 2s）
+
+  - anchor_id: A-06-014
+    name: 充电灯效
+    keywords:
+    - 充电灯效
+    - 充电开始
+    - 充电中
+    - 充电进度
+    mandatory: false
+    channels:
+    - local
+    - rs485
+    priority: should
+    typical_count: 3
+    note: 充电灯效：车辆开始充电（铅酸/锂电充电器插入，中箱氛围灯闪 1 次 2s）；充电中按灯珠百分比显示进度
+
+  - anchor_id: A-06-015
+    name: 关机与锁车灯效
+    keywords:
+    - 关机灯效
+    - 锁车灯效
+    - 延迟大灯联动
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 关机灯效（P0 优先级，持续 3s，延迟大灯联动）；锁车灯效（P0 优先级，持续 1s）
+
+  - anchor_id: A-06-016
+    name: 异动报警灯效
+    keywords:
+    - 异动报警灯效
+    - 异动灯效
+    - 尾灯变红
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 异动报警灯效（P0 优先级，持续 10s，尾灯变红）
+    disambiguation: 异动检测/报警行为（识别/联动）归 FC-07 防盗报警 A-07-003/A-07-005；此处为灯效表现
+
+  - anchor_id: A-06-017
+    name: 驾驶模式与按键切换灯效
+    keywords:
+    - 驾驶模式灯效
+    - R档灯效
+    - 组合按键切换
+    - 灯效切换
+    mandatory: false
+    channels:
+    - rs485
+    - local
+    priority: should
+    typical_count: 4
+    note: 驾驶模式切换灯效（P3，随 MCU→BCM 0x1211FF0B bit4~7）；R 档灯效（P1，尾灯变红，0x1211FF0B bit0~3=2）；组合按键灯效切换（P0，P 档切迎宾/非 P 档切 HELLO，1-2-3-1 循环）
+
+  - anchor_id: A-06-018
+    name: 氛围灯亮度与灯效配置
+    keywords:
+    - 氛围灯亮度
+    - 灯效配置
+    - 亮度配置
+    - 迎宾配置
+    - hello配置
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 4
+    note: 氛围灯亮度/灯效/迎宾/hello 配置（03 子命令，中控经 RS485 链路下发；NVM 记忆掉电保存）；亮度计算十六进制→十进制 ×0.4
+    value_anchors:
+    - param: 亮度换算系数
+      value: '0.4'
+      source: 系统需求规格书 SR002-FUN-7030
+    - param: 全车灯珠总数
+      value: <BCM_LED_TOTAL>
+      source: 灯效应用说明 V1.0 灯珠数量汇总表
+
+  - anchor_id: A-06-019
+    name: 灯效触发与状态返还机制
+    keywords:
+    - 灯效触发
+    - 状态返还
+    - 效果灯状态
+    - 硬线切换
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 灯效触发（驱动结束后返回上电灯光状态）；迎宾/hello 硬线切换（SIGN_RBRAKE_IN 低有效，count++>3 减 3）；效果灯光状态返还（485 总线 09 00 01）
+
+  - anchor_id: A-06-020
+    name: 牌照灯控制
+    keywords:
+    - 牌照灯
+    - 牌照灯开关
+    - 牌照灯随ACC点亮
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 1
+    note: 牌照灯开/关（随 ACC&开机，12V_BLE_LED_OUT 驱动）
+
+  - anchor_id: A-06-021
+    name: 防盗报警灯与寻车灯光
+    keywords:
+    - 防盗报警灯
+    - 寻车灯光
+    - 防盗灯
+    - 寻车打断
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 防盗报警灯开/关（下电设防态，左右转向 700ms 闪）；寻车灯光/打断（下电态，双闪寻车）
+    disambiguation: 声光寻车灯效（含声音+氛围灯组合）归 A-06-009；防盗报警行为归 FC-07
+
+  - anchor_id: A-06-022
+    name: 爆闪使能与驱动
+    keywords:
+    - 爆闪使能
+    - 紧急制动爆闪
+    - 爆闪优先于双闪
+    mandatory: false
+    channels:
+    - rs485
+    - local
+    priority: should
+    typical_count: 3
+    note: 爆闪使能/驱动（中控 02 08 配置、0x1211FF0B 紧急制动触发，150ms/150ms，1s 周期，优先级高于普通双闪）
+
+  - anchor_id: A-06-023
+    name: 伴我回家灯光
+    keywords:
+    - 伴我回家
+    - 延时大灯
+    - 关机近光延时
+    mandatory: false
+    channels:
+    - local
+    priority: should
+    typical_count: 2
+    note: 伴我回家灯光开/关（关机状态近光点亮，延时功能）；随关机灯效联动
+
+  - anchor_id: A-06-024
+    name: 低边输出驱动
+    keywords:
+    - 低边输出
+    - LDO
+    - 驱动电气规格
+    - 近光驱动规格
+    - 喇叭驱动
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 4
+    note: 灯驱动 LDO 电气规格：近/远光 12V@3A、转向/刹车 12V@1A、防盗 12V@0.5A；驱动输出受短路停驱保护
+    value_anchors:
+    - param: 近光驱动规格
+      value: 12V@3A
+      source: 系统需求规格书 SR003-FUN-0001~0011
+    - param: 喇叭驱动规格
+      value: <BCM_HORN_DRIVE>
+      source: 接口定义 V5.0 J3-16
+
+- id: '07'
+  name: 防盗报警
+  description: 轮动/姿态/震动/倾倒/碰撞检测报警；报警输出联动（ACC/防盗信号/灯控/扬声器/锁电机）；碰撞 SOS（SOR §3.3.4.7 轮动检测 + §3.3.4.14 姿态感应报警）
+  range: REQ-F-070001~REQ-F-079999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-07-900
+    name: 防盗报警(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：防盗报警域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-07-001
+    name: 轮动检测报警
+    keywords:
+    - 轮动报警
+    - 轮动检测
+    - 锁车轮动
+    - 轮动信号报警
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 轮动检测报警（锁车状态下轮动信号输入 → BCM 被唤醒 → 输出 ACC、防盗报警信号给 MCU/DC/仪表/TBOX，实现声光报警并锁电机；轮动信号>1.5V 有效值）
+
+  - anchor_id: A-07-002
+    name: 姿态感应报警
+    keywords:
+    - 姿态感应报警
+    - 异动报警
+    - 震动报警
+    - 倾倒报警
+    - 移动报警
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 姿态感应报警（内置六轴传感器感知车辆姿态，识别倾倒/碰撞/震动状态，实时将姿态/状态信息发总线；根据预设震动/异动等级、移动距离控制输出 ACC、防盗报警信号、灯控信号、报警信号至仪表/TBOX，驱动扬声器报警并锁电机）
+    disambiguation: 识别算法（震动/倾倒/碰撞精准识别，误报率<5%）归 FC-09 感知与算法；此处为报警行为与联动
+
+  - anchor_id: A-07-003
+    name: 碰撞检测SOS
+    keywords:
+    - 碰撞SOS
+    - 碰撞报警
+    - 碰撞等级设置
+    - 紧急呼叫
+    mandatory: true
+    channels:
+    - local
+    - can
+    priority: must
+    typical_count: 2
+    note: 碰撞检测 SOS（根据预设碰撞等级发出 SOS 信号至 TBOX；碰撞等级可设置）
+    disambiguation: 碰撞检测SOS报警行为与SOS信号发送归本锚点；碰撞识别算法与误报率指标归FC-09(A-09-004 碰撞精准识别)
+
+  - anchor_id: A-07-004
+    name: 报警输出联动
+    keywords:
+    - 报警联动
+    - 报警输出
+    - 防盗输出
+    - 报警联动锁电机
+    - 声光报警
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 报警输出联动（报警时联动输出 ACC、防盗报警信号、灯控信号、扬声器报警、锁电机；防盗输出去 MCU 信号低有效）
+    disambiguation: 仅指报警事件触发的输出联动行为（报警时锁电机等）；电机锁执行机构驱动本体（H桥控制）归FC-08(A-08-004 电机锁控制)
+
+  - anchor_id: A-07-005
+    name: 报警等级与阈值设置
+    keywords:
+    - 报警等级
+    - 震动等级
+    - 异动等级
+    - 移动距离阈值
+    - 碰撞等级设置
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 报警等级与阈值设置（震动/异动等级、移动距离、碰撞等级可配置）
+
+  - anchor_id: A-07-006
+    name: 报警去重与防误报
+    keywords:
+    - 报警去重
+    - 防误报
+    - 报警去重误报
+    mandatory: false
+    channels:
+    - local
+    priority: should
+    typical_count: 2
+    note: 报警去重与防误报（识别算法误报率<5%，报警去重避免重复报警）
+
+  - anchor_id: A-07-007
+    name: 喇叭控制
+    keywords:
+    - 喇叭按键驱动
+    - 喇叭开关
+    - 喇叭保护
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 喇叭控制：按键驱动、持续 20s 自动关闭；驱动规格 12V 低边 1.5A
+
+- id: '08'
+  name: 锁具控制
+  description: 龙头锁（H 桥+霍尔+重试 3 次）、中箱锁（H 桥 2A）、远程开锁、电机锁、NFC 开锁
+  range: REQ-F-080001~REQ-F-089999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-08-900
+    name: 锁具控制(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：锁具控制域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-08-001
+    name: 龙头锁控制
+    keywords:
+    - 龙头锁
+    - 龙头锁解锁
+    - 龙头锁关锁
+    - 龙头锁H桥
+    - SIGN_LOCK2_IN
+    - 解锁重试
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 3
+    note: 龙头锁控制（随上下电联动：上电解锁 3S、下电上锁 3S；H 桥沿触发；监测 SIGN_LOCK2_IN 关锁信号电平判定；解锁失败间隔 1S 重试最多 3 次）
+
+  - anchor_id: A-08-002
+    name: 中箱锁控制
+    keywords:
+    - 中箱锁
+    - 中箱锁控制
+    - 中箱锁H桥
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 中箱锁控制（H 桥输出 2A）
+
+  - anchor_id: A-08-003
+    name: 远程开锁
+    keywords:
+    - 远程开锁
+    - TBOX开锁
+    - 远程解锁
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 2
+    note: 远程开锁（TBOX 远程开锁；动力电池不在线时 TBOX 远程开锁功能取消）
+
+  - anchor_id: A-08-004
+    name: 电机锁控制
+    keywords:
+    - 电机锁
+    - 锁电机H桥驱动
+    - 电机锁控制
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 电机锁控制（报警时锁电机；H 桥驱动）
+    disambiguation: 仅指电机锁执行机构驱动本体（H桥控制）；报警事件触发的联动输出行为归FC-07(A-07-004 报警输出联动)
+
+  - anchor_id: A-08-005
+    name: NFC开锁
+    keywords:
+    - NFC开锁
+    - NFC解锁
+    - NFC锁具
+    mandatory: true
+    channels:
+    - uart
+    - local
+    priority: must
+    typical_count: 2
+    note: NFC 开锁（NFC 单模组经 UART/K 线与 BCM 通信，NFC 触发开锁）
+
+- id: '09'
+  name: 感知与算法
+  description: 六轴 IMU 姿态/震动/倾倒/碰撞精准识别（误报率<5%）；陡坡缓降/推行助力；胎压监测；坐垫称重与边撑感应（SOR §3.3.5 感知算法）
+  range: REQ-F-090001~REQ-F-099999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-09-900
+    name: 感知与算法(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：感知与算法域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-09-001
+    name: 基础姿态算法
+    keywords:
+    - 基础姿态算法
+    - 姿态感知
+    - 六轴传感器
+    - IMU姿态
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 基础姿态算法（通过内置六轴传感器 IMU 实时感知车辆姿态信息，识别车辆状态）
+
+  - anchor_id: A-09-002
+    name: 震动精准识别
+    keywords:
+    - 震动识别
+    - 震动提醒
+    - 震动精准
+    - 识别误报率
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 震动精准识别（用于车辆震动提醒，误报率<5%）
+    disambiguation: 震动识别算法归此处；震动触发的报警行为归 FC-07 A-07-002
+
+  - anchor_id: A-09-003
+    name: 倾倒精准识别
+    keywords:
+    - 倾倒识别
+    - 倾倒提醒
+    - 扶正提醒
+    - 倾倒精准
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 倾倒精准识别（用于车辆倾倒/车辆扶正提醒，误报率<5%）
+
+  - anchor_id: A-09-004
+    name: 碰撞精准识别
+    keywords:
+    - 碰撞识别
+    - 碰撞精准
+    - 碰撞等级
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 碰撞精准识别（用于碰撞场景下紧急呼叫，碰撞等级可设置，误报率<5%）
+    disambiguation: 碰撞识别算法归此处；碰撞 SOS 报警行为归 FC-07 A-07-003
+
+  - anchor_id: A-09-005
+    name: 陡坡缓降功能
+    keywords:
+    - 陡坡缓降
+    - 陡坡缓降状态
+    - 陡坡缓降状态透传
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    - can
+    priority: must
+    typical_count: 2
+    note: 陡坡缓降功能（实现陡坡缓降，含功能状态读取与透传）
+
+  - anchor_id: A-09-006
+    name: 推行助力功能
+    keywords:
+    - 推行助力
+    - 推行助力状态
+    - 零力推行
+    mandatory: true
+    channels:
+    - local
+    - rs485
+    - can
+    priority: must
+    typical_count: 2
+    note: 推行助力功能（含功能状态读取与透传）
+
+  - anchor_id: A-09-007
+    name: 胎压监测
+    keywords:
+    - 胎压监测
+    - 胎压信息
+    - 胎压状态
+    mandatory: true
+    channels:
+    - local
+    - can
+    - rs485
+    priority: must
+    typical_count: 2
+    note: 胎压监测（车辆工作期间实时监测胎压状态，将胎压信息传至仪表和 TBOX 等部件）
+
+  - anchor_id: A-09-008
+    name: 坐垫与边撑感应
+    keywords:
+    - 坐垫感应
+    - 称重业务
+    - 边撑感应业务
+    - DSR称重
+    - 超重预警
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 3
+    note: 坐垫感应与称重业务（BCM 经 RS485 实时读取 DSR 发来的称重信息，进行超重预警、路面分析，发 CAN 总线并经 UART 发 ICM）；边撑感应（解 P 档判断）
+
+- id: '10'
+  name: 参数配置与OTA升级
+  description: 参数查询/配置（动力曲线/档位/充电/转把校准/能量回收/TCS/ABS）；OTA 升级（RS485/CAN IAP/A-B分区）；故障诊断（灯光/ABS/控制器/电池 DTC）。【V2.1 域声明】本域为参数配置+OTA升级+DTC诊断三职混域（A-10-014~022 为诊断子职），共用 REQ-F-10xxxxx 编号段；长期演进拟将 DTC 诊断拆独立域（需同步 differential_gate 容忍度与 REQ 编号段，另行立项）
+  range: REQ-F-100001~REQ-F-109999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-10-900
+    name: 参数配置与OTA升级(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：参数配置与OTA升级域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-10-001
+    name: 参数查询
+    keywords:
+    - 静态参数查询
+    - 版本号查询
+    - 部品码查询
+    - 控制器配置查询
+    - 动力曲线查询
+    - 档位速度查询
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 4
+    note: 参数查询（静态参数查询、版本号心跳包 0x1401FF07、BCM 版本与部品码查询、控制器配置读取 EPROM 缓存、动力曲线/档位速度范围/当前值查询）
+
+  - anchor_id: A-10-002
+    name: 参数配置
+    keywords:
+    - 参数配置
+    - 动力曲线设置
+    - 档位速度设置
+    - 充电设置
+    - 配置下发
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 4
+    note: 参数配置（动力曲线设置下发 0x14010B07、自定义档位速度设置 0x14020B07、充电设置 0x1400A507、电机控制器功能配置 0x14000B07）
+
+  - anchor_id: A-10-003
+    name: 功能开关设置
+    keywords:
+    - 功能开关
+    - 转把校准
+    - 能量回收设置
+    - TCS设置
+    - ABS设置
+    - 超级ECO
+    - 氮气加速
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 4
+    note: 功能开关设置（油门转把校准、能量回收/TCS/ABS 设置、超级ECO 模式开关、氮气加速；ABS 开启联动 TCS）
+    disambiguation: 功能开关设置业务本体归本锚点；设置项经RS485总线的指令透传行为归FC-02(A-02-018/A-02-019)
+
+  - anchor_id: A-10-004
+    name: 恢复出厂设置
+    keywords:
+    - 恢复出厂
+    - 出厂设置
+    - NVM默认值
+    - 固定载荷
+    mandatory: true
+    channels:
+    - rs485
+    - local
+    priority: must
+    typical_count: 2
+    note: 恢复出厂设置（09 02 88 + 固定载荷 E5 87 BA...，NVM 默认值赋值 + CAN 0x14000B07 ×5 + 485 正/负响应）
+
+  - anchor_id: A-10-005
+    name: 升级链路与拓扑
+    keywords:
+    - 升级链路
+    - 升级部品
+    - 升级拓扑
+    - 10部品
+    - T-BOX
+    - 中控升级链路
+    - DSR
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 4
+    note: 升级链路 10 部品（T-BOX/中控/BCM/MCU/DSR 必选 + 雷达/电量计/充电器/BMS/ABS）与网络拓扑（485/CAN 归属）
+
+  - anchor_id: A-10-006
+    name: BCM升级流程
+    keywords:
+    - BCM升级
+    - 中控刷写BCM
+    - 升级电源条件
+    - RS485刷写
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 3
+    note: BCM 升级链路（中控→BCM，中控经 RS485 刷写；APP 升级包经蓝牙下发至中控属中控↔APP 侧，BCM 仅承接 RS485 刷写段）。进入升级电源条件：OFF‖(ACC&P)，与 BLE 连接状态无关
+
+  - anchor_id: A-10-007
+    name: MCU升级流程
+    keywords:
+    - MCU升级
+    - 中控转发MCU
+    - RS485单包转发
+    - MCU CAN IAP刷写
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 3
+    note: MCU 升级链路（APP→中控→BCM→MCU，RS485 单包转发 + CAN IAP）
+
+  - anchor_id: A-10-008
+    name: 充电器与BMS与ABS升级流程
+    keywords:
+    - 充电器升级
+    - BMS升级
+    - ABS升级
+    - CAN IAP刷写
+    - 整车不断电
+    mandatory: false
+    channels:
+    - rs485
+    - can
+    priority: should
+    typical_count: 3
+    note: 充电器/BMS/ABS 升级链路（中控→BCM→CAN IAP 刷写，BMS 升级需整车不断电）
+
+  - anchor_id: A-10-009
+    name: RS485 OTA命令集
+    keywords:
+    - OTA命令
+    - 运行位置查询
+    - 升级信息
+    - 包信息
+    - 单包数据
+    - 校验值
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 4
+    note: RS485 OTA 命令（主命令 0x06：子命令 0x80 运行位置查询/0x81 切换/0x82 升级信息/0x90 包信息/0x91 单包数据/0x92 校验值；从机应答 0x86）
+
+  - anchor_id: A-10-010
+    name: RS485+CAN升级阶段流程
+    keywords:
+    - 升级阶段流程
+    - 6阶段流程
+    - 切换模式
+    - 重试5次
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 4
+    note: RS485+CAN 升级 6 阶段流程（0x82 升级信息 → 0x80 运行状态 → 0x81 切换模式 → 0x90 包信息 → 0x91 单包数据 → 0x92 校验值，重试≤5 次）
+
+  - anchor_id: A-10-011
+    name: CAN IAP流程
+    keywords:
+    - CAN IAP
+    - IAP_START
+    - IAP_TRANS
+    - IAP_END
+    - IAP_ACK
+    - boot切换
+    - 边擦边写
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 4
+    note: CAN IAP 流程（0x00C01600 通知升级进 boot → 0x00C71100 IAP_START → 0x00C71200 IAP_TRANS 逐帧(编号 0~0xFF，边擦边写) → 0x00C71300 IAP_END → CRC 校验复位 → 0x00470108 查询版本）；命令字 CMD_IAP_START 0x11 携带固件大小/校验值/版本号、IAP_TRANS 0x12 N=8(CAN)/128(RS485)、IAP_END 0x13、IAP_ACK 0x14 索引 0x00~0x0C
+
+  - anchor_id: A-10-012
+    name: 校验方式选择
+    keywords:
+    - 校验方式
+    - CRC32
+    - MD5
+    - CRC16校验方式
+    - 参数取值上限
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 3
+    note: 校验方式选择（文件 >65535 字节 → CRC32/MD5，≤65535 → CRC16）。CRC16-CCITT-FALSE（0x1021、初始 0xFFFF）用于 CAN IAP；CRC16（0xA8B3、初始 0x0000）用于 RS485 整车总线；CRC32（0x04C11DB7、初始 0x0000）
+    value_anchors:
+    - param: CAN IAP CRC16多项式
+      value: <BCM_CAN_IAP_CRC_POLY>
+      source: <PROJECT_CAN_IAP_DOC>
+
+  - anchor_id: A-10-013
+    name: A/B分区与软件回滚
+    keywords:
+    - A/B分区
+    - 软件回滚
+    - 刷写损坏回滚
+    - 分区切换
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: A/B 分区存储、软件回滚（刷写损坏自动切换分区）、损坏分区仍可写入、OTA 支持 DOIP 化
+
+  - anchor_id: A-10-014
+    name: B类灯光自诊断
+    keywords:
+    - B类诊断
+    - 灯光诊断
+    - B1500
+    - 近光开路
+    - 转向短路
+    - 位置灯诊断
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 4
+    note: B 类灯光自诊断（B1500~B150B，近/远光、转向、前/后位置灯 开/短路，掩码 95 00~95 0B）
+    value_anchors:
+    - param: B类DTC掩码段
+      value: <BCM_DTC_MASK_B>
+      source: 系统需求规格书 SR002-FUN-8002~8013
+
+  - anchor_id: A-10-015
+    name: C类ABS诊断记忆
+    keywords:
+    - ABS诊断
+    - C1000
+    - 轮速传感器
+    - 回油泵
+    - BLS
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: C 类 ABS 诊断记忆（C1000~C1010，ABS 供电、轮速传感器开短路、ECU 硬件、阀/继电器、回油泵、BLS、ABS 系统，掩码 50 00~50 10）
+
+  - anchor_id: A-10-016
+    name: P类控制器电机诊断
+    keywords:
+    - 控制器诊断
+    - 电机诊断
+    - P1000
+    - P1200
+    - 转把故障
+    - 电机缺相
+    - 霍尔故障
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 4
+    note: P 类控制器/电机诊断记忆（P1000~P1017、P1200~P120C，转把/刹车/过温/过压/欠压/相线短路/母线/MOS/霍尔/缺相/堵转等，掩码 10/12/14 段）
+
+  - anchor_id: A-10-017
+    name: P类电池诊断
+    keywords:
+    - 电池诊断
+    - P1400
+    - P2400
+    - MOS诊断
+    - 单体过压
+    - 电池温差
+    - 回馈等级
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 4
+    note: P 类电池诊断记忆（P1400~P1421、P2400~P2431，MOS/绝缘/AFE/均衡/预充/单体过欠压/总压/温度/SOC/温差/电流/回馈 0~2 级，掩码 14/24 段）
+
+  - anchor_id: A-10-018
+    name: P类控制器保护诊断
+    keywords:
+    - 控制器保护
+    - P2001
+    - 降功率
+    - 堵转诊断
+    - 过流诊断
+    - 相电流不平衡
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: P 类控制器保护诊断记忆（P2001~P200C，降功率/高温/堵转/过流/欠压/过压/相电流不平衡/反接/过速，掩码 20 段）
+
+  - anchor_id: A-10-019
+    name: DTC掩码与记忆管理
+    keywords:
+    - DTC掩码
+    - 诊断记忆
+    - 故障码管理
+    - 掩码段
+    mandatory: true
+    channels:
+    - local
+    - can
+    priority: must
+    typical_count: 3
+    note: DTC 掩码与记忆管理（各诊断类别的掩码段分配与记忆存储）
+    cross_file_synthesis: true
+    synthesis_sources:
+    - 05_故障诊断/SCOOX_故障代码对照表_20251115.md
+    - 01_需求规格书/系统需求规格书-BCM.md
+
+  - anchor_id: A-10-020
+    name: 故障码上传与透传
+    keywords:
+    - 故障码上传
+    - 故障码上报
+    - 故障码透传
+    - 诊断码上报
+    - 故障码路由
+    - 诊断码透传
+    mandatory: true
+    channels:
+    - can
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 故障码上传/透传：各ECU（ABS/控制器/电池）故障码由对应ECU采集，灯光自诊断码（B1500~B150B）由BCM采集，经BCM透传/路由至中控/CAN/485
+
+  - anchor_id: A-10-021
+    name: CAN通信丢失诊断
+    keywords:
+    - CAN通信丢失
+    - U1160
+    - U类诊断
+    - MCU通信丢失
+    - BMS通信丢失
+    - ABS通信丢失
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: U 类网关通信诊断记忆（U1160~U1165，与 MCU/BMS/ABS/充电器 CAN 通信丢失，掩码 D160~D165）
+
+  - anchor_id: A-10-022
+    name: DTC到CAN报文映射
+    keywords:
+    - DTC映射
+    - 故障码报文
+    - 故障码报文映射
+    - 故障码映射
+    mandatory: true
+    channels:
+    - can
+    priority: must
+    typical_count: 3
+    note: DTC→CAN 报文映射（如 B1500 近光灯开路 → 0x1411FF07 bit8，BCM=S；各 DTC 映射到故障码报文位）
+    cross_file_synthesis: true
+    synthesis_sources:
+    - 05_故障诊断/SCOOX_故障代码对照表_20251115.md
+    - 04_信号矩阵/BCM_Tx_20251121.md
+
+- id: '11'
+  name: 指示与HMI
+  description: 蓝牙指示灯输出；NFC 功能交互；仪表信息交互；语音提醒（基线 FC-11 指示与HMI）
+  range: REQ-F-110001~REQ-F-119999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-11-900
+    name: 指示与HMI(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：指示与HMI域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-11-001
+    name: 蓝牙指示灯输出
+    keywords:
+    - 蓝牙指示灯
+    - 蓝牙感应灯
+    - 蓝牙灯驱动
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 蓝牙指示灯输出（手机蓝牙靠近时 BCM 控制输出 12V 蓝牙指示灯信号，仪表上蓝牙指示灯点亮；12V/20mA）
+
+  - anchor_id: A-11-002
+    name: NFC功能交互
+    keywords:
+    - NFC交互
+    - NFC功能
+    - NFC提示
+    mandatory: false
+    channels:
+    - uart
+    - local
+    priority: should
+    typical_count: 2
+    note: NFC 功能交互（NFC 靠近的提示/状态交互）
+
+  - anchor_id: A-11-003
+    name: 仪表信息交互
+    keywords:
+    - 仪表信息
+    - 仪表交互
+    - 报警信号发仪表
+    - 状态信息发仪表
+    mandatory: true
+    channels:
+    - uart
+    - can
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 仪表信息交互（报警信号、胎压、状态信息发仪表；经 UART 与仪表交互）
+
+  - anchor_id: A-11-004
+    name: 语音提醒
+    keywords:
+    - 语音提醒
+    - 声光寻车声音
+    - 报警语音
+    mandatory: false
+    channels:
+    - local
+    - rs485
+    priority: should
+    typical_count: 2
+    note: 语音提醒（声光寻车声音、报警语音提醒）
+
+- id: '12'
+  name: 系统基础
+  description: 整车工作模式切换；数据非易失存储；驾驶模式管理；输入采集（低边/霍尔/ADC）；I/O 数据映射；SN/生产信息广播（基线 FC-12 系统基础）
+  range: REQ-F-120001~REQ-F-129999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-12-900
+    name: 系统基础(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：系统基础域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-12-001
+    name: 整车工作模式切换
+    keywords:
+    - 工作模式切换
+    - 模式识别
+    - 工作模式反馈
+    - 驻车档位反馈
+    - 定速巡航反馈
+    mandatory: true
+    channels:
+    - can
+    - rs485
+    priority: must
+    typical_count: 3
+    note: 整车工作模式切换（车辆工作模式反馈接收与模式识别；驻车档位/档位/定速巡航/超级ECO/控制器充电状态反馈转发）
+
+  - anchor_id: A-12-002
+    name: 数据非易失存储
+    keywords:
+    - 非易失存储
+    - ROM存储
+    - 默认数据存储
+    - NVM
+    - 配置掉电保存
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 2
+    note: 数据非易失存储（默认数据 ROM 存储、配置 NVM 持久化，恢复出厂回写默认值）
+
+  - anchor_id: A-12-003
+    name: 驾驶模式管理
+    keywords:
+    - 驾驶模式管理
+    - 模式切换灯效
+    - 驾驶模式状态接收
+    - sport
+    - eco
+    - normal
+    mandatory: true
+    channels:
+    - rs485
+    - can
+    priority: must
+    typical_count: 3
+    note: 驾驶模式管理（sport/eco/normal 切换，反馈接收与模式识别，切换灯效联动氛围灯按模式变色常亮）
+
+  - anchor_id: A-12-004
+    name: 输入采集
+    keywords:
+    - 低边输入
+    - LDI
+    - 霍尔输入
+    - ADC检测
+    - 电流检测
+    - 开关输入
+    mandatory: true
+    channels:
+    - local
+    priority: must
+    typical_count: 4
+    note: 输入采集（开关类低边输入 LDI：模式±/自动大灯/大灯/远近光/左右转/双闪/喇叭/超车/边撑/左右刹 10+ 路；霍尔输入：龙头锁开锁状态、电源电压检测；ADC 电流检测：左右转向灯/远近光/喇叭/防盗开短路、ACC 检测）
+
+  - anchor_id: A-12-005
+    name: I/O数据映射
+    keywords:
+    - IO数据映射
+    - 输入输出映射
+    - 周期映射
+    - 状态映射
+    mandatory: true
+    channels:
+    - local
+    - can
+    priority: must
+    typical_count: 3
+    note: I/O 数据映射（约 27 路输入/输出状态周期映射至 CAN）
+
+  - anchor_id: A-12-006
+    name: SN与生产信息广播
+    keywords:
+    - SN码广播
+    - 生产信息广播
+    - SN广播
+    - 解防后广播
+    - 配置状态轮询
+    mandatory: true
+    channels:
+    - rs485
+    priority: must
+    typical_count: 3
+    note: SN 码广播 / 生产信息广播（解防后 1S 周期广播 5 次）；配置状态轮询（09 00 01，byte1 bit1 一致性判定，MCU 重置状态返还）
+
+- id: '13'
+  name: 其他
+  description: 预留通用输出等未归类功能（基线 FC-13 其他）
+  range: REQ-F-130001~REQ-F-139999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-13-900
+    name: 其他(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：其他域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-13-001
+    name: 预留通用输出
+    keywords:
+    - 预留输出
+    - 通用输出
+    - 预留扩展输出
+    mandatory: false
+    channels:
+    - local
+    priority: should
+    typical_count: 2
+    note: 预留通用输出（两路预留扩展输出）
+
+- id: '14'
+  name: 生产检测
+  description: 独立产测固件+上位机测试；CAN/485/GPIO/ADC/输出/PWM/电源/Flash 逐项检测；版本核对
+  range: REQ-F-140001~REQ-F-149999
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-14-900
+    name: 生产检测(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：生产检测域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-14-001
+    name: 生产测试固件
+    keywords:
+    - 生产测试
+    - 产测固件
+    - 产测透传
+    - IO检测
+    - app_fac_test
+    mandatory: false
+    channels:
+    - can
+    - rs485
+    priority: should
+    typical_count: 3
+    note: 生产测试（独立产测固件 app_fac_test：CAN 收发 BMS/ABS/Charger 数据解析、485 透传、IO/定时器任务检测）

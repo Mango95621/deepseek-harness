@@ -1,0 +1,32 @@
+{
+  "_note": "gate-check 步 toolchain 策略的数据表：现役脚本齐全判定清单 + 历史残留探针清单。路径相对 stage 目录（steps/commands/ui-ue/uiue-parse）。改搬运落位/加现场探针只改本表。",
+  "expect_scripts": [
+    "steps/scan-screens/strategies/enumerate/prefix-tree/scripts/mg_enum_prefix_tree.js",
+    "steps/scan-screens/strategies/naming/nn-name/scripts/uiue_nn_name.py",
+    "steps/topology-check/strategies/topology/qa-one-to-one/scripts/mg_topo_check.js",
+    "steps/topology-check/strategies/topology/qa-one-to-one/scripts/mg_topo_fix.js",
+    "steps/export-frames/strategies/export/api-export/scripts/mg_exportapi.js",
+    "steps/export-frames/strategies/reconcile/count-diff/scripts/mg_checkcomplete.py",
+    "steps/export-frames/strategies/reconcile/count-diff/scripts/mg_recheck.py",
+    "steps/build-ui-corpus/strategies/corpus/ui-rebuild/scripts/uiue_rebuild.py",
+    "steps/build-ue-docs/strategies/document/ue-eight-sections/scripts/mg_domain_doc.py",
+    "steps/resolve-clarify/strategies/writeback/close-loop/scripts/mg_fix_coords.py",
+    "steps/resolve-clarify/strategies/writeback/close-loop/scripts/mg_fix_residue.py",
+    "steps/resolve-clarify/strategies/writeback/close-loop/scripts/mg_doc_sync.py",
+    "steps/resolve-clarify/strategies/writeback/close-loop/scripts/mg_doc_normalize.py",
+    "steps/build-index/strategies/index/rebuild/scripts/mg_rename_apply.py",
+    "steps/build-index/strategies/index/rebuild/scripts/mg_index_rebuild.py",
+    "steps/complete-gate/strategies/readiness/state-card/scripts/mg_uiue_complete.py",
+    "steps/complete-gate/strategies/readiness/state-card/scripts/mg_verify_ui.py",
+    "steps/complete-gate/strategies/readiness/state-card/scripts/mg_verify_live.js",
+    "steps/complete-gate/strategies/readiness/state-card/scripts/mg_final_audit.py"
+  ],
+  "legacy_probes": [
+    "project/inputs/parsed/01_原始客户输入/uiue",
+    "project/inputs/extracted/uiue/mg-pull",
+    "project/inputs/extracted/uiue/screens",
+    "project/inputs/extracted/uiue/partial",
+    ".claude/tmp/topology.json",
+    "project/inputs/parsed_ui_ue/ui/_总览.html"
+  ]
+}

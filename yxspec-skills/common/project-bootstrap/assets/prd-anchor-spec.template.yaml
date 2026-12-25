@@ -1,0 +1,150 @@
+# prd-anchor-spec.template.yaml — swr-srs-to-prd 锚点规格蓝图（project-bootstrap Phase 1B 填充）
+#
+# BOOTSTRAP 占位符与生成规则（填充后生成目标 skill 的 references/prd-anchor-spec.yaml，删除本注释块）：
+#   {{SRS_DOMAIN_HINTS}}     由 Phase 1 落成的 code-to-srs 分组表逐组推导：每个 SRS 功能域一行，
+#                            fc 判定 = 该域进程/模块语义匹配 functional_class.keywords（一域可映射多 FC）。
+#                            域级 hints 只是起点，条目级归属由 worker 按关键词复判。
+#   {{EXTERNAL_PROTOCOLS}}   本项目对外协议/物理通道清单（画像 IPC 项 + 协议佐证文档推导）；
+#                            内部核间/片间协议不列入。生成示例（示例项目）：
+#                            [JT808, NGTP, HJ1239, GB32960, UDS, DoIP, SMS, eCall, AECS, NTP]
+# 通用段（functional_class / nfr_sub_anchors / id_format_spec / 枚举）为车载网联产品骨架，按画像增删：
+#   - 无对应能力的 FC 域（如无蓝牙项目）**保留域**并在目标 SKILL.md 注记"无模块不建组走 [SRS-NO-SOURCE]"
+#     （FC 编号是产品需求体系分类，不随单项目实现裁剪；条目为空是正常的逆向结论）
+#   - functional_class.keywords 可按本项目协议专名增补；nfr_sub_anchors 子锚点可按产品形态增删
+#     （如摩托车仪表类项目可增"显示性能"P 子锚点），删除后同步目标 SKILL.md §2.2 的 domain 分配说明
+#   - channel_enum 按本项目物理通道增删（can 为常见扩展值；无 CAN 项目删除并同步映射指南推断表）
+
+version: "1.0-rev"
+product_type: {{PRODUCT_TYPE}}
+description: "SYS.1 PRD 逆向路径锚点规格 — FC 功能域 + NFR 子锚点 + ID 格式 + 通道/优先级枚举 + SRS 域映射"
+
+# ──────────────────────────────────────────────
+# functional_class：功能域（F 类，§3.2 子节与 REQ-F 编号依据）
+# keywords 用于 SRS 条目→FC 归属判定（worker 提升时按条目标题/描述匹配）
+# ──────────────────────────────────────────────
+functional_class:
+  - fc: "01"
+    name: 蜂窝通信
+    description: 蜂窝网络注册、平台协议对接（本项目上行协议链路）、短信通道、模组基础管理
+    keywords: [蜂窝, 4G, 联网, 注册, 心跳, 平台, 链路, 短信, SMS, 拨号, 域名, 服务器, 保活, 重连, AT]
+  - fc: "02"
+    name: 蓝牙通信
+    description: BLE 近场通信、组网、数据透传
+    keywords: [蓝牙, BLE, 近场, 透传]
+  - fc: "03"
+    name: 总线通信
+    description: 整车总线数据交互（CAN 报文采集/解析/发送、一线通、私有总线协议）
+    keywords: [CAN, 总线, 报文, 一线通, BMS, 驾驶行为, 车速, 车辆状态, 报文解析, 报文发送]
+  - fc: "04"
+    name: 定位导航
+    description: GNSS 卫星定位、定位数据解析与上报、里程统计、辅助定位
+    keywords: [定位, GNSS, GPS, 北斗, 经纬度, 里程, 星历, NMEA, 授时, 位置]
+  - fc: "05"
+    name: 电源管理
+    description: 供电状态检测、休眠唤醒策略、功耗控制、低电处理、外电/电池切换
+    keywords: [电源, 休眠, 唤醒, 功耗, 低电, 电池, 外电, ACC, 掉电, 供电, 睡眠]
+  - fc: "06"
+    name: 数据采集上报
+    description: 车辆数据采集、聚合组包、周期/触发上报、离线存储与补传
+    keywords: [采集, 上报, 数据, 组包, 补传, 离线, 存储, 全量, 实时数据, 历史数据, 队列]
+  - fc: "07"
+    name: 报警管理
+    description: 报警/事件检测、去重、上报与联动（含紧急呼叫）
+    keywords: [报警, 告警, 事件, 紧急呼叫, eCall, 碰撞, 拨号, 求助, 触发上报]
+  - fc: "08"
+    name: 远程控车
+    description: 远程/近场控车指令接收、执行状态机、安全互锁
+    keywords: [控车, 锁车, 解锁, 断油, 断电, 远程控制, 指令执行]
+  - fc: "09"
+    name: 参数与OTA
+    description: 远程参数读写、功能配置门控、固件升级（云端+本地）、版本管理、远程维护
+    keywords: [参数, 配置, 图号, OTA, 升级, 固件, 版本, 远程维护, 下发, 白名单]
+  - fc: "10"
+    name: 安全认证
+    description: 设备鉴权、通信加密、证书管理、签名校验、防重放
+    keywords: [安全, 鉴权, 认证, 证书, PKI, TLS, 加密, 签名, 防重放, 密钥, 国密]
+  - fc: "11"
+    name: 指示与HMI
+    description: LED 状态指示、蜂鸣器等本机人机交互输出
+    keywords: [LED, 指示灯, 蜂鸣器, 状态指示, 闪烁, 常亮]
+  - fc: "12"
+    name: 系统维护
+    description: 自检、对时、日志（含远程日志）、诊断、产测、看门狗
+    keywords: [自检, 对时, 校时, 授时, NTP, 日志, 诊断, UDS, DTC, 产测, 看门狗, 维护]
+
+# ──────────────────────────────────────────────
+# nfr_sub_anchors：非功能子锚点（§4~§8 子节生成与 REQ-P/H/R 的 domain 编号依据）
+# 每项：nfr_anchor_id / name / note(引导说明) / keywords(条目归类) / typical_count(参考下限)
+# 逆向路径证据边界见目标 SKILL.md §2.6：H/M/T/R 仅证据条目立项，无源 → A.2 OI
+# ──────────────────────────────────────────────
+nfr_sub_anchors:
+  P:
+    - {nfr_anchor_id: P-001, name: 电气性能, note: 工作电压范围/工作电流等电气指标（逆向源=SRS 电源类 FUN 性能要求）, keywords: [电压, 电流, 电气], typical_count: 2}
+    - {nfr_anchor_id: P-002, name: 通信性能, note: 数据速率/重连周期/心跳周期/链路保持等通信指标, keywords: [速率, bps, 心跳, 周期, 重连, 超时, 链路, 时延], typical_count: 4}
+    - {nfr_anchor_id: P-003, name: 定位性能, note: 定位精度/首次定位时间/灵敏度等（逆向源=定位模块 FUN）, keywords: [精度, TTFF, 灵敏度, 定位精度], typical_count: 2}
+    - {nfr_anchor_id: P-004, name: 环境适应性, note: 工作温度/湿度/防护等级（逆向源=SRS 约束章/画像，常无源→OI）, keywords: [温度, 湿度, IP等级, 防护], typical_count: 1}
+    - {nfr_anchor_id: P-005, name: 功耗性能, note: 各工作模式电流/休眠电流（逆向源=电源管理 FUN 性能要求）, keywords: [功耗, 待机, 休眠电流], typical_count: 2}
+    - {nfr_anchor_id: P-006, name: 时序与响应, note: 启动时间/响应时长/超时阈值等产品级时序, keywords: [启动时间, 响应, 超时, 秒, s, ms, 分钟], typical_count: 4}
+    - {nfr_anchor_id: P-007, name: 可靠性, note: MTBF/重试策略/故障恢复能力, keywords: [MTBF, 可靠性, 重试, 恢复, 故障], typical_count: 2}
+    - {nfr_anchor_id: P-008, name: 存储与容量, note: 数据存储容量/条目容量/文件上限（逆向源=SRS 资源约束字段，C 类边界）, keywords: [容量, 条, 字节, MB, KB, 存储空间], typical_count: 2}
+  H:
+    - {nfr_anchor_id: H-001, name: 主控与存储, note: 主控芯片/内存/存储器构成（逆向源=SRS 代码基线章+画像）, keywords: [主控, MCU, Flash, RAM, 内存, 存储], typical_count: 1}
+    - {nfr_anchor_id: H-002, name: 蜂窝通信模组, note: 蜂窝模组型号与制式（逆向源=平台配置）, keywords: [模组, 4G, LTE, Cat, 制式, 频段], typical_count: 1}
+    - {nfr_anchor_id: H-003, name: 定位模组, note: GNSS 模组与天线规格, keywords: [GNSS 模组, 天线, 有源, 无源], typical_count: 1}
+    - {nfr_anchor_id: H-004, name: 总线与外设接口, note: 总线/串口/USB/IO 等外部接口数量与规格（逆向源=协议端口证据）, keywords: [CAN, UART, USB, 接口, 引脚, 端口], typical_count: 2}
+    - {nfr_anchor_id: H-005, name: SIM与卡座, note: SIM 卡类型/卡座规格/热插拔, keywords: [SIM, 卡座, eSIM, 热插拔], typical_count: 1}
+    - {nfr_anchor_id: H-006, name: 电源与保护器件, note: 备用电池/电源芯片/保护电路（逆向源=电源管理模块证据）, keywords: [电池, 备电, 保护, 电源芯片], typical_count: 1}
+  M:
+    - {nfr_anchor_id: M-001, name: 外形尺寸与重量, note: 结构尺寸/重量（逆向路径通常无源→OI）, keywords: [尺寸, 重量, mm, g], typical_count: 0}
+    - {nfr_anchor_id: M-002, name: 外壳材质与防护, note: 材质/阻燃/防护等级（逆向路径通常无源→OI）, keywords: [材质, 阻燃, IP, 防护], typical_count: 0}
+    - {nfr_anchor_id: M-003, name: 标签与标识, note: 标签/镭雕/丝印内容与位置, keywords: [标签, 镭雕, 丝印, 标识], typical_count: 0}
+  T:
+    - {nfr_anchor_id: T-001, name: 环境试验, note: 高低温/湿热/温度循环/盐雾等试验条件（逆向路径通常无源→OI）, keywords: [高温, 低温, 湿热, 温度循环, 盐雾], typical_count: 0}
+    - {nfr_anchor_id: T-002, name: 机械试验, note: 振动/冲击/跌落试验条件, keywords: [振动, 冲击, 跌落], typical_count: 0}
+    - {nfr_anchor_id: T-003, name: EMC试验, note: 辐射/传导/ESD/浪涌试验等级, keywords: [EMC, ESD, 浪涌, 辐射, 传导], typical_count: 0}
+    - {nfr_anchor_id: T-004, name: 电气安全试验, note: 绝缘/介电/接地试验条件, keywords: [绝缘, 介电, 接地], typical_count: 0}
+  R:
+    - {nfr_anchor_id: R-001, name: 产品标准符合性, note: 引用的整车/零部件国标（逆向源=协议合标准据，无则 OI）, keywords: [GB, 国标, 标准, 符合性], typical_count: 1}
+    - {nfr_anchor_id: R-002, name: 通信入网认证, note: SRRC/CTA/进网许可, keywords: [SRRC, CTA, 进网, 型号核准], typical_count: 0}
+    - {nfr_anchor_id: R-003, name: 环保合规, note: RoHS/REACH 等, keywords: [RoHS, REACH, 环保], typical_count: 0}
+
+# ──────────────────────────────────────────────
+# id_format_spec：正式 ID 格式（merge 阶段重排依据；fc/domain=2位、seq=4位）
+# ──────────────────────────────────────────────
+id_format_spec:
+  F: "REQ-F-{fc:02d}{seq:04d}"        # fc=functional_class 编号(01~12)，seq=域内序号
+  P: "REQ-P-{domain:02d}{seq:04d}"    # domain=nfr_sub_anchors.P 定义顺序(1-based)
+  H: "REQ-H-{domain:02d}{seq:04d}"
+  M: "REQ-M-{seq:04d}"                # 无 domain 段，全局连续
+  T: "REQ-T-{seq:04d}"                # 无 domain 段，全局连续
+  R: "REQ-R-{domain:02d}{seq:04d}"
+  temp: "D{组号}-PRD-{TYPE}-T{序号}"   # worker 阶段临时 ID
+
+# ──────────────────────────────────────────────
+# 枚举
+# ──────────────────────────────────────────────
+channel_enum: [tsp, uart, ble, sif, rf433, local, can]   # can 为逆向路径扩展值（整车 CAN→FC-03）
+priority_enum: [must, should, could]                      # SWR 优先级映射：P0/P1→must、P2→should、P3→could
+
+# ──────────────────────────────────────────────
+# srs_domain_hints：SRS 功能域 → FC 域映射参考（Phase 1 分组依据；worker 对条目级归属
+# 有疑问时按 functional_class.keywords 复判）。{{SRS_DOMAIN_HINTS}} 生成规则见文件头注释。
+# 生成示例（示例项目，14 域，节选）：
+#   "4.1":  {name: JT808 交通部链路管理,     fc: ["01"]}
+#   "4.2":  {name: NGTP 链路管理（含 TLS）,  fc: ["01", "10"]}          # 链路面→01；TLS→10
+#   "4.4":  {name: 国标 GB32960 应用与协议,  fc: ["01", "06"]}          # 协议面→01；应用/数据面→06
+#   "4.6":  {name: 整车 CAN 采集与驾驶行为,  fc: ["03", "06", "11"]}
+#   "4.12": {name: M2M 通信与电源管理,       fc: ["05"]}                # 核间通道=A类内部接口(承载业务并入各FC)；电源→05
+# ──────────────────────────────────────────────
+srs_domain_hints:
+{{SRS_DOMAIN_HINTS}}
+
+# ──────────────────────────────────────────────
+# external_iface_whitelist：外部协议/物理通道接口（L1 边界强制保留，优先级最高）
+# ──────────────────────────────────────────────
+external_iface_whitelist:
+  protocols: [{{EXTERNAL_PROTOCOLS}}]
+  note: >
+    上述外部协议族承载的 IF/SWR 条目必须提升为产品功能（REQ-F）或产品接口约束（并入 F 条目
+    验收准则），任何 scope 下不得 drop。内部核间/片间协议不在此列（A 类内部接口），
+    但其承载的业务（总线采集、传感器、协处理器升级）按各自 FC 正常立项。

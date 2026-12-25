@@ -1,0 +1,221 @@
+# ============================================================================
+# doc-type: aspice-swe2-asbuilt —— 代码反推架构文档（As-Built）章节规格
+# 位置：project-bootstrap/assets/arch-doc-types/aspice-swe2/chapter-spec.yaml
+# 配套模板：同目录 sw-arch-asbuilt.md.tpl
+#
+# 处理范式与 code-to-srs / swr-srs-to-prd 统一（house style）：
+#   ① 模板与规则项目无关、侧别无关（本文件单源）
+#   ② 每代码基实例化一次：MPU 侧 → .agents/skills/code-to-arch/
+#                        MCU 侧 → .agents/skills/code-to-arch-mcu/
+#   ③ 一切条件裁剪由该侧 mechanism-profile 驱动；探测不到 = 删除并留痕，禁止脑补
+#   ④ 侧间契约（跨芯片）双侧各写一章，互引对端 + 对称性核对门（唯一有侧间耦合的点）
+# ============================================================================
+
+doc_type: aspice-swe2-asbuilt
+version: V1.0
+template: sw-arch-asbuilt.md.tpl
+
+# ----------------------------------------------------------------------------
+# 实例化命名（与 code-to-srs 先例一致：无后缀 = MPU，-mcu 后缀 = MCU）
+# ----------------------------------------------------------------------------
+instance_naming:
+  skill_mpu:  code-to-arch            # .agents/skills/code-to-arch/
+  skill_mcu:  code-to-arch-mcu        # .agents/skills/code-to-arch-mcu/
+  doc_mpu:    project/inputs/baselines/implicit-swe-arch/sw-arch-asbuilt-mpu.md
+  doc_mcu:    project/inputs/baselines/implicit-swe-arch/sw-arch-asbuilt-mcu.md
+  constraints_mpu: project/inputs/baselines/implicit-swe-arch/arch-constraints-mpu.md   # Phase 2 架构约束（反推产物，implicit-* 派生基线族）
+  constraints_mcu: project/inputs/baselines/implicit-swe-arch/arch-constraints-mcu.md
+  chapter_plan: <实例skill>/references/chapter-plan.md   # Phase 1C 裁剪装配单（人审物）
+
+# ----------------------------------------------------------------------------
+# 条件字段来源：该侧 mechanism-profile（Phase 0 九项 + 第10项的规范化取值）
+# 字段取错 = 全盘裁剪错 → Phase 1C 必须在 chapter-plan 中逐字段回填画像证据行号
+# ----------------------------------------------------------------------------
+profile_fields:
+  execution_model:      # rtos-task-scheduler | bare-metal-superloop | rtos-threads | linux-multiproc
+  assembly_form:        # registry-macro | self-reg-order | init-chain | none
+  ipc_form:             # task-msgqueue | msg-bus | event-subscribe | pubsub-crossproc | none
+  scheduling:           # task-msgqueue | superloop-isr | rtos-threads
+  has_persistence:      # bool  PP/RECSAVE/STG/参数分区存在
+  has_data_sharing:     # bool  DSC/共享缓存/参数池存在跨模块读写
+  has_external_ifaces:  # bool  对外通道（云平台/整车总线/外设串口协议）
+  has_cross_chip_link:  # bool  芯片间链路；双侧均为 true 时启用对称性核对门
+  has_secondary_image:  # none | with-source | external-blob
+  has_ui_subsystem:     # bool
+  has_explicit_fsm:     # bool  可观察状态机 ≥1（链路/收帧/电源/模式机）
+  vendor_sdk_dirs:      # 列表  厂商 SDK 目录（引用不建档）
+  rtm_mode:             # srs-backlink(SRS已存在) | prd-domain(仅PRD) | capability-matrix(皆无)
+
+# ----------------------------------------------------------------------------
+# 章节清单（编号为模板逻辑序，Phase 1C 剪裁后按剩余章重排）
+# mode: mandatory 必选 | conditional 条件（when 不命中整章删除 + 附录留痕）
+# gen:  machine 可重渲染机器段（围栏保护）| manual 人工叙述段 | mixed
+# ----------------------------------------------------------------------------
+chapters:
+  - id: header
+    title: 文档头与事实基线
+    mode: mandatory
+    gen: mixed
+    evidence: [code_commit, code_branch, profile_version, profile_path]
+    checks: 事实基线三要素齐全（commit/画像版本/探测时间）
+
+  - id: purpose-scope
+    title: 目的与范围（as-built 定位声明）
+    mode: mandatory
+    gen: manual
+    guide: 实然架构定位；与正向 sw-arch 文档互引不合并；核心三原则（事实可复现/否定断言留痕/待确认不脑补）
+    checks: 引用文件表含画像与约束文档；RTM 三态声明与 rtm_mode 一致
+
+  - id: overview
+    title: 架构概述与边界统计
+    mode: mandatory
+    gen: mixed
+    evidence: [scan 规模统计, vendor_sdk_dirs, 未编译清单(构建工程抽取)]
+    checks: 四分类统计（自研业务/平台机制/厂商SDK/未编译死代码）数字与 §modules 表合计一致
+
+  - id: layers
+    title: 分层架构
+    mode: mandatory
+    gen: mixed            # 层表+mermaid 机器段；职责叙述人工段
+    variants:
+      - layer_model: scan 产出   # 层数/层名/目录映射不硬编码（范本：s7 §2 源码目录映射表）
+    checks: mermaid 语法可渲染；依赖方向有反证 grep（下层 import 上层 = 0）
+
+  - id: characteristics
+    title: 架构特性
+    mode: mandatory
+    gen: manual
+    guide: ≥4 行；每行必须带 文件:行号 代码证据列（范本：s7 §4 代码证据列）
+    checks: 证据列抽查 ≥2 条 grep 可复现
+
+  - id: assembly
+    title: 装配与启动链
+    mode: mandatory
+    gen: mixed
+    variants:
+      - when: { assembly_form: registry-macro }     # 范本：tbxs15 双侧画像 §三/§四；bdw §5.1
+      - when: { assembly_form: self-reg-order }     # 范本：bdw §5.1（MODULE_CREATE+order）
+      - when: { assembly_form: init-chain }         # 范本：s7 §5.1.2（15步链步序表）
+      - when: { assembly_form: none }               # 降级：目录/链接边界说明（playbook 形态C）
+    checks: 注册表/初始化序列条目数与 scan 抽取一致；每条带 文件:行号
+
+  - id: scheduling-comm
+    title: 并发调度与通信
+    mode: mandatory
+    gen: mixed
+    variants:
+      - when: { scheduling: task-msgqueue }         # 范本：tbxs15 MPU 画像 §一-7
+      - when: { scheduling: superloop-isr }         # 范本：tbxs15 MCU 画像 §一-1（for(;;) 三入口+ISR+临界区）
+      - when: { scheduling: rtos-threads }          # 范本：s7 §10.1 线程表
+      - ipc=none 时本节标题降级为"调度"，通信段删除并留痕
+    checks: 消息/任务条目数与注册表解析一致；ipc=none 需附反证（如 subscribe grep=0）
+
+  - id: modules
+    title: 模块清单
+    mode: mandatory
+    gen: machine          # 全机器段：scan_arch 产出，围栏保护可重渲染
+    guide: 列语义为考古视角（源码目录/规模/对外头/注册表锚点/边界归类/追溯单元），禁止正向排产列（父需求/已实现/待执行）
+    checks: 合计数 = §overview 边界统计；每模块边界归类与 boundary-rules-arch 一致
+
+  - id: contracts
+    title: 跨模块契约
+    mode: conditional
+    when: { has_internal_comm: true }   # 恒真 practically；层间矩阵必出
+    gen: mixed
+    sub_blocks:
+      - 层间依赖矩阵（必出；范本：bdw/x1 §7.1）
+      - 消息/调用契约表（when ipc ≠ none；**从注册表机械提取**，范本：x1 §7.3）
+      - 数据共享契约（when has_data_sharing；范本：bdw/x1 §7.4 DSC 表）
+    checks: mermaid 依赖图与矩阵行数一致
+
+  - id: data-persistence
+    title: 数据与持久化
+    mode: conditional
+    when: { has_persistence: true }
+    gen: mixed
+    guide: 注册表解析（PP/RECSAVE/STG 条目表）+ 落盘分区/地址 + 读写 API 族；范本：bdw §5.3 / s7 §5.3
+    checks: 参数条目数 grep 复现（tbxs15 MPU=42 / MCU=1）
+
+  - id: ext-interfaces
+    title: 对外接口视图
+    mode: conditional
+    when: { has_external_ifaces: true }
+    gen: mixed
+    guide: 通道端点表（端点/承载参数/编译门控/归属域，范本：MPU 画像 §8.2）+ 协议命令字锚点挂接模块（范本：bdw §6 协议锚点列）
+    checks: 命令码计数 grep 复现（如 MCU 84 条）
+
+  - id: cross-chip
+    title: 跨芯片接口契约
+    mode: conditional
+    when: { has_cross_chip_link: true }
+    gen: mixed
+    guide: 物理通道/帧格式逐字节表/命令码表/握手线；**双侧互引**（对端文档名+章节号）
+    checks: 对称性核对门——帧头/波特率/命令码数与对端侧文档逐项一致，不一致=停步上报（范本：MCU 约束 §8）
+
+  - id: secondary-image
+    title: 独立镜像 / Boot
+    mode: conditional
+    when: { has_secondary_image: "!= none" }
+    gen: mixed
+    variants:
+      - when: { has_secondary_image: with-source }    # 范本：x1 §6.4（镜像定义/状态机/分区表/跨镜像归属）
+      - when: { has_secondary_image: external-blob }  # tbxs15 MCU：外部二进制——只写可考事实（地址/大小/合并钩子），源码不可考进待确认
+    checks: 分区表地址与链接脚本/构建钩子三方一致
+
+  - id: state-machines
+    title: 状态机
+    mode: conditional
+    when: { has_explicit_fsm: true }
+    gen: manual
+    guide: 每机=状态表+mermaid stateDiagram-v2+证据；范本：s7 §9；tbxs15 素材：MCU 收帧状态机/电源流程、MPU 链路管理
+    checks: 状态数与代码枚举一致
+
+  - id: resource
+    title: 资源分配
+    mode: conditional
+    when: { scheduling: "!= none" }     # 三变体含 fold
+    variants:
+      - when: { scheduling: rtos-threads }      # 线程栈/优先级表（范本 s7 §10）
+      - when: { scheduling: superloop-isr }     # Flash/RAM 静态布局（范本 MCU 画像 §四）
+      - fold: scheduling=task-msgqueue 且无栈预算概念 → 删除，§2 统计注记留痕
+    checks: 地址/容量与链接脚本或驱动头一致
+
+  - id: build-trim
+    title: 构建与裁剪
+    mode: mandatory
+    gen: mixed
+    guide: 构建入口/工程文件/链接边界（在编文件数抽取）/特性开关表（含死开关注记）/质量门
+    checks: 开关计数 grep 复现；未编译目录有证据（如 uvprojx FilePath 计数）
+
+  - id: constraints-ref
+    title: 架构约束引用
+    mode: mandatory
+    gen: manual
+    guide: 条款一览表（编号/主题/强制级/出处链接→arch-constraints[-mcu].md），**不复制正文**（单点权威）
+    checks: 条款号引用可解析；无正文复制
+
+  - id: rtm
+    title: 追溯矩阵 / 能力矩阵
+    mode: conditional
+    when: { rtm_mode: "always(三态)" }
+    variants:
+      - when: { rtm_mode: srs-backlink }        # 模块→SRS 条目双向抽查
+      - when: { rtm_mode: prd-domain }          # 挂 PRD 功能域（范本 s7 §13）
+      - when: { rtm_mode: capability-matrix }   # 纯 as-built：能力域→模块矩阵（无需求源）
+    checks: 覆盖率=100%（每模块至少归属一行）
+
+  - id: appendix-evidence
+    title: 附录（as-built 特有，正向文档无此章）
+    mode: mandatory
+    gen: manual
+    sub_blocks:
+      - A 反证 grep 留痕（否定性断言必须附实跑命令+结果；范本：MCU 画像 §六）
+      - B 未探明与待确认（画像 §七/§八 继承+本次新增；禁止编造）
+      - C 文档自检（chapter-plan 一致性 / {{}}与GUIDE grep 归零 / 关键数字与画像·约束·对端文档三处一致；范本：bdw/x1 尾部"架构约束验证"）
+    checks: 附录C 三项全过 = 文档可交付
+
+# ============================================================================
+# Phase 1C 实例化顺序（与 Phase 1 同款冒烟门）：
+#   读该侧画像 → 裁剪本 spec 生成 chapter-plan.md（人审）→ 按 plan 剪裁
+#   sw-arch-asbuilt.md.tpl 成实例模板 → 特化 scan_arch.sh → 冒烟四项
+# ============================================================================

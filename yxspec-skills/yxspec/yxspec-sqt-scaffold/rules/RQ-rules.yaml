@@ -1,0 +1,199 @@
+version: "1.0"
+description: "Review阶段质量门规则 — yxspec-prd-review 专用。Agent 引用规则 ID 执行，规则定义集中在本文件维护。"
+applies_to: "Phase 4 Review"
+references:
+  - "templates/rules/prd/ambiguity-dictionary.yaml"   # 渲染期锚点：框架仓渲染期替换为本包内对应文件路径；源码树内不存在，保留不删
+
+rq_rules:
+
+  - id: RQ-1
+    name: "完整性审查（三层）"
+    severity: mandatory
+    description: |
+      RQ-1a 文件级：grep 每个 parsed 文件是否出现在 PRD 来源列中，缺失 → extract。
+      RQ-1b 段落级：独立随机抽取 8-12 段落 + 3-5 条目双向验证覆盖矩阵可信度。
+        正向（段落→PRD）和反向（PRD→段落）均无 gap → PASS；任一 ≥1 gap → FAILED，打回 Merge。
+      RQ-1c 章节级：PRD 章节与模板一致（第1~8章+附录A），NFR 五章非空。
+      RQ-1d 指纹级（V8.1 新增）：对每个 F 型功能域，从 fp_index.json 取 mandatory=true 的 fingerprint 集合，
+        与 PRD §3.2.x 中实际出现的 fingerprint（通过 §A.6 映射表反查）做差集。
+        差集非空 → [MANDATORY-FP-MISSING]，列出缺失 fingerprint 及对应 leaf_name，打回 extract。
+        **执行方式**：确定性脚本交叉对比（非 AI 判断），fp_index.entries[*].mandatory==true ∩ A.6 fingerprint 列表。
+          RQ-1e 提取产额检查（V8.2 新增）：对每个 development_agreement 类型的源文档，统计其 0xXX 协议命令章节数，
+        与对应 partial-extract 的条目数对比。若协议命令章节数 > extract 条目数×1.5 → [EXTRACT-UNDER-YIELD]，
+        可能因 AI Worker 注意力限制导致漏提，打回 extract。
+        **执行方式**：确定性计数对比（非 AI 判断），brief §5 清单条目数 vs partial-extract entries 数。
+    output_tag: "[COVERAGE-GAP]|[NFR-SECTION-EMPTY]|[COVERAGE-UNTRUSTED]|[MANDATORY-FP-MISSING]|[EXTRACT-UNDER-YIELD]"
+    rq_summary_field: "rq1_completeness"
+
+  - id: RQ-2
+    name: "正确性审查"
+    severity: mandatory
+    description: |
+      数值/范围/阈值与 prd-merged value_anchors.exact_value 比对，不一致 → generate/extract。
+      AI推断条目：推断链>2步 → [INFERENCE-CHAIN-TOO-LONG]；AI推断用SHALL → [INFERENCE-SHALL-FORBIDDEN]。
+      模糊来源（"客户反馈"等）→ 记录 finding。
+    output_tag: "[VALUE-MISMATCH]|[INFERENCE-CHAIN-TOO-LONG]|[INFERENCE-SHALL-FORBIDDEN]"
+    rq_summary_field: "rq2_correctness"
+
+  - id: RQ-3
+    name: "一致性审查"
+    severity: mandatory
+    description: |
+      术语一致性：TSP/BLE/SIF/GNSS/OTA/ECU/MCU 全文无混用。
+      接口一致性：§5.2 PIN定义与§3.2功能描述通道一致。
+      数值一致性：同参数全文多次出现时数值一致或已标注冲突。
+    output_tag: "[TERM-INCONSISTENT]|[IFACE-INCONSISTENT]|[VALUE-INCONSISTENT]"
+    rq_summary_field: "rq3_consistency"
+
+  - id: RQ-4
+    name: "合规审查"
+    severity: mandatory
+    description: |
+      GB 17761-2024 强制条款全覆盖：北斗定位(6.6.2)、定位自检(6.6.3)、4G/5G(6.7.1)、
+      动态监测(6.7.2)、法规频次(6.7.3)、电池电压(6.3.5)、车速限值(6.1.1)、数据存储(6.1.9)。
+      缺失 → extract。R/P类条目数 cross-check（prd-merged vs PRD正文）。
+      引用标准版本号校验（如 GB/T 18655-2018 不写为 2017）。
+    output_tag: "[GB17761-MISSING]|[R-CLASS-DROPPED]|[P-CLASS-DROPPED]|[STD-VERSION-ERROR]"
+    rq_summary_field: "rq4_compliance"
+
+  - id: RQ-5
+    name: "OI 审查"
+    severity: mandatory
+    description: |
+      每个 OI 有期望解决日期（缺失→[OI-MISSING-DATE]）、有责任人（缺失→[OI-MISSING-OWNER]）、
+      描述清晰可理解（模糊→[OI-VAGUE]）。OI 与 prd-merged conflict_note 匹配。
+    output_tag: "[OI-MISSING-DATE]|[OI-MISSING-OWNER]|[OI-VAGUE]"
+    rq_summary_field: "rq5_oi"
+
+  - id: RQ-6
+    name: "格式审查"
+    severity: mandatory
+    description: |
+      编号连续性：F/P/H/M/T/R 各类编号各自连续不跳号（跳号→generate）。
+      模糊词清零：ambiguity-dictionary.yaml forbidden_words 残留→generate。
+      {{...}}或<XXX>占位符残留（含TBD值）→generate。A.1统计与正文条目数一致（不一致→generate）。
+      V1.1 占位符识别扩展：除 `<!-- TBD -->` 外，必须识别 `<!-- AI_FILL -->`、
+      `<!-- Verifier 填充 -->`、`<!-- 由 GQ-8/5/14 ...填充 -->`、`[*-PENDING]`
+      （如 [CUSTOMER-PENDING]/[NAME-PENDING]）。任一残留→[PLACEHOLDER-RESIDUAL]（P0），
+      **不得报"占位符 0"**。
+    output_tag: "[ID-GAP]|[AMBIGUOUS-RESIDUAL]|[PLACEHOLDER-RESIDUAL]|[STATS-MISMATCH]"
+    rq_summary_field: "rq6_format"
+
+  - id: RQ-7
+    name: "OI 完整性审查"
+    severity: mandatory
+    description: |
+      SOURCE-PENDING 条目已转为 OI（A.2 存在对应条目），缺失→[OI-MISSING-FROM-APPENDIX]。
+      OI 分级正确：DEFERRED锚点→OI-AUTO，confidence<0.70→OI-AMBIGUOUS。
+      每个 OI 有日期+责任人。OI 率门控复核（引用 Generate Step 4B，不重新计算）。
+    output_tag: "[OI-MISSING-FROM-APPENDIX]|[OI-CLASS-WRONG]"
+    rq_summary_field: "rq7_oi_completeness"
+
+  - id: RQ-8
+    name: "反臆造鉴伪审查（D2）"
+    severity: blocking
+    mode: post
+    description: |
+      RQ-8a 来源真实性：对每条 entry 的 derived_from.section，grep 对应源文档验证该章节名是否存在。
+        不存在 → [FAKE-REFERENCE]（P0，auto_fixable=true，section="" + tag [SOURCE-VERIFY-FAILED]）。
+        章节名格式差异（如"§6.7.2" vs "6.7.2 节"）→ fuzzy match，仅完全找不到才报警。
+        CLQ-XXXX 格式的 section → 自动加入白名单豁免。
+      RQ-8b 无源值检测：对每个 source=fallback 且 value 非空的 param，
+        在源文档全文中搜索该 value 是否出现。不出现 → [HALLUCINATED-VALUE]
+        （P0，auto_fixable=true，value="" + tag [NEEDS CLARIFICATION]）。
+        行业标准值（如 115200/9600/8N1/3.7V）自动加入白名单豁免。
+      V1.1 强制：RQ-8b **禁止标 N/A**；全量上下文不足时按域切片分批执行，分批 finding 合并输出。
+        同时联动 verifier EQ-8/RQ-9b（确定性 AC 数值源回查，已下沉 verifier.py）。
+      RQ-8c 待定/TBD 篡改检测：源文档明确含"待定"/"TBD"/"预留"/"—"的字段，
+        若 PRD 中填写了具体值 → [FABRICATED-VALUE]
+        （P0，auto_fixable=true，value="" + tag [NEEDS CLARIFICATION: 源文档为待定]）。
+      V1.1 RQ-8d 语义误读：源节窗口含"预留/暂不做/暂不需要做/暂无需支持"标记但 PRD 为 MUST，
+        或源判定主体为"平台端/服务端"但 PRD 改写为设备端 → [RESERVED-AS-MUST] / [SUBJECT-REWRITE]
+        （WARNING，联动 verifier RQ-9d 候选表面）。
+    output_tag: "[FAKE-REFERENCE]|[HALLUCINATED-VALUE]|[FABRICATED-VALUE]|[RESERVED-AS-MUST]"
+    rq_summary_field: "rq8_anti_fabrication"
+    auto_fix_rules:
+      - verdict: FAKE-REFERENCE
+        action: "derived_from.section=''，tags 追加 SOURCE-VERIFY-FAILED"
+      - verdict: HALLUCINATED-VALUE
+        action: "param.value=''，param.source=fallback"
+      - verdict: FABRICATED-VALUE
+        action: "param.value=''，tags 追加 NEEDS CLARIFICATION: 源文档为待定"
+
+  - id: RQ-9
+    name: "内部一致性增强审查（D4）"
+    severity: mandatory
+    mode: post
+    description: |
+      RQ-9a 同指纹冲突：遍历 prd-merged 全部条目，按 fingerprint 分组。
+        同组内 params 有同名 key 但 value 不同 → [INTRA-FP-CONFLICT]。
+        若冲突条目来自同一 _source_file → severity=blocking（同源不应有冲突，auto_fixable=true）。
+        若来自不同 _source_file → severity=warning（可能合法跨源差异，不自动修复）。
+      RQ-9b 跨章参数关联：执行预定义规则集——
+        P:POWER-VOLTAGE-OPERATING.volt_max >= P:POWER-VOLTAGE-NOMINAL.volt_max
+        P:ENV-TEMP-OPSYS.temp_max >= P:POWER-BATT-CAP 的电池工作温度上限
+        P:TIMING-GPS-STOP.interval >= P:TIMING-GPS-RUN.interval（休眠间隔应 >= 运行间隔）
+        违规 → [CROSS-CHAP-CONFLICT]（P1，不自动修复，标记 REVIEW-ESCALATED）。
+      RQ-9c 表格计数一致性：§3.1 功能清单声明的条目数 vs 各 §3.2.x 实际表格行数比对。
+        偏差 > 10% → [TABLE-COUNT-MISMATCH]（P1）。
+    output_tag: "[INTRA-FP-CONFLICT]|[CROSS-CHAP-CONFLICT]|[TABLE-COUNT-MISMATCH]"
+    rq_summary_field: "rq9_consistency_enhanced"
+    auto_fix_rules:
+      - verdict: "INTRA-FP-CONFLICT (同源)"
+        action: "保留 confidence 高的条目，删除另一个"
+      - verdict: "INTRA-FP-CONFLICT (跨源)"
+        action: "两条都保留，追加 ADL 决策记录"
+      - verdict: CROSS-CHAP-CONFLICT
+        action: "不自动修复，标记 REVIEW-ESCALATED"
+
+  - id: RQ-7B
+    name: "A.6 知识库参数审查"
+    severity: blocking
+    description: "审查 §A.6 YAML 块的内容完整性、参数质量和类型覆盖"
+    checks:
+      - pattern: 'params: ""'
+        source: "§A.6 YAML 块"
+        verdict: "A6-PARAM-EMPTY"
+        severity: blocking
+      - pattern: '<[A-Z_]+>'
+        source: "§A.6 YAML 块 params 值"
+        verdict: "A6-PLACEHOLDER-RESIDUAL"
+        severity: blocking
+      - pattern: 'TBD'
+        source: "§A.6 YAML 块 params 值"
+        verdict: "A6-TBD-RESIDUAL"
+        severity: warning
+
+  - id: RQ-11
+    name: "三通道处置复核（UNIF-04，2026-08-31）"
+    severity: mandatory
+    description: |
+      复核 extract 三通道处置总账（verify 自动落盘的 skips/{bid}.json 与 clq/{bid}.json，
+      单一数据源=partial _meta 汇总抽取）：
+      RQ-11a skip 复核：l1_task_skips 中 reason_class=out_of_scope / non_function 的条目逐条
+        人工复核——确认"真非范围"才允许终态；存疑 → 回 supplement 补提取。skip 是待复核
+        中间态，不是 G5 硬门终态（FB-PRD-EXTR-001 根因 2 整改）。
+      RQ-11b CLQ 半静默复核：clq/{bid}.json（table_row_skips"无量化"登记）中与功能/试验
+        相关的行（如 ESD/EFT/串扰/倾倒类试验项）复核是否应生成 T 类条目或登记 A.2 待补，
+        禁止以"无量化"为由永久搁置真实需求（实证：DVPR 4 项试验半静默漏提）。
+      RQ-11c marginal_match 抽检：skips/{bid}.json 的 marginal_match 弱命中说明抽检 ≥3 条。
+      **执行方式**：读 skips/ 与 clq/ 总账清单人工语义复核（AI 辅助标注 severity），
+      RQ-11a/b 未复核完不得让 review verdict=PASS。
+    output_tag: "[SKIP-UNREVIEWED]|[CLQ-LOOP-OPEN]|[MARGINAL-SUSPECT]"
+
+# ═══════════════════════════════════════════════
+# 输出元数据模板
+# ═══════════════════════════════════════════════
+output_meta_template:
+  review_result:
+    rq1_completeness: "PASS / FAILED / WARNING"
+    rq2_correctness: "PASS / FAILED / WARNING"
+    rq3_consistency: "PASS / FAILED / WARNING"
+    rq4_compliance: "PASS / FAILED / WARNING"
+    rq5_oi: "PASS / FAILED / WARNING"
+    rq6_format: "PASS / FAILED / WARNING"
+    rq7_oi_completeness: "PASS / FAILED / WARNING"
+    rq8_anti_fabrication: "PASS / FAILED / WARNING"
+    rq9_consistency_enhanced: "PASS / FAILED / WARNING"
+    total_findings: 0
+    verdict: "PASS / completed_with_warnings / escalated"

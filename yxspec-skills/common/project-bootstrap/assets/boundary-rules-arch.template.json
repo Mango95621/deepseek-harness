@@ -1,0 +1,44 @@
+{
+  "_bootstrap_note": "project-bootstrap Phase 1C 特化指引：①vendors/platforms/dead_code 三类的 dirs 数组按该侧机制画像替换为实际目录清单（{{...}} 占位符全部消除）；②trace_unit_convention 按画像 §六『追溯字段语义』改写；③classes 结构（id/name/action/judge_order）与 self_dev 兜底规则保持不动；④本键在落成实例时删除。",
+  "version": "arch-V1",
+  "polarity": "as-built：平台机制是建档内容（§装配/§调度章主体），不是排除项——与 code-to-srs 的 A~F 排除极性相反",
+  "classes": [
+    {
+      "id": "V",
+      "name": "vendor-sdk",
+      "action": "ref-only",
+      "description": "厂商 SDK/芯片库——引用不建档：仅 §2 边界统计计一行 + 判定证据（版权头/工程清单），不产模块卡、不派组",
+      "dirs": ["{{VENDOR_SDK_DIRS}}"],
+      "evidence_rule": "版权头 grep 或构建工程文件清单计数"
+    },
+    {
+      "id": "P",
+      "name": "platform-mechanism",
+      "action": "profile-chapter",
+      "description": "平台机制（内核/注册表/装配/消息调度/日志设施）——不建模块卡，内容并入 §5 装配与启动链、§6 并发调度与通信、§15 构建与裁剪",
+      "dirs": ["{{PLATFORM_DIRS}}"],
+      "evidence_rule": "注册表文件与展开点 文件:行号"
+    },
+    {
+      "id": "S",
+      "name": "self-dev",
+      "action": "module-card",
+      "description": "自研业务/能力域——§7 模块清单逐行建档（缺省归类：凡不命中 V/P/D 判据者归此类，保守假设疑罪从有）",
+      "dirs": [],
+      "evidence_rule": "源码目录 + 对外头文件 + 追溯单元"
+    },
+    {
+      "id": "D",
+      "name": "dead-code",
+      "action": "register-only",
+      "description": "未编译死代码（在仓不在编）——仅 §2 边界统计登记 + 附录A 留证据（工程文件计数/开关=0），不产模块卡",
+      "dirs": ["{{DEAD_CODE_DIRS}}"],
+      "evidence_rule": "构建工程 FilePath 计数不含 / 特性开关 =0 且无读者"
+    }
+  ],
+  "judge_order": ["V", "D", "P", "S"],
+  "self_dev_fallback": "归 S 类（宁可多建档供人审剔除，不漏建档）",
+  "module_card_required_fields": ["源码目录", "规模(c/h/行)", "对外头文件", "注册表锚点", "边界归类", "追溯单元", "职责"],
+  "trace_unit_convention": "{{TRACE_SEMANTICS}}",
+  "keep_rules": "arch 侧无 keep_whitelist 概念（S 类全部建档）；电源/安全类模块的强约束由架构约束文档承载，此处不重复"
+}

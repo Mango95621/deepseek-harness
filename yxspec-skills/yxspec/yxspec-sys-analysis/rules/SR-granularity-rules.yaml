@@ -1,0 +1,679 @@
+version: "1.0"
+description: "SYS-REQ 颗粒度与质量规则库 — 被 yxspec-sys-analysis worker/finalizer 加载执行"
+applies_to: "SYS.2 系统需求分析阶段"
+accumulation_policy: "初始版本从本次SYS.2执行经验提取 → 每次review人工补充 → 跨项目复用"
+
+# ──────────────────────────────────────────────
+# 1. PRD→SR 分解深度标准 (DEPTH)
+#    核心原则：PRD 是 WHAT（客户要什么），SR 是 HOW-System（系统怎么做）
+# ──────────────────────────────────────────────
+decomposition_depth:
+  principle: |
+    PRD 条目描述用户期望的功能（"支持远程控车"）
+    SR 条目必须回答系统级实现问题：
+      输入从哪来？（数据源+协议+格式）
+      处理逻辑是什么？（状态机+判定条件+优先级）
+      输出到哪去？（目标+协议+时序）
+      异常怎么办？（超时/失败/降级）
+      怎么确认完成？（验收准则）
+
+  depth_rules:
+    - id: DEPTH-001
+      name: "输入源明确"
+      description: "每条SR必须明确数据/指令/事件的来源"
+      check: "input/source字段非空，标注来源实体+协议+格式"
+      bad_example: "SHALL支持远程控车"
+      good_example: "SHALL通过<协议>接收<来源>下发的<指令>(Topic:<topic名>, 指令码<范围>)"
+
+    - id: DEPTH-002
+      name: "处理逻辑展开"
+      description: "每条SR必须描述处理逻辑而非仅声明'支持'"
+      check: "description中包含状态判定、转换条件、或处理步骤"
+      bad_example: "SHALL响应设防/撤防/上电/下电指令"
+      good_example: "SHALL校验指令格式和授权状态→查询当前状态→判定合法性(<约束条件>)→通过<通道>发送执行帧→等待应答(超时<N>s)"
+
+    - id: DEPTH-003
+      name: "输出目标明确"
+      description: "每条SR必须明确执行结果的输出目标"
+      check: "output/target字段非空，标注目标实体+协议+格式"
+      bad_example: "SHALL上报车辆状态"
+      good_example: "SHALL通过<协议>发送<数据包>(Topic:<topic名>, 格式含<关键字段>)至<目标平台>"
+
+    - id: DEPTH-004
+      name: "异常处理定义"
+      description: "涉及外部交互的SR必须定义异常场景和处理策略"
+      check: "exception字段非空(至少1条)，或description中包含异常处理描述"
+      bad_example: "SHALL通过BLE转发控车指令"
+      good_example: "SHALL通过BLE转发控车指令; BLE未连接时返回组网断开错误码; 报警器应答超时(2s)时标记执行失败并上报"
+
+    - id: DEPTH-005
+      name: "时序约束定义"
+      description: "有实时性要求的SR必须定义时序约束"
+      check: "timing字段非空，或description中包含时间量化值"
+      applies_to: "涉及响应时间/周期性/超时的SR"
+
+    - id: DEPTH-006
+      name: "处理步骤编号化"
+      description: "涉及≥3步顺序操作的SR，description必须在【步骤】段用编号列出"
+      check: "description含【步骤】标记，且步骤≥2条"
+      applies_to: "有明确前后依赖关系的多步操作SR"
+      bad_example: "SHALL连接MQTT服务器并认证后发送首包"
+      good_example: |
+        【步骤】
+        1) 构造CONNECT报文(ClientID=productKey&IMEI)
+        2) TCP发送CONNECT
+        3) 等待CONNACK(超时10s)
+        4) 连接成功后发送首包STATUS
+      severity: mandatory
+
+    - id: DEPTH-007
+      name: "资源约束标注"
+      description: "涉及缓冲区/队列/帧/报文的SR必须在【约束】段或constraints字段标注大小限制"
+      check: "description含【约束】标记或constraints字段非空"
+      applies_to: "涉及数据存储、消息传递、协议帧的SR"
+      bad_example: "SHALL接收NMEA数据帧并解析"
+      good_example: |
+        【约束】NMEA接收缓冲区512字节; 单帧最大82字符; 定位数据结构体需互斥保护
+      severity: mandatory
+
+# ──────────────────────────────────────────────
+# 2. 原子性规则 (ATOM)
+# ──────────────────────────────────────────────
+atomicity_rules:
+  - id: ATOM-001
+    name: "单一职责"
+    description: "一条SR只描述一个可独立实现和测试的功能点"
+    check: "不含'并且/同时/以及'连接两个独立功能"
+    split_trigger:
+      - "同一条SR涉及接收+处理+发送三个阶段 → 拆分为3条"
+      - "同一条SR包含多个独立指令码(如0x0A02~0x0A09) → 如果处理逻辑相同可合并, 不同则拆分"
+      - "同一条SR涉及多个通信通道(4G+BLE+SIF) → 按通道拆分"
+    severity: mandatory
+
+  - id: ATOM-002
+    name: "拆分粒度上限"
+    description: "不应过度拆分导致SR数量膨胀失控"
+    check: "拆分后每条SR的description ≥ 2行有效描述(非标题式)"
+    guideline: |
+      合并判据：
+      - 同类指令码+相同处理逻辑 → 合并(如6种控车指令用同一状态机)
+      - 同一数据流的采集+上报 → 可合并(如BMS数据采集与上报)
+      拆分判据：
+      - 不同通信通道 → 拆分(MQTT vs BLE vs SIF)
+      - 不同处理逻辑 → 拆分(正常流程 vs 异常处理)
+      - 不同ASIL等级 → 必须拆分
+
+# ──────────────────────────────────────────────
+# 3. 可分配性规则 (ALLOC)
+# ──────────────────────────────────────────────
+allocation_rules:
+  - id: ALLOC-001
+    name: "模块可归属"
+    description: "每条SR必须能映射到具体的SW模块或HW组件"
+    check: "allocation.sw_module 或 allocation.hw_component 非空"
+    bad_example: "allocation: {sw: '控车'}"
+    good_example: "allocation: {sw_module: 'ctrl (控车管理模块)', hw_component: null}"
+    severity: mandatory
+
+  - id: ALLOC-002
+    name: "跨域SR标注"
+    description: "涉及SW+HW协作的SR必须明确各自职责"
+    check: "allocation.sw_module 和 allocation.hw_component 同时非空时，各自职责描述明确"
+    good_example: |
+      allocation:
+        sw_module: "sif (SIF协议栈) — 帧封装/解析/校验/状态机"
+        hw_component: "SIF接口 — 物理层信号生成/采样/上拉电阻"
+
+  - id: ALLOC-003
+    name: "架构锚点映射"
+    description: "SR的子系统标注必须与SYS-ARCH中定义的子系统一致"
+    check: "subsystem字段值存在于SYS-ARCH子系统列表中"
+
+# ──────────────────────────────────────────────
+# 4. 可验证性规则 (VERIFY)
+# ──────────────────────────────────────────────
+verifiability_rules:
+  - id: VERIFY-001
+    name: "验收准则必填"
+    description: "每条SR必须有可执行的验收准则"
+    check: "acceptance_criteria字段非空，至少1条量化或可判定的Pass/Fail准则"
+    bad_example: "verification_method: Test"
+    good_example: |
+      acceptance_criteria:
+        - "下发设防指令后500ms内BLE帧已发出"
+        - "报警器确认后车辆状态切换为'设防'"
+        - "骑行中下发设防指令返回拒绝错误码"
+    severity: mandatory
+
+  - id: VERIFY-002
+    name: "性能SR量化"
+    description: "性能相关SR必须有数值+单位+测试条件"
+    applies_to: "type=non-functional 或含时间/电流/精度等量化值的SR"
+    check: "description中包含数值+单位+测试条件(如@48V/25℃)"
+    severity: mandatory
+
+  - id: VERIFY-003
+    name: "安全SR可追溯"
+    description: "SR-SAF必须有safety_goal且可推导为测试用例"
+    applies_to: "type=safety"
+    check: "safety_goal非空 + acceptance_criteria含安全验证准则"
+    severity: mandatory
+
+# ──────────────────────────────────────────────
+# 5. 接口明确性规则 (INTF)
+# ──────────────────────────────────────────────
+interface_rules:
+  - id: INTF-001
+    name: "外部接口定义"
+    description: "涉及系统外部交互的SR必须定义接口规格"
+    check: "interface字段非空，包含source/target/protocol/format"
+    applies_to: "与平台/BLE中控/BMS/充电器/APP等外部实体交互的SR"
+    severity: mandatory
+
+  - id: INTF-002
+    name: "内部接口标注"
+    description: "涉及MPU-MCU/MCU-BLE/MCU-GNSS内部通信的SR必须标注接口类型"
+    check: "description或interface字段标注内部接口(UART/SPI/GPIO)"
+    applies_to: "涉及核间通信或芯片间通信的SR"
+    severity: recommended
+
+  - id: INTF-003
+    name: "接口关键参数"
+    description: "硬件接口(UART/SPI/I2C/ADC)必须在interface.parameters中标注关键电气/通信参数"
+    check: "interface.input/output中硬件接口含parameters子字段且非空"
+    applies_to: "涉及芯片间物理接口的SR"
+    required_params:
+      UART: [baudrate, data_format]
+      SPI: [clock_hz, mode]
+      I2C: [clock_hz, address]
+      ADC: [resolution_bits, sample_rate]
+      GPIO: [active_level, pull]
+    bad_example: |
+      interface:
+        input:
+          - source: <芯片型号>  # 从PRD/BOM动态获取
+            protocol: UART
+            format: NMEA-0183
+    good_example: |
+      interface:
+        input:
+          - source: <芯片型号>  # 从PRD/BOM动态获取
+            protocol: UART
+            format: NMEA-0183
+            parameters:
+              baudrate: 115200
+              data_format: 8N1
+              max_frame_size: 82
+    severity: mandatory
+
+# ──────────────────────────────────────────────
+# 6. 运行模式规则 (MODE)
+# ──────────────────────────────────────────────
+operating_mode_rules:
+  - id: MODE-001
+    name: "模式适用性标注"
+    description: "每条SR必须标注在哪些运行模式下有效"
+    check: "operating_mode字段非空"
+    valid_modes:
+      - NORMAL          # 正常工作模式(ACC上电)
+      - SLEEP_CONNECTED # 休眠但保持长连接
+      - DEEP_SLEEP      # 深度休眠(仅唤醒检测)
+      - CHARGING        # 充电模式
+      - FACTORY_TEST    # 产测模式
+      - OTA_UPGRADE     # OTA升级模式
+      - FAULT_DEGRADED  # 故障降级模式
+    severity: recommended
+
+# ──────────────────────────────────────────────
+# 7. 颗粒度合格判据（汇总）
+# ──────────────────────────────────────────────
+granularity_criteria:
+  required_dimensions: 7
+  dimensions:
+    - id: "atomic"
+      name: "原子性"
+      rules: [ATOM-001]
+      description: "一条SR只描述一个可独立实现和测试的功能点"
+    - id: "allocatable"
+      name: "可分配性"
+      rules: [ALLOC-001, ALLOC-002]
+      description: "能映射到具体SW模块或HW组件"
+    - id: "verifiable"
+      name: "可验证性"
+      rules: [VERIFY-001, VERIFY-002]
+      description: "有可执行的验收准则"
+    - id: "interface_clear"
+      name: "接口明确"
+      rules: [INTF-001, INTF-003]
+      description: "外部交互有协议/格式/时序定义，硬件接口含关键参数"
+    - id: "depth_sufficient"
+      name: "分解深度"
+      rules: [DEPTH-001, DEPTH-002, DEPTH-003, DEPTH-004, DEPTH-006, DEPTH-007]
+      description: "输入/处理/输出/异常四要素明确，步骤编号化，资源约束标注"
+    - id: "forward_derivable"
+      name: "正向可推导性"
+      rules: [DEPTH-006, DEPTH-007, INTF-003, SWD-001, SWD-002, SWD-003, SWD-004]
+      description: "SR信息量足以让SWE.1 agent正向推导出SWR，无需反查源码或datasheet。包含：阈值量化/算法定义/复合拆分/验收可测"
+    - id: "protocol_derivable"
+      name: "协议可推导性"
+      rules: [PROTO-001, PROTO-002, PROTO-003, PROTO-004, PROTO-005]
+      description: "涉及协议交互的SR包含足够的格式/枚举/编码约束，SW工程师无需回溯协议原文即可设计数据结构和编解码"
+
+  pass_threshold: 0.80
+  block_threshold: 0.60
+  evaluation: |
+    granularity_ok_rate = 满足全部7个维度的SR数 / 总SR数
+    ≥ 0.80 → pass
+    0.60 ~ 0.79 → conditional (人工确认后放行)
+    < 0.60 → blocked (返回重新分解)
+
+# ──────────────────────────────────────────────
+# 7. 协议可推导性规则 (PROTO)
+#    核心原则：涉及数据包上报/解析/指令处理的SR，必须包含足够的
+#    协议格式约束，使SW工程师无需回溯协议原文即可设计数据结构和编解码。
+#    该规则族从项目实践中提炼，确保协议交互类SR的SW可分解性。
+# ──────────────────────────────────────────────
+protocol_derivability_rules:
+  trigger_condition: |
+    以下任一条件为真时，SR必须接受PROTO规则检查：
+    - SR涉及数据包上报/发送（MQTT PUBLISH、BLE Notify、SIF发送）
+    - SR涉及数据包接收/解析（MQTT SUBSCRIBE、BLE Write、SIF接收）
+    - SR涉及指令码处理（CMD指令、SET_GET参数、BLE帧ID）
+    - SR的PRD来源引用了协议文档（通讯协议/组网协议/BMS协议等）
+    - SR的description中包含"按协议"、"TLV格式"、"位域"、"编码"等关键词
+
+  rules:
+    - id: PROTO-001
+      name: "包格式字段定义"
+      description: "涉及数据包发送/接收的SR，必须在data_format_constraints中列出关键字段清单"
+      check: |
+        IF SR涉及数据包上报/解析 THEN
+          data_format_constraints字段非空 AND
+          至少包含：字段名、字节数、数据类型
+        ENDIF
+      bad_example: |
+        描述: {{PRODUCT}} SHALL 通过<Topic>上报<数据包>，含<字段列表>。
+      good_example: |
+        数据格式约束: 日期时间(6B,Year/Mon/Day/Hour/Min/Sec,UTC); 纬度(4B,float,LE,0=无效);
+        经度(4B,float,LE,0=无效); 速度(1B,uchar,KM/H); 航向(2B,0~360°,精度1°); ...
+      severity: mandatory
+      applies_to: "涉及MQTT PUBLISH/BLE Notify/SIF发送/接收的SR"
+
+    - id: PROTO-002
+      name: "枚举值完整列出"
+      description: "涉及模式/类型/状态码/指令码的SR，必须完整列出所有枚举值，禁止用'等'字省略"
+      check: |
+        IF SR的description或acceptance_criteria中包含模式/类型/指令码枚举 THEN
+          enum_constraints字段非空 AND
+          枚举值为完整列表(不含"等"/"其他"等省略词) AND
+          每个枚举值有{值:含义}对
+        ENDIF
+      bad_example: |
+        描述: {{PRODUCT}} SHALL 支持<触发模式1>/<触发模式2>/<事件触发>多种上报模式。
+      good_example: |
+        枚举约束: GPS上报模式(1B): {0x00:骑行上报, 0x01:请求应答, 0x03:ACC变化,
+        0x04:运动转静态补传, 0x07:上电定位, 0x08:GPSDUP非骑行周期, 0x09:定时周期,
+        0x0A:里程触发, 0x10:蓝牙告警分离, 0x11:定位功能关闭}
+      severity: mandatory
+      applies_to: "涉及模式选择/指令分发/状态编码的SR"
+
+    - id: PROTO-003
+      name: "位域完整定义"
+      description: "涉及位域编码的SR，必须定义每一个bit的含义，不允许部分定义"
+      check: |
+        IF SR的description中包含"位域"/"bit" THEN
+          bit_field_constraints字段非空 AND
+          从最高bit到最低bit逐位定义(Bit7/Bit6/.../Bit0) AND
+          每bit有{0=含义, 1=含义}
+        ENDIF
+      bad_example: |
+        描述: {{PRODUCT}} SHALL 按协议位域编码封装状态字节: bit0=XX/bit1=XX/bit2=XX等。
+      good_example: |
+        位域约束: Bit7:ACC状态(0=关闭/1=开启); Bit6:充电状态(0=未充电/1=充电中);
+        Bit5:轮动状态(0=静止/1=行驶); Bit4:GPS功能(0=关闭/1=开启);
+        Bit3:蓝牙连接(0=断开/1=连接); Bit2:油电接通(0=断/1=通);
+        Bit1:定位类型(0=GPS/1=基站); Bit0:定位状态(0=未定位/1=已定位)
+      severity: mandatory
+      applies_to: "涉及位域编码/状态位/标志位的SR"
+
+    - id: PROTO-004
+      name: "编码规则标注"
+      description: "涉及特殊编码的字段(偏移/精度/字节序/无效值)必须明确标注"
+      check: |
+        IF SR数据字段涉及以下任一情况 THEN 必须在data_format_constraints中标注:
+          - 非整数精度(如0.1V, 0.01V) → 标注precision
+          - 有偏移量(如温度偏移-40°C) → 标注offset
+          - 非默认字节序(如float使用little-endian) → 标注endianness
+          - 有无效值标记(如0xFF, 0xFFFF) → 标注invalid_value
+        ENDIF
+      bad_example: "电瓶电压(2B)"
+      good_example: "电瓶电压(2B, uchar, 精度0.01V, 0xFFFF=无效)"
+      severity: mandatory
+      applies_to: "涉及物理量编码的数据字段"
+
+    - id: PROTO-005
+      name: "协议引用标注"
+      description: "SR涉及外部协议定义时，必须在protocol_reference字段标注协议文档名和section"
+      check: |
+        IF SR的PRD来源引用了协议文档 OR SR描述中包含"按协议"/"遵循协议" THEN
+          protocol_reference字段非空 AND
+          格式为"[协议文档名 §section编号]"
+        ENDIF
+      bad_example: "约束: 位域按协议"
+      good_example: "协议引用: [<协议文档名> §<section编号> <section名称>]"
+      severity: mandatory
+      applies_to: "PRD来源引用了协议文档的SR"
+
+  prohibited_patterns:
+    - pattern: "按协议定义"
+      reason: "万能挡板，将协议细节推给下游，导致SW工程师必须回溯协议原文"
+      fix: "展开协议中的关键字段/枚举/编码规则到SR的约束字段中"
+    - pattern: "TLV格式封装"
+      reason: "未定义TAG/LEN/VALUE结构，SW无法实现编解码"
+      fix: "列出TAG值、LEN值、VALUE中各字段定义"
+    - pattern: "含XX/XX/XX等"
+      reason: "'等'字省略了未列出的枚举值，SW无法确定全部分支"
+      fix: "完整列出所有枚举值，不使用'等'字"
+    - pattern: "位域编码.*bit0.*bit1.*等"
+      reason: "部分bit定义，其余bit含义不明"
+      fix: "从Bit7到Bit0逐位定义"
+
+# ──────────────────────────────────────────────
+# 8. SW可分解性规则 (SWD)
+#    核心原则：SR中涉及判定条件/检测算法/复合功能的，
+#    必须给出足够细节让SW工程师正向推导出SWR。
+#    该规则族从项目实践中提炼，确保判定/算法/复合类SR的SW可分解性。
+# ──────────────────────────────────────────────
+sw_decomposability_rules:
+  rules:
+    - id: SWD-001
+      name: "阈值判定必须量化"
+      description: "涉及阈值/限值/灵敏度判定的SR，必须给出默认值+单位+范围+可配性"
+      check: |
+        IF SR的description中包含"超过阈值"/"达到限值"/"灵敏度可配"/"可配置" THEN
+          MUST包含：默认数值(含单位) AND 取值范围
+          SHOULD包含：是否可远程配置 AND 对应参数ID
+        ENDIF
+      bad_example: |
+        描述: {{PRODUCT}} SHALL <状态>下<传感器>检测超阈值时触发报警，灵敏度可配置。
+      good_example: |
+        描述: {{PRODUCT}} SHALL <状态>下通过<传感器>检测<事件>：
+          任一轴加速度绝对值超过阈值(默认200mg)且持续>50ms时触发震动报警(0x03)。
+        约束: 灵敏度通过参数0x0A配置(范围100~1000mg, 默认200mg); 消抖时间50ms
+      severity: mandatory
+      applies_to: "涉及判定条件的SR"
+
+    - id: SWD-002
+      name: "检测/估算算法必须定义方法"
+      description: "涉及检测/估算/计算的SR，必须定义传感器源+算法类型+判定逻辑"
+      check: |
+        IF SR的description中包含"检测"/"估算"/"计算"/"识别"/"判定" THEN
+          MUST包含：数据来源(哪个传感器/哪个报文字段)
+          MUST包含：算法描述(如"查表法"/"加速度合矢量"/"Z轴阈值比较")
+          OR 标注 [TECH-REVIEW] 并给出建议方案
+        ENDIF
+      bad_example: |
+        描述: {{PRODUCT}} SHALL 通过<传感器>检测<事件>触发报警。
+      good_example: |
+        描述: {{PRODUCT}} SHALL 通过<传感器>检测<事件>：<检测轴><条件>持续><时间>时触发<报警码>。
+        约束: [TECH-REVIEW] 建议算法，需嵌入式工程师确认Z轴阈值和持续时间
+      severity: mandatory
+
+    - id: SWD-003
+      name: "复合功能必须拆分或标注"
+      description: "一条SR包含多种独立功能(不同数据结构/不同来源/不同处理逻辑)时必须拆分"
+      check: |
+        IF SR涉及以下任一情况 THEN sw_decomposition_hint不应为"1:1":
+          - 多种独立查询类型(各自数据结构不同)
+          - 多种独立触发源(各自处理逻辑不同)
+          - 接收+处理+发送三阶段且各阶段复杂度>5行描述
+        ENDIF
+      severity: mandatory
+
+    - id: SWD-004
+      name: "验收准则必须可测"
+      description: "验收准则不得包含主观词，必须能直接转化为自动化测试的Pass/Fail"
+      check: |
+        acceptance_criteria中不含以下不可测词汇(无量化定义时):
+        "可接受"/"合理"/"正确"/"正常"/"适当"/"良好"
+      bad_example: "精度可接受; 延迟合理"
+      good_example: "精度<=5%; 延迟<=100ms"
+      severity: mandatory
+
+  human_review_markers:
+    description: |
+      对于AI无法自行确定但可以给出建议方案的问题，使用以下标记:
+      - [TECH-REVIEW] 需嵌入式工程师确认技术方案(如IMU算法/电量估算/充电控制)
+      - [PRD-CLARIFY] 需产品经理澄清需求(如租车模式行为/DBP协议/防篡改职责)
+      标记时必须附带：待确认的具体问题 + AI建议的默认方案
+    example: |
+      约束: [TECH-REVIEW] 震动检测建议方案：任一轴加速度>200mg持续>50ms。
+            待确认：1)阈值200mg是否合适 2)是否需要合矢量判定 3)消抖时间50ms是否足够
+
+# ──────────────────────────────────────────────
+# 9. 规范引用规则 (REF)
+#    核心原则：SR采用"行为约束+摘要+引用锚点"模式，
+#    引用文档提供字节级实现细节，SR无需复制全部内容。
+#    SW-SRS阶段同时加载SR和引用文档，Agent按锚点Read对应section。
+# ──────────────────────────────────────────────
+normative_reference_rules:
+  principle: |
+    SR的职责是定义行为约束和关键摘要，不是复制协议全文。
+    对于协议/法规/算法等外部文档中已有权威定义的内容，
+    SR通过normative_references字段建立引用锚点，
+    SW-SRS阶段Agent按锚点Read对应文档section获取实现细节。
+
+    SR中的摘要级约束 vs 引用文档的完整细节：
+    - SR写"含16字段，经纬度LE-float，上报模式11种"
+    - 引用文档提供"每字段偏移/精度/完整枚举/换算公式"
+
+    优势：
+    - SR精简不膨胀（30~50行/条，不是200行）
+    - 协议文档是唯一信息源（单处维护，版本一致）
+    - 协议变更时SR只需更新引用版本号
+
+  rules:
+    - id: REF-001
+      name: "PRD来源涉及协议/法规/算法时必须建立引用"
+      description: |
+        IF PRD条目的来源字段引用了协议/法规/算法文档
+        OR SR的description涉及协议定义的数据结构
+        THEN normative_references字段必须非空
+      check: "normative_references列表非空，含doc_id+section+scope"
+      severity: mandatory
+
+    - id: REF-002
+      name: "引用锚点必须指向具体section"
+      description: "引用不能只写文档名，必须精确到section/表/章节号"
+      check: "normative_references.section字段非空且含§编号或表编号"
+      bad_example: "doc_id: DOC-PROTO-001"
+      good_example: "doc_id: <DOC-ID>, section: '§N.N <section名称>'"
+      severity: mandatory
+
+    - id: REF-003
+      name: "引用范围必须说明"
+      description: "scope字段说明该引用提供了什么信息(字段定义/枚举/编码规则)"
+      check: "normative_references.scope字段非空"
+      severity: mandatory
+
+    - id: REF-004
+      name: "SR中保留摘要级约束"
+      description: |
+        即使有引用锚点，SR的description/constraints中仍须保留关键摘要，
+        让读者不打开引用文档也能理解SR的核心约束。
+        摘要级 = 字段数量+关键字段名+特殊编码规则+枚举总数
+      check: |
+        有normative_references的SR, description中仍包含:
+        - 数据包的字段数量和关键字段名
+        - 特殊编码(字节序/精度/偏移)的存在性标注
+        - 枚举总数(如"11种模式"而非完整列表)
+      severity: recommended
+
+    - id: REF-005
+      name: "引用文档必须在索引中注册"
+      description: "normative_references.doc_id必须在NORMATIVE-REFERENCE-INDEX.yaml中存在"
+      check: "doc_id值在索引文件中有匹配条目"
+      severity: mandatory
+
+  reference_depth_guide:
+    description: "SR该写多少 vs 引用文档提供多少"
+    table:
+      - info_type: "包字段定义"
+        sr_writes: "字段数量+关键字段名+特殊编码标注"
+        ref_provides: "完整字节偏移表+全字段精度/范围/无效值"
+        example_sr: "GPS包含16字段,经纬度(4B,float,LE),高度(2B,精度0.1m,偏移-500)"
+      - info_type: "枚举列表"
+        sr_writes: "枚举总数+关键值(如前3~5个)"
+        ref_provides: "完整枚举表{值:含义}"
+        example_sr: "上报模式11种(0x00骑行/0x03ACC变化/0x09定时等,完整列表见引用)"
+      - info_type: "位域定义"
+        sr_writes: "总bit数+关键bit"
+        ref_provides: "逐bit完整定义"
+        example_sr: "状态位域8bit(Bit7=ACC/Bit0=定位状态,完整定义见引用)"
+      - info_type: "算法/公式"
+        sr_writes: "算法类型+关键参数+精度要求"
+        ref_provides: "完整算法流程+伪代码+标定数据"
+        example_sr: "电量估算采用电压-SOC查表法,精度<=±10%,查表数据见引用"
+      - info_type: "阈值/参数"
+        sr_writes: "默认值+单位+可配性"
+        ref_provides: "标定范围+曲线+配置方法"
+        example_sr: "震动阈值默认200mg,可配范围100~1000mg,参数ID=0x0A"
+
+# ──────────────────────────────────────────────
+# 8. 描述句式模板 (按子系统)
+# ──────────────────────────────────────────────
+description_templates:
+  communication:
+    pattern: "{{PRODUCT}} SHALL {通过<协议>} {从<来源>接收/向<目标>发送} {<数据/指令>}; {<处理逻辑>}; {<异常处理>}"
+    example: "{{PRODUCT}} SHALL通过<协议>从<来源>接收<指令>; SHALL校验帧格式和授权状态后转发至<目标>; 目标未连接时返回错误码"
+
+  data_collection:
+    pattern: "{{PRODUCT}} SHALL {从<数据源>采集<数据项>}; {按<触发条件>/<周期>上报至<目标平台>}; {<上报格式/Topic>}; {<异常/补传策略>}"
+    example: "{{PRODUCT}} SHALL从<数据源>接收<数据>; <变化条件>时立即上报, 常态<N>s一次; 通过<协议>发送<数据包>; 网络断开时本地缓存"
+
+  alarm:
+    pattern: "{{PRODUCT}} SHALL {在<触发条件>时} {生成<报警类型>(报警码<0xNN>)}; {通过<通道>上报至<目标>}; {<去重策略>}; {<联动动作>}"
+    example: "{{PRODUCT}} SHALL在<传感器>检测到<事件>超阈值时生成<报警类型>; 通过<协议>上报至<平台>; 同种报警<N>min内只上报一次; <联动动作>"
+
+  control:
+    pattern: "{{PRODUCT}} SHALL {从<来源>接收<控制指令>}; {校验<前置条件>}; {通过<通道>发送<执行帧>至<执行器>}; {等待<应答>(超时<N>s)}; {上报<执行结果>}"
+    example: "{{PRODUCT}} SHALL从<来源>接收<控制指令>; 校验<前置条件>; 通过<通道>发送<执行帧>至<执行器>; 等待应答(超时<N>s); 上报<执行结果>"
+
+  safety:
+    pattern: "{{PRODUCT}} SHALL {<安全机制描述>}; {<触发条件>}; {<预期行为>}; {<失败时动作>}; safety_goal: {<安全目标>}"
+    example: "{{PRODUCT}} SHALL在<危险状态>时拒绝执行<危险操作>; <触发条件>; <检测失败>时默认为<安全侧>(fail-safe); safety_goal: <安全目标>"
+
+# ──────────────────────────────────────────────
+# 9. description 分段标记格式 (FORMAT)
+#    SR的description必须使用【】标记做结构化分段
+# ──────────────────────────────────────────────
+description_format:
+  rule: |
+    SR的description字段必须使用【】分段标记，分为两段：
+    - 【行为】(必填): SHALL声明，系统级功能行为描述
+    - 【步骤】(涉及≥3步顺序操作时必填): 编号化处理流程，每步一行
+    不足3步的简单SR可省略【步骤】段，直接在【行为】中描述。
+    注意：【约束】类内容统一放在 standalone 约束字段中，不在description中使用【约束】段，
+    防止 description 与 constraints 字段之间的 dual-constraint 冗余。
+
+  full_example: |
+    description: |
+      【行为】{{PRODUCT}} SHALL 通过UART与GNSS芯片通信，
+      解析NMEA-0183协议RMC/GGA/GSA/GSV/TXT五种语句，
+      支持GPS/BDS/GALILEO/QZSS四系统Talker ID识别(GP/BD/GA/QZ/GN)。
+      【步骤】
+      1) UART中断/DMA接收数据
+      2) 按'$'起始'\r\n'结束分帧
+      3) 校验和验证('$'与'*'之间所有字符XOR)
+      4) Talker ID识别(GP/BD/GA/QZ/GN)
+      5) 按语句类型(RMC/GGA/GSA/GSV/TXT)分发解析
+      6) 填充定位数据结构体
+    （资源约束见 standalone `约束` 字段：NMEA接收缓冲区512字节; 单帧最大82字符; 定位数据结构体需互斥锁保护; 1Hz数据率下CPU占用<2%）
+
+  minimal_example: |
+    description: |
+      【行为】{{PRODUCT}} SHALL 在检测到充电器连接时，
+      从SLEEP模式唤醒至CHARGING模式，启动BMS数据采集。
+
+  check: |
+    - 【行为】段存在且包含SHALL声明
+    - 涉及≥3步操作的SR有【步骤】段
+    - 资源约束在 standalone `约束` 字段中（不放在description内）
+  severity: mandatory
+
+# ──────────────────────────────────────────────
+# 10. 实施主体边界判定（Scope Boundary）
+#     SR必须明确{{PRODUCT}}在每条需求中的职责边界，
+#     对涉及整车/法规/安全的多系统协作需求，必须使用[SCOPE:]标记
+# ──────────────────────────────────────────────
+scope_boundary:
+  principle: |
+    对安全/法规/整车级需求，必须判断 {{PRODUCT}} 在该需求中的职责边界。
+    当物理执行方不是 {{PRODUCT}} 时，SR 描述应限定为"监测/采集/上报/转发"职责，
+    并在约束字段追加 [SCOPE: {{PRODUCT}}仅负责{具体职责}，物理实施由{执行方}负责] 标记。
+
+  boundary_rules:
+    - id: SCOPE-001
+      name: "职责边界标注"
+      description: "涉及多系统协作的SR必须标注{{PRODUCT}}的职责边界"
+      check: |
+        IF PRD 需求特征为以下任一 THEN
+          SR 约束字段必须包含 [SCOPE: ...] 标记
+        ENDIF
+      applies_to:
+        - "物理动作由其他 ECU/执行器执行的需求"
+        - "整车结构/机械要求"
+        - "法规对整车的要求"
+        - "涉及整车限速/限功率/防篡改等整车级功能"
+      severity: mandatory
+
+    - id: SCOPE-002
+      name: "职责描述准确性"
+      description: "SR描述不得将{{PRODUCT}}的职责夸大为整车级执行"
+      check: |
+        IF SCOPE-001 适用 THEN
+          SR 的 description 不能写 "{{PRODUCT}} SHALL 执行{物理动作}"
+          SR 应写 "{{PRODUCT}} SHALL 监测/采集/上报/转发{相关信息}"
+        ENDIF
+      bad_example: "{{PRODUCT}} SHALL 防止车辆被拆解"
+      good_example: "{{PRODUCT}} SHALL 监测防篡改状态位并上报平台 [SCOPE: {{PRODUCT}}仅负责状态监测上报，物理防护由整车结构负责]"
+      severity: mandatory
+
+  scope_marker_format: |
+    约束字段追加 [SCOPE: {{PRODUCT}}仅负责{具体职责}，物理实施由{执行方}负责]
+    若无法判定执行方 → 标记 [SCOPE-REVIEW] 待系统工程师确认
+
+# ──────────────────────────────────────────────
+# 11. SR 新增字段规范 (FIELDS)
+#     constraints / parameters / sw_decomposition_hint
+# ──────────────────────────────────────────────
+additional_fields:
+  constraints:
+    description: "独立的资源约束列表字段(与description中【约束】段互补)"
+    type: "list of strings"
+    when_required: "涉及缓冲区大小/队列深度/帧长度/并发限制/内存预算的SR"
+    example:
+      - "MQTT单包最大1024字节"
+      - "ClientID最大128字符"
+      - "并发MQTT连接数=1"
+
+  interface_parameters:
+    description: "interface.input/output条目中的parameters子字段"
+    type: "dict"
+    when_required: "interface.protocol为硬件协议(UART/SPI/I2C/ADC/GPIO)时"
+    example:
+      UART: { baudrate: 115200, data_format: "8N1", max_frame_size: 82 }
+      SPI: { clock_hz: 10000000, mode: 0 }
+      I2C: { clock_hz: 400000, address: "0x19" }
+      ADC: { resolution_bits: 12, sample_rate_hz: 1000, vref_v: 3.3 }
+
+  sw_decomposition_hint:
+    description: "SWE.1拆分提示，指导下游如何将该SR拆分为SWR"
+    type: "string or null"
+    when_required: "复合SR(含多个独立子流程/多通道/接收+处理+发送三阶段)时"
+    format: "{映射关系} — {拆分原因}"
+    examples:
+      - "1:1 — 单一功能，直接映射"
+      - "1:2 — 建议拆分为连接管理和心跳保活两条SWR"
+      - "1:3 — 建议按接收解析/状态检查/执行转发三步拆分"
+      - "1:N — 每个控车指令码(0x0A02~0x0A09)如处理逻辑不同则各自一条SWR"

@@ -1,0 +1,9 @@
+{
+  "_comment": "§A raw 匹配回退规则（diff-scan 策略 assets，数据驱动零内嵌）。version_suffix_patterns 用于第 2 级去版本号模糊比对；knowledge_sections 预留语义回退索引的候选源节名（空 = 全索引检索）。",
+  "version_suffix_patterns": [
+    "[Vv]?\\d+\\.\\d+\\.\\d+",
+    "[Aa]\\d+\\.\\d+\\.\\d+"
+  ],
+  "version_suffix_strip": "_- ",
+  "knowledge_sections": []
+}

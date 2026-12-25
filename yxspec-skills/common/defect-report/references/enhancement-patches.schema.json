@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "defect-report enhancement patches",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["patches"],
+  "properties": {
+    "patches": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "anchor_id", "replacement"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Path relative to the defect-report batch directory."
+          },
+          "anchor_id": {
+            "type": "string",
+            "enum": [
+              "def.summary.responsibility",
+              "def.location.statement",
+              "batch.common_observations",
+              "batch.uncertainties",
+              "batch.priority_order",
+              "batch.non_def_cases",
+              "batch.methodology"
+            ]
+          },
+          "replacement": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Anchor body replacement only. Do not include enhance begin/end comments."
+          },
+          "evidence_refs": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" },
+            "description": "Evidence references used by the replacement. Required for def.* anchors; recommended for batch.* anchors."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "anchor_id": { "pattern": "^def\\." } },
+              "required": ["anchor_id"]
+            },
+            "then": {
+              "required": ["evidence_refs"],
+              "properties": {
+                "replacement": {
+                  "pattern": "判定:[\\s\\S]*证据:[\\s\\S]*下一步:"
+                },
+                "evidence_refs": { "minItems": 1 }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,1136 @@
+# 试验锚点模板（通用多产品框架）
+# 用途：PRD Phase 0 Plan 阶段生成试验验证锚点清单的基础模板
+# 字段 schema 与其余五份锚点模板同构（见 anchor_schema 段）；V2.0 新增 applies_to 可选字段
+# 版本依据：project/feedback/perf-test-anchor-final-v3-20260828.md（重叠裁定：优先级 硬件>性能>试验）
+#   - P↔T 重叠以性能为主：本模板为纯验证方法/执行承载，要求值/限值一律 scope 指向 P 或 H 锚点
+#   - EMC 限值等级归 H-10-005、电气量值归 H-02-001/002、温度范围归 H-10-001、定位指标归 H-05-001（本模板不含任何要求值）
+# 三方分工：H=器件/硬件规格与选型 → P=系统能力与性能量化要求 → T=验证方法与执行
+# 归纳来源：51 份 DV/DVP 试验资料 9 桶结构化分析（~1960 条目，project/tmp/anchor-survey/）
+# 判定制：功能状态 A~E 等级（ISO 16750 FSC / GMW3172 Class 派生）为通用判据
+# DV/PV/IPT/ECV/摸底为流程属性：进 tags，不立锚点；样件数量规则见 T-22-001 disambiguation
+# applies_to 形态代号（13 类）：tbox/era/dvr/gw-can/gw-eth/gw-sec/adas/idc/ivi/ebike-ic/ebike-comm/ext-led/part-switch；省略=全形态适用
+# 待办：prd-plan / extract / merge worker 需适配 applies_to 裁剪逻辑
+product_type: common
+dimension: test
+version: "2.0"
+last_updated: "2026-08-28"
+total_anchors: 97
+anchor_schema:
+  required_fields:
+  - anchor_id
+  - name
+  - keywords
+  - mandatory
+  - priority
+  - note
+  optional_fields:
+  - applies_to
+  - channels
+  - industry_standard
+  - typical_count
+  - disambiguation
+  - value_anchors
+  - tags
+  - matched_files
+  - scope_boundary
+  - route_to_fc
+  - route_to_nfr
+  - route_to_nfr_anchor
+  - cross_file_synthesis
+  - synthesis_sources
+  - layer
+  - cross_refs
+  - nfr_class
+  prohibited_fields:
+  - prd_refs
+  - product_name
+  - specific_values
+
+categories:
+
+# 01 外观与装配检查（主干）
+- id: "01"
+  name: "外观与装配检查"
+  description: "外观、试验后拆解与装配检查"
+  range: "REQ-T-0001~REQ-T-0100"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-01-900
+    name: 外观与装配检查(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：外观与装配检查域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-01-001
+    name: "外观检查"
+    keywords: ["外观检查", "目视检查", "外观确认", "外观质量", "标识检查", "激光码检查", "外观缺陷", "色差目测"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "照度条件（300lx 族）目视外观与标识检查；外观 10 项族；300lx/500mm 目距判据入 disambiguation"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-01-002
+    name: "试验后拆解检查"
+    keywords: ["拆解检查", "试验后拆解", "晶须检查", "枝晶检查", "三防漆检查", "微动腐蚀", "拆解检测", "开盖检查"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "试验后状态确认 checklist（晶须 40 倍放大/枝晶/三防漆/水滴/灰尘 9 项族）；拆解比例 3:1 入 disambiguation"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-01-003
+    name: "装配与力矩检查"
+    keywords: ["装配检查", "力矩检查", "螺钉力矩", "装配到位检查", "标记耐久", "装配静压"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "装配到位/力矩/标记耐久检查；装配静压 300N 族"
+    matched_files: ["试验", "DV试验计划"]
+
+# 02 尺寸与接口检查（主干）
+- id: "02"
+  name: "尺寸与接口检查"
+  description: "尺寸测量与间隙面差、重量核称"
+  range: "REQ-T-0101~REQ-T-0200"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-02-900
+    name: 尺寸与接口检查(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：尺寸与接口检查域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-02-001
+    name: "尺寸测量"
+    keywords: ["尺寸测量", "尺寸检查", "外形尺寸检测", "2D图公差", "通止规", "三坐标测量"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "安装尺寸要求值归 M 类；本锚点仅承载测量方法与符合性判定"
+    note: "按 2D 图公差用通用量具/三坐标/投影仪测量"
+    matched_files: ["试验", "DV试验计划", "结构"]
+
+  - anchor_id: T-02-002
+    name: "间隙面差与重量"
+    keywords: ["间隙面差", "面差测量", "称重", "重量核称", "塞尺测量"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "间隙面差（可见面 ±0.5/非可见面 ±1.0mm 族）与总成重量核称（对应 P-06-002）"
+    matched_files: ["试验", "DV试验计划"]
+
+# 03 功能检查（主干）
+- id: "03"
+  name: "功能检查"
+  description: "五点/九点功能、功能清单核验、唤醒、断电保护"
+  range: "REQ-T-0201~REQ-T-0300"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-03-900
+    name: 功能检查(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：功能检查域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-03-001
+    name: "五点/九点功能检查"
+    keywords: ["五点检测", "五点功能检查", "九点功能测试", "多点功能检查", "前置功能检查", "实验后五点检测", "全温全压测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "Tmin/Tmax×Umin/Umax 组合矩阵功能检查（DVP 固定环节，前置+后置）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-03-002
+    name: "功能清单核验"
+    keywords: ["功能测试", "功能清单核验", "功能及性能测试", "功能逐项验证", "功能监控", "交互响应测试", "媒体响应测试", "启动时间测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "按 SOR 功能清单逐项验证（监控功能表族）；交互/媒体响应与启动时延实测挂本锚点（对应 P-15-003/P-17-001/002）"
+    matched_files: ["试验", "DV试验计划", "产品规格书"]
+
+  - anchor_id: T-03-003
+    name: "唤醒与唤醒源试验"
+    keywords: ["唤醒试验", "唤醒源验证", "高温唤醒", "低温唤醒", "CAN唤醒验证", "RTC唤醒", "唤醒响应测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "多唤醒源（CAN/硬线/RTC/短信）唤醒验证；高低温唤醒（-40/85℃ 各 10 次族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-03-004
+    name: "断电保护与数据记忆"
+    keywords: ["断电保护测试", "数据记忆测试", "断电数据保持", "断电保存验证", "本地数据保持", "记忆功能验证"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "本锚点=断电后本地数据/配置保持（非易失验证）；备电支撑的通话/上传能力归 T-04-009"
+    note: "断电 15 天数据保存族（记录仪/端屏）；断电记忆功能验证"
+    matched_files: ["试验", "DV试验计划"]
+
+# 04 电气性能试验（主干）
+- id: "04"
+  name: "电气性能试验"
+  description: "直流供电、过压、反极性、短路、开路、启动特性、静态电流、绝缘、备电试验"
+  range: "REQ-T-0301~REQ-T-0400"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-04-900
+    name: 电气性能试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：电气性能试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-04-001
+    name: "工作电压试验"
+    keywords: ["直流供电试验", "工作电压试验", "电压范围测试", "多电压组合测试", "供电电压试验", "九步序电压", "电压逐点测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "工作电压范围量值归 H-02-001；本锚点仅承载试验执行（ISO 16750-2 4.2）"
+    note: "直流供电多电压多温度组合试验（九步序族）"
+    value_anchors:
+    - param: "试验标准"
+      value: "<TBOX_TEST_VOLT_STD>（ISO 16750-2 / GB/T 28046.2）"
+      source: "试验规范"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-002
+    name: "过电压试验"
+    keywords: ["过电压试验", "长时过压试验", "短时过压试验", "瞬态过压测试", "过压测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "过压耐受限值归 H-02-002；本锚点仅承载试验执行（36V/60min 族）"
+    note: "长/短时过压试验（18V/24V/36V 分档族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-003
+    name: "反极性试验"
+    keywords: ["反极性试验", "反向电压试验", "反接试验", "反向保护测试", "负压试验"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "反接耐受限值归 H-02-002"
+    note: "反向电压试验（-14V/60s 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-004
+    name: "短路保护试验"
+    keywords: ["短路保护试验", "短路测试", "间歇式短路", "持续性短路", "负载电路短路", "信号电路短路", "过流保护测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "信号/负载电路短路（间歇 60 循环+持续族）；以实际负载做 1s 短路"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-005
+    name: "开路试验"
+    keywords: ["开路试验", "多线中断", "开路测试", "信号开路", "断路测试", "线路中断"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "单线/多线/瞬态开路试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-006
+    name: "启动特性试验"
+    keywords: ["启动特性试验", "发动机启动试验", "电压缓升缓降", "电压骤降复位", "叠加交流电压", "接地偏移", "参考接地偏移", "抛负载试验", "曲柄脉冲", "复位测试", "启动扰动"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "启动/复位能力要求值归 H-02-002/P 类；本锚点承载波形试验执行（ISO 16750-2 4.5/4.6 族）"
+    note: "电压缓升缓降、启动扰动、骤降复位、叠加交流、接地偏移、抛负载（US=175V 族）、曲柄脉冲（CTS/CTR）试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-007
+    name: "静态电流实测"
+    keywords: ["静态电流测试", "暗电流测试", "静态电流实测", "暗电流梯度", "休眠电流实测", "静态电流分档", "暗电流多电压测量"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "静态/休眠电流量值规格归 H-02-001、口径定义归 P 类；本锚点仅承载实测方法（0.5V/min 梯度/三温度/1h 采集/6h 均值族）"
+    note: "静态/暗电流多电压梯度与多温度工况实测"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-008
+    name: "耐电压与绝缘电阻"
+    keywords: ["耐电压试验", "绝缘电阻测试", "击穿强度试验", "绝缘阻抗测试", "耐压测试", "绝缘试验"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "耐电压（500V/60s 族）与绝缘电阻（≥10MΩ 族）实测"
+    value_anchors:
+    - param: "耐电压"
+      value: "<T048_WITHSTAND_VOLTAGE>"
+      source: "试验规范"
+    - param: "频率"
+      value: "<T048_FREQUENCY>"
+      source: "试验规范"
+    - param: "历时"
+      value: "<T048_DURATION>"
+      source: "试验规范"
+    - param: "绝缘电阻"
+      value: "<T048_INSULATION_RESISTANCE>"
+      source: "试验规范"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-04-009
+    name: "备电与掉电数据保护试验"
+    keywords: ["备电切换试验", "备电测试", "断电数据上传测试", "UN-R144试验", "备用电池放电试验", "掉电上传验证", "KL30断电试验"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "era", "dvr", "idc", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "备电能力指标归 P-07-004、电池选型归 H-02-003；本锚点承载备电切换/放电/断电上传实测"
+    note: "KL30 脱落后备电通话/待机实测与断电数据上传验证（UN-R144 场景）"
+    matched_files: ["试验", "DV试验计划"]
+
+# 05 EMC 电磁兼容试验（主干；限值等级归 H-10-005，本类纯方法）
+- id: "05"
+  name: "EMC电磁兼容试验"
+  description: "发射、抗扰、静电放电、人体曝露试验"
+  range: "REQ-T-0401~REQ-T-0500"
+  disambiguation: "工作频段豁免规则（蓝牙 2.4G RE/RS/HPT 超限豁免、收音同频点杂音豁免——EMC 大纲族）；DUT 工作模式定义与 Class A~E 监控分级（显示/声音/CAN 三通道）为判据属性，随本类各锚点承载"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-05-900
+    name: EMC电磁兼容试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：EMC电磁兼容试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-05-001
+    name: "辐射发射试验"
+    keywords: ["辐射发射测试", "RE测试", "辐射骚扰测试", "ALSE法测试", "辐射发射测量"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "EMC 限值等级（CISPR 25 等级/ECE R10 双限值）归 H-10-005；本锚点仅承载试验方法"
+    note: "ALSE 法辐射发射试验（频段扫描/PK-QP-AV 检波，0.15M~6GHz 族）"
+    value_anchors:
+    - param: "试验标准"
+      value: "<TBOX_TEST_RE_STD>（CISPR 25 / GB/T 18655）"
+      source: "试验规范"
+    matched_files: ["试验", "DV试验计划", "EMC要求"]
+
+  - anchor_id: T-05-002
+    name: "传导/瞬态发射试验"
+    keywords: ["传导发射测试", "CE测试", "电压法测试", "电流探头法", "瞬态发射测试", "CTE测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "传导发射（电压法/电流探头法）与瞬态发射（CTE 慢/快）试验"
+    matched_files: ["试验", "DV试验计划", "EMC要求"]
+
+  - anchor_id: T-05-003
+    name: "辐射抗扰试验"
+    keywords: ["辐射抗扰试验", "自由场抗扰", "ALSE抗扰", "便携式发射机抗扰", "HPTI", "雷达脉冲抗扰", "手持发射机抗扰"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "自由场/ALSE 辐射抗扰（100~300V/m 族）、便携式发射机（HPTI 多频段）、Radar pulse 300/600V/m 试验"
+    matched_files: ["试验", "DV试验计划", "EMC要求"]
+
+  - anchor_id: T-05-004
+    name: "大电流注入试验"
+    keywords: ["大电流注入", "BCI测试", "DBCI", "CBCI", "电流注入抗扰"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "BCI 大电流注入试验（60~200mA 分频段，1~400MHz 族）"
+    matched_files: ["试验", "DV试验计划", "EMC要求"]
+
+  - anchor_id: T-05-005
+    name: "瞬态抗扰试验"
+    keywords: ["瞬态抗扰试验", "电源线瞬态抗扰", "脉冲抗扰测试", "ISO7637试验", "信号线耦合抗扰", "CCC测试", "ICC测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "电源线（脉冲 1/2a/2b/3a/3b/4/5a 等级 IV 族）与信号线（CCC/ICC）瞬态抗扰试验，逐脉冲 A~E 判定"
+    matched_files: ["试验", "DV试验计划", "EMC要求"]
+
+  - anchor_id: T-05-006
+    name: "静电放电试验"
+    keywords: ["静电放电试验", "ESD测试", "接触放电", "空气放电", "上电放电", "断电放电", "Pin放电分级"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "ESD 试验（上电/未上电模式、空气/接触放电、按 Pin 判级族，ISO 10605）"
+    matched_files: ["试验", "DV试验计划", "EMC要求"]
+
+  - anchor_id: T-05-007
+    name: "EMF人体曝露与天线端骚扰"
+    keywords: ["人体电磁曝露测试", "EMF测试", "磁场发射测试", "磁场抗扰测试", "天线端骚扰电压", "MFE测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "idc", "ext-led", "ebike-ic"]
+    typical_count: null
+    note: "人体电磁曝露（EMF）、磁场发射/抗扰（MFE/MFI）、天线端骚扰（GB/T 22630 族）试验"
+    matched_files: ["试验", "EMC要求"]
+
+# 06 环境试验（主干）
+- id: "06"
+  name: "环境试验"
+  description: "温度、湿热、盐雾、IP 防护、光老化试验"
+  range: "REQ-T-0501~REQ-T-0600"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-06-900
+    name: 环境试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：环境试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-06-001
+    name: "高低温工作与低温启动试验"
+    keywords: ["高温工作试验", "低温工作试验", "低温启动试验", "高温运行测试", "低温运行测试", "高温试验96h"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "工作/存储温度范围量值归 H-10-001；本锚点承载试验执行与安装位等级选择（VS-00.04 分级族）"
+    note: "高低温工作/运行（85℃/96h 族）与低温启动（-40℃×5 循环族）试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-06-002
+    name: "高低温存储试验"
+    keywords: ["高温存储试验", "低温存储试验", "高低温存放", "贮存试验", "高温存放"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "温度范围量值归 H-10-001"
+    note: "高低温存储试验（-40℃/24h~504h 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-06-003
+    name: "温度循环/梯度/冲击试验"
+    keywords: ["温度循环试验", "温度冲击试验", "温度梯度试验", "规定转换时间温度循环", "冷热循环", "温度寿命试验", "冰水冲击试验", "温湿度组合循环"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "温度循环（30~700 循环族）/温度梯度（5℃ 步长族）/温度冲击（转换 ≤30s 族）/温度寿命（含 1/3·2/3 中间检查）/冰水冲击试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-06-004
+    name: "湿热与结露试验"
+    keywords: ["湿热循环试验", "恒定湿热试验", "稳态湿热", "结露试验", "冷凝试验", "高温高湿试验", "湿热贮存"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "湿热循环/恒定湿热（40℃/93%×21 天族）/双锐度/结露（拆解查水滴）试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-06-005
+    name: "盐雾与气体腐蚀试验"
+    keywords: ["盐雾试验", "盐雾交变试验", "带载盐雾", "混合气体腐蚀", "气体腐蚀试验", "防腐蚀测试", "NSS"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "中性/交变/带电盐雾（严酷 3~5 级族）与混合气体腐蚀（10 天族）试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-06-006
+    name: "防尘防水IP试验"
+    keywords: ["防尘试验", "防水试验", "IP试验", "IP5X", "IPX7", "IPX9K", "防护等级测试", "密封性试验"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "IP 等级要求值归 P-05-001；本锚点承载试验方法（ISO 20653/GB 4208 分部件方式）"
+    note: "防尘防水 IP 试验（分部件/舱内外分级，可视区 6K 其余 5K 族）"
+    value_anchors:
+    - param: "试验标准"
+      value: "<TBOX_TEST_IP_STD>（ISO 20653 / GB 4208）"
+      source: "试验规范"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-06-007
+    name: "耐光老化试验"
+    keywords: ["耐光老化试验", "氙灯老化试验", "阳光模拟", "紫外老化试验", "太阳辐射试验", "黑板温度", "透光率衰减"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["idc", "ivi", "ext-led", "ebike-ic", "part-switch"]
+    typical_count: null
+    note: "氙灯老化（195~325h 族）/阳光模拟（25 天族）/紫外上盖老化试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  # note：低气压/霉菌本轮 51 份 DVP 无实证，不立锚点；经 pending_anchors 机制升级（V3 §6-4）
+
+# 07 机械试验（主干）
+- id: "07"
+  name: "机械试验"
+  description: "振动、冲击、跌落、碾压、外表强度试验"
+  range: "REQ-T-0601~REQ-T-0700"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-07-900
+    name: 机械试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：机械试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-07-001
+    name: "振动试验"
+    keywords: ["振动试验", "随机振动", "正弦振动", "共振点检测", "共振点加强振动", "带温度振动", "Z轴短时振动", "温湿度振动", "扫频振动"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "随机/正弦/带温度振动（27.1~27.8m/s² 每轴 8~32h 族）、共振点检测与加强振动二段式"
+    value_anchors:
+    - param: "试验标准"
+      value: "<TBOX_TEST_VIB_STD>（ISO 16750-3 / GB/T 28046.3 / GB/T 2423.56）"
+      source: "试验规范"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-07-002
+    name: "机械冲击试验"
+    keywords: ["机械冲击试验", "碰撞试验", "半正弦冲击", "车身冲击", "车架冲击", "车门冲击", "碎石试验", "车架刚性点冲击"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "机械冲击（500m/s²/6ms 族，车身/车架/车门分档）与碎石试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-07-003
+    name: "自由跌落试验"
+    keywords: ["自由跌落试验", "跌落测试", "重复跌落", "铁球落下", "落球冲击", "带包装跌落"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "自由跌落（1m×2 次族、1m×50 次族）、铁球落下（500g/400mm）、带完整包装跌落"
+    value_anchors:
+    - param: "跌落高度"
+      value: "<T073_DROP_HEIGHT>"
+      source: "试验规范"
+    - param: "跌落次数"
+      value: "<T073_DROP_COUNT>"
+      source: "试验规范"
+    - param: "跌落重量"
+      value: "<T073_DROP_IMPACT_WEIGHT>"
+      source: "试验规范"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-07-004
+    name: "外壳碾压与挤压"
+    keywords: ["外壳碾压试验", "挤压测试", "肘负荷", "脚负荷", "外壳强度测试", "肘击试验"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["idc", "ivi", "dvr", "era", "ebike-ic"]
+    typical_count: null
+    note: "外壳碾压（肘 110N/脚 890N 族）、挤压-肘击试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-07-005
+    name: "外表强度/固有频率/滑落冲击"
+    keywords: ["外表强度测试", "划痕耐磨", "固有频率检测", "滑落冲击", "扫频固有频率", "外表强度和划痕"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "外表强度/划痕和耐磨（ISO 16750-3 4.4）、固有频率检测（IEC 60068-2-6）、滑落冲击（扬声器磁路族）"
+    matched_files: ["试验", "DV试验计划"]
+
+# 08 材料与化学试验（主干）
+- id: "08"
+  name: "材料与化学试验"
+  description: "阻燃、禁限用、散发、耐化学、涂镀层、切片试验"
+  range: "REQ-T-0701~REQ-T-0800"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-08-900
+    name: 材料与化学试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：材料与化学试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-08-001
+    name: "阻燃性试验"
+    keywords: ["阻燃试验", "燃烧特性试验", "水平燃烧", "垂直燃烧", "UL94", "GB8410测试", "FMVSS302", "火焰蔓延"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "阻燃要求值归 P-20-001；本锚点承载送检与报告"
+    note: "材料阻燃试验（GB 8410/GB 5169/UL94/FMVSS 302，多国燃烧法规矩阵）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-08-002
+    name: "禁限用物质试验"
+    keywords: ["禁限用物质检测", "禁用物质测试", "六项检测", "石棉检测", "REACH检测", "ELV检测", "IEC62321", "CAMDS申报", "PAHs检测"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "限值要求归 P-20-003；本锚点承载检测与报告"
+    note: "六项+石棉+PAHs 检测（IEC 62321）与 REACH/POPs/多国环保矩阵送检"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-08-003
+    name: "散发性试验"
+    keywords: ["气味试验", "VOC检测", "雾化试验", "散发性试验", "气味袋子法", "TVOC检测", "甲醛检测"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "限值要求归 P-20-002；本锚点承载送检与报告"
+    note: "气味（袋子法 ≥3.5 级族）/VOC/雾化/甲醛试验（CVTC 54001~54004 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-08-004
+    name: "耐化学试剂试验"
+    keywords: ["耐化学试剂试验", "化学负荷试验", "试剂污染测试", "耐液体试验", "化学试剂老化", "耐清洁剂"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "耐化学试剂试验（ISO 16750-5 十试剂族：蓄电池液/可乐/护手霜/丙酮等）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-08-005
+    name: "涂镀层与表面性能试验"
+    keywords: ["涂镀层性能", "色差测试", "光泽度测试", "膜厚测试", "附着力测试", "百格试验", "耐刮擦测试", "酒精擦拭", "耐手汗", "铅笔硬度"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["ext-led", "ivi", "part-switch", "ebike-ic"]
+    typical_count: null
+    note: "涂装六要素（色差 ΔE≤0.8/光泽/膜厚/硬度/附着力 0-1 级/耐磨）与耐手汗/耐摩擦色牢度试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-08-006
+    name: "切片分析与金相"
+    keywords: ["切片分析", "金相分析", "切片试验", "金属间化合物", "焊点切片", "通孔镀铜"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "idc", "ext-led", "ebike-ic"]
+    typical_count: null
+    note: "PCB/焊点切片金相（GMW3172 6.6：Cu3Sn 1-6μm/空隙 ≤25%/通孔镀铜 ≥25μm 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+# 09 光学与显示试验（特化）
+- id: "09"
+  name: "光学与显示试验"
+  description: "LCD 光学性能与透光率试验"
+  range: "REQ-T-0801~REQ-T-0900"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-09-900
+    name: 光学与显示试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：光学与显示试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-09-001
+    name: "LCD光学性能试验"
+    keywords: ["液晶显示性能试验", "LCD光学测试", "亮度测试", "对比度测试", "视角测试", "均匀性测试", "响应时间测试", "坏点检查", "白场色度", "串扰测试", "触摸测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["idc", "ivi", "ext-led", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "光学指标要求值归 P-14-002；本锚点承载 14 子项测法族"
+    note: "液晶显示 14 子项性能试验（亮度/对比度/色度/视角/均匀性/响应/闪烁/透射率/串扰族）；低温画面延迟判 B 级；P-16 摄像头成像试验暂挂本锚点 note（DVP 无实证）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-09-002
+    name: "透光率与防漏光"
+    keywords: ["透光率测试", "可视角度测试", "防漏光检查", "漏光检查", "透过率测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["ebike-ic", "ivi"]
+    typical_count: null
+    note: "上盖透光率（液晶 ≥90%/LED 7~8% 族）、可视角度（60°~90°）、防漏光检查"
+    matched_files: ["试验", "DV试验计划"]
+
+# 10 音频与声学试验（特化）
+- id: "10"
+  name: "音频与声学试验"
+  description: "扬声器、传声器、收音与提示音试验"
+  range: "REQ-T-0901~REQ-T-1000"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-10-900
+    name: 音频与声学试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：音频与声学试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-10-001
+    name: "扬声器声学性能试验"
+    keywords: ["扬声器测试", "声压级测试", "纯音测听", "频响测试", "扬声器耐久", "DIN噪声耐久", "声压试验"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["part-switch", "idc", "ivi", "era", "ebike-ic"]
+    typical_count: null
+    note: "扬声器声压级/纯音测听（滑落后无杂音/擦圈声/打底声）/1000h DIN 噪声耐久试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-10-002
+    name: "传声器与语音链路试验"
+    keywords: ["麦克风测试", "MIC测试", "语音链路测试", "拾音测试", "通话质量测试", "语音清晰度"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["idc", "ivi", "era", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "MIC 器件灵敏度规格归 H-06-004；本锚点承载链路实测与听感"
+    note: "MIC/语音链路实测与 E-Call 音频自检"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-10-003
+    name: "收音与提示音试验"
+    keywords: ["收音性能测试", "AM/FM测试", "噪限灵敏度测试", "停台灵敏度", "点灯灵敏度测试", "报警声压测试", "提示音测试", "操作音测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["idc", "ivi", "ebike-ic", "part-switch", "era"]
+    typical_count: null
+    note: "AM/FM 接收性能（GB/T 26775 族）、报警声压（80/90dB 族）、操作音（<45dB 族）试验"
+    matched_files: ["试验", "DV试验计划"]
+
+# 11 定位性能试验（特化）
+- id: "11"
+  name: "定位性能试验"
+  description: "GNSS 定位指标场景实测"
+  range: "REQ-T-1001~REQ-T-1100"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-11-900
+    name: 定位性能试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：定位性能试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-11-001
+    name: "GNSS定位试验"
+    keywords: ["定位测试", "GNSS测试", "TTFF实测", "冷启动实测", "定位精度实测", "灵敏度实测", "联网定位测试", "卫星导航测试", "测速精度实测", "骑行轨迹测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "era", "dvr", "ebike-comm", "idc", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "定位精度/灵敏度/冷热启动指标值归 H-05-001；本锚点仅承载场景实测（TTFF/灵敏度/精度/高温联网 70℃/骑行轨迹）"
+    note: "GNSS 指标场景实测（TTFF/捕获重捕/跟踪灵敏度/定位测速精度/C-N0 12 项族）"
+    matched_files: ["试验", "DV试验计划"]
+
+# 12 无线通信性能试验（特化）
+- id: "12"
+  name: "无线通信性能试验"
+  description: "蜂窝射频、短距无线、天线与线缆射频试验"
+  range: "REQ-T-1101~REQ-T-1200"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-12-900
+    name: 无线通信性能试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：无线通信性能试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-12-001
+    name: "蜂窝射频性能试验"
+    keywords: ["射频性能测试", "蜂窝传导测试", "OTA测试", "输出功率测试", "灵敏度测试", "吞吐率测试", "EVM测试", "全制式射频"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "era", "dvr", "ebike-comm", "ebike-ic"]
+    typical_count: null
+    note: "全制式高低温射频传导/OTA 试验（功率/灵敏度/EVM/吞吐 ≥95% 族，CMW500/8960）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-12-002
+    name: "短距无线试验"
+    keywords: ["蓝牙测试", "WiFi测试", "遥控距离测试", "RSSI测试", "蓝牙连接测试", "无线性能实测"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["ebike-ic", "tbox", "idc", "ivi"]
+    typical_count: null
+    note: "蓝牙/WiFi 距离与吞吐实测、遥控距离（≥50m 族）验证"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-12-003
+    name: "天线与高频线缆射频参数试验"
+    keywords: ["天线测试", "天线增益测试", "VSWR测试", "驻波比测试", "线缆衰减测试", "高频线缆测试", "FAKRA测试", "瞬断测试", "静电容量测试", "导通电阻测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "era", "dvr", "ebike-comm", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "天线/线缆指标要求值归 P-12；本锚点承载实测（VSWR/增益/效率/衰减/容量/导通电阻/瞬断 ≤1μs，GB/T 17737.1 族）"
+    note: "天线射频参数与高频线缆四参数（衰减/容量/导通电阻/绝缘）试验；FAKRA 线束信号完整性"
+    matched_files: ["试验", "DV试验计划"]
+
+# 13 总线与网络通信试验（特化）
+- id: "13"
+  name: "总线与网络通信试验"
+  description: "总线路由、网络管理与容错试验"
+  range: "REQ-T-1201~REQ-T-1300"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-13-900
+    name: 总线与网络通信试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：总线与网络通信试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-13-001
+    name: "总线路由与网络管理试验"
+    keywords: ["路由延时测试", "总线负载测试", "丢帧测试", "网络管理测试", "OSEK NM测试", "休眠唤醒测试", "报文路由测试", "初始化时间测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["gw-can", "gw-eth", "gw-sec", "idc", "ebike-ic"]
+    typical_count: null
+    note: "路由延时（≤1ms 族）/负载率 ≤80% 不丢帧/OSEK NM/总线休眠唤醒/初始化时间（≤400ms 族）实测"
+    matched_files: ["试验", "功能规范", "DV试验计划"]
+
+  - anchor_id: T-13-002
+    name: "总线容错与故障注入试验"
+    keywords: ["总线容错测试", "故障注入", "CAN开路短路", "总线对电源短路", "总线对地短路", "容错场景验证"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["gw-can", "gw-eth", "gw-sec", "adas", "idc", "ebike-ic"]
+    typical_count: null
+    note: "总线容错 9 场景（CAN_H/L 开路、对电源/地短路族）与软硬件故障注入试验"
+    matched_files: ["试验", "功能规范"]
+
+# 14 协议一致性与互操作试验（特化）
+- id: "14"
+  name: "协议一致性与互操作试验"
+  description: "诊断一致性与以太网一致性、现网互操作试验"
+  range: "REQ-T-1301~REQ-T-1400"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-14-900
+    name: 协议一致性与互操作试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：协议一致性与互操作试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-14-001
+    name: "诊断一致性试验"
+    keywords: ["诊断测试", "UDS测试", "诊断协议测试", "OBD诊断测试", "故障码读取测试", "诊断一致性", "J1939诊断"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "idc", "gw-can", "gw-eth", "gw-sec", "ebike-ic"]
+    typical_count: null
+    note: "UDS/ISO 14229/J1939-73 诊断一致性试验（读清故障码/数据流/VIN 写入全流程）；DV 表常缺位，主要承载于功能规范与软件测试报告"
+    matched_files: ["试验", "功能规范"]
+
+  - anchor_id: T-14-002
+    name: "以太网一致性与现网互操作试验"
+    keywords: ["TC8测试", "TC2测试", "以太网一致性测试", "SOME-IP测试", "DoIP测试", "现网测试", "互操作测试", "IOP测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["gw-eth", "gw-sec", "idc", "tbox", "ebike-ic"]
+    typical_count: null
+    note: "TC8（IOP/PMA/TCP-IP/SOME-IP/Switch/AVB/DoIP/DLT）与 TC2 一致性、现网接入互操作试验"
+    matched_files: ["试验", "功能规范"]
+
+# 15 eCall/ERA 专项试验（特化）
+- id: "15"
+  name: "eCall/ERA专项试验"
+  description: "整车搭载呼叫与报警开关专项试验"
+  range: "REQ-T-1401~REQ-T-1500"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-15-900
+    name: eCall/ERA专项试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：eCall/ERA专项试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-15-001
+    name: "整车搭载呼叫验证"
+    keywords: ["整车搭载试验", "ECALL通话测试", "实车验证", "整车联调", "实际工况试验", "呼叫流程验证"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["era", "tbox", "idc", "ivi", "ebike-ic"]
+    typical_count: null
+    note: "整车 ECALL 通话/呼叫流程实车验证；实际工况干扰（刮水器/空调风机/玻璃升降开启）联调"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-15-002
+    name: "报警开关与声学链路专项"
+    keywords: ["SOS按键测试", "报警开关测试", "紧急呼叫按键", "E-Call按键测试", "报警链路验证", "指示灯验证"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["era", "part-switch", "ebike-ic"]
+    typical_count: null
+    note: "SOS/E-Call 按键功能、指示灯、独立 MIC 声学链路专项验证"
+    matched_files: ["试验", "DV试验计划"]
+
+# 16 信息安全试验（特化；DV 表系统性缺位，DV 策划需补齐）
+- id: "16"
+  name: "信息安全试验"
+  description: "安全机制验证与渗透合规测试"
+  range: "REQ-T-1501~REQ-T-1600"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-16-900
+    name: 信息安全试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：信息安全试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-16-001
+    name: "安全机制验证"
+    keywords: ["安全启动测试", "入侵检测测试", "身份认证测试", "UDS 0x29", "安全存储验证", "入侵检测验证", "安全日志验证"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "idc", "gw-sec", "gw-eth", "ebike-ic"]
+    typical_count: null
+    note: "安全启动/入侵检测（信息熵/泛洪识别）/UDS 0x29 身份认证/安全存储/安全日志三要素验证"
+    matched_files: ["试验", "功能规范"]
+
+  - anchor_id: T-16-002
+    name: "渗透与法规合规测试"
+    keywords: ["渗透测试", "信息安全测试", "GB44495测试", "UN R155测试", "接入认证测试", "漏洞扫描", "CAN白名单验证", "防火墙测试"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["tbox", "idc", "gw-sec", "gw-eth", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "信息安全机制要求值归 P-18；法规条文归 R 类；本锚点承载渗透/合规测试执行（GB/T 40855/40857 CNAS 报告族）"
+    note: "渗透测试与 GB 44495/UN R155/接入认证合规测试（第三方 CNAS 报告）"
+    matched_files: ["试验", "功能规范", "产品规格书"]
+
+# 17 软件与诊断/OTA试验（特化）
+- id: "17"
+  name: "软件与诊断OTA试验"
+  description: "刷写、FOTA 升级与稳定性试验"
+  range: "REQ-T-1601~REQ-T-1700"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-17-900
+    name: 软件与诊断OTA试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：软件与诊断OTA试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-17-001
+    name: "刷写与Bootloader试验"
+    keywords: ["刷写测试", "Bootloader测试", "诊断刷写测试", "程序刷新验证", "防篡改验证", "CAN刷新", "DoIP刷写"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    note: "CAN/CANFD/DoIP 刷写流程与 Bootloader 防篡改试验"
+    matched_files: ["试验", "功能规范"]
+
+  - anchor_id: T-17-002
+    name: "FOTA升级与稳定性试验"
+    keywords: ["FOTA测试", "在线升级测试", "OTA升级测试", "回滚测试", "双分区验证", "断点续传", "升级稳定性测试", "资源占用测试"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    scope_boundary: "存储器件耐久要求值归 P-07-005；本锚点持 FOTA 升级过程稳定性（升级场景万次无误码）与资源占用实测"
+    note: "FOTA 双分区/回滚/差分包/断点续传试验；RAM/Flash/CPU 占用（≤40% 均值/80% 峰值族）实测"
+    matched_files: ["试验", "功能规范"]
+
+# 18 耐久与可靠性试验（主干）
+- id: "18"
+  name: "耐久与可靠性试验"
+  description: "高温运行、温循寿命、综合寿命、MTBF 试验"
+  range: "REQ-T-1701~REQ-T-1800"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-18-900
+    name: 耐久与可靠性试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：耐久与可靠性试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-18-001
+    name: "高温运行耐久试验"
+    keywords: ["高温耐久试验", "高温运行耐久", "通电耐久试验", "常温老化试验", "高温工作耐久", "连续运行耐久"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "耐久时长/等级要求值归 P-07-002；本锚点承载试验执行（500~1500h 族、每小时功能检查）"
+    note: "高温运行/通电耐久试验（75℃/1000h、1500h×6 工况族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-18-002
+    name: "温度循环寿命试验"
+    keywords: ["温度循环寿命", "温循耐久", "通电温度循环", "热冲击耐久", "循环寿命试验"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "温度循环寿命试验（211~710 循环族、恒定湿热 773h 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-18-003
+    name: "综合寿命试验"
+    keywords: ["综合耐久试验", "三综合试验", "寿命试验", "综合路试", "可靠度试验", "温度振动电应力综合"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "综合负荷寿命（1000h 族）、三综合（R90/C50 可靠度置信度族）、整车综合路试（PV 4 个月族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-18-004
+    name: "MTBF与长期稳定性试验"
+    keywords: ["MTBF测试", "读写稳定性测试", "误码测试", "温升试验", "EMMC读写测试", "万次无误码", "稳定性测试"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "存储器件耐久要求值归 P-07-005；本锚点为读写稳定性实测唯一承载（DDR/EMMC 100 万次族）"
+    note: "MTBF（≥240h 族）、读写稳定性（100 万次无误码族）、温升（25℃ 通电 1h <35℃）试验"
+    matched_files: ["试验", "DV试验计划"]
+
+# 19 人机操作耐久试验（特化）
+- id: "19"
+  name: "人机操作耐久试验"
+  description: "按键旋钮开关寿命与触屏接口插拔耐久"
+  range: "REQ-T-1801~REQ-T-1900"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-19-900
+    name: 人机操作耐久试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：人机操作耐久试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-19-001
+    name: "按键/旋钮/开关寿命试验"
+    keywords: ["按键寿命测试", "旋钮耐久", "开关寿命测试", "按键疲劳测试", "电门锁耐久", "操作耐久"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["idc", "ivi", "ebike-ic", "part-switch"]
+    typical_count: null
+    note: "按键 5 万次/旋钮 3 万圈/开关 10 万次（带额定负载 25mA/24Vdc 族）寿命试验"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-19-002
+    name: "触屏与接口插拔耐久"
+    keywords: ["触屏寿命测试", "触摸耐久", "USB插拔测试", "TF卡插拔", "接口插拔耐久", "触屏点击耐久"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["idc", "ivi", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "用户口（USB/TF/触屏）插拔归本锚点；板端连接器插拔归 T-20-002"
+    note: "触屏 5000 次（含高低温分档）/USB 5000~10000 次插拔耐久试验"
+    value_anchors:
+    - param: "插拔循环次数"
+      value: "<T192_PLUG_CYCLES>"
+      source: "试验规范"
+    - param: "成功率"
+      value: "<T192_SUCCESS_RATE>"
+      source: "试验规范"
+    matched_files: ["试验", "DV试验计划"]
+
+# 20 连接器与操作件专项（主干）
+- id: "20"
+  name: "连接器与操作件专项"
+  description: "端子插针、连接器结构、FAKRA 线缆总成专项试验"
+  range: "REQ-T-1901~REQ-T-2000"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-20-900
+    name: 连接器与操作件专项(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：连接器与操作件专项域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-20-001
+    name: "端子/插针电气机械试验"
+    keywords: ["插拔力测试", "保持力测试", "端子插拔", "微电流连接电阻", "电压降测试", "接触电阻测试", "板端插针保持力"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "端子插拔力/板端插针保持力（98N 族）/微电流连接电阻（≤5mΩ）/电压降（≤5mV）试验（QSQ 102126/QC/T 1067.1 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-20-002
+    name: "连接器结构与密封试验"
+    keywords: ["连接器试验", "TPA", "CPA", "密封件保持力", "插拔循环", "电流循环", "端子抗弯力", "晃动量", "操作力测试", "耐强操作力", "接插件试验"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    scope_boundary: "板端连接器插拔循环归本锚点；用户口（USB/TF/触屏）插拔归 T-19-002；连接器硬件选型归 H-08-001"
+    note: "连接器插拔循环/TPA·CPA/密封件保持力/电流循环/端子抗弯力（矩阵 9 共 35 项族）；操作件静态参数（按键晃动量 ≤0.15mm/同轴度/位移-力曲线/耐强操作力 98N，CTS-17.01.03 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-20-003
+    name: "FAKRA与高频线缆总成试验"
+    keywords: ["FAKRA", "锁紧保持力", "线束总成试验", "高频总成试验", "FAKRA耐振动", "同轴连接器"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["era", "tbox", "ebike-ic"]
+    typical_count: null
+    note: "FAKRA 锁紧保持力（≥80N 族）/耐振动瞬断（≤1μs）总成试验（矩阵 10 共 17 项族）"
+    matched_files: ["试验", "DV试验计划"]
+
+# 21 包装与运输试验（主干）
+- id: "21"
+  name: "包装与运输试验"
+  description: "运输振动与包装跌落堆码试验"
+  range: "REQ-T-2001~REQ-T-2100"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-21-900
+    name: 包装与运输试验(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：包装与运输试验域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-21-001
+    name: "运输振动试验"
+    keywords: ["运输振动", "包装振动试验", "整箱振动", "集装箱振动"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "整箱三向运输振动试验（IEC 60068-2-64，每轴 24~32h 族）"
+    matched_files: ["试验", "DV试验计划"]
+
+  - anchor_id: T-21-002
+    name: "包装跌落与堆码试验"
+    keywords: ["包装跌落", "堆码试验", "包装试验", "面棱角跌落"]
+    mandatory: true
+    priority: "must"
+    typical_count: null
+    note: "包装件面/棱/角跌落（OTS 件 3 箱族）与堆码试验"
+    matched_files: ["试验", "DV试验计划"]
+
+# 22 认证与合规准入（特化）
+- id: "22"
+  name: "认证与合规准入"
+  description: "强检认证执行与限值符合性核验"
+  range: "REQ-T-2101~REQ-T-2200"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: T-22-900
+    name: 认证与合规准入(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：认证与合规准入域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: T-22-001
+    name: "强检与认证执行"
+    keywords: ["强检", "3C认证", "入网认证", "SRRC", "BQB认证", "E-mark认证", "GB32960", "HJ1239认证", "GOST认证", "EN16454", "GB17761", "CNAS实验室", "认证报告"]
+    mandatory: false
+    priority: "should"
+    typical_count: null
+    scope_boundary: "认证要求值归 P 类（P-08-001 入网/P-09-002 BQB）；法规条文归 regulation 模板；本锚点仅承载认证测试执行与报告交付"
+    disambiguation: "样件数量规则（电气 2 件/寿命 ≥6 件/其他 3 件/EMC 每配置 2 件；DV 21/PV 9 件族；随机批次抽样；拆解比例 3:1）入本锚点 disambiguation 与 anchor-common 试验通则"
+    note: "3C/工信部入网/SRRC/BQB/E-mark/GB32960/HJ1239 强检认证执行；出口专项（GOST R 55532/55533、EN 16454、GB 17761-2024）；CNAS 实验室资质要求"
+    matched_files: ["试验", "产品规格书"]
+
+  - anchor_id: T-22-002
+    name: "认证限值符合性核验"
+    keywords: ["ECE R10核验", "认证限值核验", "双限值验证", "强检限值", "R10.6"]
+    mandatory: false
+    priority: "should"
+    applies_to: ["era", "tbox", "dvr", "idc", "ivi", "ebike-ic"]
+    typical_count: null
+    scope_boundary: "EMC 限值等级归 H-10-005、法规条文归 R 类；本锚点仅承载限值符合性核验执行"
+    note: "ECE R10.6 与 CISPR 25 双限值符合性核验（出口准入场景）"
+    matched_files: ["试验", "EMC要求"]

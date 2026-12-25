@@ -1,0 +1,36 @@
+{
+ "objID": "28d4048e-0206-4d77-92fb-c01356619224",
+ "type": "LVGLActionComponent",
+ "left": 1585,
+ "top": 137,
+ "width": 280,
+ "height": 92,
+ "customInputs": [],
+ "customOutputs": [],
+ "actions": [
+  {
+   "objID": "a1a7012e-c233-4153-c4b5-03732524e7f1",
+   "action": "objRemoveStyle",
+   "object": "button_mode",
+   "objectType": "literal",
+   "style": "buttonMode3",
+   "styleType": "literal"
+  },
+  {
+   "objID": "fc81a51a-6862-47b0-ba0f-eb224e3ca14a",
+   "action": "objAddStyle",
+   "object": "button_mode",
+   "objectType": "literal",
+   "style": "buttonMode",
+   "styleType": "literal"
+  },
+  {
+   "objID": "245b2e3f-ec43-4872-95da-7a0f320c9321",
+   "action": "objSetStyleOpa",
+   "object": "panel_target",
+   "objectType": "literal",
+   "opacity": 128,
+   "opacityType": "literal"
+  }
+ ]
+}

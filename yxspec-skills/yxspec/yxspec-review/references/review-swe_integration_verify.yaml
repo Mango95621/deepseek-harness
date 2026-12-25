@@ -1,0 +1,115 @@
+# Review Checklist — 软件集成验证审查
+# ASPICE: SWE.5
+# 用于 /yxspec.review swe_integration_verify 时逐项检查
+
+meta:
+  stage: swe_integration_verify
+  aspice_process: SWE.5
+  spec_type: "sw-it-*.md"
+  version: "1.0"
+
+checklist:
+  - id: CHK-IT-001
+    category: 覆盖完整性
+    item: 集成测试是否覆盖SW-ARCH中所有模块间接口
+    severity: Major
+    criteria: SW-ARCH中定义的每个模块间接口至少有一条对应的IT用例，接口覆盖率100%
+    evidence: IT用例列表与SW-ARCH接口清单的映射矩阵，无未覆盖接口
+
+  - id: CHK-IT-002
+    category: 接口验证
+    item: 接口数据类型/范围/时序是否验证
+    severity: Major
+    criteria: 每个接口的数据类型、取值范围、时序约束均有对应验证用例
+    evidence: 测试用例中包含data_type/range/timing相关校验步骤和预期结果
+
+  - id: CHK-IT-003
+    category: 集成策略
+    item: 集成顺序是否合理(自底向上/自顶向下/增量)
+    severity: Major
+    criteria: 文档中明确定义集成策略和集成顺序，并说明选择依据
+    evidence: integration_strategy节中包含策略类型、集成阶段划分和顺序说明
+
+  - id: CHK-IT-004
+    category: 标识规范
+    item: 测试用例编号是否连续(IT-xxxx)
+    severity: Major
+    criteria: 所有测试用例编号符合IT-xxxx格式，无重复、无缺号，编号连续递增
+    evidence: 用例id字段格式校验通过，编号序列连续且唯一
+
+  - id: CHK-IT-005
+    category: 追溯性
+    item: 每条IT的verifies是否指向SW-ARCH接口
+    severity: Major
+    criteria: 每条IT用例的verifies字段至少引用一条有效的SW-ARCH接口ID或架构元素ID
+    evidence: verifies字段非空且引用ID在SW-ARCH中存在
+
+  - id: CHK-IT-006
+    category: 通信协议
+    item: 通信协议测试(CAN/LIN/SPI/UART等)是否覆盖
+    severity: Major
+    criteria: SW-ARCH中涉及的每种通信协议均有对应的协议一致性测试用例，包含帧格式/波特率/错误处理
+    evidence: 测试用例中包含protocol_type标签，覆盖所有涉及的通信协议类型
+
+  - id: CHK-IT-007
+    category: 时序验证
+    item: 时序约束验证(中断响应/任务切换)是否包含
+    severity: Major
+    criteria: 中断响应时间、任务切换延迟、周期任务jitter等时序指标均有对应验证用例
+    evidence: 测试用例中包含timing_constraint标签，预期结果包含时间阈值
+
+  - id: CHK-IT-008
+    category: 资源监控
+    item: 资源监控(stack/heap/CPU load)是否纳入测试
+    severity: Major
+    criteria: 集成后的stack使用率、heap碎片化、CPU负载率等资源指标有监控和验证用例
+    evidence: 测试用例中包含resource_monitor标签，预期结果包含资源上限阈值
+
+  - id: CHK-IT-009
+    category: 容错测试
+    item: 错误注入测试是否包含
+    severity: Major
+    criteria: 接口通信中断、数据损坏、超时等故障场景均有错误注入测试用例
+    evidence: 测试用例中包含fault_injection标签，描述注入的故障类型和预期恢复行为
+
+  - id: CHK-IT-010
+    category: 测试环境
+    item: 测试环境是否说明
+    severity: Minor
+    criteria: 明确说明测试平台(HIL/SIL/实物)、工具链、仿真模型版本等环境信息
+    evidence: test_environment字段标明环境类型和关键配置信息
+
+  - id: CHK-IT-011
+    category: 追溯完整性
+    item: 反向追溯——SW-ARCH中每个接口是否至少被一条IT覆盖
+    severity: Major
+    criteria: SW-ARCH接口条目与IT用例的反向映射无遗漏，覆盖率达100%
+    evidence: 接口覆盖矩阵中无未覆盖的SW-ARCH接口条目
+
+  - id: CHK-IT-012
+    category: 置信度
+    item: 低置信度条目是否标注
+    severity: Minor
+    criteria: 由AI生成或人工不确定的条目标注confidence字段，低置信度(confidence<0.7)条目有review_note
+    evidence: 低置信度条目的confidence字段值<0.7且review_note非空
+
+  - id: CHK-IT-013
+    category: 格式一致性
+    item: .md集成测试文档结构是否符合模板规范
+    severity: Minor
+    criteria: MD文件的用例数量、编号、内容完整一致，无遗漏或冲突
+    evidence: 与SW-IT模板和追溯矩阵逐项比对无差异
+
+  - id: CHK-IT-014
+    category: 集成策略
+    item: 集成测试的前置依赖和准入准则是否定义
+    severity: Minor
+    criteria: 每个集成阶段的准入条件（单元测试通过率、代码审查状态等）有明确定义
+    evidence: entry_criteria节中包含各阶段准入条件描述
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC文档是否未遗留任何TBD内容字段
+    severity: Major
+    criteria: 所有SPEC文档正文、表格、frontmatter、附录中的内容字段均不得保留"TBD"占位；如内容暂不可定稿，必须改为明确的未决项/CLQ/风险记录并给出责任人或闭环路径
+    evidence: 全文检索TBD（大小写不敏感）命中数为0；若命中，仅允许出现在本检查项规则说明或历史变更记录中，且不得作为SPEC内容字段值

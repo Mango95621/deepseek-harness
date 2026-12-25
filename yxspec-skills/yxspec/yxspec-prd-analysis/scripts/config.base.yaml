@@ -1,0 +1,234 @@
+# ============================================================================
+# config.base.yaml — PRD Analysis Pipeline 框架基线（FRAMEWORK BASELINE）
+# ============================================================================
+#
+# 本文件是「框架级默认值」的唯一落点，随包版本演进（包内自包含；@pkg/ 前缀值
+# 由 config.resolve_path 在加载期解析为包内绝对路径）。
+#
+# ⚠️ 本文件必须保持 **产品无关 / 项目无关**：不得出现任何具体产品形态、项目标识、
+#    后端名称或领域专有值。项目级差异一律走：
+#      1) project/config/yxspec.json      —— **全流程**身份（spec_id / naming_version /
+#                                            product_scope 描述性字段）
+#      2) prd-pipeline-config.yaml 的 PROJECT OVERRIDE 段 —— 项目知识层
+#           （后端相关调参、证据驱动的白名单、**PRD 专有的 product_type / form_factor** 等）
+#      ⚠ UF-20260921-002：product_type / form_factor 原从 yxspec.json 派生，因属 PRD
+#        流程专用（消费者仅 anchor_index.py）已迁入 prd-pipeline-config.yaml；
+#        yxspec.json 只保留跨阶段共用键。
+#
+# 谁读它：config_gen.py（gen-config 子命令）→ 合成 prd-pipeline-config.yaml
+# 校验：python3 .../pipeline.py gen-config --check
+#
+# 注意：config.py 的 setdefault 是**兜底安全网**；本文件是**显式基线**。
+#       两者取值必须一致（framework_defaults_check 会做一致性自检）。
+# ============================================================================
+
+# ── 路径配置（默认约定，一般无需覆盖）──────────────────────────────────
+# anchor_templates：6 大板块锚点模板目录。功能模板按 product_type 自动选择
+#   {product_type}-function-anchor-template.yaml；五份 NFR 模板 + anchor-common 固定加载。
+anchor_templates: "@pkg/templates/anchor-templates"
+parse_summary: "project/inputs/parse-summary.md"
+parsed_dir: "project/inputs/parsed"
+extracted_dir: "project/inputs/extracted/prd"
+specs_dir: "project/specs/prd"
+
+# ── 项目身份（PRD 流程专用；UF-20260921-002 由 yxspec.json 迁入）─────────
+# 与锚点模板**深度绑定**：product_type 决定功能锚点模板的**整份选择**，取错即
+# 功能域全错。故不设框架缺省（原 setdefault "tbox" 会静默选错模板），
+# 空值由 config.resolve_product_type() 抛错 + 本处 auto=required 双重拦截。
+product_type: ""              # @meta auto=required  产品形态族（tbox/bcm/ic…）
+form_factor: ""               # @meta auto=fill      形态代号；空 = 按 product_type 映射
+
+# ── Extract 阶段 ───────────────────────────────────────────────────────
+extract:
+  # L1 确定性引擎：预跑句子级命中，hit-map 进 brief（任务清单模式）
+  l1_deterministic: true
+  # T6(2026-08-18)：协议纯数据表前置剔除（extraction_mode 分派）。
+  # ⚠ 保持 false —— 它与 F0 枚举行扫描互为独立降噪闸，开启须有实测依据。
+  skip_data_tables: false       # @meta auto=fill
+  # 项目特有「文档形态 → extraction_mode」路由；空 = 仅用 batch_plan 内置通用词表。
+  # [] 与不配置在消费端等价（batch_plan._classify_extraction_mode 用 `(mode_rules or [])`）。
+  extraction_mode_rules: []     # @meta auto=fill
+  # 追加到 brief「必填提示」段的项目专属文案（空 = 不追加）。
+  mandatory_hint_extra: ""      # @meta auto=fill
+  # 单批最大行数（**模型相关**：batch 总行数 × 模型注意力窗口）。
+  # 缺省 1500 = 命令文档 Step 4/§4 约定（13 文件 0 拆分）。换模型 MUST 重跑校准回归
+  # （看 mandatory leaf 覆盖率 + UNANCHORED 真需求是否漏提）。
+  # 后端差异走 extract.model + extract.model_overrides（后者含后端名，按本文件头部契约
+  # 「不得出现后端名称」故不入基线，由项目覆盖层提供）。
+  max_lines_per_batch: 1500     # @meta auto=warn
+  # 滑窗并发上限（Step 6b 单一事实源；0 或省略 = 全批并行 = batch 数）。
+  # ⚠ 同样**按后端分叉**：deepseek 默认 7（渐进 4→7 实测无 429）/ glm 默认 4（7 触发 429）。
+  # config.py 在识别到 model=glm 时会自动下调，无需项目手改。
+  concurrency: 7                # @meta auto=warn
+  # Worker 可调参数（K-03 红线①：阈值一律在此配置，禁止 Worker 内硬编码）
+  worker_params:
+    mode_b_max_items: 3
+    # content-first：强命中行的独立次语义 cell（协议字段列如 ASIL/校时）
+    # 须拆独立 REQ，不得仅作备注并入聚合条目
+    split_sub_semantics: true
+
+# ── content-first 需求句判别器 ─────────────────────────────────────────
+# 锚点关键词是"归类建议"而非"提取准入筛网"；需求句判定是捕获网入口。
+# 双阈值：admit = 进 unmatched_req/登记网；strong = C-G5-8 硬任务口径。
+# 全部特征/权重/阈值可配（零硬编码，全产品形态通用）。
+requirement_detector:
+  admit_threshold: 1
+  strong_threshold: 2
+  feature_weights:
+    hex: 2
+    modal: 2
+    topic: 2
+    unit: 1
+    verb: 1
+    field_def: 1
+    symbol: 1
+  enable_field_def: true      # 协议字段定义特征（SYSTEM_POWER_OFF: 0x10 / ASIL: B）
+  enable_symbol: true         # 裸信号标识符 + 冒号/等号（RECEIVEUNIT_ID=）
+  enable_table_field: true    # 表格字段行：大写标识符 ∧ 同行 hex
+  extra_patterns: []          # 项目级追加 [{name, pattern, weight}]（禁止产品特定词内置）
+
+# ── L1 捕获上限（截断配置化）──────────────────────────────────────────
+l1_capture:
+  unmatched_req_cap: 500      # 无锚点需求句收集上限（0=无上限）
+  s2_3_max_items: 100         # brief S2.3 渲染条数（0=全量）
+  max_hits_per_anchor: 200    # 单锚点收集命中数上限
+
+# ── Generate 阶段 ──────────────────────────────────────────────────────
+generate:
+  block_count: 4              # render_mode=worker 时的 Block 数；scripted 为 1 Block N
+  render_mode: scripted       # scripted=表格段确定性渲染（推荐）；worker=legacy 4-Block
+  # P0 G7：后端相关（统一 spawn 批次）。与 extract.concurrency 独立——前者是
+  # Block 并行度，后者是 extract worker 滑窗宽度。
+  concurrency: 4              # @meta auto=fill
+  # 注：render_mode=worker 的 legacy 路径已退役（K-17），命中时 splice-prd 显式告警。
+
+# ── Merge 阶段 ─────────────────────────────────────────────────────────
+merge:
+  # 通用裁决优先级原则（AI 裁决基准，脚本不内置领域规则）。项目可在 override 段追加。
+  adjudication_priority: "法规 > 客户规格 > 协议 > 企标 > 基线；通信时序以协议为准；OTA/安全取保守值"
+  domain_dup_exemptions: []   # W6 已裁决的跨域重复豁免对 [[domain_a, domain_b], ...]
+  # 跨源取值差异容忍度（None = 不设阈值，差异一律进 OI 由 ADL 裁决）。
+  conflict_tolerance: null    # @meta auto=fill
+
+# ── 锚点生成（K-AG）────────────────────────────────────────────────────
+anchor_gen:
+  min_cluster: 2              # P1 簇级：簇 ≥N 条才晋升真锚点，孤条域占位
+  sim_max_jaccard: 0.5        # 语义 shingle Jaccard 同簇阈值
+
+# ── Verify 阶段 ────────────────────────────────────────────────────────
+verify:
+  # l1_deterministic 开但 hitmap 缺失 → C-G5-7/8 FAIL（不再静默跳过，管线错配须显式暴露）
+  l1_hitmap_required: true
+  source_recall_threshold: 0.85   # UNIF-09：Strong 需求句召回率硬阈值（≤0 禁用硬门）
+  source_recall_fail: false       # 校准期 WARNING；true 后转 issue 阻断
+  source_recall_gate:             # U-10 全源文句子级正向召回门并入 cmd_verify
+    enabled: true
+    strict: false                 # 校准期 WARNING；L3 落地后转 true（uncovered>0 → FAIL）
+    prd_path: ""                  # 缺省 specs_dir/prd-{project_id}.md
+
+# ── 项目元信息（封面 / OI 台账的事实来源）──────────────────────────────
+# UF-20260921-001：此前这些键既不在基线、也无 config.py setdefault，属「三不管」，
+# 静默走代码内联 fallback → 缺口要到 Step 9 Review 才以 escalated 暴露。
+customer_name: ""           # @meta auto=required  封面「客户名称」。空 → 残留 [CUSTOMER-PENDING]（RQ-6 P0）
+project_name: ""            # @meta auto=required  封面「产品名称」。空 → 残留 [NAME-PENDING]
+parent_doc: ""              # @meta auto=fill      封面「上级文档」编号。空 → 残留 [PARENT-DOC-PENDING]
+                            #   （脚本层 verifier.py:1316 已豁免该形态；不阻断，以 A.2 OI 追踪）
+product_model: ""           # @meta auto=fill      封面「产品型号」；空 = 回退 product_type（形态，非型号）
+oi_owner_default: ""        # @meta auto=fill      A.2 OI 台账「责任人」。空 → 落 "—" → RQ-5 [OI-MISSING-OWNER]
+oi_date_default: ""         # @meta auto=fill      A.2 OI 台账「期望解决日期」。空 → 落 "—" → RQ-5 [OI-MISSING-DATE]
+
+# ── 路径与清单（默认值 = 代码现行 fallback；改动须同步消费点）──────────
+source_catalog: "@pkg/rules/source-catalog.yaml"   # @meta auto=fill
+clq_index_path: "project/inputs/clarify/clq_index.json"            # @meta auto=fill
+golden_claims: "project/config/golden-claims.yaml"                 # @meta auto=fill  supplement ② 基准
+constraint_files: []        # @meta auto=fill      项目级约束文档（追加到锚点/门控视野）
+ambiguity_overlay: []       # @meta auto=fill      项目源矛盾（AMB 白名单）追加
+priority_rules: []          # @meta auto=fill      源→优先级映射表（MUST/SHOULD）
+prd_baseline: ""            # @meta auto=fill      上次定版 PRD 路径（GQ-14 差分）；空 = 跳过
+param_whitelist: []         # @meta auto=fill      回源确证合法的转述字段名豁免（顶层）
+source_aliases: {}          # @meta auto=fill      来源超链接别名；**dict** 非 list（pipeline 内 .items()）
+
+# ── 扫描开关（F0 缺口扫描 / T6 枚举行扫描）────────────────────────────
+enable_f0_gap_scan: true    # @meta auto=fill
+enable_enum_row_scan: true  # @meta auto=fill
+f0:
+  # T6 枚举行扫描的文件名排除（fnmatch）。⚠ 与代码语义绑定：pre_extract_gap_scan.py:93
+  # 判 `is not None`，故 `[]` ⇒ 不排除任何文件（mapping 也会被扫），与「不配置」不等价。
+  enum_row_exclude_files: ["*mapping*.md"]   # @meta auto=fill
+
+# ── 冷启动判定 ─────────────────────────────────────────────────────────
+cold_start:
+  min_anchors: 100          # @meta auto=fill      锚点数低于此值视为冷启动（gate 降级路径）
+
+# ── 动态域过滤（默认加载全部）──────────────────────────────────────────
+domain_filter:
+  include: []               # @meta auto=fill      空 = 包含全部域
+  exclude: []               # @meta auto=fill
+  note: "include 为空时默认加载锚点模板全部类别"   # @meta auto=fill
+
+# ── LLM 语义域判定（UNMATCHED 归类判定点）──────────────────────────────
+domain_judge:
+  batch_size: 20            # @meta auto=fill      每批 UNMATCHED 条目数
+  confidence_threshold: 0.70   # @meta auto=fill   LLM 置信度 ≥ 此值 → 直接采纳
+  results_dir: ""           # @meta auto=fill      空 = {extracted_dir}/domain_judge_results
+  whitelist_overlay: []     # @meta auto=fill      追加白名单 [{type_code, domain_code, name, description}]
+  param_whitelist: []       # @meta auto=fill      转述字段名豁免（append-only）
+
+# ── 质量门（GQ 权重 / 阈值 / 开关；★ 改动直接影响 verify 判定强度）──────
+quality_gates:
+  gq5_weights: {CMP: 0.20, VER: 0.20, CON: 0.20, TRC: 0.20, CLR: 0.15, PRI: 0.05}   # @meta auto=policy
+  gq5_pass_threshold: 75    # @meta auto=policy
+  gq5_veto_floor: 20        # @meta auto=policy    VER 分量否决下限；0 = 关闭单维否决
+  gq5_fail: false           # @meta auto=policy    true = GQ-5 不达标转 issue 阻断
+  keywords_min: 5           # @meta auto=policy
+  unconsumed_clq_fail: true # @meta auto=policy    未消费 blocking/important CLQ → 阻断
+  anchor_unique_fail: false # @meta auto=policy    FP-UNIQUE 转阻断（缺省回退 fp_unique_fail）
+  fp_unique_fail: false     # @meta auto=policy    同上别名，保留向后兼容
+  reverse_coverage_fail: true   # @meta auto=policy  GQ-5b 反向覆盖转阻断
+  rq9b_fail: false          # @meta auto=policy    RQ-9b 臆造值转阻断
+  gq_extra_checks: true     # @meta auto=policy    GQ-15/16/17/18 总开关
+  gq15: true                # @meta auto=policy    枚举计数门
+  gq16: true                # @meta auto=policy    协议术语门
+  gq17: true                # @meta auto=policy    范围裁剪引用门
+  gq18: true                # @meta auto=policy    跨域重复门
+  protocol_term_conflict_groups: []   # @meta auto=fill  协议术语冲突分组（项目追加）
+
+# ── sign-off 质量阻塞层（W7：两阶段 warn → block）───────────────────────
+sign_off:
+  quality_blockers:
+    mode: warn              # @meta auto=policy    warn = 仅展示；block 才真正阻断定稿
+    gap_p1p2_max: 0         # @meta auto=policy
+    unanchored_p1p2_max: 0  # @meta auto=policy
+    suppressed_suspect_max: 0   # @meta auto=policy
+    fp_unique_max: 0        # @meta auto=policy
+    recall_miss_max: 0      # @meta auto=policy
+    fidelity_fail_max: 10   # @meta auto=policy    存量 72 渐清过渡阈值
+
+# ── supplement 补提取三重基准 ──────────────────────────────────────────
+supplement:
+  bases: [strong_hit, golden_claims, req_sentence]   # @meta auto=policy
+  register_base: true       # @meta auto=fill      基准登记进总账（三通道留痕）
+
+# ============================================================================
+# 以下键**不在**框架基线中，由生成器或项目提供：
+#
+#   来源 = yxspec.json（生成器自动派生，零硬编码）
+#     anchor_overlay ← 约定探测 anchor-overlay-{project_id}.yaml
+#     ⚠ product_type / form_factor 已于 UF-20260921-002 **迁出 yxspec.json**，
+#       改为本文件显式声明（见上方「项目身份」节）——它们是 PRD 流程专用配置，
+#       不应寄生在全流程共用的宪法文件中。
+#
+#   来源 = PROJECT OVERRIDE 段（项目知识层 / 后端标定，人工维护，gen-config 原样保留）
+#     extract.model / model_overrides  后端模型标识与注意力窗口标定
+#       （**必须**留在此层：含后端名称，与头部契约「不得出现后端名称」冲突，不入基线）
+#
+# 设计与一致性契约（修订 2026-09-21，UF-20260921-001）：
+#   上一版此处曾声明「config.py setdefault 是唯一来源，不落盘以免双源」，该说法
+#   与实际不符且有误导性：
+#     ① 仅 17 个未声明键真正有 config.py setdefault；其余 40 个既不在基线、也无
+#        setdefault，属「三不管」，静默走各脚本内联 fallback；
+#     ② 与本文件头部「本文件是显式基线，两者取值必须一致」的声明相矛盾。
+#   现统一为：**基线声明值 + config.py setdefault 兜底 + framework_defaults_check
+#   锁死两者一致**（即头部声明的设计）。任何新增配置键 MUST 同步本文件；
+#   config-completeness 门禁在 Step 0.5 校验「代码读到的键是否都已声明」。
+# ============================================================================

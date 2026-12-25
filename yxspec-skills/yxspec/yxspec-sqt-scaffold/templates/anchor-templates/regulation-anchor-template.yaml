@@ -1,0 +1,902 @@
+# 法规认证锚点模板（通用多产品框架）V2.1
+# 用途：PRD Phase 0 Plan 阶段生成法规认证锚点清单的基础模板
+# 字段 schema 与其余五份锚点模板完全同构（见 anchor_schema 段）
+# 粒度约定：仅记录到标准名称级别（标准号 + 标准名称），不展开国标/电池/数据等细节条款
+#
+# ── V2.1 变更记录（2026-08-29）──────────────────────────────────────────
+# 1. 形态词表并轨：applicable_products 字段（旧 14 值自造词表）废止并更名 applies_to，
+#    值统一映射到 anchor-common.yaml applies_to_rules.form_factors 的 13 形态代号：
+#    tbox / era / dvr / gw-can / gw-eth / gw-sec / adas / idc / ivi /
+#    ebike-ic / ebike-comm / ext-led / part-switch
+#    映射口径：四轮 T-BOX→tbox（不变）；IVI 音响主机→ivi（不变）；座舱域控/中控屏→idc；
+#    仪表（四轮/电动两轮车）→ebike-ic；两轮车 T-BOX→ebike-comm；记录仪/视频监控→dvr；
+#    车身控制器→tbox（依据 common 的 product_type_mapping 回退）；
+#    五地区 eCall/ERA 值→era；「全系通用」值→删除字段（缺省=全形态，不裁剪）
+# 2. 市场维度剥离：schema 新增可选字段 applicable_markets（字符串数组，值域 CN/EU/RU/AE/SA）；
+#    旧词表中带市场后缀的锚点（映射后 applies_to 含 era）以 applicable_markets 保留目标市场；
+#    原值无市场维度的锚点不填该字段（旧词表出口沙特值为预留、模板中无锚点使用，无市场信息丢失）
+# 3. 「全系通用」值废止：删除字段，缺省=全形态适用不裁剪
+#    （与 anchor-common.yaml applies_to_rules「缺省=全形态」语义一致），
+#    涉及 R-06-001/002、R-11-001/002/003、R-12-001/002 共 7 锚点
+# ────────────────────────────────────────────────────────────────────────
+# ── V2.0 变更记录（2026-08-28）──────────────────────────────────────────
+# 1. 数据源升级：接入《车载电子适用标准清单_v0.1.md》（内容 v0.2，用户 2026-08-21
+#    提供的内部产品-法规矩阵），46 项去重标准 + V1.0 模板保留 5 项 = 44 锚点
+# 2. 分类重构：6 类 → 12 法规域（与 anchor-common.yaml domain_map_R 同步对齐），
+#    以法规域为纲、产品形态用形态标签标注（V2.0 为 applicable_products 字段，V2.1 起更名
+#    applies_to 并并轨 13 形态代号，见上方 V2.1 变更记录），跨产品标准只登记一次
+# 3. 新增可选字段：
+#    - applicable_products：产品形态词表（V2.1 起废止并更名 applies_to，同时新增
+#      applicable_markets 保留市场维度；13 形态代号词表与映射对照见 V2.1 变更记录）
+#    - status：标准状态词表 →
+#        有效 / 即将实施（附实施日期） / 待废止（附替代标准） / 草案·未发布 / 登记存疑·待核实
+# 4. 联网核实修正 4 处（2026-08-28，均在锚点 note 留痕）：
+#    - GB 20300-2018 源清单登记名"车辆识别代号(WVIN)"有误，实为《道路运输爆炸品和
+#      剧毒化学品车辆安全技术条件》（与记录仪无关联），保留登记号并标 status 登记存疑
+#    - "EN 2017/79" 前缀修正为 (EU) 2017/79（欧盟 eCall 委托法规）
+#    - GB/T 32960 由 2016 版升级为 2025 版系列（2026-02-01 实施，替代 2016 版）
+#    - GB/T 45086-2024 与 GB/T 45086.1-2024 判定为同一标准族，合并为一条
+# 5. 合并去重：GOST 33464~33471（7 项 ERA GLONASS）合并为一条系列锚点；
+#    座舱节重复登记的 GB 44495/44496 收敛到 03 法规域单次登记
+# 6. 草案与待废止标准全部纳入（status 标注），项目 Phase 0 按状态裁剪：
+#    营运双强标（2613/2617 征求意见稿）、JT/T 1524-2024（待废止）
+# 7. V1.0 独有 5 项保留（源清单未含）：GB/T 28046/ISO 16750、ISO 26262、
+#    GB/T 4208、CCC、CQC → 11/12 法规域
+# ────────────────────────────────────────────────────────────────────────
+# 说明：标准全称不确定者标注（全称待确认/登记存疑），以客户/SOR 引用与认证 SME 核定为准，
+#       禁止臆造标准条款；强制/推荐属性沿用源清单口径，最终属性由认证 SME 核定
+# applies_to 形态代号（13 类，与 anchor-common.yaml applies_to_rules.form_factors 同源）：
+#   tbox/era/dvr/gw-can/gw-eth/gw-sec/adas/idc/ivi/ebike-ic/ebike-comm/ext-led/part-switch；省略=全形态适用
+# applicable_markets 市场代号（V2.1 新增，配合 era 等多市场形态锚点）：
+#   CN/EU/RU/AE/SA（字符串数组）；省略=不限市场
+product_type: common
+dimension: regulation
+version: "2.1"
+last_updated: "2026-08-29"
+total_anchors: 56
+anchor_schema:
+  required_fields:
+  - anchor_id
+  - name
+  - keywords
+  - mandatory
+  - priority
+  - note
+  optional_fields:
+  - channels
+  - industry_standard
+  - typical_count
+  - disambiguation
+  - value_anchors
+  - tags
+  - matched_files
+  - scope_boundary
+  - route_to_fc
+  - route_to_nfr
+  - route_to_nfr_anchor
+  - cross_file_synthesis
+  - synthesis_sources
+  - layer
+  - cross_refs
+  - nfr_class
+  - applies_to
+  - applicable_markets
+  - status
+  prohibited_fields:
+  - prd_refs
+  - product_name
+  - specific_values
+
+entry_format_rules:
+  strategy: 法规需求只识别标准号和名称，不展开具体章节内容（人工确认 2026-08-28）
+  description_template: "{产品} SHALL 符合 {标准号}《{标准名称}》（{版本年份}）规定"
+  acceptance_template: "按 {标准号} 规定的试验通过 / 取得型式认证"
+  expected_output_template: "符合 {标准号} 规定并通过其试验/认证"
+  certification_template: "{产品} SHALL 通过 {认证名称}（{认证依据}）认证"
+  certification_scope: "认证制度类锚点（CCC/CQC/CE 等，无标准号）适用本变体，验收准则=取得相应认证证书"
+  rules:
+  - 标准号/名称/版本以锚点 note 登记为准，锚点未登记版本年份时省略版本段
+  - 禁止展开标准条款内容与章节引用；源文档条款细则仅留档 source_text
+  - 一标准一条，系列标准按锚点登记粒度产出，禁止合并或拆分
+  - 标准条款的量化限值/等级属 P/H/T 类技术需求，归属对应技术锚点，不写入 R 类条目
+  violation:
+    tag: "[REG-EXPANDED]"
+    action: "confidence -0.15，_meta.reg_expanded=true，由 Finalizer 复核回退登记形态"
+
+categories:
+
+# 01 国家监测与平台
+- id: "01"
+  name: "国家监测与平台"
+  description: "新能源汽车国家监测与管理平台相关标准"
+  range: "REQ-R-010001~REQ-R-019999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-01-900
+    name: 国家监测与平台(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：国家监测与平台域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-01-001
+    name: "电动汽车远程服务与管理系统技术规范（GB/T 32960 系列）"
+    keywords: ["GB/T 32960", "GB/T 32960.2-2025", "GB/T 32960.3-2025", "国家监测平台", "新能源汽车监测", "远程服务与管理系统"]
+    mandatory: true
+    priority: "must"
+    status: "有效（2025 版 2026-02-01 实施）"
+    applies_to: [tbox, ebike-ic]
+    note: "GB/T 32960.1/.2/.3 电动汽车远程服务与管理系统技术规范，T-BOX 数据上报与国家新能源监测平台对接依据；V1.0 登记 2025 合并号、源清单登记 2016 版，经核实 2025 版系列已替代 2016 版（GB/T 32960.2/.3-2025，2026-02-01 实施）"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 32960.1/.2/.3-2025（替代 2016 版）"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+# 02 排放与环保
+- id: "02"
+  name: "排放与环保"
+  description: "机动车/非道路移动机械污染物排放与生态环境合规标准"
+  range: "REQ-R-020001~REQ-R-029999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-02-900
+    name: 排放与环保(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：排放与环保域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-02-001
+    name: "重型柴油车污染物排放限值及测量方法（国六）"
+    keywords: ["GB 17691", "国六", "重型柴油车", "污染物排放"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [tbox, ebike-ic]
+    note: "GB 17691-2018 重型柴油车污染物排放限值及测量方法（中国第六阶段），源清单登记名「国六法规」，全称以认证 SME 核定为准"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 17691-2018"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-02-002
+    name: "重型车排放规范（HJ 1239）"
+    keywords: ["HJ 1239", "HJ1239", "重型车排放", "生态环境标准", "环保合规"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [tbox, ebike-ic]
+    note: "生态环境部重型车排放相关标准（HJ 1239-2021），源清单登记名「重型车排放规范」，全称待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "HJ 1239-2021"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-02-003
+    name: "非道路排放规范（HJ 1014）"
+    keywords: ["HJ 1014", "非道路排放", "非道路移动机械", "生态环境标准"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [tbox, ebike-ic]
+    note: "生态环境部非道路移动机械排放相关标准（HJ 1014-2020），源清单登记名「非道路排放规范」，全称待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "HJ 1014-2020"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-02-004
+    name: "非道路排放规范（HJ 1322）"
+    keywords: ["HJ 1322", "非道路排放", "非道路移动机械", "生态环境标准"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [tbox, ebike-ic]
+    note: "生态环境部非道路移动机械排放相关标准（HJ 1322-2023），源清单登记名「非道路排放规范」，全称待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "HJ 1322-2023"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+# 03 信息安全与软件升级
+- id: "03"
+  name: "信息安全与软件升级"
+  description: "汽车整车信息安全与软件升级通用强制标准（国内销售汽车电子产品通用组）"
+  range: "REQ-R-030001~REQ-R-039999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-03-900
+    name: 信息安全与软件升级(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：信息安全与软件升级域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-03-001
+    name: "汽车整车信息安全技术要求"
+    keywords: ["GB 44495", "整车信息安全", "汽车信息安全", "信息安全"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [tbox, idc, ivi, dvr, ebike-ic]
+    note: "GB 44495-2024 国内销售汽车电子产品通用强制（通用组，ERA 双市场产品同适用）；源清单在 T-BOX 与座舱两节重复登记，此处一次登记；具体适用范围以认证 SME 核定为准；【分工】信息安全法规条款（GB 44495）与认证判定归本锚点，产品信息安全量化指标与安全机制设计归P-06-001"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 44495-2024"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-03-002
+    name: "汽车软件升级通用技术要求"
+    keywords: ["GB 44496", "软件升级", "OTA", "软件更新"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [tbox, idc, ivi, dvr, ebike-ic]
+    note: "GB 44496-2024 国内销售汽车电子产品通用强制（通用组，ERA 双市场产品同适用）；源清单在 T-BOX 与座舱两节重复登记，此处一次登记；具体适用范围以认证 SME 核定为准"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 44496-2024"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+# 04 通信终端与定位
+- id: "04"
+  name: "通信终端与定位"
+  description: "车载无线通信终端与车载定位系统推荐/行业标准"
+  range: "REQ-R-040001~REQ-R-049999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-04-900
+    name: 通信终端与定位(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：通信终端与定位域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-04-001
+    name: "车载无线通信终端"
+    keywords: ["GB/T 43187", "车载无线通信终端", "TBOX终端", "无线通信终端"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    applies_to: [tbox, era, ebike-ic]
+    applicable_markets: [RU]
+    note: "GB/T 43187-2023 车载无线通信终端，源清单属性「推荐/行业强约束」按 should 落，最终属性待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 43187-2023"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-04-002
+    name: "车载定位系统技术要求及试验方法 第1部分：卫星定位"
+    keywords: ["GB/T 45086", "车载定位", "卫星定位", "定位系统"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    applies_to: [tbox, era, ebike-ic]
+    applicable_markets: [RU]
+    note: "GB/T 45086.1-2024 中国通用车载定位标准；源清单以 GB/T 45086-2024 与 GB/T 45086.1-2024 两条登记，经核实为同一标准族，合并为一条留痕；被 TBOX/ERA 等双市场产品引用"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 45086.1-2024（实施 2025-06-01）"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+# 05 紧急呼叫 eCall/ERA（按目标市场地区）
+- id: "05"
+  name: "紧急呼叫eCall/ERA"
+  description: "紧急呼叫系统按目标市场地区拆分：欧洲 eCall / 俄罗斯 ERA / 中国 AECS / 阿联酋 eCall；沙特 eCall 暂无适用标准（源清单确认），年度关注新增。碰撞/语音类为中国 AECS（GB 45672）引用支撑标准（整车级）"
+  range: "REQ-R-050001~REQ-R-059999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-05-900
+    name: 紧急呼叫eCall/ERA(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：紧急呼叫eCall/ERA域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-05-001
+    name: "车载事故紧急呼叫系统（中国 AECS/eCall）"
+    keywords: ["GB 45672", "AECS", "中国eCall", "事故紧急呼叫", "紧急呼叫系统"]
+    mandatory: true
+    priority: "must"
+    status: "即将实施（2027-07-01）"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [CN]
+    note: "GB 45672-2025 中国 eCall（AECS=车载事故紧急呼叫系统）强制核心标准；与欧洲 EU 2015/758、俄罗斯 GOST 33464~33471 为同功能三地区版本；其引用支撑标准见 R-05-002~R-05-006"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 45672-2025（2025-04-25 发布，实施 2027-07-01）"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-002
+    name: "道路车辆 免提通话和语音交互性能要求及试验方法"
+    keywords: ["GB/T 45314", "免提通话", "语音交互", "eCall通话质量"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [CN]
+    note: "AECS 语音交互支撑标准（eCall 终端通话质量），GB 45672 引用"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 45314-2025"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-003
+    name: "汽车正面碰撞乘员保护"
+    keywords: ["GB 11551", "正面碰撞", "乘员保护", "碰撞触发"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [CN]
+    note: "AECS 碰撞触发判定支撑标准（整车级），GB 45672 引用"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 11551-2014"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-004
+    name: "乘用车正面碰撞的乘员保护"
+    keywords: ["GB/T 20913", "正面碰撞", "乘员保护", "碰撞触发"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [CN]
+    note: "AECS 碰撞触发判定支撑标准（整车级），GB 45672 引用"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 20913-2007"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-005
+    name: "侧面碰撞乘员保护"
+    keywords: ["GB 20071", "侧面碰撞", "乘员保护", "碰撞触发"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [CN]
+    note: "AECS 碰撞触发判定支撑标准（整车级），GB 45672 引用；源清单登记名「侧面碰撞」，全称以认证 SME 核定为准"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 20071-2025"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-006
+    name: "后碰撞安全要求"
+    keywords: ["GB 20072", "后碰撞", "追尾", "碰撞触发"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [CN]
+    note: "AECS 碰撞触发判定支撑标准（整车级），GB 45672 引用；源清单登记名「后碰撞」，全称待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 20072-2024"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-007
+    name: "欧盟 eCall 框架法规"
+    keywords: ["EU 2015/758", "eCall", "112", "欧洲紧急呼叫", "型式认证"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [EU]
+    note: "欧盟 eCall 框架法规：M1/N1 类新车强制配备 112-based eCall 车载系统（型式认证要求）；强制（出口欧洲）"
+    value_anchors:
+    - param: "标准号"
+      value: "EU 2015/758"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-008
+    name: "欧盟 eCall 型式认证技术要求及试验程序"
+    keywords: ["EU 2017/79", "EN 2017/79", "eCall型式认证", "112", "欧洲紧急呼叫"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [EU]
+    note: "欧盟 eCall 型式认证详细技术要求与试验程序（2015/758 委托法规）；源清单误登记为「EN 2017/79」，经核实修正为 (EU) 2017/79 留痕"
+    value_anchors:
+    - param: "标准号"
+      value: "(EU) 2017/79"
+      source: "车载电子适用标准清单 v0.2 + 联网核实修正"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-009
+    name: "eCall 相关（EN 16454）"
+    keywords: ["EN 16454", "eCall", "欧洲紧急呼叫"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [EU]
+    note: "EN 16454:2015 eCall 相关标准；源清单未给出全称（登记名「eCall 相关」），待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "EN 16454:2015"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-010
+    name: "eCall 相关（EN 15722）"
+    keywords: ["EN 15722", "eCall", "欧洲紧急呼叫"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [EU]
+    note: "EN 15722:2023 eCall 相关标准；源清单未给出全称（登记名「eCall 相关」），待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "EN 15722:2023"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-011
+    name: "eCall 通信相关（EN 301511）"
+    keywords: ["EN 301511", "eCall", "通信", "欧洲紧急呼叫"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [EU]
+    note: "EN 301511 eCall 通信相关标准（ETSI）；源清单未给出全称，待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "EN 301511"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-012
+    name: "eCall 相关（EN 17184）"
+    keywords: ["EN 17184", "eCall", "欧洲紧急呼叫"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [EU]
+    note: "EN 17184:2024 eCall 相关标准；源清单未给出全称（登记名「eCall 相关」），待认证 SME 核定"
+    value_anchors:
+    - param: "标准号"
+      value: "EN 17184:2024"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-013
+    name: "ERA GLONASS 配套系列标准（GOST 33464~33471）"
+    keywords: ["GOST 33464", "GOST 33465", "GOST 33466", "GOST 33467", "GOST 33468", "GOST 33470", "GOST 33471", "ERA GLONASS", "俄罗斯紧急呼叫"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [RU]
+    note: "ERA GLONASS 配套系列标准 7 项合并登记（33464/33465/33466/33467/33468/33470/33471-2015），源清单未给出各项全称，待认证 SME 核定；强制（出口俄罗斯）"
+    value_anchors:
+    - param: "标准号"
+      value: "GOST 33464-2015 ~ GOST 33471-2015（7 项系列）"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-014
+    name: "ERA GLONASS 相关（GOST 34003）"
+    keywords: ["GOST 34003", "ERA GLONASS", "俄罗斯紧急呼叫"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [RU]
+    note: "GOST 34003-2016 ERA GLONASS 相关标准；源清单未给出全称，待认证 SME 核定；强制（出口俄罗斯）"
+    value_anchors:
+    - param: "标准号"
+      value: "GOST 34003-2016"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-05-015
+    name: "阿联酋 eCall 标准"
+    keywords: ["UAE 5019", "阿联酋eCall", "紧急呼叫系统"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [AE]
+    note: "UAE 5019:2018 阿联酋 eCall 标准；强制（出口阿联酋）"
+    value_anchors:
+    - param: "标准号"
+      value: "UAE 5019:2018"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+# 06 电磁兼容
+- id: "06"
+  name: "电磁兼容"
+  description: "车辆/零部件电磁兼容强制标准（国内 GB 34660 + 出口 ECE R10，全系适用）"
+  range: "REQ-R-060001~REQ-R-069999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-06-900
+    name: 电磁兼容(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：电磁兼容域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-06-001
+    name: "道路车辆电磁兼容性要求和试验方法"
+    keywords: ["GB 34660", "电磁兼容", "EMC", "EMC法规"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    note: "整车/部件 EMC 强制法规依据；源清单在 AECS/TBOX 下登记，实际国内销售车电子全系适用"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 34660-2017"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-06-002
+    name: "关于车辆电磁兼容性的统一规定（ECE R10）"
+    keywords: ["ECE R10", "电磁兼容", "EMC出口", "UN-ECE"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    note: "UN-ECE 车辆电磁兼容性统一规定（Rev.6）；出口车全系强制"
+    value_anchors:
+    - param: "标准号"
+      value: "ECE R10（Rev.6）"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+# 07 行驶记录与 EDR
+- id: "07"
+  name: "行驶记录与EDR"
+  description: "行驶记录仪、道路运输卫星定位车载终端与事件数据记录系统（EDR）标准"
+  range: "REQ-R-070001~REQ-R-079999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-07-900
+    name: 行驶记录与EDR(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：行驶记录与EDR域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-07-001
+    name: "汽车行驶记录仪"
+    keywords: ["GB/T 19056", "行驶记录仪", "记录仪"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [dvr, ebike-ic]
+    note: "GB/T 19056-2021 汽车行驶记录仪（源清单属性标强制，最终属性待认证 SME 核定）"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 19056-2021"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-07-002
+    name: "道路运输车辆卫星定位系统车载终端技术要求"
+    keywords: ["JT/T 794", "道路运输", "卫星定位终端", "车载终端技术要求"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [dvr, ebike-ic]
+    note: "JT/T 794-2019，交通运输部行业强制（源清单口径）"
+    value_anchors:
+    - param: "标准号"
+      value: "JT/T 794-2019"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-07-003
+    name: "道路运输车辆卫星定位系统车载视频终端通讯协议及数据格式"
+    keywords: ["JT/T 1076", "JT/T 1078", "道路运输", "视频终端", "通讯协议", "视频监控"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [dvr, ebike-ic]
+    note: "JT/T 1076-2016，交通运输部行业强制（源清单口径）；关联 JT/T 1078（车载视频监控/存储上传，源清单表2C 以 JT/T1076/1078 并列提及、表1 未单列，未单独立锚，全称待认证 SME 核定）"
+    value_anchors:
+    - param: "标准号"
+      value: "JT/T 1076-2016"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-07-004
+    name: "汽车事件数据记录系统（EDR）"
+    keywords: ["GB 39732", "EDR", "事件数据记录"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, tbox, ebike-ic]
+    applicable_markets: [CN]
+    note: "GB 39732-2020 汽车事件数据记录系统强制标准；源清单在 AECS/TBOX 下登记"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 39732-2020"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-07-005
+    name: "道路运输爆炸品和剧毒化学品车辆安全技术条件（登记存疑）"
+    keywords: ["GB 20300", "车辆识别代号", "WVIN", "VIN"]
+    mandatory: true
+    priority: "must"
+    status: "登记存疑·待核实"
+    applies_to: [dvr, ebike-ic]
+    note: "源清单在记录仪组以登记名「道路车辆车辆识别代号(WVIN)」登记 GB 20300-2018；经核实该标准号实为《道路运输爆炸品和剧毒化学品车辆安全技术条件》（危险品运输车，与记录仪无关联），疑本意为 GB 16735（VIN）；本锚点按源清单登记号保留、名称按核实结果修正，名称与适用性待认证 SME 重新核定后方可使用"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 20300-2018（登记存疑）"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+# 08 座舱感知
+- id: "08"
+  name: "座舱感知"
+  description: "全景影像/环视、盲区监测等座舱感知类标准（座舱域控/中控屏/IVI）"
+  range: "REQ-R-080001~REQ-R-089999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-08-900
+    name: 座舱感知(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：座舱感知域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-08-001
+    name: "汽车全景影像监测系统性能要求及试验方法"
+    keywords: ["GB/T 44176", "全景影像", "AVM", "环视"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    applies_to: [idc, ivi, ebike-ic]
+    note: "GB/T 44176-2024，适用 M1/N1 类（源清单联网核实口径）"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 44176-2024"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-08-002
+    name: "道路车辆 盲区监测（BSD）系统性能要求及试验方法"
+    keywords: ["GB/T 39265", "盲区监测", "BSD"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    applies_to: [idc, ivi, ebike-ic]
+    note: "GB/T 39265-2020，适用 M/N 类（源清单联网核实口径）"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 39265-2020"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-08-003
+    name: "营运车辆全景环视系统技术要求和试验方法（待废止）"
+    keywords: ["JT/T 1524", "全景环视", "营运车辆"]
+    mandatory: false
+    priority: "should"
+    status: "待废止（将被营运环视强制国标替代，见 R-09-001）"
+    applies_to: [idc, ebike-ic]
+    note: "JT/T 1524-2024 营运车辆全景环视（行业推荐）；将被 GB XXXXX（计划号 20254331-Q-348，征求意见稿）强制国标替代，其编制说明§九建议废止；项目 Phase 0 按立项时间与发布进度裁剪"
+    value_anchors:
+    - param: "标准号"
+      value: "JT/T 1524-2024（实施 2025-06-01，待废止）"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+# 09 营运车辆强制装备（草案跟踪）
+- id: "09"
+  name: "营运车辆强制装备"
+  description: "交通运输部营运车辆强制装备整合型强制性国标（均为征求意见稿·未发布），发布后升 mandatory；项目 Phase 0 按状态裁剪"
+  range: "REQ-R-090001~REQ-R-099999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-09-900
+    name: 营运车辆强制装备(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：营运车辆强制装备域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-09-001
+    name: "营运车辆全景环视系统使用条件和试验方法（草案）"
+    keywords: ["全景环视", "营运车辆", "盲区预警", "主动防碾压", "20254331"]
+    mandatory: false
+    priority: "should"
+    status: "草案·未发布"
+    applies_to: [idc, dvr, ebike-ic]
+    note: "强制性国标征求意见稿（计划号 20254331-Q-348，2025-09-05 立项），标准号待分配（GB XXXXX—XXXX）；替代 JT/T 1524-2024；新增盲区预警（附录E）/主动防碾压（附录F）/汽车列车视频传输（附录B）；发布后升 mandatory"
+    value_anchors:
+    - param: "标准号"
+      value: "GB XXXXX—XXXX（计划号 20254331-Q-348，征求意见稿）"
+      source: "车载电子适用标准清单 v0.2（用户上传 DI/WD 征求意见稿）"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-09-002
+    name: "营运车辆运营安全技术和管理要求（草案）"
+    keywords: ["营运车辆", "运营安全", "强制装备", "北斗独立定位", "V2X", "GB/T 45315", "AEBS", "驾驶员注意力监测"]
+    mandatory: false
+    priority: "should"
+    status: "草案·未发布"
+    applies_to: [tbox, dvr, idc, ebike-ic]
+    note: "首次制定的整合型强制性国标征求意见稿（标准号待分配），§九无需废止现有标准；强制装备含北斗独立定位+抗干扰欺骗/V2X 车路协同（引用 GB/T 45315，源清单表2C 登记）/AEBS/全景环视/视频监控存储上传/LDWS/LKA/驾驶员注意力监测/TPMS；分阶段实施（第 13/25/37 个月）；发布后升 mandatory"
+    value_anchors:
+    - param: "标准号"
+      value: "GB XXXXX—XXXX（征求意见稿）"
+      source: "车载电子适用标准清单 v0.2（用户上传 DI/WD 征求意见稿）"
+    matched_files: ["法规", "认证"]
+
+# 10 两轮车专项
+- id: "10"
+  name: "两轮车专项"
+  description: "电动自行车/电动摩托车两轮车产品线专项标准"
+  range: "REQ-R-100001~REQ-R-109999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-10-900
+    name: 两轮车专项(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：两轮车专项域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-10-001
+    name: "电动自行车安全技术规范"
+    keywords: ["GB 17761", "电动自行车", "两轮车", "安全技术规范"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [ebike-comm, ebike-ic]
+    note: "GB 17761-2024 电动自行车整车强制安全标准，两轮车 TBOX 随整车认证"
+    value_anchors:
+    - param: "标准号"
+      value: "GB 17761-2024"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-10-002
+    name: "电动摩托车和电动轻便摩托车用仪表"
+    keywords: ["GB/T 37338", "电动摩托车", "仪表", "电摩仪表"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    applies_to: [ebike-ic]
+    note: "GB/T 37338-2019 电动两轮车仪表推荐标准（2025-08 复审继续有效，源清单联网核实口径）"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 37338-2019"
+      source: "车载电子适用标准清单 v0.2 + 联网核实"
+    matched_files: ["法规", "认证"]
+
+# 11 通用基础标准
+- id: "11"
+  name: "通用基础标准"
+  description: "环境试验、功能安全、防护等级等跨产品通用基础/引用标准（V1.0 模板保留项）"
+  range: "REQ-R-110001~REQ-R-119999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-11-900
+    name: 通用基础标准(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：通用基础标准域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-11-001
+    name: "道路车辆电气电子设备环境条件与试验"
+    keywords: ["GB/T 28046", "ISO 16750", "环境条件", "环境试验"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    note: "GB/T 28046 / ISO 16750 系列道路车辆电气电子设备环境条件与试验（V1.0 模板保留项，源清单未含）"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 28046 / ISO 16750"
+      source: "V1.0 模板保留"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-11-002
+    name: "道路车辆功能安全"
+    keywords: ["ISO 26262", "功能安全", "ASIL"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    note: "ISO 26262 道路车辆功能安全标准，控制器类产品功能安全开发/认证依据（V1.0 模板保留项）"
+    value_anchors:
+    - param: "标准号"
+      value: "ISO 26262"
+      source: "V1.0 模板保留"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-11-003
+    name: "外壳防护等级（IP 代码）"
+    keywords: ["GB/T 4208", "防护等级", "IP代码"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    note: "GB/T 4208 外壳防护等级（IP 代码），整机防护等级判定依据（V1.0 模板保留项）"
+    value_anchors:
+    - param: "标准号"
+      value: "GB/T 4208"
+      source: "V1.0 模板保留"
+    matched_files: ["法规", "认证"]
+
+# 12 认证目标
+- id: "12"
+  name: "认证目标"
+  description: "强制性/自愿性产品认证与出口认证目标（非标准条文，认证体系项）"
+  range: "REQ-R-120001~REQ-R-129999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: R-12-900
+    name: 认证目标(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：认证目标域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: R-12-001
+    name: "中国强制性产品认证（CCC）"
+    keywords: ["CCC认证", "中国强制性产品认证", "产品认证", "3C"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    note: "中国强制性产品认证（CCC），整车/部件市场准入认证目标（V1.0 模板保留项）"
+    value_anchors:
+    - param: "认证类型"
+      value: "CCC"
+      source: "V1.0 模板保留"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-12-002
+    name: "中国自愿性产品认证（CQC）"
+    keywords: ["CQC认证", "自愿性认证", "质量认证"]
+    mandatory: false
+    priority: "should"
+    status: "有效"
+    note: "中国质量认证中心自愿性产品认证（CQC），可作为质量认证目标（V1.0 模板保留项）"
+    value_anchors:
+    - param: "认证类型"
+      value: "CQC"
+      source: "V1.0 模板保留"
+    matched_files: ["法规", "认证"]
+
+  - anchor_id: R-12-003
+    name: "欧盟 CE 认证"
+    keywords: ["CE认证", "CE Marking", "出口欧洲认证"]
+    mandatory: true
+    priority: "must"
+    status: "有效"
+    applies_to: [era, ebike-ic]
+    applicable_markets: [EU]
+    note: "欧盟 CE Marking（含 eCall/RED/EMC 等指令符合性），出口欧洲强制认证目标"
+    value_anchors:
+    - param: "认证类型"
+      value: "CE"
+      source: "车载电子适用标准清单 v0.2"
+    matched_files: ["法规", "认证"]

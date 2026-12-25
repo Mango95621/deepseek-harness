@@ -1,0 +1,36 @@
+# target-codebook.yaml — auto-anchor tags 值域（target 维度）
+# 消费方：scripts/auto_anchor.py::_load_tag_codebook_values()（N6 写前校验/占位）。
+# 重建说明（2026-09-23）：原 codebook 从未入任何版本库，本文件按 auto_anchor.py
+# _DOMAIN_TARGET_FALLBACK（源码注释明确「target-codebook 已有实体，已逐一核验存在」）
+# 及其域缺省占位 param 重建。新增目标实体时在此扩键。
+target:
+  tsp_data:
+    desc: TSP 平台数据链路
+  ble_connection:
+    desc: BLE 蓝牙连接
+  sif_frame:
+    desc: SIF 帧协议
+  gnss:
+    desc: GNSS 定位
+  power_circuit:
+    desc: 电源电路
+  vehicle_dynamic:
+    desc: 车辆动态数据
+  alarm:
+    desc: 报警
+  vehicle:
+    desc: 整车控制
+  ota:
+    desc: OTA 升级
+  communication:
+    desc: 通信安全
+  led_blue:
+    desc: 蓝色指示灯
+  system:
+    desc: 系统基础
+  rs485_frame:
+    desc: RS485 帧协议
+  factory_test:
+    desc: 工厂测试
+  param:
+    desc: 域缺省占位（_DOMAIN_TARGET_FALLBACK 兜底值）

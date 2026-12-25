@@ -1,0 +1,23 @@
+# form-factor-params.yaml — 形态参数解析映射（FB-PRD-MASTER-001 / K-03c 机制骨架）
+#
+# 用途：锚点模板 NFR 段 typical_count 中未解析的形态占位符（如 <TBOX_TEST_APPEAR_COUNT>）
+# 由此映射按 product_type/form_factor 解析为实际值（红线①：映射为数据，解析器不含产品专名；
+# 本项目实测占位符 151 个：H37 / P39 / T75，详见 FB-PRD-MERGE-001 §4.4 与总案 M-04）。
+#
+# 消费方：anchor_index.build（K-07 实施）——占位符在此命中 → 替换为值；
+#         未命中 → 置 None 并由 extract-worker 走 mode_b_max_items 缺省策略（worker 已支持）。
+#
+# 结构约定：
+#   <FORM>_<PARAM_NAME>: <int>
+#   键名与模板占位符去掉尖括号后一致（大小写不敏感）；值为 null 表示该形态无此试验项。
+#
+# 状态：骨架（K-03 占位）；实际取值由 K-07（M-04 typical_count 治理）依据各形态试验大纲回填。
+
+ebike-ic: {}
+tbox: {}
+bcm: {}
+# 示例（回填时参照）：
+# tbox:
+#   TBOX_TEST_APPEAR_COUNT: 24
+# ic:
+#   IC_DVPR_TEST_COUNT: null   # ic 形态无该项 → worker 走缺省拆分策略

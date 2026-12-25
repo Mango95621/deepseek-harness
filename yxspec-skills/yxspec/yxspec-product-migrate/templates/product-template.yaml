@@ -1,0 +1,42 @@
+# project/product/product.yaml — 产品配置单源（随产品走的一切都在 project/product/）
+#
+# 统一格式（yxspec-product/v2）：身份（spec_id/naming_version）+ 范围（product_scope）+ 覆盖（overrides）。
+# 换产品 = 换 project/inputs/raw/ + project/product/ 整目录（本文件 + 特有件），源码与流程零改动。
+# 产品基线件（每条产品线必带，流水线只引这些非节点输出——准入标准见 docs/guide/02 §二）：
+#   project/inputs/raw/（原始输入）+ 本文件（身份+拨盘+产品数据表 clq_priority_rules）+ anchor-templates/ 锚点模板（必有，路径见拨盘）。
+# 产品指路配置（路径/文件名/查找顺序）统一住 overrides.product——正文以 {{%product.<键>}} 引用，
+# steps 源码零产品路径，换产品只改本文件；overrides.cells.<step>.<capability>.config.<键> 为策略参数级逃生门。
+#
+# 本文件初版由 /yxspec-product-migrate 自 project/config/yxspec.json（yxspec-config/v1）迁移生成；
+# 此后可手工续维护——重跑该 skill 会按 yxspec.json 重新生成并覆盖手工改动，需保留的键先登记再迁。
+schema: yxspec-product/v2
+spec_id: {{SPEC_ID}}
+naming_version: {{NAMING_VERSION}}
+
+# 产品残留扫描门（core/scripts/check_product_residue.py）：旧产品/旧平台标识，steps/ 与 core/ 命中即 fail。
+# 只放品牌与平台专属标识；跨产品通用词汇（固件模块名/tag 词表，如 ebike）不放——通道级残留由 WQ-7 白名单与 channel_enum 对齐解决。
+# ⚠ 迁移桩：旧 yxspec.json 无 residue_tokens 键时为空——产品维护人按本产品旧品牌/旧平台标识补填。
+residue_tokens: {{RESIDUE_TOKENS}}
+product_scope:
+  product: {{PRODUCT_DESC}}
+  in_scope:
+{{IN_SCOPE_ITEMS}}
+  out_of_scope:
+{{OUT_SCOPE_ITEMS}}
+
+overrides:
+  product:
+    # ★ 产品指路配置唯一落点（换产品只改本节；steps 正文经 {{%product.<键>}} 引用，源码零产品路径）
+
+    # 锚点模板路径（prd-analysis 全链 5 步统一消费）：各策略 cell 的 config.anchor_template
+    # 以本键为默认值（`"{{%product.anchor_template}}"` 占位——cell 契约自包含、正文只引
+    # {{%cell.config.*}}，换实现零改产品层）；换产品只改本行 + 放新模板文件
+    # ⚠ 迁移换径：旧 yxspec.json 指向 project/config/anchor-templates/ 的路径已重写为本目录
+    anchor_template: {{ANCHOR_TEMPLATE}}
+
+# ── 产品数据表：CLQ 打标分区判定表（随产品走；clarify 四步策略运行时直读本节）──
+# 缺本节/缺键 = 空表降级：分区相关判定（客户分区升降级、audience、category 分区分支）全部跳过，
+# 仅剩品类级规则（conflict→blocking、关键词表、SW-IF/m2m/mqtt 等接口启发词）。
+# 分区语义：分区 = source_path 相对 raw/ 的组织结构——severity 用顶层目录名精确匹配，
+# audience/category 用全路径子串匹配。分区名随产品 raw 文档组织走，换产品按新 raw 结构重写本节。
+{{CLQ_RULES_BODY}}

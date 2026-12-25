@@ -1,0 +1,214 @@
+version: "2.0"
+product_type: TBOX
+description: "SYS级锚点骨架模板 — 定义TBOX产品的通用子系统框架和命名约定，项目特定值由agent从SYS-REQ + BASELINE-BINDING + ACT-ARCH动态填充"
+last_updated: "2026-05-21"
+
+# ──────────────────────────────────────────────
+# 使用说明
+# ──────────────────────────────────────────────
+# 本模板仅定义TBOX产品的通用子系统框架和命名约定。
+# 以下数据由其他输入源提供，不在本模板中定义：
+#   - 运行模式/状态转换 → ACT-ARCH E 系列（PM+系统工程师决策）
+#   - SW分层结构+模块清单 → BASELINE-BINDING §3（芯片DS+SW基线）
+#   - HW拓扑+芯片互连 → BASELINE-BINDING §1 + §4
+#   - 协议参数 → BASELINE-BINDING §2
+#   - ASIL分配 → ACT-ARCH C 系列
+#   - 通信架构模式 → SWE.2 阶段（不在 SYS.3 范围）
+#
+# agent (yxspec-sys-arch) 执行时：
+# 1. 加载本模板获取子系统框架 + 命名约定
+# 2. 从 BASELINE-BINDING 获取芯片参数/SW分层/HW拓扑/协议参数
+# 3. 从 ACT-ARCH 获取运行模式/ASIL/芯片选型决策
+# 4. 从 SYS-REQ 获取全部 SR 条目
+#
+# 禁止在本模板中写入：
+# - 具体芯片型号（如B 平台/AB2026B3）
+# - 具体协议版本号（如V1.0.58）
+# - 具体SW模块名（如tsp）
+# - 具体资源数值（如Flash 4096KB）
+# - 具体客户/产品名（如示例项目/型号）
+# - 运行模式定义（项目特定，由ACT-ARCH定义）
+# - SW分层结构（由BASELINE-BINDING定义）
+
+# ──────────────────────────────────────────────
+# 子系统框架定义
+# ──────────────────────────────────────────────
+subsystem_framework:
+  - subsystem: SUB-01
+    name: "蜂窝通信"
+    description: "4G/5G蜂窝网络通信、平台协议对接"
+    typical_hw: ["蜂窝模组", "SIM卡"]
+    typical_sw_layer: MPU
+    prd_functional_class: ["01"]
+    mandatory: true
+
+  - subsystem: SUB-02
+    name: "蓝牙通信"
+    description: "BLE近场通信、组网、数据透传"
+    typical_hw: ["BLE芯片"]
+    typical_sw_layer: MPU+BLE_CHIP
+    prd_functional_class: ["02"]
+    mandatory: true
+
+  - subsystem: SUB-03
+    name: "总线通信"
+    description: "车内总线通信（一线通SIF/CAN/LIN等）"
+    typical_hw: ["总线接口电路"]
+    typical_sw_layer: MCU
+    prd_functional_class: ["03"]
+    mandatory: true
+
+  - subsystem: SUB-04
+    name: "定位导航"
+    description: "GNSS卫星定位、辅助定位、里程统计"
+    typical_hw: ["GNSS模组"]
+    typical_sw_layer: MPU
+    prd_functional_class: ["04"]
+    mandatory: true
+
+  - subsystem: SUB-05
+    name: "电源管理"
+    description: "供电管理、电池管理、休眠唤醒、功耗控制"
+    typical_hw: ["电源芯片", "备用电池", "ADC"]
+    typical_sw_layer: MCU
+    prd_functional_class: ["05"]
+    mandatory: true
+
+  - subsystem: SUB-06
+    name: "数据采集上报"
+    description: "车辆数据采集、聚合、周期上报、离线存储补传"
+    typical_hw: []
+    typical_sw_layer: MPU
+    prd_functional_class: ["06"]
+    mandatory: true
+
+  - subsystem: SUB-07
+    name: "报警管理"
+    description: "报警检测、去重、上报、联动控车"
+    typical_hw: ["加速度传感器/IMU"]
+    typical_sw_layer: MPU+MCU
+    prd_functional_class: ["07"]
+    mandatory: true
+
+  - subsystem: SUB-08
+    name: "远程控车"
+    description: "远程/近场控车指令接收、状态机、执行、安全互锁"
+    typical_hw: []
+    typical_sw_layer: MPU
+    prd_functional_class: ["08"]
+    mandatory: true
+
+  - subsystem: SUB-09
+    name: "参数与OTA"
+    description: "远程参数读写、固件升级、版本管理"
+    typical_hw: []
+    typical_sw_layer: MPU
+    prd_functional_class: ["09"]
+    mandatory: true
+
+  - subsystem: SUB-10
+    name: "安全认证"
+    description: "设备鉴权、通信加密、安全启动、防篡改"
+    typical_hw: ["安全存储/OTP", "防拆结构"]
+    typical_sw_layer: MPU+MCU
+    prd_functional_class: ["10"]
+    mandatory: true
+
+  - subsystem: SUB-11
+    name: "指示与HMI"
+    description: "LED状态指示、蜂鸣器、显示等人机交互"
+    typical_hw: ["LED", "蜂鸣器"]
+    typical_sw_layer: MCU
+    prd_functional_class: ["11"]
+    mandatory: true
+
+  - subsystem: SUB-12
+    name: "系统维护"
+    description: "自检、看门狗、日志、产测、版本管理"
+    typical_hw: ["看门狗", "USB/RS485"]
+    typical_sw_layer: MPU+MCU
+    prd_functional_class: ["12"]
+    mandatory: true
+
+  - subsystem: SUB-00
+    name: "框架与公共"
+    description: "核间通信接口、公共定时器、系统服务(详细SW架构由SWE.2定义)"
+    typical_hw: ["核间UART"]
+    typical_sw_layer: MPU+MCU
+    prd_functional_class: []
+    mandatory: true
+
+# ──────────────────────────────────────────────
+# 子系统命名约定
+# ──────────────────────────────────────────────
+subsystem_naming:
+  # Agent 使用规则：
+  # 1. 读取 mapping 生成 SS-{short} 子系统 ID
+  # 2. short 用于子章节标题、接口 ID 前缀
+  # 3. en 用于英文版文档生成
+  mapping:
+    SUB-00: {short: "SYS",  en: "System Framework"}
+    SUB-01: {short: "COMM", en: "Cellular Communication"}
+    SUB-02: {short: "BLE",  en: "Bluetooth Low Energy"}
+    SUB-03: {short: "SIF",  en: "In-Vehicle Bus"}
+    SUB-04: {short: "GNSS", en: "Satellite Positioning"}
+    SUB-05: {short: "PWR",  en: "Power Management"}
+    SUB-06: {short: "DAQ",  en: "Data Acquisition"}
+    SUB-07: {short: "ALM",  en: "Alarm Management"}
+    SUB-08: {short: "VCC",  en: "Vehicle Control"}
+    SUB-09: {short: "OTA",  en: "OTA & Configuration"}
+    SUB-10: {short: "SEC",  en: "Security"}
+    SUB-11: {short: "LED",  en: "Indication & HMI"}
+    SUB-12: {short: "CFG",  en: "System Maintenance"}
+
+# ──────────────────────────────────────────────
+# 运行模式与状态转换（典型TBOX默认值）
+# ──────────────────────────────────────────────
+# ⚠️ 以下为TBOX产品典型运行模式，Agent生成后必须标注 [TBD-HUMAN-REVIEW]
+#    项目可通过 ACT-ARCH E/F 系列裁剪或覆盖，评审阶段由人工确认
+# ──────────────────────────────────────────────
+operation_modes:
+  - mode_id: M-NORMAL
+    name: "正常工作"
+    description: "全部子系统活跃，ACC ON + 外电正常"
+    active_subsystems: [SUB-01, SUB-02, SUB-03, SUB-04, SUB-05, SUB-06, SUB-07, SUB-08, SUB-09, SUB-10, SUB-11, SUB-12, SUB-00]
+    idle_subsystems: []
+  - mode_id: M-SLEEP
+    name: "休眠"
+    description: "仅保持最低功耗通信监听，ACC OFF + 超时无事件"
+    active_subsystems: [SUB-01, SUB-02, SUB-03, SUB-05]
+    idle_subsystems: [SUB-04, SUB-06, SUB-07, SUB-08, SUB-09, SUB-10, SUB-11, SUB-12, SUB-00]
+  - mode_id: M-BATTERY
+    name: "断电电池"
+    description: "外电断开，电池供电紧急上报"
+    active_subsystems: [SUB-01, SUB-04, SUB-05, SUB-07]
+    idle_subsystems: [SUB-02, SUB-03, SUB-06, SUB-08, SUB-09, SUB-10, SUB-11, SUB-12, SUB-00]
+  - mode_id: M-OTA
+    name: "OTA升级"
+    description: "固件下载与安装"
+    active_subsystems: [SUB-01, SUB-05, SUB-09, SUB-00]
+    idle_subsystems: [SUB-02, SUB-03, SUB-04, SUB-06, SUB-07, SUB-08, SUB-10, SUB-11, SUB-12]
+  - mode_id: M-FORCED_LOCK
+    name: "强制锁车"
+    description: "远程锁车，限制动力输出"
+    active_subsystems: [SUB-01, SUB-03, SUB-05, SUB-06, SUB-07, SUB-08, SUB-11]
+    idle_subsystems: [SUB-02, SUB-04, SUB-09, SUB-10, SUB-12, SUB-00]
+  - mode_id: M-GNSS_OFF
+    name: "定位关闭"
+    description: "关闭GNSS以节省功耗"
+    active_subsystems: [SUB-01, SUB-02, SUB-03, SUB-05, SUB-06, SUB-07, SUB-08, SUB-09, SUB-10, SUB-11, SUB-12, SUB-00]
+    idle_subsystems: [SUB-04]
+
+mode_transitions:
+  - {from: M-NORMAL, to: M-SLEEP, trigger: "ACC下电 + 无事件超时"}
+  - {from: M-SLEEP, to: M-NORMAL, trigger: "ACC上电 / 唤醒事件"}
+  - {from: M-NORMAL, to: M-BATTERY, trigger: "外电断开"}
+  - {from: M-BATTERY, to: M-NORMAL, trigger: "外电恢复"}
+  - {from: M-NORMAL, to: M-OTA, trigger: "平台下发OTA升级指令"}
+  - {from: M-OTA, to: M-NORMAL, trigger: "OTA升级完成/失败回滚"}
+  - {from: M-NORMAL, to: M-FORCED_LOCK, trigger: "平台下发强制锁车指令"}
+  - {from: M-FORCED_LOCK, to: M-NORMAL, trigger: "平台下发锁车解除指令"}
+  - {from: M-NORMAL, to: M-GNSS_OFF, trigger: "ACC OFF + 无报警 + 关闭定位"}
+  - {from: M-GNSS_OFF, to: M-NORMAL, trigger: "ACC ON / 报警触发"}
+  - {from: M-SLEEP, to: M-BATTERY, trigger: "外电断开"}
+  - {from: M-BATTERY, to: "[关机]", trigger: "电池电压低于阈值"}

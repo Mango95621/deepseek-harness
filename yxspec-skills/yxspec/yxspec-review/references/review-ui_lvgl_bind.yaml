@@ -1,0 +1,92 @@
+# Review Checklist — UI↔UE 绑定契约审查
+# ASPICE: SWE.1 追溯 / SWE.2 接口边界 / SWE.4 可编码性
+# 用于 /yxspec-review ui_lvgl_bind 时逐项检查
+
+meta:
+  stage: ui_lvgl_bind
+  aspice_process: SWE.1 / SWE.2 / SWE.4
+  spec_type: "ui-trigger-map-*.json + ui-ue-mapping-<page>.md + registry-diff-*.md"
+  version: "1.0"
+  review_focus:
+    - 追溯完整性（每行可回指 SWR，带来源概述）
+    - 触发源 token 闭环（V38 可解析 / V39 反向覆盖）
+    - 绑定锚点一致性（消息 ID 真实存在 + 类别相符 + 缺口已登记）
+  # 机械门禁：审查入口复跑下列脚本，全部 rc=0 方进入逐项判定。
+  # 复跑而非引用生成期输出——审查须基于产物当前实际状态；门禁 fail 直接记为偏离/阻塞，不进入人工判定。
+  mechanical_gates:
+    - id: GATE-STALE
+      command: scripts/stale_check.py --root <ws> --spec-id <spec>（yxspec-ui-lvgl 包内）
+      covers: 产物与上游指纹一致性（sw-srs / signal-binding / registry / msg_ids.h 变更后未重跑即 fail）
+    - id: GATE-BIND-CHECK
+      command: scripts/bind_registry_check.py --root <ws> --spec-id <spec>（不带 --write）
+      covers: 四项绑死校验（swr_id 在 id-map / token 在 signal-binding / msg_id 在 msg_ids.h 且类别相符 / 无残留状态）
+    - id: GATE-GATE-BIND
+      command: scripts/gate_ui_lvgl.py --gate bind --root <ws> --spec-id <spec>
+      covers: 九项前置输入仍齐备（上游未被回退）
+
+checklist:
+  - id: CHK-UILVGL-001
+    category: 追溯完整性
+    item: 对照表 v2 每一行是否带可解析的 SWR 编号与来源概述
+    severity: Major
+    automated: true
+    automation_command: bind_registry_check.py
+    criteria: >
+      动态绑定行的 swr_id 非空、形如 <spec>-SWR-<TYPE>-<NNNN>、且能在 id-map 中解析到；
+      行内同时给出 SWR 标题作为来源概述，使读者无须回翻 sw-srs 即可判定该行绑定的语义来源；
+      静态装饰行（status=static）与本地交互行（status=ui_local）的 swr_id 允许为空。
+      无"有绑定无来源"或"来源编号不存在"的行。
+    evidence: ui-ue-mapping-<page>.md 绑定表；id-map-<spec>.json；bind_registry_check.py 校验①输出
+
+  - id: CHK-UILVGL-002
+    category: 触发源闭环
+    item: 触发源 token 是否全部可解析并与 signal-binding 接收集一致
+    severity: Major
+    automated: true
+    automation_command: extract_trigger_map.py
+    criteria: >
+      每条动态绑定行的 trigger 取值为 BUS/MSG[/SIGNAL] 形态且可在 project/specs/protocols/*.json
+      逐字解析（V38 口径）；消费信号集合与 project/config/signal-binding.json 的接收信号集合
+      双向一致——正向不超出接收集（无臆造信号），反向无遗漏（每个接收信号被 ≥1 条 SWR 消费
+      或显式写明 unused_reason）。trigger-map 的 unresolved 清单为空，或非空但每条均有处置结论。
+    evidence: ui-trigger-map-<spec>.json（entries/unresolved/v39_uncovered_signals）；signal-binding.json
+
+  - id: CHK-UILVGL-003
+    category: 绑定锚点一致性
+    item: 绑定是否落在消息 ID 锚点上，缺口是否走澄清而非杜撰
+    severity: Major
+    automated: true
+    automation_command: bind_registry_check.py
+    criteria: >
+      status ∈ {bound, page_switch} 的每行 msg_id 必须是
+      project/source/app_src/include/msg_ids.h 中真实存在的枚举名
+      （逐字匹配，不得杜撰）；且其 category 与 binding_class 的允许集相符
+      （value_refresh→state_data / state_light→state_indicator / page_switch→queue_key|queue_page）。
+      锚点缺口（pending_new_api）与歧义（pending_clarify）必须逐条登记在 registry-diff-<spec>.md
+      并给出处置通道（yxspec-clarify 或 CR），不允许"标了 pending 却没登记"或
+      "pending 项被当作 bound 放行"。辅助接口列仅作参考，不参与判定。
+    evidence: ui-ue-mapping-<page>.md；msg_ids.h；registry-diff-<spec>.md
+
+  - id: CHK-UILVGL-004
+    category: 匹配依据可复核
+    item: 控件绑定是否有三路证据支撑，低置信项是否有澄清结论
+    severity: Minor
+    automated: partial
+    automation_scope: evidence_presence_only
+    criteria: >
+      trigger-map 中每条已匹配条目保留 candidate_elements 的证据明细（语义/坐标/动态登记三路）；
+      auto_low 条目在报告中可列出供抽查；needs_clarify 条目均有对应的澄清卡投递记录与结论回填。
+      证据路不可用（如 ui 树缺失）时如实标注"该路不计分"，不得臆造坐标或语义命中。
+    evidence: ui-trigger-map-<spec>.json（candidate_elements/evidence）；澄清卡与回填记录
+
+  - id: CHK-UILVGL-005
+    category: 变更影响与时序
+    item: 上游变更后产物是否已重跑，未重跑的是否标 stale
+    severity: Minor
+    automated: true
+    automation_command: stale_check.py
+    criteria: >
+      sw-srs / signal-binding 变更后 trigger-map 与全部 v2 对照表已重跑（指纹一致）；
+      registry 或 msg_ids.h 变更后 v2 对照表与 registry-diff 已重跑；确未重跑的产物在报告中
+      显式标注 stale 并说明影响范围，不得静默交付过期契约。
+    evidence: stale_check.py 输出；产物 frontmatter 指纹行

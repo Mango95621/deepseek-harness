@@ -1,0 +1,180 @@
+﻿# canvas example
+
+Purpose: keep reference examples for the canvas component.
+
+Paste one or more .bkprj component object snippets for canvas below. These examples should describe practical use cases, common property values, layout choices, style choices, and child/component relationships when relevant.
+
+AI usage rules:
+
+- Read canvas.md first. It is the strict source of truth for allowed fields, property names, property types, style parts, states, and style names.
+- Use this .example file only as a reference for intent and usage patterns.
+- Do not copy examples blindly. Adapt ids, names, layout, properties, styles, assets, and children to the user's current project and request.
+
+Example snippets:
+
+Scenario description:
+
+This is a `canvas` component example. Use it as a reference when the UI needs a drawable area rather than a fixed image, such as custom graphics, simple diagrams, dynamic indicators, temporary drawing buffers, generated thumbnails, or visual effects that are easier to produce by drawing on a canvas.
+
+When adapting this example, adjust properties such as position, width, height, color format, and buffer-related settings according to the required drawing area. The canvas size should match the intended content and available memory; avoid making it much larger than necessary on embedded devices.
+
+Compared with an `image` component, `canvas` is better for content that may be drawn, updated, or composed at runtime. If the visual is a static asset, prefer `image`; if the UI needs custom drawing or dynamic graphics, `canvas` is the better reference pattern.
+
+        "components": [
+          {
+            "wid": "page_1_canvas_1",
+            "type": "canvas",
+            "name": "canvas_1",
+            "description": "LVGL Canvas component for drawing graphics",
+            "category": {
+              "id": "media",
+              "name": "图片媒体",
+              "description": "Image and media components"
+            },
+            "properties": [
+              {
+                "pid": "x",
+                "name": "x",
+                "type": "Common/Number",
+                "value": 101,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "y",
+                "name": "y",
+                "type": "Common/Number",
+                "value": 59,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "width",
+                "name": "width",
+                "type": "Common/Number",
+                "value": 267,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "height",
+                "name": "height",
+                "type": "Common/Number",
+                "value": 156,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex",
+                "name": "flex",
+                "type": "Common/Enum",
+                "value": "NO_LAYOUT",
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_flow",
+                "name": "flex_flow",
+                "type": "Common/Enum",
+                "value": "ROW",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_main_align",
+                "name": "flex_main_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_cross_align",
+                "name": "flex_cross_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_track",
+                "name": "flex_track",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "bg_color",
+                "name": "bg_color",
+                "type": "LVGL/Color",
+                "value": "#ffffffff",
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "bg_opa",
+                "name": "bg_opa",
+                "type": "Common/Number",
+                "value": 255,
+                "isVisible": false,
+                "category": "general"
+              },
+              {
+                "pid": "flags",
+                "name": "flags",
+                "type": "LVGL/FLAGS",
+                "value": [
+                  "SCROLL_CHAIN_HOR",
+                  "SCROLL_ELASTIC",
+                  "ADV_HITTEST",
+                  "SCROLL_CHAIN",
+                  "SNAPPABLE",
+                  "CLICK_FOCUSABLE",
+                  "SCROLL_CHAIN_VER",
+                  "PRESS_LOCK",
+                  "SCROLL_WITH_ARROW",
+                  "SCROLLABLE",
+                  "GESTURE_BUBBLE",
+                  "SCROLL_MOMENTUM"
+                ],
+                "isVisible": true,
+                "category": "behavior"
+              },
+              {
+                "pid": "state",
+                "name": "state",
+                "type": "LVGL/STATE",
+                "value": [],
+                "isVisible": true,
+                "category": "behavior"
+              }
+            ],
+            "style": {
+              "parts": [
+                {
+                  "id": "main",
+                  "name": "MAIN",
+                  "target": "main",
+                  "states": [
+                    {
+                      "id": "default",
+                      "name": "DEFAULT",
+                      "enabled": true,
+                      "styles": [],
+                      "enabledGroups": {}
+                    }
+                  ]
+                }
+              ]
+            },
+            "children": [],
+            "layout": {
+              "parent": "",
+              "zIndex": 0,
+              "isLocked": false,
+              "isVisible": true
+            },
+            "events": []
+          }
+        ]

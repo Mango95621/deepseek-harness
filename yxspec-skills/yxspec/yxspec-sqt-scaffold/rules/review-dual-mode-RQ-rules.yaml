@@ -1,0 +1,100 @@
+version: "1.0"
+description: "Review阶段质量门规则 — yxspec-prd-review 专用。Agent 引用规则 ID 执行，规则定义集中在本文件维护。"
+applies_to: "Phase 4 Review"
+references:
+  - "templates/rules/prd/ambiguity-dictionary.yaml"   # 渲染期锚点：框架仓渲染期替换为本包内对应文件路径；源码树内不存在，保留不删
+
+rq_rules:
+
+  - id: RQ-1
+    name: "完整性审查（三层）"
+    severity: mandatory
+    description: |
+      RQ-1a 文件级：grep 每个 parsed 文件是否出现在 PRD 来源列中，缺失 → extract。
+      RQ-1b 段落级：独立随机抽取 8-12 段落 + 3-5 条目双向验证覆盖矩阵可信度。
+        正向（段落→PRD）和反向（PRD→段落）均无 gap → PASS；任一 ≥1 gap → FAILED，打回 Merge。
+      RQ-1c 章节级：PRD 章节与模板一致（第1~8章+附录A），NFR 五章非空。
+    output_tag: "[COVERAGE-GAP]|[NFR-SECTION-EMPTY]|[COVERAGE-UNTRUSTED]"
+    rq_summary_field: "rq1_completeness"
+
+  - id: RQ-2
+    name: "正确性审查"
+    severity: mandatory
+    description: |
+      数值/范围/阈值与 prd-merged value_anchors.exact_value 比对，不一致 → generate/extract。
+      AI推断条目：推断链>2步 → [INFERENCE-CHAIN-TOO-LONG]；AI推断用SHALL → [INFERENCE-SHALL-FORBIDDEN]。
+      模糊来源（"客户反馈"等）→ 记录 finding。
+    output_tag: "[VALUE-MISMATCH]|[INFERENCE-CHAIN-TOO-LONG]|[INFERENCE-SHALL-FORBIDDEN]"
+    rq_summary_field: "rq2_correctness"
+
+  - id: RQ-3
+    name: "一致性审查"
+    severity: mandatory
+    description: |
+      术语一致性：TSP/BLE/SIF/GNSS/OTA/ECU/MCU 全文无混用。
+      接口一致性：§5.2 PIN定义与§3.2功能描述通道一致。
+      数值一致性：同参数全文多次出现时数值一致或已标注冲突。
+      粒度一致性（V9.2）：同原子能力不得双轨（聚合条+逐值条并存）；跨源同行为不得重复保留；
+      同一能力的多值/多 CMD/多来源应合并为一条（值进 value_anchors/AC，见 EQ-1 语义判据）。
+      跨类一致性（V9.2 OP-04）：行为承载类 GB 条款不得跨类双写——R 条目对已由 F/P 承载的条款
+      应呈 [R-REF-ONLY]/cross_refs 引用，R 与 F/P 同源同段且无引用关系 → [CROSS-CLASS-DUP]。
+    output_tag: "[TERM-INCONSISTENT]|[IFACE-INCONSISTENT]|[VALUE-INCONSISTENT]|[GRANULARITY-INCONSISTENT]"
+    rq_summary_field: "rq3_consistency"
+
+  - id: RQ-4
+    name: "合规审查"
+    severity: mandatory
+    description: |
+      GB 17761-2024 强制条款全覆盖：北斗定位(6.6.2)、定位自检(6.6.3)、4G/5G(6.7.1)、
+      动态监测(6.7.2)、法规频次(6.7.3)、电池电压(6.3.5)、车速限值(6.1.1)、数据存储(6.1.9)。
+      缺失 → extract。R 覆盖口径（V9.2 OP-01/04 跨类去重后）= **R 条目数 + F 内联 GB 引用数**
+      （`[R-REF-ONLY]`/cross_refs 指向 F 载体的引用行计入覆盖，行为承载类条款由 F 内联承载即合规；
+      禁止以 R 正文行数单独衡量覆盖）。引用标准版本号校验（如 GB/T 18655-2018 不写为 2017）。
+    output_tag: "[GB17761-MISSING]|[R-CLASS-DROPPED]|[P-CLASS-DROPPED]|[STD-VERSION-ERROR]"
+    rq_summary_field: "rq4_compliance"
+
+  - id: RQ-5
+    name: "OI 审查"
+    severity: mandatory
+    description: |
+      每个 OI 有期望解决日期（缺失→[OI-MISSING-DATE]）、有责任人（缺失→[OI-MISSING-OWNER]）、
+      描述清晰可理解（模糊→[OI-VAGUE]）。OI 与 prd-merged conflict_note 匹配。
+    output_tag: "[OI-MISSING-DATE]|[OI-MISSING-OWNER]|[OI-VAGUE]"
+    rq_summary_field: "rq5_oi"
+
+  - id: RQ-6
+    name: "格式审查"
+    severity: mandatory
+    description: |
+      编号连续性：F/P/H/M/T/R 各类编号各自连续不跳号（跳号→generate）。
+      模糊词清零：ambiguity-dictionary.yaml forbidden_words 残留→generate。
+      {{...}}占位符残留→generate。A.1统计与正文条目数一致（不一致→generate）。
+    output_tag: "[ID-GAP]|[AMBIGUOUS-RESIDUAL]|[PLACEHOLDER-RESIDUAL]|[STATS-MISMATCH]"
+    rq_summary_field: "rq6_format"
+
+  - id: RQ-7
+    name: "OI 完整性审查"
+    severity: mandatory
+    description: |
+      SOURCE-PENDING 条目已转为 OI（A.2 存在对应条目），缺失→[OI-MISSING-FROM-APPENDIX]。
+      OI 分级正确：DEFERRED锚点→OI-AUTO，confidence<0.70→OI-AMBIGUOUS。
+      每个 OI 有日期+责任人。OI 率门控复核（引用 Generate Step 4B，不重新计算）。
+    output_tag: "[OI-MISSING-FROM-APPENDIX]|[OI-CLASS-WRONG]"
+    rq_summary_field: "rq7_oi_completeness"
+
+# ═══════════════════════════════════════════════
+# 输出元数据模板
+# ═══════════════════════════════════════════════
+output_meta_template:
+  review_result:
+    rq1_completeness: "PASS / FAILED / WARNING"
+    rq2_correctness: "PASS / FAILED / WARNING"
+    rq3_consistency: "PASS / FAILED / WARNING"
+    rq4_compliance: "PASS / FAILED / WARNING"
+    rq5_oi: "PASS / FAILED / WARNING"
+    rq6_format: "PASS / FAILED / WARNING"
+    rq7_oi_completeness: "PASS / FAILED / WARNING"
+    total_findings: 0
+    verdict: "passed / completed_with_warnings / escalated"   # 兼容别名（旧键名），非权威——消费者不读此键
+  final_verdict: "passed / completed_with_warnings / escalated"   # ★唯一权威判定字段：消费者只读此键；与 review_result.verdict / review_status 冲突时以本键为准
+  review_status: "passed / needs_fix"   # worker 内部诊断，不参与路由（冲突时被 final_verdict 覆盖）

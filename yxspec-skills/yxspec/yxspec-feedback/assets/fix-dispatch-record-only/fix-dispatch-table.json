@@ -1,0 +1,15 @@
+{
+  "comment": "fix 派发表（upstream.stage → 修复执行能力，scoped 模式）。旧单体【fix 派发表】逐行迁入。本表仅用于 root_cause_layer=artifact 的执行档；执行档不在本 command 内自动派发——此表是分支 A 执行档（人工/宿主 skill 执行时）的路由声明。tooling 层不查本表，直接走【tooling 修复子流程】（计划-审核门，人工路径）。命中能力名只声明职责（同阶段多能力并列处为候选），实际入口以命令编排出边条件为准；表中无匹配 → 回退本记账档，提示人工修复后登记。",
+  "fallback": "record-only",
+  "fallback_hint": "表中无匹配或派发未产生真实改动 → 人工修复完成后用本步记账档（--fixed-by-command/--fixed-artifact/--summary）登记，落 fixed",
+  "entries": [
+    { "upstream_stage": "sys_elicitation",      "fix_command": "sys-elicitation", "note": "范围变化时转 change 建 CR" },
+    { "upstream_stage": "sys_analysis",         "fix_command": "sys-analysis" },
+    { "upstream_stage": "sys_arch",             "fix_command": "sys-arch" },
+    { "upstream_stage": "swe_analysis",         "fix_command": "swe-analysis" },
+    { "upstream_stage": "swe_arch",             "fix_command": "swe-arch", "alt": ["swe-arch-if"] },
+    { "upstream_stage": "sqt_strategy",         "fix_command": "sqt-strategy" },
+    { "upstream_stage": "sqt_case_design",      "fix_command": "sqt-case-design" },
+    { "upstream_stage": "sqt_script_gen",       "fix_command": "sqt-script-gen" }
+  ]
+}

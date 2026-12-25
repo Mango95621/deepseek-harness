@@ -1,0 +1,123 @@
+# Review Checklist — 软件需求分析审查
+# ASPICE: SWE.1
+# 用于阶段审查 swe_analysis 时逐项检查
+# V2.6 — 对齐 2 类 FUN/IF + PRD 直达 + 15 字段体系
+
+meta:
+  stage: swe_analysis
+  aspice_process: "SWE.1"
+  spec_type: "sw-srs-*.md"
+  version: "2.6"
+
+checklist:
+  - id: CHK-SWR-001
+    category: 完整性
+    item: 软件需求是否完整覆盖 PRD 中分配到软件的所有需求条目
+    severity: Major
+    criteria: PRD 中每条 PRD-ID 至少被一条 SWR 的「上层追溯」字段引用覆盖，全覆盖无遗漏（V19 校验）
+    evidence: 追溯矩阵中 PRD-ID 覆盖率 100%，无未映射的 PRD 条目
+
+  - id: CHK-SWR-002
+    category: 分类完整性
+    item: 需求分类是否完整覆盖（FUN/IF）
+    severity: Major
+    criteria: SWR 仅包含 FUN(功能需求) 和 IF(接口需求) 两大类别；安全约束内嵌 FUN「安全要求」字段，性能指标内嵌 FUN「性能要求」字段
+    evidence: 所有 SWR 编号的 CAT 字段仅出现 FUN/IF，无 SAF/PERF/RES/NFN/INT 残留
+
+  - id: CHK-SWR-003
+    category: 可验证性
+    item: 每条 SWR 是否可验证可测试
+    severity: Major
+    criteria: 每条 SWR 的「处理规则」「预期输出」字段包含可量化或可观测的验收准则；不可测试需标注原因
+    evidence: 功能描述和处理规则字段提供足够的测试判定依据
+
+  - id: CHK-SWR-004
+    category: 无歧义性
+    item: 每条 SWR 是否无歧义（不含臆造/模糊词）
+    severity: Major
+    criteria: 需求描述中不出现 V15 反臆造关键词（业界惯例/经验值/典型值/参考值（推断）/建议默认/按经验/推测/默认参考/应当合理）；凡数字+单位必须同字段内含 §章节号/TBD/链接（V21 校验）
+    evidence: V15 关键词扫描命中数为 0；V21 参数证据扫描全 PASS
+
+  - id: CHK-SWR-005
+    category: 编号规范
+    item: 编号是否连续且符合 {SPEC_ID}-SWR-{CAT}-{SEQ:4} 格式
+    severity: Major
+    criteria: 所有 SWR 编号符合 {SPEC_ID}-SWR-{CAT}-{SEQ:4} 格式（如 SW-SRS-2026-001-SWR-FUN-0001），同类别内序号连续不跳号；CAT 仅取 FUN/IF
+    evidence: 提取所有 formal_id，正则校验格式，按 CAT 分组验证序号连续性（V2 校验）
+
+  - id: CHK-SWR-006
+    category: 追溯性
+    item: 每条 SWR 的「上层追溯」是否指向 PRD 中的有效条目
+    severity: Major
+    criteria: 每条 SWR 的「上层追溯」字段非空且非 N/A，值为有效的 PRD-ID，且该 PRD 条目确实存在于 PRD 文档中
+    evidence: 上层追溯字段值在 PRD 文件中均可找到对应 ID（V20 + V14 校验）
+
+  - id: CHK-SWR-007
+    category: 追溯性
+    item: 追溯链双向完整（SWR→PRD 正向、PRD→SWR 反向均可追溯）
+    severity: Major
+    criteria: 正向追溯无断链，反向追溯无孤立 PRD-ID（每条 PRD-ID 至少被 1 条 SWR 追溯）
+    evidence: 双向追溯矩阵无断链，无未覆盖的 PRD-ID（V19 + V20 校验）
+
+  - id: CHK-SWR-008
+    category: 字段完整性
+    item: 每条 SWR 是否包含全部 15 个标准字段（+ merger 自动注入的「关联需求」第 16 字段）
+    severity: Major
+    criteria: 每条 SWR 含功能描述/输入信息/前置条件/处理规则/预期输出/流程逻辑/异常处理/安全要求/接口依赖/关联需求/约束条件/性能要求/优先级/ASIL等级/上层追溯/需求来源 共 16 个字段（含 merger 注入的关联需求）；不适用填 N/A
+    evidence: V5 字段校验全 PASS
+
+  - id: CHK-SWR-009
+    category: 非功能需求
+    item: 性能和安全约束是否有量化指标和证据
+    severity: Major
+    criteria: FUN 条目的「性能要求」字段含有量化数值+单位+§章节号引用或 TBD 标记；FUN「安全要求」字段含具体安全策略描述+证据
+    evidence: V21 参数证据扫描全 PASS；V18 需求来源文件存在性全 PASS
+
+  - id: CHK-SWR-010
+    category: 安全需求
+    item: 含安全约束的 FUN 条目是否按 ASIL 等级标注
+    severity: Major
+    criteria: 含安全约束的 FUN 条目 ASIL 等级 ≥ ASIL-A；ASIL 等级与 brief §3 推导一致或更高（只升不降）
+    evidence: 含安全约束的 FUN ASIL 字段非 QM（V3 校验）
+
+  - id: CHK-SWR-011
+    category: 接口一致性
+    item: IF 条目是否与外部系统/协议文档定义一致
+    severity: Major
+    criteria: IF 条目「功能描述」字段非 N/A（V26 校验）；「处理规则」字段定义的信号名、数据类型、协议格式与原始协议文档一致；「需求来源」字段指向协议文档正确章节
+    evidence: V26 全 PASS；V29 章节引用真实性全 PASS
+
+  - id: CHK-SWR-012
+    category: 置信度标注
+    item: 低置信度条目是否标注 TBD-UNRESOLVED
+    severity: Minor
+    criteria: 信息不充分或存在假设的 SWR 条目，其对应字段标注 `[TBD-UNRESOLVED — ...]`
+    evidence: 全文 TBD-UNRESOLVED 数量统计合理，V10 不阻断
+
+  - id: CHK-SWR-013
+    category: 一致性
+    item: 需求间无矛盾（同一功能/信号/资源的 SWR 之间不冲突）
+    severity: Major
+    criteria: 无两条 SWR 对同一对象定义矛盾的行为、指标或约束；同 (unit, section) 数值一致（V28 校验）
+    evidence: V28 跨 SWR 数值一致性全 PASS
+
+  - id: CHK-SWR-014
+    category: body 自包含
+    item: body 字段是否自包含（无跨 SWR 跳转）
+    severity: Major
+    criteria: 除「接口依赖」「关联需求」「上层追溯」「需求来源」4 个字段外，其余 body 字段内不得出现"见 SW-SRS-..."等跨 SWR 跳转（V30 校验）
+    evidence: V30 body 字段自包含全 PASS
+
+  - id: CHK-SWR-015
+    category: 章节结构
+    item: 章节标题纯净，无废弃类别残留
+    severity: Major
+    criteria: §4~§5 两章内不出现 `## 性能需求` / `## 安全需求` / `## 资源需求` 等废弃小标题（V17 校验）；§4/§5 子节编号对齐（V16 校验）
+    evidence: V16 + V17 全 PASS
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SW-SRS 文档的 TBD-UNRESOLVED 是否已记录并闭环
+    severity: Major
+    criteria: 所有 `[TBD-UNRESOLVED]` 标记应汇总到第 7 章 + 独立 tbd-{spec_id}.md 工作面；状态明确的予以 resolved/wontfix
+    evidence: 第 7 章 TBD 汇总完整，tbd 工作面存在且无 pending 项阻塞下游

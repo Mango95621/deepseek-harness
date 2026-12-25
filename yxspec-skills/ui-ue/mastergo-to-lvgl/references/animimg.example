@@ -1,0 +1,458 @@
+﻿# animimg example
+
+Purpose: keep reference examples for the animimg component.
+
+Paste one or more .bkprj component object snippets for animimg below. These examples should describe practical use cases, common property values, layout choices, style choices, and child/component relationships when relevant.
+
+AI usage rules:
+
+- Read animimg.md first. It is the strict source of truth for allowed fields, property names, property types, style parts, states, and style names.
+- Use this .example file only as a reference for intent and usage patterns.
+- Do not copy examples blindly. Adapt ids, names, layout, properties, styles, assets, and children to the user's current project and request.
+
+Example snippets:
+
+Scenario description:
+
+This example shows an `animimg` component configured with 5 image frames. It also adjusts the animation duration and repeat count, so it can be used as a reference for frame-based image animations rather than a static image.
+
+Use this pattern when the UI needs a lightweight animation made from multiple image assets, such as loading effects, status indicators, weather animations, device working states, warning prompts, progress feedback, or decorative motion. The key fields to pay attention to are the image frame list, playback duration, repeat count, component size, and asset references.
+
+Compared with a normal `image` component, `animimg` is suitable when several prepared images should be played in sequence. It is not meant for video playback or complex timeline animation; for best results, keep frame dimensions consistent and choose a duration that matches the intended visual speed.
+
+        "components": [
+          {
+            "wid": "page_1_animimg_1",
+            "type": "animimg",
+            "name": "animimg_1",
+            "description": "LVGL AnimImg component for displaying animated images",
+            "category": {
+              "id": "media",
+              "name": "图片媒体",
+              "description": "Image and media components"
+            },
+            "properties": [
+              {
+                "pid": "x",
+                "name": "x",
+                "type": "Common/Number",
+                "value": 137,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "y",
+                "name": "y",
+                "type": "Common/Number",
+                "value": 54,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "width",
+                "name": "width",
+                "type": "Common/Number",
+                "value": 223,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "height",
+                "name": "height",
+                "type": "Common/Number",
+                "value": 139,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex",
+                "name": "flex",
+                "type": "Common/Enum",
+                "value": "NO_LAYOUT",
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_flow",
+                "name": "flex_flow",
+                "type": "Common/Enum",
+                "value": "ROW",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_main_align",
+                "name": "flex_main_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_cross_align",
+                "name": "flex_cross_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_track",
+                "name": "flex_track",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "duration",
+                "name": "duration",
+                "type": "Common/Number",
+                "value": 2000,
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "reverse",
+                "name": "reverse",
+                "type": "Common/Boolean",
+                "value": false,
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "reverse_delay",
+                "name": "reverse_delay",
+                "type": "Common/Number",
+                "value": 200,
+                "isVisible": false,
+                "category": "general"
+              },
+              {
+                "pid": "reverse_duration",
+                "name": "reverse_duration",
+                "type": "Common/Number",
+                "value": 500,
+                "isVisible": false,
+                "category": "general"
+              },
+              {
+                "pid": "repeat_count",
+                "name": "repeat_count",
+                "type": "Common/Number",
+                "value": 8,
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "autostart",
+                "name": "autostart",
+                "type": "Common/Boolean",
+                "value": true,
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "color_format",
+                "name": "color_format",
+                "type": "Common/Enum",
+                "value": "RGB565A8",
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "dither_algorithm",
+                "name": "dither_algorithm",
+                "type": "Common/Enum",
+                "value": "NONE",
+                "isVisible": true,
+                "category": "general"
+              },
+              {
+                "pid": "flags",
+                "name": "flags",
+                "type": "LVGL/FLAGS",
+                "value": [
+                  "SCROLL_CHAIN_HOR",
+                  "SCROLL_ELASTIC",
+                  "ADV_HITTEST",
+                  "SCROLL_CHAIN",
+                  "SNAPPABLE",
+                  "CLICK_FOCUSABLE",
+                  "SCROLL_CHAIN_VER",
+                  "PRESS_LOCK",
+                  "SCROLL_WITH_ARROW",
+                  "SCROLLABLE",
+                  "GESTURE_BUBBLE",
+                  "SCROLL_MOMENTUM"
+                ],
+                "isVisible": true,
+                "category": "behavior"
+              },
+              {
+                "pid": "state",
+                "name": "state",
+                "type": "LVGL/STATE",
+                "value": [],
+                "isVisible": true,
+                "category": "behavior"
+              }
+            ],
+            "style": {
+              "parts": [
+                {
+                  "id": "main",
+                  "name": "MAIN",
+                  "target": "main",
+                  "states": [
+                    {
+                      "id": "default",
+                      "name": "DEFAULT",
+                      "enabled": true,
+                      "styles": [
+                        {
+                          "pid": "bg_color",
+                          "name": "bg_color",
+                          "type": "LVGL/Color",
+                          "value": "#ffffff00",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_opa",
+                          "name": "bg_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_dir",
+                          "name": "bg_grad_dir",
+                          "type": "Common/Enum",
+                          "value": "NONE",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_color",
+                          "name": "bg_grad_color",
+                          "type": "LVGL/Color",
+                          "value": "#ffffffff",
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_opa",
+                          "name": "bg_grad_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_main_stop",
+                          "name": "bg_main_stop",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_stop",
+                          "name": "bg_grad_stop",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_src",
+                          "name": "bg_img_src",
+                          "type": "LVGL/ImageSrc",
+                          "value": "",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_opa",
+                          "name": "bg_img_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_recolor",
+                          "name": "bg_img_recolor",
+                          "type": "LVGL/Color",
+                          "value": "#ffffff00",
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_recolor_opa",
+                          "name": "bg_img_recolor_opa",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "border_width",
+                          "name": "border_width",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "border"
+                        },
+                        {
+                          "pid": "border_color",
+                          "name": "border_color",
+                          "type": "LVGL/Color",
+                          "value": "#ffffffff",
+                          "isVisible": true,
+                          "category": "border"
+                        },
+                        {
+                          "pid": "radius",
+                          "name": "radius",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "border"
+                        },
+                        {
+                          "pid": "clip_corner",
+                          "name": "clip_corner",
+                          "type": "Common/Boolean",
+                          "value": false,
+                          "isVisible": true,
+                          "category": "border"
+                        },
+                        {
+                          "pid": "border_opa",
+                          "name": "border_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "border"
+                        },
+                        {
+                          "pid": "border_side",
+                          "name": "border_side",
+                          "type": "Common/MultiOption",
+                          "value": [
+                            "FULL"
+                          ],
+                          "isVisible": true,
+                          "category": "border"
+                        },
+                        {
+                          "pid": "shadow_color",
+                          "name": "shadow_color",
+                          "type": "LVGL/Color",
+                          "value": "#1e7fcfff",
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_opa",
+                          "name": "shadow_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_width",
+                          "name": "shadow_width",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_spread",
+                          "name": "shadow_spread",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_offset_x",
+                          "name": "shadow_offset_x",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_offset_y",
+                          "name": "shadow_offset_y",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        }
+                      ],
+                      "enabledGroups": {
+                        "background": true,
+                        "border": true,
+                        "shadow": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "extraData": {
+              "images": [
+                {
+                  "name": "a2026051.png",
+                  "path": "C:\\Users\\jingquan.yang\\Downloads\\ddddadafda\\assets\\a2026051.png",
+                  "width": 456,
+                  "height": 378,
+                  "mtime": 1778579831786.9414
+                },
+                {
+                  "name": "a5451.png",
+                  "path": "C:\\Users\\jingquan.yang\\Downloads\\ddddadafda\\assets\\a5451.png",
+                  "width": 559,
+                  "height": 474,
+                  "mtime": 1779179640100.1738
+                },
+                {
+                  "name": "b854.png",
+                  "path": "C:\\Users\\jingquan.yang\\Downloads\\ddddadafda\\assets\\b854.png",
+                  "width": 323,
+                  "height": 152,
+                  "mtime": 1779174237280.8694
+                },
+                {
+                  "name": "ddd.png",
+                  "path": "C:\\Users\\jingquan.yang\\Downloads\\ddddadafda\\assets\\ddd.png",
+                  "width": 32,
+                  "height": 32,
+                  "mtime": 1778642479827.6897
+                },
+                {
+                  "name": "new.png",
+                  "path": "C:\\Users\\jingquan.yang\\Downloads\\ddddadafda\\assets\\new.png",
+                  "width": 186,
+                  "height": 149,
+                  "mtime": 1778650920597.1096
+                }
+              ]
+            },
+            "children": [],
+            "layout": {
+              "parent": "",
+              "zIndex": 0,
+              "isLocked": false,
+              "isVisible": true
+            },
+            "events": []
+          }
+        ]

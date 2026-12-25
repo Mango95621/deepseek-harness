@@ -1,0 +1,275 @@
+version: "1.1"
+description: "SYS.2/SYS.3 自检自修复动作映射表 — 定义每条检查规则失败时的自动修复策略（含 Binding/VALUE-SOURCE 门控规则）"
+applies_to: "yxspec-sys-analysis-worker phase_1.5_quality_loop; yxspec-sys-arch-worker quality_gate"
+
+# ──────────────────────────────────────────────
+# 熔断配置
+# ──────────────────────────────────────────────
+circuit_breaker:
+  max_retries_per_sr_per_rule: 3
+  max_retries_per_sr_total: 5
+  max_fixable_ratio_per_batch: 0.30
+  on_trip:
+    per_rule: "标记[HUMAN-ESCALATED], 记录修复日志, 跳过该规则继续"
+    per_sr: "标记[HUMAN-ESCALATED], 输出SR原文+全部修复日志, 继续下一条"
+    batch_ratio: "停止自修复, 输出质量警告, 全部转人工Review"
+
+# ──────────────────────────────────────────────
+# 问题分类决策树
+# ──────────────────────────────────────────────
+classification_tree: |
+  检查项失败时:
+  1. 有引用文档可查? (normative_references非空 OR INDEX中有匹配)
+     ├── 是 → AI_FIXABLE: Read文档展开
+     └── 否 → 进入2
+  2. 从PRD来源能追溯到协议文档?
+     ├── 是 → AI_FIXABLE: 先建引用锚点, 再Read展开
+     └── 否 → 进入3
+  3. 缺失信息类型:
+     ├── 协议/枚举/位域/编码 → AI_FIXABLE(需先定位文档)
+     ├── 阈值/默认值 → CONDITIONAL:
+     │     有协议参数表可查 → AI_FIXABLE
+     │     无 → HUMAN_NEEDED+AI给建议值
+     ├── 算法/方案 → HUMAN_NEEDED+AI给建议方案
+     └── 产品定义/需求边界 → HUMAN_NEEDED
+  4. 已尝试修复次数 >= max_retries?
+     ├── 是 → ESCALATED
+     └── 否 → 执行修复
+
+# ──────────────────────────────────────────────
+# 检查规则 → 修复动作映射
+# ──────────────────────────────────────────────
+actions:
+
+  # ── PROTO 协议类 ────────────────────────────
+  PROTO-CHK-1:
+    check: "protocol_reference为空 AND PRD来源含协议引用"
+    fixable: true
+    fix_steps:
+      - "从derived_from读取PRD来源"
+      - "解析来源中的协议文档引用(如'[xxx §N.N]')"
+      - "在NORMATIVE-REFERENCE-INDEX.yaml中匹配doc_id"
+      - "写入normative_references: [{doc_id, section, scope, binding: mandatory}]"
+    verify: "normative_references非空 AND doc_id在INDEX中存在"
+
+  PROTO-CHK-2:
+    check: "data_format_constraints为空 AND SR涉及包上报/解析"
+    fixable: true
+    fix_steps:
+      - "从normative_references获取doc_id和section"
+      - "Read INDEX中对应文档path"
+      - "Read 文档中对应section的字段表"
+      - "按引用深度标准决定写摘要或完整(<=8字段写完整, 9~20写关键+引用, >20写概要+引用)"
+      - "写入data_format_constraints"
+    verify: "data_format_constraints非空 AND 含字段名+字节数+类型"
+
+  PROTO-CHK-3:
+    check: "enum_constraints含'等'字 OR 枚举不完整"
+    fixable: true
+    fix_steps:
+      - "从引用文档提取完整枚举表"
+      - "按深度标准(<=15个写完整, >15个写前5+总数)"
+      - "删除'等'字, 替换为完整或摘要列表"
+    verify: "enum_constraints不含'等' AND 枚举数>=协议定义数(或标注总数)"
+
+  PROTO-CHK-4:
+    check: "bit_field_constraints不完整(含'等' OR bit数不足)"
+    fixable: true
+    fix_steps:
+      - "从引用文档提取完整bit定义"
+      - "替换为Bit(最高位)~Bit0逐位定义"
+    verify: "bit_field_constraints逐bit定义完整"
+
+  PROTO-CHK-5:
+    check: "data_format_constraints缺少精度/偏移/字节序/无效值标注"
+    fixable: true
+    fix_steps:
+      - "从引用文档提取编码规则"
+      - "为每个特殊编码字段补充精度/偏移/字节序/无效值"
+    verify: "float字段有字节序标注; 物理量字段有精度+偏移; 可选字段有无效值"
+
+  PROTO-CHK-6:
+    check: "description含禁止模式('按协议'/'TLV格式'/'等'结尾/'位域...等')"
+    fixable: true
+    fix_steps:
+      - "定位禁止模式文本"
+      - "Read引用文档对应section"
+      - "替换禁止模式为具体约束内容"
+    verify: "description不含任何禁止模式关键词"
+
+  # ── SWD SW可分解性类 ────────────────────────
+  SWD-001:
+    check: "阈值描述无数值(含'超阈值'/'可配置'但无默认值)"
+    fixable: conditional
+    condition: "协议参数表中有对应参数定义"
+    fix_steps_if_true:
+      - "从协议参数表提取参数ID+默认值+范围"
+      - "写入description: 默认值+单位+可配+参数ID"
+    fix_steps_if_false:
+      - "标记[TECH-REVIEW]"
+      - "给出AI建议默认值(基于领域常识,明确标注为建议值)"
+      - "列出待确认问题清单"
+    verify: "有数值+单位 OR 有[TECH-REVIEW]标记+建议值"
+
+  SWD-002:
+    check: "检测/估算算法未定义('检测XX'但无方法描述)"
+    fixable: false
+    fix_steps:
+      - "标记[TECH-REVIEW]"
+      - "给出AI建议方案(传感器源+算法类型+关键参数)"
+      - "列出待确认问题清单(3~5个具体问题)"
+    verify: "有[TECH-REVIEW]标记 AND 有AI建议方案 AND 有待确认问题"
+
+  SWD-003:
+    check: "复合SR未拆分(多种独立功能合并)"
+    fixable: true
+    fix_steps:
+      - "识别SR中独立功能(不同CMD码/不同数据源/不同处理逻辑)"
+      - "为每个独立功能生成子SR(原ID+后缀a/b/c)"
+      - "子SR继承原SR通用属性(asil/priority/operating_mode)"
+      - "各子SR独立填写interface/exception/acceptance_criteria"
+      - "更新原SR的sw_decomposition_hint"
+    verify: "每条子SR只包含一个独立功能"
+
+  SWD-004:
+    check: "验收准则含主观词('可接受'/'合理'/'正确'/'正常')"
+    fixable: true
+    fix_steps:
+      - "从description中提取量化值(时间/精度/次数/阈值)"
+      - "替换'可接受'→具体数值+单位"
+      - "替换'正确'→具体判定条件"
+      - "IF 无法提取量化值 THEN 标记[TECH-REVIEW]"
+    verify: "acceptance_criteria不含主观词 OR 有[TECH-REVIEW]标记"
+
+  # ── REF 引用类 ──────────────────────────────
+  REF-CHK-1:
+    check: "PRD来源引用协议但normative_references为空"
+    fixable: true
+    fix_steps: "同PROTO-CHK-1"
+    verify: "normative_references非空"
+
+  REF-CHK-2:
+    check: "normative_references.section不精确"
+    fixable: true
+    fix_steps:
+      - "Read引用文档目录结构"
+      - "匹配精确section编号(§N.N 或 表A.N)"
+    verify: "section含§编号或表编号"
+
+  REF-CHK-3:
+    check: "normative_references.scope为空"
+    fixable: true
+    fix_steps:
+      - "从引用文档section标题和内容推断scope"
+      - "写入scope(如'GPS包完整字段/编码/模式枚举')"
+    verify: "scope非空"
+
+  REF-CHK-4:
+    check: "有引用但SR无摘要级约束"
+    fixable: true
+    fix_steps:
+      - "Read引用文档section"
+      - "提取关键信息(字段数/关键字段名/特殊编码)"
+      - "追加到description【约束】段"
+    verify: "description含摘要级约束(字段数OR关键字段名OR编码规则)"
+
+  REF-CHK-5:
+    check: "涉及阈值但无默认值"
+    fixable: conditional
+    condition: "同SWD-001"
+    fix_steps_if_true: "同SWD-001.fix_steps_if_true"
+    fix_steps_if_false: "同SWD-001.fix_steps_if_false"
+    verify: "同SWD-001.verify"
+
+  REF-CHK-6:
+    check: "涉及算法但无方法描述"
+    fixable: false
+    fix_steps: "同SWD-002"
+    verify: "同SWD-002.verify"
+
+  # ── DEPTH 深度类 ────────────────────────────
+  DEPTH-STEP:
+    check: "涉及>=3步操作但无【步骤】段"
+    fixable: true
+    fix_steps:
+      - "分析description中的动作序列"
+      - "拆分为编号步骤"
+      - "插入【步骤】段"
+    verify: "description含【步骤】标记且步骤>=2条"
+
+  DEPTH-CONSTRAINT:
+    check: "涉及缓冲区/帧/队列但无【约束】段"
+    fixable: true
+    fix_steps:
+      - "从description和interface中提取资源约束"
+      - "插入【约束】段"
+    verify: "description含【约束】标记 OR constraints字段非空"
+
+  # ── ANTI-HALL 反臆造类 ─────────────────────────
+
+  # ── BINDING 基线绑定类（SYS.2 Gate / SYS.3 Gate） ─────
+  BINDING-COVERAGE:
+    # 前置条件：project/inputs/baselines 目录存在。baselines 定位为**参考**——缺席时本项 N/A：
+    # Binding 照常产出、按 [BINDING-MISSING] 降级，不触发本修复动作、不判 blocking。
+    preconditions: "project/inputs/baselines 目录存在"
+    check: "Binding 的 sources 覆盖 baselines/ 七大类子目录文件数 < 90%（baselines/ 缺席时不适用）"
+    fixable: true
+    fix_steps:
+      - "Glob project/inputs/baselines/芯片规格书/*.md 获取芯片 DS 列表"
+      - "Glob project/inputs/baselines/通讯协议/**/*.md 获取协议文档列表"
+      - "Glob project/inputs/baselines/硬件架构基线/*.md 获取 HW 架构列表"
+      - "Glob project/inputs/baselines/C25硬件资源分配表/*.md 获取资源分配表"
+      - "Glob project/inputs/baselines/产品需求规格书*/**/*.md 获取产品基线"
+      - "Glob project/inputs/baselines/基线产品软件架构详设docs/**/SW-ARCH*.md 获取 SW 架构"
+      - "Glob project/inputs/baselines/基线产品软件架构详设docs/**/SW-IF-*INDEX*.md 获取 SW-IF 索引"
+      - "Glob project/inputs/baselines/基线产品软件架构详设docs/**/SW-DDD-*INDEX*.md 获取 SW-DDD 索引"
+      - "Glob project/inputs/baselines/法规要求/*.md 获取法规标准列表"
+      - "与 Binding.sources 列表对比，识别每类未覆盖文件"
+      - "对未覆盖文件 Read 关键字段，追加到 Binding 对应分类"
+      - "更新 Binding.sources 和 generated_at 时间戳"
+    verify: "Binding.sources 覆盖 baselines/ 七大类子目录文件 ≥ 90%（每类独立计）"
+    severity: "blocking"
+
+  BINDING-VERSION:
+    check: "Binding.version 为空或非递增（与上次 Binding 对比）"
+    fixable: true
+    fix_steps:
+      - "若 Binding.version 为空 → 设为 '1.0'"
+      - "若更新了内容但 version 未递增 → 次版本号 +0.1"
+      - "更新 generated_at 时间戳"
+    verify: "Binding.version 非空且语义版本号格式"
+    severity: "blocking"
+
+  BINDING-CATEGORY:
+    check: "Binding 5 大分类中有任一分类为空"
+    fixable: true
+    fix_steps:
+      - "识别空分类（hardware/protocols/sw_baseline/hw_topology/known_gaps）"
+      - "对空分类：若对应源文件存在则 Read 提取摘要，否则标记 '[NO-SOURCE]'"
+    verify: "5 大分类均非空（允许 '[NO-SOURCE]' 占位）"
+    severity: "blocking"
+
+  # ── VALUE-SOURCE 数值来源类 ──────────────────────
+  VALUE-SOURCE-GATE:
+    check: "SR 中约束/验收准则含具体数值但无来源标签"
+    fixable: conditional
+    condition: "数值可从 Binding 或协议文档追溯"
+    fix_steps_if_true:
+      - "从 Binding.hardware 或协议文档定位数值来源"
+      - "追加来源标签格式：【来源锚:{doc}§{section}】"
+    fix_steps_if_false:
+      - "标注来源等级：L1-行业标准 / L2-项目待决{{NOTIONAL}} / L3-实现决策[DEFER-TO-*]"
+      - "无标签精确数值标记 [FABRICATION-RISK]"
+    verify: "数值来源锚定率 ≥ 80%（有标签数值数 / 总数值数）"
+    severity: "blocking"
+
+  VALUE-SOURCE-DRIFT:
+    check: "SR 数值与 PRD 原文数值不一致（单位换算/精度修改/范围变化）"
+    fixable: true
+    fix_steps:
+      - "从 derived_from 追溯 PRD 原文数值"
+      - "与 SR 中数值对比，识别漂移"
+      - "修正 SR 数值以匹配 PRD 原文，标注 【来源锚:{PRD}§{章节}】"
+      - "若 SR 新增 PRD 无的数值，标注来源等级"
+    verify: "数值漂移率 < 5%（采样检查）"
+    severity: "blocking"

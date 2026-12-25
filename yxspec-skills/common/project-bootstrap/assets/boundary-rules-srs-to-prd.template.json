@@ -1,0 +1,89 @@
+{
+  "_bootstrap_note": "project-bootstrap Phase 1B 特化指引（生成目标 skill references/boundary_rules.json 时删除本键）：①keep_whitelist.modules 替换为新项目模块（与 code-to-srs 侧 boundary_rules.json 的 keep_whitelist 一致）；②leak_patterns.patterns 增删本项目机制专名（A 类 detect 与 R1 措辞同步 worker prompt 的 INTERNAL_IF_TERMS）；③规则结构（classes/actions/scopes/external_iface_whitelist）保持不动。本文件为 示例项目 基线实例。",
+  "version": "1.0-rev",
+  "description": "swr-srs-to-prd 层级边界判定规则（SWE.1 软件需求 → SYS.1 产品需求的提升边界）。改规则只改本文件。",
+  "scopes": {
+    "business": {"apply_classes": ["A", "B", "C", "D", "E", "F"], "desc": "缺省：内部接口/实现细节/内部调试不立 PRD 条目"},
+    "full": {"apply_classes": [], "desc": "全量提升，仅资产盘点用，不产出正式 PRD"}
+  },
+  "external_iface_whitelist": {
+    "protocols": ["JT808", "NGTP", "HJ1239", "GB32960", "UDS", "DoIP", "SMS", "eCall", "AECS", "NTP"],
+    "note": "外部协议族承载条目任何 scope 强制保留（优先级最高）；内部核间/片间协议不在列，但其承载业务（总线采集/传感器/协处理器升级）按各自 FC 正常立项"
+  },
+  "classes": {
+    "A_internal_interface": {
+      "action": "drop",
+      "desc": "软件内部接口：进程间消息主题、共享属性、模块导出 API、内部 socket、核间/片间通道机制本身——软件架构决策非产品需求",
+      "detect": [
+        "标题/处理规则以内部消息路径（主题定义头/主题前缀）为主体",
+        "共享属性定义（属性 ID/属性表条目）为主体",
+        "函数原型 / 模块导出 API 为主体",
+        "核间命令帧收发机制（承载业务除外）"
+      ],
+      "post": "对外效果并入使用方 REQ-F 的触发条件或验收准则"
+    },
+    "B_implementation_detail": {
+      "action": "drop",
+      "desc": "纯软件实现细节：内部状态机迁移、缓存/队列/句柄/内存池管理、重试编排细节、线程/定时器调度",
+      "detect": [
+        "标题/描述命中：队列、缓存、句柄、内存池、线程、定时器、回调注册、状态机内部迁移",
+        "流程逻辑字段为主的编排性条目"
+      ],
+      "post": "行为语义（可观测效果）并入相关 REQ-F 描述；量化值（重试次数/超时）入验收准则或 REQ-P"
+    },
+    "C_resource_constraint": {
+      "action": "to_P_or_drop",
+      "desc": "软件资源约束：内存/存储空间/文件大小/条目容量上限",
+      "rule": "产品级可观测（如离线存储条数上限、日志空间上限）→ 提升为 REQ-P（子锚点 P-008 存储与容量）；纯进程内资源 → drop"
+    },
+    "D_debug_internal": {
+      "action": "drop_or_keep",
+      "desc": "调试诊断类：内部调试支撑 vs 面向外部的诊断能力",
+      "rule": "内部调试命令、内部测试桩、开发自测通道 → drop；面向外部客户/售后的诊断服务、远程日志抓取 → KEEP（系统维护 FC）"
+    },
+    "E_no_product_semantics": {
+      "action": "to_tbd",
+      "desc": "无法提升为产品语义的条目（纯软件机制且无可观测产品效果）",
+      "post": "登记 A.2 开放问题，标注 [SRS-NO-PRODUCT-SEMANTICS] + SWR 来源"
+    },
+    "F_homogeneous_family": {
+      "action": "merge_hint",
+      "desc": "同构功能族：同 FC 下 >merge_threshold 条仅参数不同的同构条目",
+      "merge_threshold": 5,
+      "post": "归并 1~2 条族级 REQ-F（统一描述行为模式，差异参数列验收准则），明细以 SWR 链接保留在来源列"
+    }
+  },
+  "leak_patterns": {
+    "desc": "L3 merge 校验：REQ-F 行描述列（第 3 列）禁止出现的实现 token（来源列/验收准则列豁免）",
+    "patterns": [
+      "MODULE_ID_",
+      "_topic_def",
+      "topic_",
+      "TL_A/",
+      "TL_S/",
+      "SPP",
+      "sppcsv",
+      "g_module_order",
+      "MODULE_CREATE",
+      "MODULE_AUTO_REGISTER",
+      "\\.[ch]:",
+      "\\([a-zA-Z_][a-zA-Z0-9_]*\\*? [a-z][a-zA-Z0-9_]*[,)]",
+      "0x[0-9A-Fa-f]{3,}",
+      "LiteIPC",
+      "data_center"
+    ],
+    "exempt_columns": ["验收准则", "来源"],
+    "note": "报告型检查不阻断；候选由 controller 逐条复核改写。BOOTSTRAP：按本项目机制专名增删"
+  },
+  "keep_whitelist": {
+    "desc": "SRS 侧强制提升条目（与 code-to-srs 侧 boundary_rules.json 的 keep_whitelist 同源，产品语义=电源管理能力）",
+    "modules": [
+      "MODULE_ID_BML_POWER_MGT",
+      "MODULE_ID_BML_POWER_MGT_CLT",
+      "MODULE_ID_BSL_POWER_MGT",
+      "MODULE_ID_BSL_POWER_MGT_CLT"
+    ],
+    "fc": "05",
+    "note": "对应 SWR 条目必须提升为 REQ-F（电源管理 FC 域），不受 A~F 排除影响。BOOTSTRAP：modules/fc 按新项目替换"
+  }
+}

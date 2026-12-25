@@ -1,0 +1,408 @@
+# 结构锚点模板（通用多产品框架）
+# 用途：PRD Phase 0 Plan 阶段生成结构锚点清单的基础模板
+# 字段 schema 与其余五份锚点模板完全同构（见 anchor_schema 段）；V2.0 新增 applies_to 可选字段
+# 样例填充来源：V3.0 起为《结构需求梳理表_三合一版_修正.xlsx》（三合一结构需求要素表，通用框架，无 T-BOX 产品硬编码）
+# 说明：结构规范的工程化字段折叠进同构字段——强制等级(强制/推荐)→priority、约束值→value_anchors、验证方式/设计阶段→note
+#       [AI-INFERRED:*] 为源未明确的推断值，项目 init 时须人工核验，不得直接当定稿锚点值
+# applies_to 形态代号（13 类）：tbox/era/dvr/gw-can/gw-eth/gw-sec/adas/idc/ivi/ebike-ic/ebike-comm/ext-led/part-switch；省略=全形态适用
+# V2.0 变更：applies_to 落地（optional_fields 声明 + 适用形态锚点标注）+ 第 11 类"隐性需求检查"中性化（去除 T-BOX 硬编码限定，形态限定转条件式表述/applies_to 标注）
+# V3.0 变更：结构域重构——锚点清单从 11 域 41 锚点（示例项目）切换为《结构需求梳理表_三合一版_修正.xlsx》6 域 31 锚点（25 条三合一结构需求 + 6 域伞形兜底锚点）；
+#       6 大类映射：总体要求→M-01、外观要求→M-02、材料/环境→M-03、电气/散热→M-04、器件/接口→M-05、标签标识→M-06；
+#       源表仅含 大类/子项/优先级（无约束值/验证方式），value_anchors 一律以 <PLACEHOLDER> 占位 + [AI-INFERRED:*] 标注，项目 init 时人工核验；
+#       旧版 V2.0 T-BOX 样例锚点存档于 structure-anchor-template.yaml.bak
+product_type: common
+dimension: structure
+version: "3.0"
+last_updated: "2026-09-03"
+total_anchors: 31
+anchor_schema:
+  required_fields:
+  - anchor_id
+  - name
+  - keywords
+  - mandatory
+  - priority
+  - note
+  optional_fields:
+  - applies_to
+  - channels
+  - industry_standard
+  - typical_count
+  - disambiguation
+  - value_anchors
+  - tags
+  - matched_files
+  - scope_boundary
+  - route_to_fc
+  - route_to_nfr
+  - route_to_nfr_anchor
+  - cross_file_synthesis
+  - synthesis_sources
+  - layer
+  - cross_refs
+  - nfr_class
+  prohibited_fields:
+  - prd_refs
+  - product_name
+  - specific_values
+
+categories:
+
+# 01 总体要求
+- id: "01"
+  name: "总体要求"
+  description: "外形尺寸、重量、安装位置/方式、出线方向与周边间隙等总体结构要求"
+  range: "REQ-GEN-01~REQ-GEN-99"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: M-01-900
+    name: 总体要求(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：总体要求域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: M-01-001
+    name: "外形尺寸"
+    keywords: ["外形尺寸", "长宽高", "轮廓尺寸", "尺寸要求"]
+    mandatory: false
+    priority: "should"
+    note: "产品外形尺寸（含/不含安装结构）与公差约束。验证方式：尺寸检测；设计阶段：详细设计；源表优先级[推荐]"
+    value_anchors:
+    - param: "外形尺寸"
+      value: "<STRUCT_DIMENSION>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-01-002
+    name: "重量目标"
+    keywords: ["重量目标", "整机重量", "产品重量", "轻量化"]
+    mandatory: false
+    priority: "should"
+    note: "整机重量不超过目标值。验证方式：称重检测；设计阶段：详细设计"
+    value_anchors:
+    - param: "整机重量"
+      value: "<STRUCT_WEIGHT>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-01-003
+    name: "安装位置"
+    keywords: ["安装位置", "安装区域", "布置位置", "安装空间位置"]
+    mandatory: true
+    priority: "must"
+    note: "产品在整车/整机上的安装位置要求。验证方式：设计评审；设计阶段：详细设计"
+    value_anchors:
+    - param: "安装位置"
+      value: "<STRUCT_MOUNT_POSITION>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-01-004
+    name: "出线方向"
+    keywords: ["出线方向", "线束出线", "出线口", "出线侧"]
+    mandatory: false
+    priority: "should"
+    note: "线束出线方向与出线口位置约束。验证方式：设计评审；设计阶段：详细设计"
+    value_anchors:
+    - param: "出线方向"
+      value: "<STRUCT_WIRE_DIRECTION>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-01-005
+    name: "安装方式"
+    keywords: ["安装方式", "螺栓安装", "卡扣安装", "安装点", "减震垫"]
+    mandatory: true
+    priority: "must"
+    note: "安装接口形式（螺栓/卡扣/减震垫等）与安装点数量约束。验证方式：尺寸检测；设计阶段：详细设计"
+    value_anchors:
+    - param: "安装方式"
+      value: "<STRUCT_MOUNT_TYPE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-01-006
+    name: "周边间隙"
+    keywords: ["周边间隙", "安全间隙", "间隙要求", "避让空间"]
+    mandatory: false
+    priority: "should"
+    note: "与周边零部件的最小间隙/避让空间要求。验证方式：设计评审；设计阶段：详细设计"
+    value_anchors:
+    - param: "周边间隙"
+      value: "<STRUCT_CLEARANCE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+# 02 外观要求
+- id: "02"
+  name: "外观要求"
+  description: "外观颜色、纹理皮纹、表面处理、面差与防护等级等外观结构要求"
+  range: "REQ-APP-01~REQ-APP-99"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: M-02-900
+    name: 外观要求(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：外观要求域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: M-02-001
+    name: "外观颜色"
+    keywords: ["外观颜色", "颜色要求", "色号", "配色"]
+    mandatory: false
+    priority: "should"
+    note: "外观颜色与色号要求。验证方式：外观检验；设计阶段：详细设计"
+    value_anchors:
+    - param: "外观颜色"
+      value: "<STRUCT_COLOR>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-02-002
+    name: "纹理/皮纹"
+    keywords: ["纹理", "皮纹", "表面纹理", "咬花"]
+    mandatory: false
+    priority: "should"
+    note: "表面纹理/皮纹规格（咬花牌号等）要求。验证方式：外观检验；设计阶段：详细设计"
+    value_anchors:
+    - param: "纹理规格"
+      value: "<STRUCT_TEXTURE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-02-003
+    name: "表面处理"
+    keywords: ["表面处理", "喷涂", "丝印", "电镀", "UV涂层"]
+    mandatory: false
+    priority: "should"
+    note: "表面处理工艺（喷涂/丝印/电镀等）要求。验证方式：外观检验；设计阶段：详细设计"
+    value_anchors:
+    - param: "表面处理"
+      value: "<STRUCT_SURFACE_TREATMENT>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-02-004
+    name: "与周边件间隙/面差"
+    keywords: ["面差", "间隙面差", "周边件间隙", "段差", "外观间隙"]
+    mandatory: false
+    priority: "should"
+    note: "与周边件的外观间隙与面差（段差）要求。验证方式：外观检验；设计阶段：详细设计"
+    value_anchors:
+    - param: "间隙面差"
+      value: "<STRUCT_GAP_OFFSET>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-02-005
+    name: "防护等级"
+    keywords: ["防护等级", "IP等级", "防尘防水", "IP5X", "IP6X"]
+    mandatory: true
+    priority: "must"
+    note: "整机壳体防尘防水防护等级要求。验证方式：IP测试；设计阶段：详细设计；【分工】壳体防护结构实现归本锚点，防护等级量化指标归性能域（P-02-002），外壳防护法规标准归法规域（R-11-003）"
+    value_anchors:
+    - param: "防护等级"
+      value: "<STRUCT_IP_GRADE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+# 03 材料/环境
+- id: "03"
+  name: "材料/环境"
+  description: "外壳材料、阻燃、光老化、气味VOC与禁用物质等材料环境要求"
+  range: "REQ-MAT-01~REQ-MAT-99"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 程序性补充
+  - anchor_id: M-03-900
+    name: 材料/环境(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：材料/环境域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: M-03-001
+    name: "外壳材料类型"
+    keywords: ["外壳材料", "壳体材料", "材料类型", "PC", "ABS", "PC+ABS", "PA66"]
+    mandatory: false
+    priority: "should"
+    note: "外壳/壳体材料类型与牌号要求。验证方式：材料认证；设计阶段：详细设计"
+    value_anchors:
+    - param: "外壳材料"
+      value: "<STRUCT_SHELL_MATERIAL>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-03-002
+    name: "阻燃等级"
+    keywords: ["阻燃等级", "UL94", "V-0", "V-1", "材料阻燃", "灼热丝"]
+    mandatory: true
+    priority: "must"
+    note: "壳体材料阻燃等级要求（UL94 等级/灼热丝）。验证方式：材料认证；设计阶段：详细设计；【分工】阻燃等级要求归本锚点，阻燃试验方法与判定归测试域（T-05-001）"
+    value_anchors:
+    - param: "阻燃等级"
+      value: "<STRUCT_FLAME_GRADE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-03-003
+    name: "光老化/UV要求"
+    keywords: ["光老化", "UV要求", "耐候", "抗UV", "氙灯老化"]
+    mandatory: false
+    priority: "should"
+    note: "材料耐光老化/UV 要求（氙灯老化等级等）。验证方式：DVP试验；设计阶段：详细设计"
+    value_anchors:
+    - param: "光老化要求"
+      value: "<STRUCT_UV_RESISTANCE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-03-004
+    name: "气味/VOC要求"
+    keywords: ["气味要求", "VOC", "气味等级", "散发性"]
+    mandatory: false
+    priority: "should"
+    note: "材料气味等级与 VOC 散发性要求。验证方式：DVP试验；设计阶段：详细设计"
+    value_anchors:
+    - param: "气味/VOC"
+      value: "<STRUCT_VOC>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-03-005
+    name: "禁用物质"
+    keywords: ["禁用物质", "RoHS", "REACH", "有害物质", "环保要求"]
+    mandatory: false
+    priority: "should"
+    note: "禁用/限用有害物质要求（RoHS/REACH 等）。验证方式：材料声明；设计阶段：详细设计；【分工】材料级禁用物质归本锚点，环保法规合规归法规域（R 域 RoHS/REACH 锚点）"
+    value_anchors:
+    - param: "禁用物质"
+      value: "<STRUCT_RESTRICTED_SUBSTANCE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+# 04 电气/散热
+- id: "04"
+  name: "电气/散热"
+  description: "芯片/整机功耗、结温上限与散热方式等电气散热结构要求"
+  range: "REQ-ELT-01~REQ-ELT-99"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: M-04-900
+    name: 电气/散热(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：电气/散热域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: M-04-001
+    name: "芯片/整机功耗"
+    keywords: ["整机功耗", "芯片功耗", "功耗要求", "静态电流", "待机功耗"]
+    mandatory: false
+    priority: "should"
+    note: "芯片/整机功耗约束（含待机/休眠功耗）。验证方式：功耗测试；设计阶段：详细设计；【分工】功耗数值指标归性能域（P 域功耗锚点），散热结构实现归本域 M-04-003"
+    value_anchors:
+    - param: "整机功耗"
+      value: "<STRUCT_POWER_CONSUMPTION>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-04-002
+    name: "芯片结温上限"
+    keywords: ["结温上限", "芯片结温", "Tj上限", "结温"]
+    mandatory: false
+    priority: "should"
+    note: "关键芯片结温上限约束。验证方式：热仿真/温度测试；设计阶段：详细设计；【分工】结温量化指标归性能域（P 域结温锚点），散热结构实现归 M-04-003"
+    value_anchors:
+    - param: "结温上限"
+      value: "<STRUCT_JUNCTION_TEMP>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-04-003
+    name: "散热方式约束"
+    keywords: ["散热方式", "自然散热", "导热垫", "散热结构", "热管理"]
+    mandatory: false
+    priority: "should"
+    note: "散热方式结构约束（自然散热/导热界面材料/散热结构布置）。验证方式：热仿真；设计阶段：详细设计"
+    value_anchors:
+    - param: "散热方式"
+      value: "<STRUCT_THERMAL_SOLUTION>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+# 05 器件/接口
+- id: "05"
+  name: "器件/接口"
+  description: "关键器件、接插件型号与沿用件清单等器件接口要求"
+  range: "REQ-COM-01~REQ-COM-99"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: M-05-900
+    name: 器件/接口(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：器件/接口域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: M-05-001
+    name: "关键器件"
+    keywords: ["关键器件", "核心器件", "器件选型", "主控芯片选型"]
+    mandatory: true
+    priority: "must"
+    note: "关键器件选型与供应商约束（主控/屏/传感器等）。验证方式：设计评审；设计阶段：详细设计；【分工】器件结构安装归本锚点，器件性能参数归硬件域（H 域对应锚点）"
+    value_anchors:
+    - param: "关键器件"
+      value: "<STRUCT_KEY_COMPONENTS>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-05-002
+    name: "接插件型号"
+    keywords: ["接插件型号", "连接器型号", "接插件", "连接器选型", "PIN定义"]
+    mandatory: true
+    priority: "must"
+    note: "接插件/连接器型号与厂家约束。验证方式：设计评审；设计阶段：详细设计；【分工】连接器选型归本锚点，PIN 定义与信号分配归硬件域（H 域接口锚点）"
+    value_anchors:
+    - param: "接插件型号"
+      value: "<STRUCT_CONNECTOR>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-05-003
+    name: "沿用件清单"
+    keywords: ["沿用件", "沿用清单", "借用件", "平台化器件"]
+    mandatory: false
+    priority: "should"
+    note: "沿用/借用既有平台器件清单约束。验证方式：设计评审；设计阶段：详细设计"
+    value_anchors:
+    - param: "沿用件清单"
+      value: "<STRUCT_CARRYOVER_PARTS>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+# 06 标签标识
+- id: "06"
+  name: "标签标识"
+  description: "标签尺寸、粘贴位置与标签内容等标识要求"
+  range: "REQ-LBL-01~REQ-LBL-99"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: M-06-900
+    name: 标签标识(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：标签标识域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: M-06-001
+    name: "标签尺寸"
+    keywords: ["标签尺寸", "标签大小", "标牌尺寸"]
+    mandatory: false
+    priority: "should"
+    note: "标签/标牌尺寸要求。验证方式：尺寸检测；设计阶段：详细设计；【分工】标签结构尺寸/位置归本域，CCC 认证标识内容要求归法规域（R 域认证标识锚点）"
+    value_anchors:
+    - param: "标签尺寸"
+      value: "<STRUCT_LABEL_SIZE>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-06-002
+    name: "标签粘贴位置"
+    keywords: ["标签粘贴位置", "粘贴位置", "标签位置", "铭牌位置"]
+    mandatory: false
+    priority: "should"
+    note: "标签粘贴/铭牌位置要求（含可视性与避让约束）。验证方式：外观检验；设计阶段：详细设计"
+    value_anchors:
+    - param: "标签位置"
+      value: "<STRUCT_LABEL_POSITION>"
+      source: "[AI-INFERRED:LOW] 源表未给值"
+
+  - anchor_id: M-06-003
+    name: "标签内容"
+    keywords: ["标签内容", "铭牌内容", "标识内容", "产品信息标识"]
+    mandatory: false
+    priority: "should"
+    note: "标签/铭牌内容要求（产品型号/额定参数/制造商等）。验证方式：外观检验；设计阶段：详细设计；【分工】标签载体与内容载体归本锚点，强制性认证标识法规要求归法规域（R 域）"
+    value_anchors:
+    - param: "标签内容"
+      value: "<STRUCT_LABEL_CONTENT>"
+      source: "[AI-INFERRED:LOW] 源表未给值"

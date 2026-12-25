@@ -1,0 +1,206 @@
+# 项目源文件目录清单 — 被 Plan/Extract/Generate Worker 加载
+# 每个项目维护自己的映射，规则文件不硬编码具体文件名
+version: "1.0"
+project: "{{PROJECT_NAME}}"
+
+# ──────────────────────────────────────────────
+# 源文件优先级体系（与 conflict-priority.yaml 对齐）
+# ──────────────────────────────────────────────
+source_priority_order:
+  - rank: 1
+    type: "regulatory"
+    label: "法规标准"
+    globs: ["02法规要求/**/*.md"]
+    anchor_match_rule: "SOR-MATCHED"       # 命中即可标记
+    value_authority: "DEFINITIVE"           # 参数值以此为准
+
+  - rank: 2
+    type: "customer_spec"
+    label: "客户规格书"
+    globs: ["01产品需求规格书/客户输入/**/*.md"]
+    anchor_match_rule: "SOR-MATCHED"
+    value_authority: "PRIMARY"
+
+  - rank: 3
+    type: "development_agreement"
+    label: "开发协议"
+    globs: ["04开发协议/**/*.md"]
+    anchor_match_rule: "SOR-MATCHED"       # 协议文档可确认功能存在
+    value_authority: "PRIMARY"
+
+  - rank: 4
+    type: "enterprise_standard"
+    label: "企业/行业标准"
+    globs:
+      - "03客户企业标准/**/*.md"
+      - "产品需求规格书/内部资料/**/*.md"
+      - "06<型号>硬件资源分配表/**/*.md"
+      - "09包装/**/*.md"
+    anchor_match_rule: "DESIGN-INFERRED"    # 仅命中此类 → 标记为 INFERRED
+    value_authority: "SECONDARY"
+
+  - rank: 5
+    type: "baseline"
+    label: "产品基线"
+    globs: ["基线产品资料/**/*.md"]
+    anchor_match_rule: "DESIGN-INFERRED"    # 基线不可作为需求来源
+    value_authority: "REFERENCE"
+
+# ──────────────────────────────────────────────
+# 项目级领域锚点（防AI臆造，每项目自行维护）
+# 从 PRD-validation-rules.yaml 迁移至此，规则层不再硬编码
+# ──────────────────────────────────────────────
+domain_anchors:
+  terminology:
+    - term: "DBP"
+      correct_definition: "DBC-Based Protocol"
+      incorrect_definitions: ["Data Bus Protocol"]
+      note: "DBP是DBC格式的配置文件协议，非数据总线协议"
+
+    - term: "BLE 设备关系"
+      correct_usage: "已连接 BLE 设备"
+      incorrect_usage: "已绑定 BLE 设备"
+      context: "BLE是连接态(connected)，非配对态(bonded)，除非明确指蓝牙配对绑定流程"
+
+    - term: "SIF 通信角色"
+      correct_usage: "一线通BMS数据采集"
+      incorrect_usage: "双向一线通通信"
+      context: "本项目中一线通(SIF)为TBOX从BMS采集数据，非双向控制"
+
+  protocol_existence:
+    - protocol_name: "808协议"
+      exists_in_project: false
+      project_context: "本项目使用MQTT协议，JT/T 808用于传统车联网，不在此项目范围"
+      check_action: "PRD中出现808协议声明时标记[HALLUCINATION-RISK]"
+
+    - protocol_name: "MQTT"
+      exists_in_project: true
+      project_context: "客户通讯协议V1.0.63，TBOX↔TSP平台主通信协议"
+
+    - protocol_name: "BLE"
+      exists_in_project: true
+      project_context: "客户智能硬件BLE协议V1.1，TBOX↔仪表盘/蓝牙钥匙"
+
+    - protocol_name: "一线通(SIF)"
+      exists_in_project: true
+      project_context: "BMS一线通协议V2.3，TBOX↔BMS数据采集"
+
+  regulatory_association:
+    - regulation: "GB 17761"
+      project_relevance: "电动自行车安全技术规范，整车需符合"
+      common_hallucination: "TBOX执行限速/限功率等整车级要求写入PRD"
+      check_action: "GB 17761相关需求须标注[SCOPE: TBOX仅负责数据采集上报]"
+
+    - regulation: "CQC"
+      project_relevance: "中国质量认证，TBOX可做CQC认证"
+      common_hallucination: "被误认为不在项目范围"
+      check_action: "CQC认证需求保留，确认SOR引用即可"
+
+# ──────────────────────────────────────────────
+# ──────────────────────────────────────────────
+# 来源文件路径映射表 — Generate Worker 用于生成超链接
+# 将 PRD 中人类可读的来源文本映射到实际文件路径
+# matching_patterns 支持部分匹配（substring），按 priority 顺序匹配
+# ──────────────────────────────────────────────
+source_file_map:
+  - doc_id: "DOC-SOR-001"
+    label: "客户规格书"
+    matching_patterns: ["客户规格书", "<型号>4G智能中控产品规格书", "<客户><型号>", "产品规格书_V1.0_20250911"]
+    path: "project/inputs/parsed/01产品需求规格书/客户输入/<客户><型号>_4G智能中控产品规格书_V1.0_20250911.md"
+    priority: 5
+
+  - doc_id: "DOC-SOR-003"
+    label: "通讯协议"
+    matching_patterns: ["通讯协议", "通讯协议V1.0.63", "服务器和设备_通讯协议", "客户_服务器"]
+    path: "project/inputs/parsed/04开发协议/客户_服务器和设备_通讯协议 V1.0.63 20260401解密.md"
+    priority: 10
+
+  - doc_id: "DOC-SOR-004"
+    label: "蓝牙组网协议"
+    matching_patterns: ["蓝牙组网协议", "蓝牙中控", "4GGPS组网", "蓝牙协议"]
+    path: "project/inputs/parsed/04开发协议/客户_蓝牙中控和4GGPS组网协议 V1.0.18 20260126 解密/客户_蓝牙中控和4GGPS组网协议 V1.0.18 20260126 解密.md"
+    priority: 10
+
+  - doc_id: "DOC-SOR-005"
+    label: "BMS一线通协议"
+    matching_patterns: ["一线通协议", "BMS一线通", "一线通协议A1.4.01", "一线通协议说明"]
+    path: "project/inputs/parsed/04开发协议/客户智能BMS一线通协议说明A1.4.01 20251105 解密.md"
+    priority: 10
+
+  - doc_id: "DOC-SOR-006"
+    label: "一线通加密算法"
+    matching_patterns: ["一线通加密", "加密算法准则"]
+    path: "project/inputs/parsed/04开发协议/客户一线通加密算法准则说明V1.11【充电器、控制器和电池厂商】.md"
+    priority: 20
+
+  - doc_id: "DOC-SOR-007"
+    label: "智能开放接口"
+    matching_patterns: ["开放接口", "智能开放接口", "客户智能开放接口"]
+    path: "project/inputs/parsed/04开发协议/客户智能开放接口.md"
+    priority: 10
+
+  - doc_id: "DOC-SOR-008"
+    label: "GB 17761-2024"
+    matching_patterns: ["GB 17761", "GB17761", "电动自行车安全技术规范"]
+    path: "project/inputs/parsed/02法规要求/GB_17761-2024.md"
+    priority: 5
+
+  - doc_id: "DOC-SOR-009"
+    label: "定位终端技术要求"
+    matching_patterns: ["定位终端技术", "定位终端要求"]
+    path: "project/inputs/parsed/03客户企业标准/定位终端技术要求.md"
+    priority: 10
+
+  - doc_id: "DOC-SOR-002"
+    label: "功能规格书"
+    matching_patterns: ["功能.md", "产品需求规格书.*功能", "功能规格"]
+    path: "project/inputs/parsed/产品需求规格书/<产品>/<型号>/功能.md"
+    priority: 15
+
+  - doc_id: "DOC-SOR-010"
+    label: "硬件规格书"
+    matching_patterns: ["硬件.md", "硬件规格", "硬件"]
+    path: "project/inputs/parsed/产品需求规格书/<产品>/<型号>/硬件.md"
+    priority: 15
+
+  - doc_id: "DOC-SOR-012"
+    label: "性能规格书"
+    matching_patterns: ["性能.md", "性能规格", "性能指标"]
+    path: "project/inputs/parsed/产品需求规格书/<产品>/<型号>/性能.md"
+    priority: 15
+
+  - doc_id: "DOC-SOR-011"
+    label: "结构规格书"
+    matching_patterns: ["结构.md", "结构规格", "结构"]
+    path: "project/inputs/parsed/产品需求规格书/<产品>/<型号>/结构.md"
+    priority: 15
+
+  - doc_id: "DOC-SOR-013"
+    label: "试验规格书"
+    matching_patterns: ["试验.md", "试验规格", "试验"]
+    path: "project/inputs/parsed/产品需求规格书/<产品>/<型号>/试验.md"
+    priority: 15
+
+  - doc_id: "DOC-SOR-014"
+    label: "镭雕要求"
+    matching_patterns: ["镭雕", "镭雕要求"]
+    path: "project/inputs/parsed/09包装/客户镭雕要求.md"
+    priority: 20
+
+  - doc_id: "DOC-SOR-015"
+    label: "标签要求"
+    matching_patterns: ["标签要求", "标签"]
+    path: "project/inputs/parsed/09包装/标签要求.md"
+    priority: 20
+
+  - doc_id: "DOC-SOR-016"
+    label: "线束要求"
+    matching_patterns: ["线束要求", "线束"]
+    path: "project/inputs/parsed/03客户企业标准/线束要求.md"
+    priority: 10
+
+  - doc_id: "SYS-REF-001"
+    label: "基线软件架构"
+    matching_patterns: ["SW-ARCH", "基线架构", "基线产品软件架构"]
+    path: "project/inputs/parsed/基线产品资料/基线产品软件架构详设docs/SW-ARCH-2026-001.md"
+    priority: 20

@@ -1,0 +1,115 @@
+# Review Checklist — 软件单元验证审查
+# ASPICE: SWE.4
+# 用于 /yxspec.review swe_unit_verify 时逐项检查
+
+meta:
+  stage: swe_unit_verify
+  aspice_process: SWE.4
+  spec_type: "sw-ut-*.md"
+  version: "1.0"
+
+checklist:
+  - id: CHK-UT-001
+    category: 覆盖完整性
+    item: 单元测试用例是否覆盖SW-DDD中所有函数/模块
+    severity: Major
+    criteria: SW-DDD中每个函数/模块至少有一条对应的UT用例，覆盖率无遗漏
+    evidence: UT用例列表与SW-DDD函数/模块清单的映射矩阵
+
+  - id: CHK-UT-002
+    category: 测试设计
+    item: 边界值测试是否包含
+    severity: Major
+    criteria: 每个输入参数的边界值（最小值、最大值、边界±1）均有对应测试用例
+    evidence: 测试用例中包含boundary相关标签或描述
+
+  - id: CHK-UT-003
+    category: 测试设计
+    item: 等价类划分是否合理
+    severity: Major
+    criteria: 按模块/接口/关键输入域识别正常、边界、异常/负向、回归/无操作等测试类别；无独立输入参数的生命周期/只读API可由测试类型或场景名说明N/A/normal；每个适用类别至少有一条UT覆盖
+    evidence: TS-UT用例矩阵中的测试类型、输入/预置条件和期望结果可说明等价类覆盖，或trace中scenario_type/scenario_key/equivalence_class字段可映射到等价类；N/A项需有明确理由
+
+  - id: CHK-UT-004
+    category: 测试设计
+    item: 异常输入/错误路径是否测试
+    severity: Major
+    criteria: 空指针、越界、非法值、溢出等异常输入场景均有对应测试用例
+    evidence: 测试用例中包含error_path或negative_test标签
+
+  - id: CHK-UT-005
+    category: 标识规范
+    item: 每条测试用例是否有唯一编号(TS-UT-YYYY-NNN-UT-MODxxx-NNN)
+    severity: Major
+    criteria: 所有TS-UT测试用例组编号符合TS-UT-YYYY-NNN-UT-MODxxx-NNN格式，无重复；测试函数级唯一性由trace中的test_name/scenario_id保证
+    evidence: TS-UT用例矩阵中的用例组ID格式校验通过且唯一；trace中的test_name/scenario_id无重复
+
+  - id: CHK-UT-006
+    category: 追溯性
+    item: 每条UT是否指向有效需求/接口/架构或覆盖义务
+    severity: Major
+    criteria: 每条UT用例必须具备非空追溯字段；优先追溯到SWR，若无DDD产物或无法精确映射到单一SWR，可追溯到SW-IF、SW-ARCH模块级设计约束或coverage_obligation_id，并在traceability_gap/scope_tag中说明原因；不得保留TBD/baseline等无效占位
+    evidence: trace中的requirement/verifies/interface_ref/architecture_ref/coverage_obligation_id字段至少一项有效，且traceability_gap或scope_tag对非SWR追溯给出说明；引用ID可在SW-SRS、SW-IF、SW-ARCH或覆盖义务清单中定位
+
+  - id: CHK-UT-007
+    category: 判定准则
+    item: 测试判定准则是否明确（预期结果）
+    severity: Major
+    criteria: TS-UT用例组必须包含可判定的期望结果；测试函数级expected_result可在trace中补充，若trace未逐条填写，则应能由所属TS-UT用例组、scenario_id/scenario_key和测试函数断言共同确定判定准则
+    evidence: TS-UT用例矩阵中的期望结果非空且可判定，或trace中expected_result字段非空；必要时结合scenario_id/test_name说明对应判定路径
+
+  - id: CHK-UT-008
+    category: 覆盖率
+    item: 覆盖率目标是否定义（语句/分支）
+    severity: Major
+    criteria: 文档中明确定义语句覆盖率、分支覆盖率
+    evidence: meta或coverage_target节中包含statement/branch覆盖率百分比
+
+  - id: CHK-UT-009
+    category: 测试策略
+    item: mock/stub策略是否明确
+    severity: Minor
+    criteria: 对外部依赖的mock/stub方式有明确说明，包括mock对象列表和行为定义
+    evidence: 文档中包含mock_strategy或stub_definition相关章节
+
+  - id: CHK-UT-010
+    category: 测试环境
+    item: 测试环境/工具是否说明
+    severity: Minor
+    criteria: 明确说明测试框架、编译器版本、目标平台、运行环境等信息
+    evidence: meta或test_environment节中包含工具链和环境描述
+
+  - id: CHK-UT-011
+    category: 置信度
+    item: 低置信度/未决确认项是否标注
+    severity: Minor
+    criteria: 仅对明确标记为低置信度、interface_gap、waiver或需人工确认的条目要求记录review_note/issue_log；未出现此类条目时可判定为N/A或pass
+    evidence: TS-UT问题记录、豁免记录或trace中的review_note/confidence字段能说明低置信度或未决确认项的闭环状态
+
+  - id: CHK-UT-012
+    category: 格式一致性
+    item: .md测试用例文档结构是否符合模板规范
+    severity: Minor
+    criteria: MD文件的用例数量、编号、内容完整一致，无遗漏或冲突
+    evidence: 与SW-UT模板和追溯矩阵逐项比对无差异
+
+  - id: CHK-UT-013
+    category: 追溯完整性
+    item: 反向追溯——SW-DDD/SWR/架构覆盖义务是否至少被一条UT覆盖
+    severity: Major
+    criteria: SWR、SW-IF、生命周期/callback入口、源码覆盖义务或SW-ARCH模块级设计约束与UT用例组/trace存在反向映射；无法精确映射到单一SWR的源码覆盖义务可追溯到SW-ARCH/coverage_obligation并记录traceability_gap；反向矩阵不得遗漏已声明的被测范围
+    evidence: TS-UT追溯矩阵、trace中的requirement/verifies/interface_ref/architecture_ref/coverage_obligation_id/traceability_gap字段，或模块报告中的覆盖义务矩阵能够证明每个声明范围至少有一条UT覆盖
+
+  - id: CHK-UT-014
+    category: 测试设计
+    item: 测试用例的前置条件和后置条件是否明确
+    severity: Minor
+    criteria: TS-UT用例组应说明输入/预置条件和期望结果；测试函数级precondition/postcondition可在trace中补充，若无持久后置状态可由expected_result或N/A理由覆盖
+    evidence: TS-UT用例矩阵包含输入/预置条件和期望结果，或trace包含precondition/postcondition/expected_result字段；无独立后置状态的用例需可从期望结果判定
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC文档是否未遗留任何TBD内容字段
+    severity: Major
+    criteria: 所有SPEC文档正文、表格、frontmatter、附录中的内容字段均不得保留"TBD"占位；如内容暂不可定稿，必须改为明确的未决项/CLQ/风险记录并给出责任人或闭环路径
+    evidence: 全文检索TBD（大小写不敏感）命中数为0；若命中，仅允许出现在本检查项规则说明或历史变更记录中，且不得作为SPEC内容字段值

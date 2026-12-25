@@ -1,0 +1,17 @@
+﻿# chart example
+
+Purpose: keep reference examples for the chart component.
+
+Paste one or more .bkprj component object snippets for chart below. These examples should describe practical use cases, common property values, layout choices, style choices, and child/component relationships when relevant.
+
+AI usage rules:
+
+- Read chart.md first. It is the strict source of truth for allowed fields, property names, property types, style parts, states, and style names.
+- Use this .example file only as a reference for intent and usage patterns.
+- Do not copy examples blindly. Adapt ids, names, layout, properties, styles, assets, and children to the user's current project and request.
+
+Example snippets:
+
+```text
+Paste chart component snippets from a .bkprj file here.
+```

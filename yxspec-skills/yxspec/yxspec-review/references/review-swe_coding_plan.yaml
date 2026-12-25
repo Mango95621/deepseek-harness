@@ -1,0 +1,168 @@
+# Review Checklist — 编码计划审查
+# ASPICE: SWE.3→SWE.4
+# 用于阶段审查 swe_coding_plan 时逐项检查
+#
+# v2.0 修订依据：AUDIT-PROC-DEV-2026-001-V2 §2.3/§4/§5。
+# v1.0 的 7 项中 5 项（v1.0 CHK-PLAN-001/002/003/005/006）对 plan 生成链路既有的机械闸门
+# （plan_io validate-tasks 闸门 4/7/8/9/10/11 + gate_check）是纯重复或形态错误（用 LLM
+# 做算术/集合比对），且全部为形式断言、零语义交叉（偏差报告 R-1/R-3）。v2.0 把机械项
+# 下沉为审查入口复跑的 mechanical_gates（GATE-PLAN-VALIDATE 复用既有闸门 + GATE-PLAN-LINT
+# 新增异源交叉），LLM 逐项从 7 减到 3，预算集中到语义项。
+# 编号映射（照 swe_arch v2.0 先例重编号为连续，version 2.0 标记语义变更）：
+#   v1.0 CHK-PLAN-004（done_check）→ v2.0 CHK-PLAN-001
+#   新增 架构决策一致性              → v2.0 CHK-PLAN-002
+#   v1.0 CHK-PLAN-001/002/003/005/006 → 并入 GATE-PLAN-VALIDATE / GATE-PLAN-LINT（见 covers）
+
+meta:
+  stage: swe_coding_plan
+  aspice_process: SWE.3→SWE.4
+  spec_type: "coding-plan-mod-*.md"
+  version: "2.0"
+  review_focus:
+    - done_check 语义有效性（承诺可实现、与设计/决策相称）
+    - done_check 实现路线与 arch 委托/复用决策一致
+    - SPEC 文档无 TBD 内容字段裸占位
+  # 机械门禁：本审查控制器 swe_coding_plan 门控补充段逐模块复跑，全部 pass 方进入逐项判定。
+  # 复跑而非信任生成期结果——plan/Registry 可能在阶段内被手改或局部重跑而绕过生成闸门，
+  # 审查时复跑（均秒级）才能兜住。任一 fail 记为该模块偏离并定位到具体规则，不进入人工判定。
+  mechanical_gates:
+    - id: GATE-PLAN-VALIDATE
+      command: plan_io.py validate-tasks {plan_file}  # 位置参数（plan_io.py validate-tasks 子命令用位置 plan_file，非 --plan-file）
+      covers: 阻塞决议闭环(旧CHK-PLAN-001) + SWR覆盖(旧CHK-PLAN-002) + evolve基线(M-X10) + 字面黑名单 + 集成装配 + upstream_apis
+    - id: GATE-PLAN-LINT
+      command: plan_lint.py --plan-file {plan_file} --config {PKG}/templates/review-checklist/review-swe_coding_plan.yaml
+      covers: done_check符号存在性(R1；白名单范围=declared∪upstream∪系统白名单∪baseline_frozen∪消息总线宏族 MSG_*（*_msg_def.h/msg_bus_if.h 启动收集）∪框架前缀∪族名前缀∪模块名直呼，白名单外先源码 grep 实证→needs_source_verify 不判 violation，实证不到才 violation) + 占位值(R2) + 契约防漂移(R3) + 委托对照表(R4) + 粒度(旧CHK-PLAN-003,R5) + COMMON引用(旧CHK-PLAN-005,R6) + 锚点存在性(旧CHK-PLAN-006,R7)
+  # plan_lint 规则参数（plan_lint.py --config 读取；本文件为唯一规则源，改规则不改代码；
+  # plan_lint 缺任一必填键即 INVALID_ARGS 拒跑，杜绝脚本内第二份默认值）
+  lint_rules:
+    # R2 占位值正则（done_check 中命中即报，占位值不得作为完成断言）
+    placeholder_patterns:
+      - 'admin/admin'
+      - '123456'
+      - 'password\s*=\s*(admin|test|默认)'
+      - '(?<!等)待定'   # 负向后视：排除「等待定位」类子串误报（待定 单独出现才算占位值）
+      - '占位'
+    # R2 上下文豁免：占位命中点 ±窗口 内匹配任一模式 → 判为描述性说明（闭环跟踪/降级标注）跳过
+    # （非裸占位承诺）。窗口默认 30/50（前窗小覆盖主语，后窗大覆盖后置括注）。
+    # 模式全部是 yxspec 工作流通用闭环语义，无项目特定符号/模块号/SWR ID。
+    # followup：'123456'/'admin/admin' 全文本 search 对"密码不能是 123456"类描述的潜在误报，
+    # 待真实触发时按需收窄词边界（本轮未触发，不强修避免过度设计）。
+    placeholder_exemption_window_before: 30
+    placeholder_exemption_window_after: 50
+    placeholder_exemption_context_patterns:
+      - 'UF-\d{8}-\d+'                       # yxspec UF-ID（如 UF-20260720-005）
+      - 'follow[\s\-]?up'                    # followup / follow-up
+      - '预留'                               # SWR-FUN-XXXX 预留
+      - '降级'                               # 显式降级标注
+      - '不主动'                             # 当前版本不主动触发
+      - '不实现'                             # 本版本不实现
+      - '注册占位'                           # 协议码注册占位（不触发判定逻辑）
+      - '\)\s*占位'                         # 函数调用/MODULE_CREATE(...) 后占位（描述性，非断言；紧邻窗口内可命中）
+      - '骨架'                               # 骨架占位
+      - 'freeze-interfaces'                  # yxspec freeze 工具引用
+      - '待.{0,15}(激活|落地)'               # 等待激活/落地语义（限距防"待"单字泛化）
+    # R4 委托决策关键词（dependency_contract.description 命中即生成人工对照表）
+    delegation_keywords:
+      - '复用'
+      - '委托'
+      - '经由'
+      - '经内部头'
+    # R5 粒度参数（消灭旧 CHK-PLAN-003 criteria 魔数）
+    granularity_divisor: 3
+    target_files_max: 5
+    # R1 符号分类前缀（{module_name}→小写模块名，{MODULE}→大写模块名，运行时替换）
+    # self：本模块计划新建符号，跳过存在性检查（否则误报）
+    self_symbol_prefixes:
+      - '{module_name}_'
+      - '{module_name}_'
+      - '{MODULE}_'
+    # external：命中才视为"候选外部 API 引用"（编码规则 §6 公共 API / 命名约定）；
+    # 非 external 前缀的调用形 token（link_man(linkid=2)/DSC(state)/gps_data(...) 等 prose
+    # 澄清括号）一律忽略，不查不报
+    external_symbol_prefixes:
+      - ''
+      - ''
+    # framework：框架基座 API 前缀，任意模块可用，放行（不依赖本模块 repo-interfaces 是否
+    # 探测到 common/ 头；避免 plan 生成器提及未探测框架 API 时误报）
+    # ── 维护规范 ── 每当 common/<dir>/ 新增框架模块或新增 public API 前缀，必须在此登记。
+    # 判定"框架模块"：layer=SRV/APP 且 module_type∈{plain_logic, pp_user} 且无业务 SWR
+    # （registry.module_catalog）。业务模块（gnss/bt_app/alarm 等）的 API 走 upstream_apis
+    # 正常交叉，不入此清单。前缀是框架 API 命名约定（同 SYSTEM_WHITELIST 性质，非项目数据）。
+    # ── 当前清单（按 common/ 子目录）──
+    # core_ 覆盖 common/core 框架基座（msg_bus_* 消息总线 + msg_bus_register_handler[_ex]
+    # 消息处理器注册）；旧 msg_bus_ 漏拦 msg_bus_register_handler 致 MOD-012 R1 误报，已并归
+    framework_symbol_prefixes:
+      - 'dsc_'          # common/dsc/dsc_if.h：DSC 发布/订阅
+      - 'core_'         # common/core/msg_bus_if.h：消息总线 + 模块注册
+      - 'utils_'        # common/utils/、common/crypto/：工具库（含 crypto 子模块）
+      - 'storage_pp_'      # common/storage/storage_if.h：PP 参数存储 API（基座函数）
+      - 'storage_rdb_'     # common/storage/storage_if.h：记录式存储 API（基座函数；与 storage_pp_ 同头双前缀）
+      - 'timer_'        # common/timer/timer_if.h：软件定时器（基座函数 install/remove/start/stop）
+      # 注：PP ID 数据标识（STRG_PP_ID_*/STRG_AL_PP_ID_E）不在此放行——属 grounding 数据，
+      # 引用方应在 pp_additions / shared_type_contract 登记（未登记 = 真实 grounding 缺口，非 tooling 误报）
+    # R1 prose 实参标注模式：调用形符号后括号内【首个 token】命中即判为 prose 澄清
+    # 提及（非真实函数调用），跳过存在性检查。默认拦模块号标注——plan 文本常写
+    # 'storage_if(MOD-034)' 表示"调用 MOD-034 的 storage_if 接口"，括号内是模块号
+    # 澄清而非调用实参。真实 C 调用实参不可能是 MOD-NNN（含连字符，非合法标识符），
+    # 故零漏检。模式带 ^ 锚定括号后位置；改 ID 格式改这里，不动 plan_lint 代码。
+    prose_annotation_patterns:
+      - '^\s*MOD-\d+\b'
+
+checklist:
+  - id: CHK-PLAN-001
+    category: 验证条件
+    item: done_check 语义有效性（承诺可实现、与设计相称）
+    severity: Major
+    criteria: |
+      前置：GATE-PLAN-LINT 的 R1（done_check 外部调用形符号存在性）/ R2（占位值）必须 pass。
+      形式与符号存在性已由机械门禁承担，本项不重复。LLM 仅判定 lint 拦不住的语义部分：
+      (a) done_check 承诺范围与 task description、所列 SWR 的 srs 摘要相称，无超出 target_files
+          能力的承诺（如声称完整字段解析而设计实为投递模式）；
+      (b) 验收断言与该任务 baseline_op（add/modify）语义一致。
+      边界诚实声明：done_check "承诺范围高估"属语义转译问题，本项尽力判定，不承诺 100% 拦截——
+      兜底为下游 review swe_coding 三方比对（code↔plan↔SRS）+ coding-do transition done 闸门。
+    evidence: |
+      GATE-PLAN-LINT 输出 JSON 的 R1/R2 段（必须引用，证明符号存在性与占位值已机械校验）；
+      承诺范围不相称的 task 清单及理由
+
+  - id: CHK-PLAN-002
+    category: 架构决策一致性
+    item: done_check 实现路线与 arch 委托/复用决策一致
+    severity: Major
+    criteria: |
+      仅当 GATE-PLAN-LINT 的 R4 输出 needs_human_review 对照表时逐条人工判定；
+      无对照表（R4=ok，本模块无委托类决策边）→ 直接 pass。
+      判定问题：对照表中"决策边要求的实现路线"与"done_check 引用的上游符号（按上游模块分组）"
+      是否矛盾（如决策为 link_man 委托注册连接，done_check 却承诺直调被委托层的连接管理 API）。
+      矛盾 → deviation；上游符号用于决策未覆盖的职责（如组包收发走 ia_mqtt 驱动，与
+      link_man 注册互补不矛盾）→ pass 并在说明中记一句判定理由。
+      设计依据：词表→符号黑名单自动判误报高（合法依赖边与委托边共存），故 R4 只造异源证据面、
+      不自动判，交人工在 10 分钟/模块预算内判定。
+    evidence: |
+      GATE-PLAN-LINT R4 对照表原文（必须引用：delegation_edges + referenced_upstream_modules）；
+      逐条判定结论与理由
+
+  - id: CHK-PLAN-003
+    category: 数据源 grounding 完备性
+    item: task done_check 引用的跨模块数据源均有 grounding 锚点或对应 unresolved
+    severity: Major
+    criteria: |
+      抽查 plan business_tasks[] 的 description/done_check，对其中引用的**跨模块数据**
+      （传感器值 / 事件 / 状态位 / 持久化 PP·NV 参数 / 文件格式 / 枚举实体集合）逐项核验：
+      (a) 该数据源能定位到 grounding：upstream_apis[] 条目、Registry dsc/msgbus/interface_contract
+          条目、或 baseline 已有符号（done_check 显式引用符号名）——三者之一；
+      (b) 定位不到的数据源，plan 是否已生成对应 unresolved[] 并在该 task 标 blocked_by_unresolved。
+      **重点核验多实体枚举场景**（如多路传感器、多部件状态监测）：须**逐实体**核验数据源 grounding，
+      不许仅核验 1 个实体就推断全部（典型漏洞：仅核验其中一个实体的数据源，就承诺对全部实体的检测/处理）。
+      违规：done_check 把"数据源存在/可获取"作为隐含假设却无 grounding 锚点，且无对应 unresolved。
+      对应 plan-worker 硬约束 M-X14；兜底为 coding-do task_blockers 跳过统计（跳过数应趋近 0）。
+    evidence: |
+      缺 grounding 的数据源清单（task_id + 数据源描述 + 应有的 grounding 锚点类型）；
+      多实体场景的逐实体核验记录；已正确生成 unresolved 的项不计 violation
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC文档是否未遗留任何TBD内容字段
+    severity: Major
+    criteria: 所有SPEC文档正文、表格、frontmatter、附录中的内容字段均不得保留"TBD"占位；如内容暂不可定稿，必须改为明确的未决项/CLQ/风险记录并给出责任人或闭环路径
+    evidence: 全文 TBD 命中仅在内容字段裸占位（如 value="TBD"/"待定"/"TBD-UNRESOLVED"）时算 violation；tbd_flags[] 描述、unresolved[].topic/why 描述、统计说明（如"本文档共 N 处 TBD-UNRESOLVED 标记，详见 tbd-{spec}.md"）含闭环路径的不计。`tbd_flags:` 字段名本身不计。

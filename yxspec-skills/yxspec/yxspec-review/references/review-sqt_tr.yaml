@@ -1,0 +1,219 @@
+# Review Checklist — 系统合格性测试需求审查
+# ASPICE: SYS.5 BP2
+# 用于阶段审查 sqt_tr 时逐项检查
+# 对齐 sqt-tr-func/nfr/if.md.tpl §1~§8 / yxspec:sqt-tr-analysis Step 1~5（三分法 FUNC/NFR×8/IF · 四层覆盖模型 G1~G9）
+# 版本号说明（MIN-10）：本字段为该检查单自身的独立修订计数器，随本检查单条目增删/重大修正递增；与 sqt-tr-analysis.md 命令文件版本无 1:1 对应关系，4 份 SQT 检查单各自独立演化，版本号不同属正常
+
+meta:
+  stage: sqt_tr
+  aspice_process: "SYS.5 BP2"
+  spec_type: "sqt-tr-*.md"
+  version: "1.1"
+
+checklist:
+  - id: CHK-SQTR-001
+    category: 文档完整性
+    item: 各类别测试需求文档是否包含全部必需章节
+    severity: Major
+    criteria: 每个类别文件（sqt-tr-func/nfr/if）§1~§8 章节齐全：文档信息、变更履历、测试需求分析说明、测试需求条目、覆盖率统计、TR→TC追溯矩阵、质量诊断（FUNC 五维 / NFR / IF）、待澄清项
+    evidence: 三类文档章节结构完整，无缺失章节
+
+  - id: CHK-SQTR-002
+    category: 追溯完整性
+    item: 每条 TR 是否追溯到上游来源（FUNC/NFR→PRD；IF→协议文档）
+    severity: Major
+    criteria: FUNC/NFR 的每条 TR `prd_id` 字段非空（格式 REQ-F-NNNNNN），每条 PRD 验收准则至少 1 条 TR；IF 的每条 TR「协议文档引用」非空（协议名+cmd_id+§章节）
+    evidence: FUNC/NFR prd_id 完整且 PRD 验收准则覆盖率=100%；IF 协议文档引用完整
+
+  - id: CHK-SQTR-003
+    category: 粒度规则（四层覆盖模型·第1层条目级）
+    item: TR 拆解是否遵循四层覆盖模型第1层条目级规则（G1~G5，含 G1a~G1d 简单/复合准则分流）
+    severity: Major
+    criteria: FUNC/NFR 每条 PRD 验收准则按四层覆盖模型第1层拆解——G1 准则分流（G1a 简单准则=单断言严格 1:1 映射 1 条 TR；G1b 复合准则=含 ≥2 独立断言拆为多条原子 TR（建议 1~3、非门禁）、每条 1 断言；G1c 拆出 TR 不可逆，删任一条即出现未验证行为缺口；G1d 拆解数量不设硬门禁、建议 1~3、超出在 §8 透明记录理由（非阻塞、不强制上游回流）、复合拆出多条同指一准则 N:1）、G2(每条 TR 1 个独立可验证行为/1 断言)、G3(量化数值保留精度禁丢精度)、G4(禁合并多条准则/禁跳过任何准则)、G5(不可测需求标 non-testable + 替代验证方式)；第2~4层 G6/G7/G8 及跨层 G9 见 CHK-SQTR-022/023
+    evidence: 无多条验收准则合并为 1 条 TR；无跳过准则；复合准则已按 G1b 拆多条原子 TR（建议 1~3）且过 G1c 不可逆自检；超量准则已在 §8 透明记录理由；量化指标未丢精度
+
+  - id: CHK-SQTR-004
+    category: 对象类型分类
+    item: 每条 TR 是否标注了对象类型
+    severity: Major
+    criteria: §4 测试需求清单中每条 TR 含"对象类型"字段，值为 T1~T7 之一（取值域权威见 `sqt-strategy §0.11`；T1 值/字段类、T2 逻辑/组合类、T3 状态/模式类、T4 时序/实时类、T5 协议/通信类、T6 安全/容错类、T7 协同/编排类——T7 标识跨外设/跨协议栈触发链与端到端 SLA）
+    evidence: 对象类型字段完整且取值合法
+
+  - id: CHK-SQTR-005
+    category: 主辅武器映射
+    item: 每条 TR 是否映射了主武器（FUNC 另含辅助武器）
+    severity: Major
+    criteria: §4 测试需求清单中每条 TR 含"主武器"字段，取值为 `sqt-strategy §0.10` 主武器权威枚举（ECP+BVA/决策表-rowN/分类树-t2/分类树-t3/STT/STT+时间标注/PCT/MCDC/FI组合/MSC+E2E-BVA 之一；FUNC 域不含 PCT/MCDC）；FUNC 类 TR 另含"辅助武器"字段（无辅助武器填 —，非空时须异于主武器）；§5 枚举武器与覆盖准则表中有对应的覆盖准则定义
+    evidence: 主武器字段完整；FUNC TR 辅助武器字段存在（— 或具体武器）；§5 表中有对应覆盖准则行
+
+  - id: CHK-SQTR-006
+    category: 量化完整性（D1门控）
+    item: 量化覆盖率是否 ≥ 90%
+    severity: Blocking
+    criteria: 每条 testable TR 的验证点含具体数值（≤5s、×100、≥500条等），禁止"正常/正确/合理/适当/一段时间"等模糊词；量化覆盖率 = 含具体数值的TR数 / testable TR总数 × 100% ≥ 90%
+    evidence: D1 门控通过；质量诊断报告显示量化覆盖率 ≥ 90%
+
+  - id: CHK-SQTR-007
+    category: 健壮性（D2门控）
+    item: 边界值和异常值测试需求比例是否达标
+    severity: Major
+    criteria: 边界值 BVA TR ≥ 10%；异常/无效值 TR ≥ 10%
+    evidence: D2 门控通过；质量诊断报告显示边界值和异常值比例达标
+
+  - id: CHK-SQTR-008
+    category: 鲁棒性缺口（D3门控）
+    item: 关键鲁棒性场景是否覆盖
+    severity: Major
+    criteria: 超时/重试 TR ≥ 5%；无效值输入 TR ≥ 10%；状态转换 TR ≥ 10%
+    evidence: D3 门控通过；质量诊断报告显示鲁棒性场景覆盖达标
+
+  - id: CHK-SQTR-009
+    category: 车载强制项（D6门控）
+    item: 离线缓存测试需求是否存在
+    severity: Blocking
+    criteria: 离线缓存 TR ≥ 1（车载强制项）；覆盖离线投递、去重、顺序性、中断恢复等场景
+    evidence: D6 门控通过；存在至少 1 条离线缓存相关 TR
+
+  - id: CHK-SQTR-010
+    category: 车载强制项（D8门控）
+    item: 生命周期关键节点测试需求是否覆盖
+    severity: Major
+    criteria: 首次上电 + OTA TR ≥ 2（车载强制项）；覆盖首次上电、SIM换卡、OTA、重启、复位等关键节点
+    evidence: D8 门控通过或 warning；存在至少 2 条生命周期相关 TR
+
+  - id: CHK-SQTR-011
+    category: 不可测需求标注
+    item: 不可测需求是否标注 non-testable 并提供替代验证方式
+    severity: Major
+    criteria: TR-STATUS = non-testable 的 TR 必须在"替代验证方式"字段说明通过何种方式验证（如：代码审查、静态分析、人工检视）
+    evidence: 所有 non-testable TR 含替代验证方式说明
+
+  - id: CHK-SQTR-012
+    category: 测试层级标注
+    item: 每条 TR 是否标注了测试层级
+    severity: Major
+    criteria: §4 测试需求清单中每条 TR 含"测试层级"字段，取值为 `sqt-strategy §0.9` 权威枚举（MIL/SIL/HIL/SIL+HIL/实车/台架 之一或其组合）
+    evidence: 测试层级字段完整且取值合法
+
+  - id: CHK-SQTR-013
+    category: 编号规范
+    item: TR 编号是否符合三分法规范且连续
+    severity: Major
+    criteria: 三类格式正确（格式权威见 `sqt-strategy §0.6`）——FUNC `TR-FUNC-{FD}-{NNN}`、NFR `TR-NFR-{SUB}-{FD}-{NNN}`（SUB∈8子类）、IF `TR-IF-{FD}-{NNN}`；同组内从 001 起连续不跳号，跨组不复用
+    evidence: 三类 TR-ID 格式正确；序号连续无跳号
+
+  - id: CHK-SQTR-014
+    category: 五维质量诊断
+    item: §7 五维质量诊断章节是否完整且门控通过
+    severity: Major
+    criteria: §7 五维质量诊断章节存在且含 §7.1~§7.7 完整子章节；D1/D2/D3/D6/D8 五个维度均已评估（阈值权威见 `sqt-strategy §0.19`）；阻塞性门控（D1 ≥ 90%、D6 ≥ 1）已通过
+    evidence: §7 章节完整；§7.1 汇总表填充完整；§7.7 综合结论显示阻塞性门控通过
+
+  - id: CHK-SQTR-015
+    category: 待澄清项管理
+    item: 待澄清项是否记录完整
+    severity: Minor
+    criteria: §8 待澄清项表中记录所有需要 PRD 澄清的模糊点、矛盾点、缺失项；含编号、PRD-ID、问题描述、影响的 TR-ID、澄清状态
+    evidence: 待澄清项表完整；关键澄清项已标注影响的 TR
+
+  - id: CHK-SQTR-016
+    category: 文档元信息
+    item: 文档元信息是否完整
+    severity: Minor
+    criteria: §1 文档信息包含文档编号、版本、日期、状态、ASPICE过程、三分法类别、上游追溯/覆盖基线、输入说明；文档编号格式为 SQT-TR-FUNC-{FD}-{spec_id} / SQT-TR-NFR-{spec_id} / SQT-TR-IF-{spec_id}（不带 yyyy，与文件名对应，权威见 sqt-strategy §0.25）
+    evidence: 文档元信息字段完整；编号格式正确（对齐 §0.25 规范）
+
+  - id: CHK-SQTR-017
+    category: TR→TC追溯预留
+    item: §6 TR→TC 追溯矩阵是否预留
+    severity: Minor
+    criteria: §6 TR→TC 追溯矩阵已创建，含 TR-ID、验证点摘要、对应TC、状态 四列；TC 列标注为 TBD，状态为 pending
+    evidence: 追溯矩阵表存在；TC 列预留 TBD
+
+  - id: CHK-SQTR-018
+    category: 三分法分类完整性
+    item: 每条 TR 是否按三分法归入唯一顶层类别
+    severity: Major
+    criteria: 每条 TR 归入 FUNC / NFR / IF 之一（编号前缀体现）；归类口径见 sqt-strategy §0.1 + 「三分法归类规则」（全链权威；协议帧/cmd_id/QoS/CRC→IF；性能/环境/兼容/安全/可靠/可用/法规→NFR；其余功能行为→FUNC）；按类别分文件且无跨类别错置
+    evidence: 三类文件齐全；TR 编号前缀与所在文件类别一致；无错置条目
+
+  - id: CHK-SQTR-019
+    category: NFR 8 子类齐全
+    item: NFR 文档是否包含固定 8 子类章节
+    severity: Major
+    criteria: sqt-tr-nfr 文档 §4 含 PERF/ENV/COMPAT/SAFE/REL/USAB/REG/OTHER 全部 8 子类章节（清单权威见 sqt-strategy §0.2；OTHER 为兜底，无条目保留空锚点不删节）；SAFE 条目标 ASIL，REG 条目标标准+条款
+    evidence: 8 子类章节齐全；§5 子类分布表 OTHER 行保留；SAFE/REG 专项字段完整
+
+  - id: CHK-SQTR-020
+    category: IF cmd_id 完备性
+    item: IF 是否以协议文档合法 cmd_id 为基线全覆盖并引用协议文档
+    severity: Blocking
+    criteria: 存在 IF 需求时，协议文档每个合法 cmd_id 至少 1 条 TR-IF（cmd_id 完备性=100%）；每条 TR-IF「协议文档引用」非空（协议名+cmd_id+§章节）；观测点为外设协议层证据，ASR / DUT 内部调试日志禁止当做 PASS 判定主证据
+    evidence: §5 cmd_id 完备性=100%；§7.2 无未覆盖 cmd_id；协议文档引用完整率=100%
+
+  - id: CHK-SQTR-021
+    category: 验证点语义完整性
+    item: 每条 TR 验证点语义五要素是否齐全（①②③⑤在验证点描述、④在语义维度列）
+    severity: Major
+    criteria: §4「验证点描述」列语义涵盖①检查项/②输入条件/③期望行为/⑤观测方式 四要素，**④语义维度V1~V6 独立填入 §4「语义维度」列**（不强制结构化格式，可自然语言表述，不要求分隔符串接/逐要素分行）；FUNC 每条 testable TR（①②③⑤齐全 + 语义维度列已标④）五要素语义完整率 ≥95%（按 command「五要素语义自检 checklist」逐要素识别、缺任一标 WARN；对应 §7 D1 子项）；NFR「语义维度」列侧重 V2边界/V6资源、③期望行为复用「量化指标/阈值」列；IF「语义维度」列恒标「已内建-PCT」豁免 V1~V6、⑤观测方式为外设协议层证据（raw_hex/字段范围/字段枚举）。权威见 sqt-tr-analysis command「验证点五要素语义规范」
+    evidence: FUNC §7 诊断显示五要素语义完整率 ≥95%（①②③⑤缺要素或④未标维度的 TR 列入问题清单）；NFR/IF「语义维度」列按适配规则填写（NFR 侧重 V2/V6、IF 标 已内建-PCT）
+
+  - id: CHK-SQTR-022
+    category: 语义六维覆盖（四层覆盖模型·第2层）
+    item: 每条 FUNC TR 是否经 G6 语义六维（V1~V6）查漏并标注，N/A 维度占比满足 G9b 门控
+    severity: Major
+    criteria: FUNC 每条 testable TR 经 G6 逐维查漏（V1 正常/V2 边界/V3 异常/V4 前置违反/V5 状态回退/V6 资源约束），覆盖维度填入 §4「语义维度」列（不在验证点描述中重复）；不适用维度标 {Vi:N/A—原因}（G9a）；单文件被标 N/A 的语义维度数 ≤ 应覆盖维度总数 20%（G9b 门控，防滥用跳过逃避覆盖）；已被主武器吸收的维度记「已覆盖(主武器)」不重复出条（G9c）；G6 补出的维度 TR 计入 G6、不占 G1d 的建议值。NFR「语义维度」列侧重 V2 边界/V6 资源、IF「语义维度」列标「已内建-PCT」豁免 V1~V6（G9d 分类别适配）。权威见 sqt-tr-analysis command「G6 语义六维覆盖」「G9 跳过/去重/门控」
+    evidence: FUNC §4 每条 TR「语义维度」列可识别（V1~V6）；N/A 标注均带原因；单文件 N/A 维度占比 ≤20%；NFR/IF「语义维度」列按 G9d 适配填写（NFR 侧重 V2/V6、IF 标 已内建-PCT）
+
+  - id: CHK-SQTR-023
+    category: 交互与隐含覆盖（四层覆盖模型·第3/4层）
+    item: FUNC 文件是否含 G7 域内交互 TR 与 G8 隐含需求 TR，且覆盖来源可追溯
+    severity: Major
+    criteria: FUNC 各功能域文件在单准则 TR 生成后做第3/4层推导——G7 域内交互（共享变量/互斥条件/时序依赖，每类命中 ≥1 条交互 TR、标注交互来源准则对，如 交互来源：REQ-F-000123(车速提频)×REQ-F-000145(车速降频)）；G8 隐含需求 7 类推导（异常降级/状态回退/边界转换/资源耗尽/并发冲突/幂等性/数据一致性，每类命中 ≥1 条隐含 TR、标注隐含类型，如 REQ-F-NNNNNN(隐含-降级)）；每条 TR 覆盖来源可追溯（直接映射 / 交互(G7) / 隐含(G8)，承载于 §4「覆盖来源」列）；G7/G8 派生 TR 与既有 TR 重复时按 G9c 合并并保留更强断言。权威见 sqt-tr-analysis command「G7 交互覆盖推导」「G8 隐含需求推导清单」
+    evidence: FUNC 文件含交互 TR 与隐含 TR（各功能域视准则命中情况）；交互/隐含 TR 均标注来源；覆盖来源字段可追溯；无重复出条
+
+  - id: CHK-SQTR-024
+    category: TP 对齐（层级）
+    item: 每条 TR「测试层级」是否在 SQT-TP §5.2 为该功能域/子类/协议分配的层级集合内取值
+    severity: Major
+    criteria: TP 存在时（C1 软约束），本文件每条 TR 的「测试层级」字段须 ∈ SQT-TP §5.2.1/§5.2.2/§5.2.3 对应行分配的层级集合；不得另标 TP 未分配的层级。TP 缺失（Gate 3 未命中）时本项降级 na，待 TP 补齐后回溯校验
+    evidence: 抽样 TR 层级取值与 TP §5.2 对应行分配集合一致；偏差记为 deviation 并建议经反馈闭环回流 sqt_strategy
+
+  - id: CHK-SQTR-025
+    category: TP 对齐（域划分 · C5）
+    item: FUNC 文件集与 FD 短码是否与 SQT-TP §11.3 域表 1:1 对齐
+    severity: Major
+    criteria: TP 存在时（C5），本命令生成的 `sqt-tr-func-{fd}-*.md` 文件集合与 FD 短码须与 SQT-TP §11.3 功能域映射表逐行对应，不得自行新增/合并/改名域；TP 缺失时本项降级 na，待 TP 补齐后回溯校验，偏差 WARN 并经反馈闭环回流 sqt_strategy
+    evidence: sqt-tr-func-*.md 文件名 fd 短码集合 == TP §11.3 FD 短码集合；无孤儿域文件、无遗漏域
+
+  - id: CHK-SQTR-026
+    category: TP 对齐（武器映射）
+    item: FUNC 主武器是否均在 SQT-TP §6.2.1(a) 有对应结构落地映射行
+    severity: Major
+    criteria: TP 存在时（C2），本文件每条 FUNC TR 的「主武器」取值须能在 SQT-TP §6.2.1(a) 武器→Logic 结构落地映射表中找到对应行；TP 缺失时本项降级 na
+    evidence: 抽样 FUNC TR 主武器均可在 TP §6.2.1(a) 定位到对应行
+
+  - id: CHK-SQTR-027
+    category: 优先级字段（D1a，定义见 sqt-strategy §0.19「D 编号族三体系声明」）
+    item: 每条 TR 是否含「优先级」字段且完整（频率/影响范围/优先级/评估理由）
+    severity: Major
+    criteria: 按 D1a 决策（定义见 sqt-strategy §0.19「D 编号族三体系声明」），逐条 TR 优先级（tc_priority 域）评定职责在本命令（非 SQT-TP）；§4 表「优先级」列须四要素齐全（频率高/低、影响范围大/小、优先级 P0/P1/P2/P3、评估理由），且优先级取值与频率×影响范围 2×2 矩阵推导一致（高×大=P0/高×小=P1/低×大=P2/低×小=P3；矩阵权威见 SQT-TP §10.2，门槛权威见 sqt-strategy §0.12.1）；TP §10.4 存在域/协议级预标注时，逐条取值不应系统性偏离该预标注（个别偏离需在评估理由说明）；5 域边界见 sqt-strategy §0.12
+    evidence: §4「优先级」列非空且四要素齐全；抽样核对优先级取值与 SQT-TP §10.2 矩阵推导一致
+
+  - id: CHK-SQTR-028
+    category: TP 对齐（覆盖基线偏差 · 设计决策 D2）
+    item: TR 覆盖率实数与 SQT-TP §4.2 预估基线偏差是否 ≤20%
+    severity: Minor
+    criteria: TP 存在时（按设计决策 D2，与本文件 §7 诊断维度「D2 健壮性」是不同的编号体系、无关联），本文件 §5 覆盖率统计的实际 TR 条目数与 SQT-TP §4.2 对应类别的预估基线数相比，偏差超过 20% 时标 WARN 并在 §8 待澄清项说明原因（不阻塞阶段完成）
+    evidence: §5 覆盖率统计实数 vs TP §4.2 预估基线偏差已计算；偏差 >20% 时 §8 有对应说明
+
+summary:
+  total_checks: 28
+  blocking_checks: 3
+  major_checks: 21
+  minor_checks: 4
+  gate_checks:
+    - "D1: 量化覆盖率 ≥ 90%（FUNC/NFR）"
+    - "D6: 离线缓存 TR ≥ 1（车载强制，跨类别 rollup）"
+    - "IF: cmd_id 完备性 = 100%（存在 IF 需求时）"
+  pass_criteria: "所有 Blocking 和 Major 检查项通过"

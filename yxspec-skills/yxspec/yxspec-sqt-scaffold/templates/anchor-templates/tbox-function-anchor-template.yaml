@@ -1,0 +1,2275 @@
+# 功能锚点模板（通用多产品框架）
+# 用途：PRD Phase 0 Plan 阶段生成功能锚点清单的基础模板
+# 字段 schema 与其余五份锚点模板完全同构（见 anchor_schema 段）
+# 说明：从 tbox-anchor-template.yaml V8.1 剥离，功能锚点已人工校验
+product_type: TBOX
+dimension: function
+version: "1.3"
+last_updated: "2026-09-20"
+total_anchors: 137
+# V1.3（2026-09-20）：恢复 F:11「指示灯与音效」域三色 LED 锚点 A-11-001~003——V8.1（2026-08-17）
+# 按源文「确认无 LED 指示功能」删除并把域更名「蜂鸣音效」，但源文规格书 §4.2 有三色 LED
+# 状态表（绿3态/蓝4态/红2态 + 快闪1.5S/慢闪3S），锚点真空导致 LED 需求全部落 UNANCHORED 进 A.2。
+# 本次恢复域名 + 3 锚点，状态值以 value_anchors 契约承载（时序带 unit 走 must_cover 进 AC），
+# 关键词剔除会命中协议类文档的通用词（绿灯/红灯/指示灯/慢闪/熄灭/已定位/组网成功）。134→137。
+# V1.2（2026-08-31）：NFR V3 分工适配 + keywords 精修——①A-05-005 route_to_nfr_anchor
+# P-01-002(已删)→P-02-001（休眠/静态电流分工注明归 H-02-001）；②A-12-010 撤销非法路由
+# NFR-M-005（M 模板无标签镭雕锚点）改 domain-judge 兜底；③A-04-002 引用 P-05-001(现为IP
+# 防护等级)→H-05-001/002；④A-10-001 引用 M-002/M-003(格式不存在)→M-04-001/M-11-006，
+# keyword '防拆设计'(与 M-11-006 撞词)→'防拆告警上报'；⑤A-08-010 裸词'锁电机'(违反本模板
+# banned 注册表)→'锁电机执行机构'+补 disambiguation；⑥新增 CR-011 F↔NFR 跨类仲裁规则。
+# NFR 五份模板为定版基线，本次仅功能域侧适配，未改动 NFR 任何文件。
+# V1.1（2026-08-29）：指纹树 overlay 已裁决条目迁移回写——A-01-011 天气查询（OI-010）、
+# A-03-011 BMS多包上报、A-07-015 SOS报警（recurrent-remediation-W10 mandatory 化）
+
+anchor_schema:
+  required_fields:
+  - anchor_id
+  - name
+  - keywords
+  - mandatory
+  - priority
+  - note
+  optional_fields:
+  - channels
+  - industry_standard
+  - typical_count
+  - disambiguation
+  - value_anchors
+  - tags
+  - matched_files
+  - scope_boundary
+  - route_to_fc
+  - route_to_nfr
+  - route_to_nfr_anchor
+  - cross_file_synthesis
+  - synthesis_sources
+  - layer
+  - cross_refs
+  - nfr_class
+  prohibited_fields:
+  - prd_refs
+  - product_name
+  - specific_values
+
+extraction_mode_rules:
+  protocol_behavioral:
+    description: "协议类文档 — 启用 P-2 过滤，排除字段定义表"
+    file_patterns:
+    - "通讯协议|蓝牙|一线通|协议|UART"
+    - "OTA协议|ota协议"
+    - "加密算法"
+  regulatory_exact:
+    description: "法规文档 — 禁用 P-2 过滤，逐字提取"
+    file_patterns:
+    - "GB_|国标|法规"
+  spec_full:
+    description: "非协议文档 — 禁用 P-2 过滤，全量提取"
+    catch_all: true
+
+# ============================================================
+# 协议文档提取设置（V7.0新增）
+# 用途：Phase 0 Plan 阶段分配 behavioral_exceptions 的依据
+#       protocol_behavioral 模式下哪些章节关键词不被 P-2 过滤
+# ============================================================
+
+protocol_settings:
+  behavioral_exceptions:
+  - section_keyword: "权限"          # 访问权限/授权控制
+  - section_keyword: "时序"          # 同步时序/T1/T2
+  - section_keyword: "超时"          # 超时处理/重试策略
+  - section_keyword: "重试"          # 重试机制/重连策略
+  - section_keyword: "状态切换"      # 状态机/状态转换
+  - section_keyword: "鉴权"          # 鉴权/互认/认证
+  - section_keyword: "持久化"        # 断电保持/OTA保持
+  - section_keyword: "注册"          # 注册/登录/激活
+  - section_keyword: "指令"          # V7.2: 控车指令集/报警指令码等命令枚举表（§3.18/§3.3）
+  - section_keyword: "报警类型"      # V7.2: 报警码枚举表（§3.3报警包定义）
+  - section_keyword: "连接"          # V7.6: TCP/UDP连接管理/PDP激活/套接字（§2/§3.1）
+  - section_keyword: "探测"          # V7.6: GSM网络探测/故障恢复/modem复位（§3.4/§3.5）
+  - section_keyword: "恢复"          # V7.6: 故障恢复/断线重连/网络恢复（§3.5/§3.7）
+  - section_keyword: "心跳"          # V7.6: 心跳保活/链路维持/长连接检测（§2.1/§3.6）
+
+  # V7.2 新增：P-2豁免锚点列表
+  # 这些锚点在protocol_behavioral模式下不受P-2"消息ID列表"过滤限制
+  # 即使内容匹配P-2过滤模式，也必须提取为独立条目
+  p2_exemption_anchors:
+  - A-07-001     # 报警管理框架（通讯协议 §3.3 报警码枚举表）
+  - A-08-003     # 平台控车命令（智联两轮电动车通信协议 0x83 车辆控制表）
+  - A-08-006     # 控车指令路由（跨协议文件架构描述：智联0x83/BLE 0x01~0x0A/433遥控）
+  - A-01-003     # V7.6: GPRS/PDP上下文管理（协议栈连接层）
+  - A-01-005     # V7.6: TCP/UDP套接字管理（传输层socket）
+  - A-01-007     # V7.6: GSM网络探测与故障恢复（网络层探测）
+  - A-03-006     # V7.6: 一线通充电器交互（充电器防篡改策略/请求充电电压电流字段）
+    # V7.8 新增：FC-04 定位数据上报与里程统计（嵌在通讯协议数据包格式表）
+  - A-04-006     # 定位数据上报（智联协议 0x02 内车辆位置数据，嵌在数据包格式表）
+  - A-04-007     # 里程统计（智联协议 0x02 内累计行驶里程/0x0B-01高精度里程，嵌在数据定义表）
+  - A-01-010     # V7.8: 平台登入/登出与VIN绑定（智联协议 0x01/0x04/0x05，嵌在登入报文表）
+    # V7.8 新增：FC-09 参数与升级锚点（嵌在通讯协议参数/OTA表格）
+  - A-09-003     # DBP配置文件管理（通讯协议 §3.15 参数读写表）
+  - A-09-004     # 设备TLV参数状态查询（通讯协议 §3.18.1 指令表）
+  - A-09-008     # 维护平台OTA升级通知与下载（OTA 协议 0x8024升级通知表）
+  - A-09-010     # OTA双通道架构（通讯协议，架构描述嵌入报文流程）
+  - A-09-011     # 参数持久化存储（通讯协议 §3.16 参数配置表）
+  - A-09-012     # 出厂参数写入/产测工具（通讯协议 §3.15 参数表）
+  - A-09-013     # DBP协议配置文件管理（通讯协议 §3.15）
+  p2_exemption_rule: >
+    当 extract worker 处理 protocol_behavioral 模式文件时，
+    若当前段落匹配 p2_exemption_anchors 列表中锚点的 keywords，
+    P-2 过滤对该段落不生效，必须提取为独立需求条目。
+    豁免锚点提取的条目标记 [P2-EXEMPTED: {anchor_id}]。
+    EQ-9 落位约束：豁免锚点条目的协议编码细节（0x命令ID/Bit位图/帧字段布局/
+    字节序/校验细节/消息ID词）必须且只能写入 acceptance_criteria 与
+    value_anchors.exact_value，description 仅承载一句话行为语义概述
+    （协议 token 落位策略见 protocol_token_policy）
+
+  # V9.2 新增：EQ-9 协议 token 落位策略（SYS.1 层级分离）
+  # Extract/Generate Worker 从模板加载本块；机械防线 = prd_gate_hygiene
+  # detect_protocol_tokens_in_desc（[PROTOCOL-IN-DESC]，默认 advisory，
+  # hygiene.protocol_token_hard=true 时升 hard）
+  protocol_token_policy:
+    enabled: true
+    desc_column: "一句话产品行为语义概述；允许行为语义级数值（周期/阈值/时长/精度/功耗/数量）"
+    prohibited_in_desc:
+    - "十六进制命令/消息/参数 ID（0x82/0x0002/0050H）"
+    - "Bit 位图/位域定义（Bit0电池移除）"
+    - "帧字段布局（起始符/BYTE/WORD/DWORD/BCD[6]/字节序/报文骨架/流水号）"
+    - "校验算法细节（BCC/CRC/异或校验/校验码）"
+    - "消息标识词（命令字/指令码/消息ID/报文ID）"
+    - "UUID/加密算法标识逐位形态"
+    allowed_targets:
+    - "acceptance_criteria（首选）"
+    - "附录A.3 关键参数审计表"
+    - "value_anchors 附属"
+    title_column_advisory: "条目名称列允许保留命令 ID 供检索（advisory，不强制）"
+    bitwidth_exemption: "数值+位宽形态（16Bit/8bit/32比特）属硬件规格描述，不算 Bit 位图"
+
+  # V7.10 新增：P-1A 表格行为参数提取关键词
+  # 用于识别协议表格"说明/备注"列中的行为参数，防止 P-2 过度过滤导致描述退化
+  # Extract Worker 从模板加载此列表，禁止 Worker 硬编码关键词
+  table_behavioral_keywords:
+    timing:
+    - "秒"
+    - "分钟"
+    - "小时"
+    - "ms"
+    - "S"
+    - "min"
+    - "h"
+    - "周期"
+    - "间隔"
+    - "频率"
+    - "Hz"
+    threshold:
+    - "≥"
+    - "≤"
+    - ">"
+    - "<"
+    - "V"
+    - "A"
+    - "dB"
+    - "km/h"
+    - "bar"
+    - "℃"
+    - "%"
+    - "超过"
+    - "低于"
+    - "不低于"
+    - "不大于"
+    strategy:
+    - "触发"
+    - "上报"
+    - "停止"
+    - "断开"
+    - "恢复"
+    - "切换"
+    - "锁定"
+    - "解锁"
+    - "重试"
+    - "超时"
+    - "立即"
+    - "禁止"
+    - "允许"
+    conditional:
+    - "当"
+    - "若"
+    - "状态下"
+    - "时"
+    - "否则"
+    - "则"
+    # V7.8 新增：配置管理行为组 — 防止参数配置/DBP/出厂设置类锚点被 P-2 误杀
+    config_management:
+    - "配置"
+    - "参数设置"
+    - "恢复出厂"
+    - "默认值"
+    - "重启生效"
+    - "立即生效"
+    - "读写"
+    - "查询"
+    - "下发"
+    - "保存"
+    - "持久化"
+    - "烧录"
+    - "产测"
+    - "产线"
+    # V7.8 新增：OTA/升级行为组
+    ota_behavior:
+    - "升级"
+    - "下载"
+    - "校验"
+    - "断点续传"
+    - "固件"
+    - "OTA"
+    - "版本"
+    - "更新包"
+    - "回滚"
+    - "升级锁"
+    - "双通道"
+    - "分批"
+    # V7.8 新增：存储/日志行为组
+    storage_behavior:
+    - "存储"
+    - "日志"
+    - "记录"
+    - "缓存"
+    - "Flash"
+    - "循环覆盖"
+    - "离线"
+    - "补传"
+    - "EEPROM"
+
+# ============================================================
+# 通道路由优先级规则（V7.2新增，V7.5扩展item级）
+# 用途：Phase 0 Plan / Phase 1 Extract 阶段基于通道进行锚点归属路由
+#       单通道 ble/sif 锚点强制归属对应通道 FC
+#       多通道锚点保留在行为 FC，添加 cross_ref 标注
+#       不适用于 tsp 通道（tsp 是默认长途通道，几乎所有上行都走 TSP）
+# V7.5新增：item_extraction_routing — Worker提取阶段条目级通道路由
+#           解决"协议报文解析"被归入"数据采集/安全/控车"等行为FC的问题
+# ============================================================
+
+channel_routing_priority:
+  description: "单通道 ble/sif 锚点强制归属对应通道 FC，多通道锚点保留在行为 FC"
+  rules:
+  - id: CHANNEL-ROUTE-BLE
+    condition: "anchor.channels == ['ble']"
+    action: "强制 functional_class = '02'"
+    exception: "无例外。含BLE控车、BLE鉴权、BLE消息推送在内的所有纯BLE锚点统一归FC-02"
+    cross_ref_from: ["FC-05", "FC-06", "FC-07", "FC-08", "FC-10"]
+
+  - id: CHANNEL-ROUTE-SIF
+    condition: "anchor.channels == ['sif']"
+    action: "强制 functional_class = '03'"
+    exception: "无例外。含一线通报文定义、充电器交互、防篡改鉴权在内的所有纯SIF锚点统一归FC-03"
+    cross_ref_from: ["FC-05", "FC-06", "FC-10"]
+
+  - id: CHANNEL-ROUTE-RF433
+    condition: "anchor.channels == ['rf433']"
+    action: "强制 functional_class = '08'"
+    exception: "无例外。433遥控（设防/撤防/寻车/启动/关闭/钥匙学习）统一归FC-08控车与设防"
+    cross_ref_from: ["FC-05"]
+
+  - id: CHANNEL-ROUTE-UART
+    condition: "anchor.channels == ['uart']"
+    action: "保留原 functional_class，不强制路由"
+    exception: "车端RS485/UART为多功能总线（控车/报警/采集），按行为语义归属对应FC"
+
+  - id: CHANNEL-ROUTE-MULTI
+    condition: "len(anchor.channels) >= 2"
+    action: "保留原 functional_class，添加 cross_ref_channels 标注涉及的通道 FC"
+    exception: "包含 tsp 的多通道锚点不触发路由，tsp 是默认长途通道"
+
+  - id: CHANNEL-ROUTE-TSP
+    condition: "anchor.channels == ['tsp']"
+    action: "保留原 functional_class，不强制路由"
+
+  # V7.5新增：条目级通道路由（Worker提取时需要判断）
+  # V7.6升级：从"强制"升级为"硬路由(无例外)" — channels=["sif"]的条目无论内容如何，一律归FC-03
+  #           因为FC-03已是"模块"而非"通道"，收纳全部一线通功能
+  item_extraction_routing:
+    description: 'Worker提取阶段：条目channels=["ble"]强制归FC-02，channels=["sif"]强制归FC-03，无例外'
+    # V9.0 F15/§4 机读字段（GEN-1/FP-P0/P1-4）：每条 rule 补 condition_channels /
+    # target_fc / multi_channel_keep 显式机读字段，template_slice 优先读机读字段、
+    # 文本推导仅作回退（derived:false）。gate 迭代本数据，无 sif/ble/FC 字面量硬编码。
+    default_fc: "13"   # 无规则命中时默认 FC（其他/待分类域）；产品可配
+    rules:
+    - id: ITEM-ROUTE-SIF-TO-FC03
+      condition_channels: [["sif"], ["sif", "local"], [sif, tsp]]
+      target_fc: "03"
+      multi_channel_keep: false
+      condition: "item.channels 仅含 sif（或 sif + local）"
+      action: "硬路由 functional_class = '03'，无例外。原归属FC-06/FC-07/FC-10的此类条目一律归入FC-03一线通通信模块"
+      cross_ref_note: "添加 cross_refs 标注原行为FC（如 'also→FC-06 数据采集'）"
+      rationale: "FC-03已升级为一线通通信模块（非通道），作为独立开发模块收纳全部SIF功能需求"
+
+    - id: ITEM-ROUTE-BLE-TO-FC02
+      condition_channels: [["ble"], ["ble", "local"]]
+      target_fc: "02"
+      multi_channel_keep: false
+      condition: "item.channels 仅含 ble（或 ble + local）"
+      action: "硬路由 functional_class = '02'，无例外。原归属FC-08/FC-06的此类条目一律归入FC-02蓝牙通信模块"
+      cross_ref_note: "添加 cross_refs 标注原行为FC（如 'also→FC-08 控车'）"
+      rationale: "FC-02已升级为蓝牙通信模块（非通道），作为独立开发模块收纳全部BLE功能需求"
+
+    - id: ITEM-ROUTE-MULTI-CHANNEL
+      condition_channels: []
+      target_fc:
+      multi_channel_keep: true
+      condition: "item.channels 包含 ble 或 sif 但同时包含 tsp/uart/rf433 等多通道"
+      action: "保留在行为FC，不强制路由到模块FC。添加 cross_refs 标注涉及的模块FC"
+      examples:
+      - "channels: [tsp, ble] → 保留在FC-06/08，cross_ref FC-02"
+      - "channels: [tsp, sif] → 保留在FC-06/07，cross_ref FC-03"
+      - "channels: [rf433, tsp] → 保留在FC-08 控车与设防，cross_ref FC-02"
+      exception: "tsp 通道不作为路由信号"
+
+  # 路由审计（Phase 3 GQ 阶段使用）
+  audit:
+    enable: true
+    purity_check:
+    - pattern: "functional_class NOT IN ['02'] AND channels == ['ble']"
+      severity: "WARN"
+      action: "标记 [CHANNEL-PURITY-VIOLATION: expected FC-02]"
+    - pattern: "functional_class NOT IN ['03'] AND channels == ['sif']"
+      severity: "WARN"
+      action: "标记 [CHANNEL-PURITY-VIOLATION: expected FC-03]"
+
+# ============================================================
+# 通道枚举定义（V4.0新增）
+# ============================================================
+
+channel_enum:
+  tsp:
+    name: "TSP平台通信通道"
+    description: "4G平台长连接（智联两轮电动车通信协议 TCP/IP，'##'帧头+BCC校验+大端字节序）"
+    keywords_hint: ["4G", "TCP", "智联协议", "TSP", "平台", "登入", "动态上报"]
+  uart:
+    name: 车端串口通信通道
+    description: RS485/UART车端总线（智能中控与控制器UART协议，帧头0x3A尾0x0D0x0A，累加和校验；波特率 <TBOX_UART_BAUD> 占位待Phase 0回填，未决前SWE回退UART协议9600）
+    keywords_hint:
+    - '485'
+    - UART
+    - 串口
+    - 控制器
+    - 防盗器
+    - 车端
+  ble:
+    name: "蓝牙通信模块"
+    description: "BLE5.x近场通信模块，与手机APP/手环交互（手机UUID 6E400001/002/003，手环6E400004/005/006）"
+    keywords_hint: ["BLE", "蓝牙", "手机", "手环", "近场", "广播"]
+  sif:
+    name: "一线通通信模块"
+    description: "一线通单线共享总线模块（智能BMS一线通协议A1.3.3，BMS单向广播，脉宽时序T1/T2编码）"
+    keywords_hint: ["一线通", "SIF", "BMS", "电池", "充电器"]
+  rf433:
+    name: "433遥控通道"
+    description: "433MHz学习码遥控（SC2241发射+WS499H接收），设防/撤防/寻车/启动/关闭/钥匙学习"
+    keywords_hint: ["433", "遥控", "上锁", "解锁", "闪电键", "钥匙"]
+  local:
+    name: "本地逻辑"
+    description: "无外部通信通道，本地检测/管理/控制逻辑"
+    keywords_hint: ["本地", "自检", "ADC", "内部", "蜂鸣"]
+  can:
+    name: CAN总线通道（选配预留）
+    description: CAN总线（框架级能力预留：本产品线 TBOX 按项目配置不贴装 CAN 控制芯片（具体型号见项目配置），init 期裁为不启用、CHANNEL-ROUTE-CAN 不触发；供框架内其他 TBOX 项目复用）
+    keywords_hint:
+    - CAN
+    - CAN_H
+    - CAN_L
+
+# ============================================================
+# keywords唯一性约束（V6.0更新，适配13类功能域体系）
+# 以下关键词已发生跨域冲突，禁止在单一锚点keywords中单独使用
+# 必须添加限定词后才可使用，限定词规范见各锚点的disambiguation字段
+# ============================================================
+
+keyword_conflict_registry:
+  banned_standalone:
+  - "断电"          # 冲突：A-05-008(电气检测) vs A-07-003(告警推送)  → 必须加限定词
+  - "定位异常"      # 冲突：A-04-003(GNSS自检) vs A-07-009(报警触发)  → 必须加限定词
+  - "BLE"           # V7.6: channels=["ble"]单通道强制归02蓝牙通信模块；多通道保留在行为FC
+  - "蓝牙"          # 同上
+  - "重传"          # 冲突：A-06-006(数据补传) vs A-09-006(OTA消息重传) → 必须加前缀域名
+  - "加密"          # 冲突：A-10-008(通信加密) vs A-09-003(OTA校验)    → 必须加对象限定
+  - "MD5"           # 同上
+  - "状态上报"      # 冲突：A-06-003/A-09-004/A-09-005                 → 必须加主语限定
+  - "OTA"           # 冲突：09参数与升级类内部多锚点                    → 必须在09域内使用
+  - "控车"          # 冲突：08控车与设防(A-08-006指令路由) vs 08控车与设防(A-08-001~003/008~010业务逻辑) → 必须加"指令/逻辑"限定
+    # V7.8 新增：BCM-TBOX 报警器关键词族（跨锚点冲突仲裁）
+  - "设防"          # 冲突：A-08-001(业务执行) vs A-08-006(指令路由) vs A-08-009(自动设防) vs A-08-008(433设防) → 必须加触发源/机制限定
+  - "撤防"          # 同上（设防/撤防同族）
+  - "锁电机"        # 冲突：A-08-010(执行机构控制) vs A-08-001(设防联动锁电机) → 必须加"执行机构/设防联动"限定
+  - "音效"          # 冲突：A-11-004(蜂鸣音效管理) vs A-08-002(寻车鸣笛) vs A-07-002/011~014(报警音) → 必须加场景限定
+  - "433"           # 冲突：A-08-008(433遥控控车) vs A-05-004(433遥控唤醒) → 必须加"控车指令/唤醒源"限定
+  - "无感"          # 冲突：A-02-008(无感设防撤防BLE感应) vs A-08-001(设防业务) → 必须加"近场感应/业务执行"限定
+  - "手环"          # 冲突：A-02-012(手环通道) vs A-02-013(车辆信息展示) → 必须加"通道/展示"限定
+
+# ============================================================
+# 跨域冲突仲裁规则（V6.0更新，适配13类+channels体系）
+# ============================================================
+
+anchor_conflict_rules:
+  # 冲突仲裁：关键词 → 语义判定 → 目标 anchor_id。每个锚点 disambiguation 字段含对应 CR-xxx 引用
+  CR-001: {kw: ["断电", "电源断开"], rule: "ADC/硬件检测→A-05-008, 告警推送→A-07-003, 两者均含→拆分"}
+  CR-002: {kw: ["定位异常", "定位失败"], rule: "GNSS自检→A-04-003, 报警推送→A-07-009, 两者均含→拆分"}
+  CR-003: {kw: ["BLE", "蓝牙"], rule: "BLE协议层全生命周期→FC-02(A-02-001~009)。多通道业务逻辑(tsp+ble控车/报警)→保留原FC，添加cross_ref:FC-02"}
+  CR-004: {kw: ["重传"], rule: "历史数据补传→A-06-006, OTA消息重传→A-09-006"}
+  CR-005: {kw: ["加密", "MD5", "SM4", "SM2", "AES", "XOR"], rule: "OTA固件校验→A-09-003, 通信链路加密→A-10-008, SIF一线通加密/鉴权→FC-03(A-03-010)"}
+  CR-006: {kw: ["状态上报", "状态查询"], rule: "车辆动态→A-06-003, TLV参数→A-09-004, OTA进度→A-09-005"}
+  CR-007: {kw: ["控车", "设防", "撤防"], rule: "指令路由→A-08-006, 业务逻辑→A-08-001~003/008~010"}
+  CR-008: {kw: ["设防", "撤防", "锁电机"], rule: "设防/撤防触发(433/BLE/TSP/无感/自动)→A-08-001/008/009 业务执行, 锁电机/电门锁执行机构→A-08-010, 指令通信路由→A-08-006"}
+  CR-009: {kw: ["433", "遥控", "钥匙"], rule: "433遥控控车指令(设防/撤防/寻车/启动/关闭)→A-08-008, 433遥控休眠唤醒→A-05-004, 433钥匙学习匹配→A-08-008 note"}
+  CR-010: {kw: ["音效", "蜂鸣", "鸣笛", "响声"], rule: "音效矩阵管理(设防/解防/报警/超速/寻车/上下电)→A-11-004, 寻车鸣笛场景→A-08-002, 报警音场景→A-07-002/011~014"}
+  # V1.2 新增：F↔NFR 跨类仲裁（功能实现 vs 法规条款/物理实现；F 域 keywords 与 NFR 模板撞词时适用）
+  CR-011: {kw: ["北斗独立定位", "防拆卸防篡改", "通用工具验证"], rule: "功能行为实现(北斗定位功能/防拆检测与告警上报)→A-04-001/A-10-001, 法规条款要求(GB17761 §6.6/§6.8)→R类, 物理防拆实现(防拆螺丝/防拆贴)→M-11-006；同段落兼含功能行为与法规条款→F类提取功能行为+R类条款引用"}
+
+# ============================================================
+# 13个功能域分类锚点（V6.0重构）
+# ============================================================
+
+categories:
+  # V9.0（GEN-4/F15）：每个 FC 项新增 load_weight / safety 两个分类级字段——
+  # assign_merge_groups（merge 分组均衡）与审查/仲裁优先级从本数据读取，删除 FC-10/03 字面量硬编码。
+  #   load_weight: int  相对负载系数（merge 分组均衡用；默认 1，密集模块/协议报文多者调高 2~3）
+  #   safety:      bool 是否安全关键 FC（含防篡改/鉴权互认/人身财产安全控制逻辑；审查优先级参考）
+
+  # 01 TSP平台通信通道（V7.8：由 MQTT 改为智联两轮电动车通信协议 TCP/IP 长连接）
+  # REQ-F-010001~REQ-F-019999
+  # 描述4G平台侧通信协议（智联协议：'##'帧头+BCC校验+大端字节序；0x01登入/0x07心跳/0x02动态上报）
+- id: "01"
+  name: "TSP平台通信通道"
+  description: "4G平台侧通信协议管理（智联两轮电动车通信协议 TCP/IP 长连接）"
+  range: "REQ-F-010001~REQ-F-019999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-01-900
+    name: TSP平台通信通道(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：TSP平台通信通道域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-01-001
+    name: "4G模组初始化与网络注册"
+    keywords: ["4G模组", "蜂窝注册", "CAT.1初始化", "GPRS附着"]
+    mandatory: true
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 2
+    note: "4G模组上电初始化与蜂窝网络注册"
+    disambiguation: "仅指4G模组硬件初始化与蜂窝网络注册流程。SIM卡检测归A-01-004，TCP连接归A-01-005"
+    scope_boundary:
+      includes: ["模组上电初始化流程", "蜂窝网络注册流程", "PLMN选择"]
+      excludes: ["4G信号强度显示与上报", "4G频段硬件规格参数", "通信模组硬件选型(型号/供应商)"]
+
+  - anchor_id: A-01-002
+    name: "平台TCP长连接与心跳管理"
+    keywords: ["TCP长连接", "平台心跳", "心跳保活", "登入登出", "平台断线重连", "链路维持"]
+    mandatory: true
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 3
+    note: "智联两轮电动车通信协议 TCP/IP 长连接：连接建立后自动发送0x01车辆登入，0x07心跳保活(周期参数0x09可配1~60000s)，链路异常重连后重新登入"
+    disambiguation: "仅指平台协议层的长连接与登入/心跳/重连管理。TCP套接字层归A-01-005，设备身份认证归A-10-005，登入报文VIN绑定细节归A-01-010"
+    value_anchors:
+    - param: "心跳周期(参数0x09)"
+      value: "<TBOX_HEARTBEAT_S>"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+    - param: "登入失败重连"
+      value: "每间隔1分钟重登入；连续3次无应答→间隔30分钟重连并补发存储数据"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+    - param: "平台断开条件"
+      value: "TCP中断；连续5分钟无终端数据；同一车新连接建立时关闭旧连接"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+
+  - anchor_id: A-01-003
+    name: "GPRS/PDP上下文管理"
+    keywords: ["PDP上下文", "PDP激活", "PDP去活", "数据通道建立"]
+    mandatory: true
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 2
+    industry_standard: true
+    note: "PDP上下文激活/去活，APN可配置"
+
+  - anchor_id: A-01-004
+    name: "APN与SIM卡鉴权参数管理"
+    keywords: ["APN接入点", "运营商APN", "SIM卡ICCID读取", "SIM卡网络鉴权状态", "ESIM Profile管理"]
+    mandatory: true
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 3
+    industry_standard: true
+    note: "APN配置管理与SIM/ESIM网络鉴权参数管理（不含硬件选型）"
+    disambiguation: "仅指TSP协议层面的APN/SIM鉴权参数管理。SIM卡物理规格(贴片式/封装尺寸)归H类硬件需求，SIM卡供货方式归FC-12系统基础"
+    scope_boundary:
+      includes: ["APN参数配置与下发", "SIM卡ICCID/IMSI读取上报", "SIM卡网络注册鉴权状态检测"]
+      excludes: ["ESIM/SIM卡物理规格(贴片式5×6等)", "SIM卡供货方式(客供/自采)", "SIM卡硬件选型方案", "eSIM芯片型号"]
+    value_anchors:
+    - param: "SIM方案类型"
+      value: "ESIM芯片或贴片式SIM（由项目SOR确定）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "APN配置"
+      value: "可配置，默认由平台下发"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+
+  - anchor_id: A-01-005
+    name: "TCP/UDP套接字管理"
+    keywords: ["TCP套接字", "UDP套接字", "socket连接池", "TCP重连机制"]
+    mandatory: true
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 3
+    industry_standard: true
+    note: "TCP/UDP连接池管理与重连机制"
+    disambiguation: "仅指传输层socket管理。平台应用层连接/登入/心跳管理归A-01-002"
+
+  - anchor_id: A-01-007
+    name: "GSM网络探测与故障恢复"
+    keywords: ["GSM网络探测", "离网检测", "modem复位", "蜂窝网络恢复", "信号丢失恢复"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 3
+    industry_standard: true
+    note: "GSM网络状态探测与故障恢复"
+    disambiguation: "仅指蜂窝网络层故障检测与恢复。平台应用层断线重连归A-01-002"
+
+  - anchor_id: A-01-008
+    name: "时间同步与网络校时"
+    keywords: ["NTP校时协议", "服务器时间同步", "平台校时请求", "定位校时", "校时重试"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 3
+    note: "三种校时机制：定位校时(定位有效且时钟差≥3s立刻校时)、平台校时(智联协议0x08终端校时请求，返回服务器北京时间，重校间隔≥10分钟)、NTP校时(4G正常时每10分钟校时)。系统时钟与定位时钟相差≥3秒触发校时"
+    value_anchors:
+    - param: "定位校时触发差"
+      value: "≥3秒"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "平台校时重试间隔"
+      value: "≥10分钟"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+    - param: "NTP校时间隔"
+      value: "每10分钟"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    scope_boundary:
+      includes: ["NTP协议校时流程", "智联协议0x08平台校时", "定位校时", "TSP平台服务器时间同步", "时区偏移计算"]
+      excludes:
+      - 时钟信息→仪表/报警器显示
+      - 仪表盘时间显示功能
+
+  - anchor_id: A-01-009
+    name: "4G网络信号强度采集与上报"
+    keywords: ["4G信号强度", "RSRP", "SINR", "RSRQ", "信号格数", "CSQ"]
+    mandatory: false
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 1
+    note: "4G蜂窝信号强度采集与上报至TSP平台，本质属数据采集(FC-06)"
+    route_to_fc: "06"
+    scope_boundary:
+      includes: ["4G信号强度RSRP/RSRQ/SINR采集", "CSQ信号格数计算", "信号强度上报至TSP平台"]
+      excludes: ["4G通信频段支持(B1/B3/B5/B8等)", "4G模组硬件选型"]
+
+  - anchor_id: A-01-010
+    name: "平台登入/登出与VIN绑定"
+    keywords: ["车辆登入", "车辆登出", "VIN绑定", "登入流水号", "ICCID登入字段", "VIN下发"]
+    mandatory: true
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 3
+    note: "智联协议0x01车辆登入(含报文时间/登入流水号1~65535跨天重置/ICCID 20字节)、0x04车辆登出；VIN全0时平台回0x05 VIN下发应答，设备改VIN后重新登录"
+    disambiguation: "仅指平台协议层的登入/登出/登入流水号管理。设备身份认证(一机一密等)归A-10-005，设备登录信息上报业务归A-06-007"
+    value_anchors:
+    - param: "VIN长度"
+      value: "17位字符，不足补0x00"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+    - param: "登入流水号"
+      value: "1~65535，跨天重置为1"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+
+  - anchor_id: A-01-011
+    name: "天气信息查询（开放接口）"
+    keywords: ["weather.info.getByGaoDe", "天气查询", "高德地图", "实时天气", "经纬度查询天气", "开放接口天气"]
+    mandatory: true
+    channels: ["tsp", "ble"]
+    priority: "must"
+    typical_count: 1
+    note: "TBOX 经开放接口主动获取天气（高德 weather.info.getByGaoDe：经纬度→实时天气），作为 0x30F3 BLE 天气信息的数据源"
+    disambiguation: "仅指天气信息的主动获取（开放接口调用）。天气结果的 BLE 通道下发承载归 A-02-006（数据透传）语境下的消息定义"
+    scope_boundary:
+      includes: ["开放接口天气请求", "经纬度入参组装", "实时天气结果获取"]
+      excludes: ["天气信息的展示 UI", "BLE 报文帧格式定义"]
+    value_anchors:
+    - param: "接口"
+      value: "weather.info.getByGaoDe（高德）"
+      source: "OI-010 裁决（2026-08-18）：TBOX 主动获取行为，归 TSP 域"
+
+  # 02 蓝牙通信模块（V7.6扩展：从通道升级为独立开发模块，收纳全部BLE单通道功能需求）
+  # REQ-F-020001~REQ-F-029999
+  # 所有 channels=["ble"] 的需求统一归入此模块：协议栈、数据交互、控车指令、鉴权加密、无感设防解防、手环交互等
+- id: "02"
+  name: "蓝牙通信模块"
+  description: "BLE蓝牙通信模块：含协议栈(初始化/广播/连接管理)、数据交互(手机/手环点对点GATT通道)、控车指令(0x01车锁/0x02启停/0x03寻车等)、无感设防解防、鉴权加密(用户标识MD5+ICCID配对)、车辆信息展示。手机通道UUID 6E400001/002/003，手环通道6E400004/005/006。所有channels=['ble']的单通道需求归入此模块。"
+  range: "REQ-F-020001~REQ-F-029999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-02-900
+    name: 蓝牙通信模块(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：蓝牙通信模块域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-02-001
+    name: "BLE蓝牙初始化与广播"
+    keywords: ["BLE协议栈初始化", "蓝牙广播帧", "BLE UUID广播", "BLE初始化", "蓝牙从模式广播"]
+    mandatory: true
+    priority: must
+    channels: ["ble"]
+    typical_count: 2
+    note: "BLE从模式广播与连接管理"
+    disambiguation: >
+      仅指BLE协议栈层的初始化与广播行为，含广播帧格式定义、MAC地址标识、广播数据(MAC MD5)编码。
+      BLE协议层需求（含消息推送、控车指令、鉴权）统一归FC-02。
+      CR-003适用
+
+  - anchor_id: A-02-002
+    name: "BLE蓝牙通道通信"
+    keywords: ["BLE数据帧收发", "GATT特征定义", "蓝牙报文骨架", "手机蓝牙交互", "手环蓝牙交互"]
+    mandatory: true
+    priority: must
+    channels: ["ble"]
+    typical_count: 3
+    note: "BLE点对点GATT通道通信：报文骨架(起始符'##'+用户标识20B+帧长+流水号+BCC校验+大端)，手机通道与手环通道各自独立特征UUID集合"
+    disambiguation: >
+      仅指BLE协议层的通信协议处理（数据帧收发、GATT特征定义、报文骨架编码）。
+      含车辆状态/控车/车况查询等消息类型的协议层定义。
+      BLE协议安全机制（含鉴权）统一归FC-02。
+      CR-003适用
+
+  - anchor_id: A-02-003
+    name: "BLE连接参数管理"
+    keywords: ["BLE连接参数", "BLE MTU协商", "BLE连接间隔", "BLE监督超时", "BLE连接状态管理"]
+    mandatory: true
+    priority: should
+    channels: ["ble"]
+    typical_count: 2
+    note: "BLE连接参数配置与状态管理（MTU/连接间隔/监督超时）"
+
+  - anchor_id: A-02-004
+    name: "BLE断连与重连机制"
+    keywords: ["BLE断连检测", "BLE自动重连", "BLE重连策略", "BLE连接恢复"]
+    mandatory: true
+    priority: must
+    channels: ["ble"]
+    typical_count: 2
+    note: "BLE连接断开检测与自动重连恢复策略"
+
+  - anchor_id: A-02-005
+    name: "BLE消息推送与车况查询"
+    keywords: ["BLE车辆状态推送", "BLE报警消息推送", "BLE车况查询", "BLE查询", "BLE消息指令集"]
+    mandatory: true
+    channels: ["ble"]
+    priority: "must"
+    typical_count: 3
+    note: "BLE通道消息交互：0x11查询整车状态(应答含车辆状态/终端状态/4G信号0-31/定位标识+经纬度)，报警/状态消息推送"
+
+  - anchor_id: A-02-006
+    name: "数据透传"
+    keywords: ["数据透传", "蓝牙透传业务", "自定义数据透传", "平台数据透传"]
+    mandatory: false
+    channels: ["ble", "tsp"]
+    priority: "could"
+    typical_count: 1
+    note: "数据透传承载矩阵：BLE点对点透传（自定义业务）+ 智联协议0x84数据透传命令（TSP↔终端，透传数据内容用户自定义）+ 车端有线0xA0/A1（GBT19056 §7.10/§7.11 数据透传上行/下行命令——区别于附录一参数类型 0xA0 电池电压上限/0xA1 电池电流上限；条件式：若实现 GBT19056 有线透传，适用性待澄清）；消除 0x84 与 0xA0/A1 混用路由歧义"
+
+  - anchor_id: A-02-007
+    name: "BLE控车指令集"
+    keywords: ["BLE控车指令", "BLE设防撤防指令", "BLE启停控制指令", "BLE寻车指令", "BLE限速禁行指令", "BLE车速动力调节"]
+    mandatory: true
+    channels: ["ble"]
+    priority: "must"
+    typical_count: 4
+    note: "BLE通道控车指令编码与执行（0x01车锁上锁/解锁、0x02点火/熄火、0x03寻车1~10次/0停止/11长鸣、0x04限速1-25km/h、0x05禁行、0x08车速调节、0x09动力调节、0x0A亏电骑行开关）"
+
+  - anchor_id: A-02-008
+    name: "无感设防/撤防（近场感应控车）"
+    keywords: ["无感设防", "无感解防", "无感蓝牙开关", "BLE自动上电", "BLE自动落锁", "近场感应撤防距离", "近场感应设防距离"]
+    mandatory: false
+    channels: ["ble"]
+    tags: ["ble-only"]
+    priority: "could"
+    typical_count: 3
+    note: "基于BLE信号强度的无感设防/撤防：0x0B无感蓝牙功能开关(0关/1开)、撤防(上电)距离默认2米可配、设防(下电)距离默认5米可配、默认关闭；手动设防/解防优先级大于蓝牙自动"
+    value_anchors:
+    - param: "无感撤防距离"
+      value: "默认2米，可配"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "无感设防距离"
+      value: "默认5米，可配"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "无感开关指令"
+      value: "0x0B（0关闭/1开启，手环协议）"
+      source: "手环蓝牙应用通讯交互协议v1.3"
+
+  - anchor_id: A-02-009
+    name: "BLE鉴权与绑定管理"
+    keywords: ["BLE用户标识MD5", "ICCID配对", "ICCID MD5校验", "蓝牙绑定流程", "绑定设备数量", "设备解绑"]
+    mandatory: true
+    channels: ["ble"]
+    priority: "must"
+    typical_count: 3
+    note: "BLE鉴权与绑定：0x20配对报文携带终端ICCID的MD5(20B)比对、应答标志03=MD5校验错误、用户标识(手机号32位MD5)不匹配不执行指令；支持绑定1个手机+3个手表（同时最多连接3个设备，用户确认）；绑定成功后上报0xC0加车流程事件至平台；解绑事件由平台侧0x88/0x89通知"
+    disambiguation: "仅指BLE协议层的鉴权与绑定管理（配对/安全连接/绑定流程）。平台设备认证归A-10-005。CR-003适用"
+    value_anchors:
+    - param: 绑定设备能力
+      value: 1 手机 + 3 手表（共 4 设备）
+      source: 用户确认（2026-08-13）
+    - param: 同时连接数上限
+      value: ≤3 个设备
+      source: 用户确认（2026-08-13）
+  - anchor_id: A-02-010
+    name: "BLE信号与定位状态查询"
+    keywords: ["BLE 4G信号查询", "BLE定位状态查询", "BLE信号强度获取", "BLE定位标识经纬度", "BLE车况查询应答"]
+    mandatory: true
+    channels: ["ble"]
+    priority: "must"
+    typical_count: 2
+    note: "BLE通道0x11查询应答：4G信号强度(0~31)与定位标识+经纬度(千万分之一度)，手机→TBOX直接查询"
+
+  - anchor_id: A-02-012
+    name: "手环蓝牙通道"
+    keywords: ["手环蓝牙通道", "手环绑定Tbox", "手环特征UUID", "手环配对", "手环操作指令"]
+    mandatory: true
+    channels: ["ble"]
+    priority: "must"
+    typical_count: 3
+    note: "手环BLE独立通道：服务/特征UUID(6E400004/005/006-B5A3-F393-E0A9-E50E24DCCA9E)与手机通道(6E400001/002/003)并存；0x30 APP下发手环绑定Tbox信息(手环MAC去冒号6字符+2个00)；手环配对ICCID段可填0x00(跳过MD5校验)；手环命令仅保留0x01车锁/0x02启停/0x03寻车+0x0B无感开关；TSP侧0x0A请求同步手环信息(手环蓝牙个数0~252+MAC列表)"
+    value_anchors:
+    - param: "手环SERVICE_UUID"
+      value: "6E400004-B5A3-F393-E0A9-E50E24DCCA9E"
+      source: "手环蓝牙应用通讯交互协议v1.3"
+    - param: "手环绑定命令"
+      value: "0x30（含手环MAC 8字节）"
+      source: "手环蓝牙应用通讯交互协议v1.3"
+
+  - anchor_id: A-02-013
+    name: "BLE车辆信息展示（里程/电量/续航）"
+    keywords: ["手环剩余电量展示", "手环续航里程展示", "总行驶里程上报", "剩余电量刷新", "续航里程刷新"]
+    mandatory: true
+    channels: ["ble"]
+    priority: "must"
+    typical_count: 2
+    note: "手环0x11应答新增字段：总行驶里程(DWORD,0.1km)/续航里程(WORD,0.1km)/剩余电量(BYTE,单位0.01)；手环展示要求每5分钟刷新一次"
+    value_anchors:
+    - param: "刷新周期"
+      value: "每5分钟"
+      source: "<项目源文档名>-开发计划表"
+
+  # 03 一线通通信模块（V7.6扩展：从通道升级为独立开发模块，收纳全部SIF单通道功能需求）
+  # REQ-F-030001~REQ-F-039999
+  # 所有 channels=["sif"] 的需求统一归入此模块：协议栈、报文解析、BMS数据交互、充电器交互、加密鉴权、故障诊断等
+- id: "03"
+  name: "一线通通信模块"
+  description: "一线通功能模块：含SIF协议栈(通信行为/帧格式时序，BMS单向广播+脉宽时序T1/T2编码)、报文解析(0x01公有/0x3A私有实时/单串电压/电池唯一编码，和校验SUM)、BMS数据采集(电压/SOC/温度/故障码/单体电压/循环次数/SOH等)、充电器交互、发送时序策略(公有上拉后发3帧/私有实时连续/单串与编码60s一帧)、加密鉴权(加密随机数key+加密结果，算法名不公开)、电池健康诊断等全部一线通功能。channels含sif的SIF核心功能需求归入此模块（单通道无条件归入；多通道sif+tsp中SIF为主功能的需求也归入此模块，仅TSP上报逻辑归属于对应的行为FC）。"
+  range: "REQ-F-030001~REQ-F-039999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-03-900
+    name: 一线通通信模块(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：一线通通信模块域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-03-001
+    name: "一线通SIF通信行为"
+    keywords: ["一线通协议行为", "一线通单线总线", "BMS单向广播", "一线通上拉唤醒", "一线通休眠", "SIF通信状态机"]
+    mandatory: true
+    priority: must
+    channels: ["sif"]
+    typical_count: 3
+    note: "一线通单线共享总线通信行为（BMS单向广播发送，COM引脚OUT；上拉接入1s后BMS开始发送，上拉消失进低功耗）。SIF为模板自定命名"
+    disambiguation: "仅指一线通的通信行为需求（协议层：单线总线/上拉唤醒/发送接收/休眠）。硬件物理引脚定义归硬件需求章节，报文格式与加密统一归FC-03"
+
+  - anchor_id: A-03-002
+    name: "一线通帧格式与同步时序"
+    keywords: ["一线通帧格式", "同步信号T1/T2", "脉宽时序编码", "一线通和校验SUM", "帧结构"]
+    mandatory: true
+    priority: must
+    channels: ["sif"]
+    typical_count: 2
+    note: "一线通帧=同步信号+主报文+停止信号；同步信号T1≥10ms/T2=1ms/周期≥11ms；逻辑1=T1 0.5ms/T2 1.5ms，逻辑0=T1 1.5ms/T2 0.5ms；校验=和校验SUM（非CRC）"
+    value_anchors:
+    - param: "同步信号T1/T2"
+      value: "T1≥10ms，T2=1ms，周期≥11ms"
+      source: "智能BMS一线通协议说明A1.3.3"
+    - param: "逻辑1/0脉宽"
+      value: "1=T1 0.5ms/T2 1.5ms；0=T1 1.5ms/T2 0.5ms"
+      source: "智能BMS一线通协议说明A1.3.3"
+
+  - anchor_id: A-03-003
+    name: "一线通报文解析与编码"
+    keywords: ["一线通公有报文", "一线通私有报文", "报文精度偏移量表", "一线通数据字段解析", "BMS报文格式"]
+    mandatory: true
+    priority: must
+    channels: ["sif"]
+    typical_count: 3
+    note: "一线通公有/私有报文格式定义（固定序号+精度+偏移量表；物理值公式 P=(C×R)+F）；预留字节默认填充0xFF"
+
+  - anchor_id: A-03-004
+    name: "一线通公有报文(0x01)"
+    keywords: ["一线通公有报文", "BMS基本信息报文", "电池厂商/型号/额定参数", "公有报文20字节"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 2
+    note: "一线通公有报文0x01格式定义（BMS基本信息：厂商代码/电池型号/电芯材料/额定电压/额定容量/SOC/故障列表/工作状态，Len固定20，上拉接入后发送3帧）"
+
+  - anchor_id: A-03-005
+    name: "一线通私有报文(0x3A/0x3B/0x3C)"
+    keywords: ["实时信息", "单串电压", "电池唯一编码", "一线通私有报文格式"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 3
+    note: "一线通私有报文实时信息(连续发送)/单串电压(60s一帧)/电池唯一编码(60s一帧，DETD接入后先发数帧，ASCII条码)的格式定义与发送机制"
+
+  - anchor_id: A-03-006
+    name: "一线通充电器交互"
+    keywords: ["充电器防篡改", "请求充电电压电流", "充电状态字段", "DETC充电识别", "充电器不合法上报"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 2
+    note: "充电器交互：BMS侧DETC识别充电器接入；充电器防篡改(BMS发型号/厂家/电流电压需求，充电器验证正确才充电，错误关闭充电)；私有报文含请求充电电压/电流/最大回馈电流/充电状态(0x01满充/0x02非法/0x03保护/0x04充电中)字段。承接 A-10-014 删除后机制语义：A1.3.3 §6.1.3.5 充电策略机制存在（命令 ID/时序按'单独发送给各个客户'不公开，保持 <TBOX_*> 占位，禁止臆造）"
+
+  - anchor_id: A-03-007
+    name: "一线通发送时序策略"
+    keywords: ["公有报文3帧", "私有实时连续发送", "单串电压60s一帧", "发送周期", "发送间隔时序"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 2
+    note: "一线通发送时序：公有报文上拉接入后发送3帧、私有实时报文连续发送、单串电压与电池唯一编码60s一帧；DETD接入后唯一编码先发数帧"
+
+  - anchor_id: A-03-008
+    name: "BMS信息包上报"
+    keywords: ["BMS信息上报", "BMS采集数据周期上报", "BMS上报帧格式", "电池信息封装"]
+    mandatory: true
+    channels: ["sif", "tsp"]
+    priority: "must"
+    typical_count: 3
+    note: "基于一线通采集的BMS信息（电压/SOC/温度/故障列表等）周期上报格式定义"
+
+  - anchor_id: A-03-009
+    name: "电池健康监测（一线通）"
+    keywords: ["电池循环次数", "单体电压诊断", "电池健康状态", "电池老化检测", "一线通电池诊断"]
+    mandatory: false
+    channels: ["sif"]
+    priority: "could"
+    typical_count: 2
+    note: "基于一线通通信的电池健康监测：循环次数(0~60000)、最高/最低单体电压(mV)、单体电压位置等字段诊断"
+
+  - anchor_id: A-03-010
+    name: "一线通BMS-ECU互认鉴权与加密"
+    keywords: ["BMS-ECU互认鉴权", "BMS-充电器互认", "电池充电器防篡改", "加密随机数key", "加密结果字段", "一线通防篡改"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 5
+    note: "一线通协议层防篡改鉴权：电池/充电器防篡改策略(A1.3.3 §6.1.2)、私有报文加密随机数key+加密结果字段（加密算法'单独发送给各个客户'，算法名不公开，保持占位）"
+
+      # V9.0 锚点配置修复（§2.4.6 / CP-P1-3 / V-8）：A-10-012/013/014 与 A-05-009/A-06-001/A-10-011 移入 FC-03 ——
+      # 六者均为纯 sif（或 sif+local）一线通 BMS/充电器/加密鉴权/数据采集需求，按 ITEM-ROUTE-SIF-TO-FC03
+      # 硬路由归一线通通信模块；anchor_id 保留原编号（全链路稳定标识，V-8 断言依赖）。
+  - anchor_id: A-10-012
+    name: "BMS-ECU/TBOX电池防篡改互认策略"
+    keywords: ["电池防篡改互认", "BMS合法性判断", "整车合法性判断", "禁止骑行", "电池信息合法性"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 1
+    note: "BMS一线通电池合法性判断（私有报文'BMS当前状态'bit3整车是否合法），BMS发送电池型号/厂家给控制器验证，不合法时禁止骑行/关闭输出（A1.3.3 §6.1.2.1）"
+
+  - anchor_id: A-10-013
+    name: "BMS-DEVICE复合鉴权机制（充电器）"
+    keywords: ["DEVICE互认鉴权", "互认报文", "BMS-DEVICE互认", "DETD互认", "复合鉴权充电器"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 1
+    note: "BMS-DEVICE互认鉴权流程：互认消息<TBOX_BMS_AUTH_MSG> bit3→绑定消息<TBOX_BMS_BIND_MSG>→互认报文<TBOX_DEVICE_AUTH_MSG>；命令ID与超时数值按A1.3.3 §6.1.3.5/6.1.3.6「单独发送给各个客户」不公开，保持占位待客户补充"
+
+  - anchor_id: A-05-009
+    name: "BMS停车/限速数据监测"
+    keywords: ["BMS停车限速", "总压停车阈值", "SOC限速", "电池欠压停车", "BMS数据联动"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 1
+    note: "BMS总压/SOC数据采集上报，ECU联动停车限速（总压低于41V±1V停车、SOC低于5%限速）；TBOX 采集侧补一线通异常电量降级上报语义（ECU 联动停车/限速属 A1.3.3 §9.3/§9.4 侧）"
+
+  - anchor_id: A-06-001
+    name: "动态信息采集（车速/里程/SOC/温度）"
+    keywords: ["车速采集", "里程采集", "SOC采集", "电池温度采集", "动态信息采样"]
+    mandatory: true
+    priority: must
+    channels: ["sif", "local"]
+    typical_count: 4
+    note: "车辆动态信息采集（速度/里程/SOC/温度等）"
+
+  - anchor_id: A-10-011
+    name: "一线通加密算法应用范围"
+    keywords: ["一线通加密应用范围", "加密算法适用方", "充电器控制器电池加密", "加密算法准则"]
+    mandatory: true
+    channels: ["sif"]
+    priority: "must"
+    typical_count: 1
+    note: "一线通加密算法的应用范围：充电器/控制器/电池厂商间通信数据保护；加密算法准则按A1.3.3 §6.1.3.4「单独发送给各个客户」不公开，算法名保持占位"
+
+  - anchor_id: A-03-011
+    name: "BMS多包信息上报（N_BMS_TLVINFO）"
+    keywords: ["N_BMS_TLVINFO", "BMS信息TLV包多包", "多包电池", "并联电池数据并行上报", "1-3组电池", "TL_A/N_BMS_TLVINFO", "多包BMS"]
+    mandatory: true
+    channels: ["tsp"]
+    priority: "must"
+    typical_count: 1
+    note: "多包 BMS（并联 1~3 组电池）数据并行上报：TLV 多包封装（TL_A/N_BMS_TLVINFO），每组电池信息独立成包并行上报"
+    disambiguation: "仅指多包并联电池的 TLV 并行上报封装。单包 BMS 信息上报归 A-03-008"
+    value_anchors:
+    - param: "多包数量"
+      value: "1~3 组电池"
+      source: "recurrent-remediation-W10（2026-08-18）mandatory 化留痕"
+
+  # 04 定位（REQ-F-040001~REQ-F-049999，围栏迁至07报警）
+  - anchor_id: A-10-015
+    name: "BMS非法互认断电响应"
+    keywords: ["非法互认报文", "互认失败上报", "互认超时告警", "非法互认断电保护"]
+    mandatory: true
+    channels: ["sif", "tsp"]
+    priority: "must"
+    typical_count: 1
+    note: "BMS非法互认(<TBOX_ILLEGAL_AUTH_MSG>报文)：<TBOX_AUTH_FAIL_MSG>失败上报平台+断电保护，互认超时<TBOX_AUTH_TIMEOUT_S>告警（超时数值按A1.3.3 §6.1.3「单独发送给各个客户」保持占位）"
+
+  # 11 指示灯与音效（2026-08-17 曾按源文"无 LED 指示功能"删除指示灯并更名蜂鸣音效；2026-09-20 V1.3 按源文规格书 §4.2 恢复）
+- id: "04"
+  name: "定位"
+  description: "GNSS/LBS/AGPS等定位相关功能"
+  range: "REQ-F-040001~REQ-F-049999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-04-900
+    name: 定位(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：定位域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-04-001
+    name: "北斗/GPS/GNSS卫星定位"
+    keywords: ["GPS卫星定位", "北斗定位", "GNSS多系统", "经纬度输出", "双频定位", "北斗独立定位", "B1C信号", "B2A信号"]
+    mandatory: true
+    channels: ["local"]
+    priority: "must"
+    typical_count: 4
+    note: "北斗+GPS双模定位，多模双频；满足GB17761-2024 §6.6 北斗法规（经营性车型应支持北斗独立定位，至少能接收处理北斗B1C和B2A信号，防拆卸防篡改）"
+    value_anchors:
+    - param: "定位模式"
+      value: "多模双频（北斗+GPS）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "定位刷新频率"
+      value: "默认1Hz"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "北斗信号频段"
+      value: "B1C（1575.42MHz）/B2a（1176.45MHz）"
+      source: "GB_17761-2024"
+    - param: "北斗独立定位"
+      value: "<TBOX_GNSS_MODE>"
+      source: "GB_17761-2024 §6.6.2"
+
+  - anchor_id: A-04-002
+    name: "GNSS定位精度与性能"
+    keywords: ["GNSS冷启动时间", "GNSS热启动时间", "重捕获灵敏度", "定位精度指标", "跟踪灵敏度"]
+    mandatory: true
+    channels: ["local"]
+    priority: "must"
+    typical_count: 3
+    note: "GNSS定位精度与启动性能指标"
+    disambiguation: 仅指终端侧GNSS定位数据处理/融合/上报行为；定位精度/捕获与跟踪灵敏度等指标归H类(H-05-001/002 GNSS定位硬件)【V1.2：原引用 P-05-001 现为 IP 防护等级，NFR V3 已将 GNSS 指标移硬件】
+    value_anchors:
+    - param: "冷启动TTFF"
+      value: "≤30s（<TBOX_TTFF_COLD>）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "热启动TTFF"
+      value: "≤2s（<TBOX_TTFF_HOT>）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "水平定位精度"
+      value: "≤5m（<TBOX_HORIZONTAL_ACCURACY>）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "跟踪/捕获灵敏度"
+      value: "跟踪≤-150dBm，捕获≤-140dBm"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-04-003
+    name: "GNSS模组自检"
+    keywords: ["GNSS自检", "卫星信号失锁", "GNSS模组异常", "无卫星信号检测"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 2
+    note: "GNSS模组自检与异常状态检测"
+    disambiguation: >
+      仅指GNSS模组层的自检逻辑（有无卫星信号、模组响应状态）。
+      定位失败后的告警推送归A-07-009（定位异常报警）。
+      CR-002适用：含"告警/推送"语义则归A-07-009
+
+  - anchor_id: A-04-004
+    name: "AGPS辅助定位"
+    keywords: ["AGPS辅助", "A-GNSS星历下载", "辅助星历", "AGPS快速定位"]
+    mandatory: true
+    priority: could
+    channels: ["tsp"]
+    typical_count: 2
+    industry_standard: true
+    note: "AGNSS 辅助星历下载与快速定位。**本版本暂不开启（用户确认 2026-08-13）：AGNSS 消耗数据流量较大，产品决策关闭**；保留锚点承载规格书 AGPS 能力，定位辅助依赖 GNSS 星历/定位芯片本身；若后续版本启用需评估流量与 TSP 通道占用"
+
+    value_anchors:
+    - param: AGNSS 启用状态
+      value: 本版本不开启（AGNSS 流量消耗大，产品决策关闭）
+      source: 用户确认（2026-08-13）
+  - anchor_id: A-04-005
+    name: "LBS基站定位"
+    keywords: ["LBS基站定位", "基站补充定位", "基站位置解算"]
+    mandatory: true
+    priority: should
+    channels: ["tsp"]
+    typical_count: 2
+    note: "LBS基站补充定位"
+
+  - anchor_id: A-04-006
+    name: "定位数据上报"
+    keywords: ["GPS定位包上报", "经纬度周期上报", "定位数据帧", "位置上报频率"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    note: "定位数据周期上报"
+    disambiguation: "仅指定位数据包的封装与周期上报。通用数据补传归A-06-006"
+
+  - anchor_id: A-04-007
+    name: "里程统计"
+    keywords: ["累计里程统计", "骑行里程ODO", "多源里程融合", "里程上报"]
+    mandatory: true
+    priority: should
+    channels: ["local", "tsp"]
+    typical_count: 2
+    note: "多源里程融合：优先车端里程(485/UART或一线通直取)，其次车端仪表车速计算，最后GNSS车速计算（智联协议0x02内累计行驶里程0.1km/0x0B-01高精度里程1m）"
+
+  # 05 电源管理（REQ-F-050001~REQ-F-059999，结构不变）
+- id: "05"
+  name: "电源管理"
+  description: "宽电压输入/内置电池/休眠唤醒/功耗控制"
+  range: "REQ-F-050001~REQ-F-059999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-05-900
+    name: 电源管理(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：电源管理域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-05-001
+    name: "宽电压输入管理"
+    keywords: ["宽电压输入", "VIN电源输入", "输入电压范围", "电源轨管理", "电压检测"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "宽电压输入与ADC采样检测（VBAT 9-120V，标称工作DC 9-100V）"
+    value_anchors:
+    - param: "输入电压范围"
+      value: "9~100V（硬件输入9~120V）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-05-002
+    name: "内置电池充放电管理"
+    keywords: ["内置备用电池", "锂电池充放电", "备电自动切换", "充电管理IC", "断电持续上报"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 3
+    note: "内置备用电池充放电与自动切换（锂聚合物200mAh/3.7V）：非满电且ACC开启且外部电源未欠压→充电至满；外部电源断开或ACC关闭后欠压→切内置电池供电"
+    value_anchors:
+    - param: "内置电池规格"
+      value: "锂聚合物200mAh/3.7V"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "断电持续位置上报"
+      value: "10分钟（软件可配置）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "休眠位置上报"
+      value: "主电断开后24小时，1小时上报间隔"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-05-003
+    name: "电源模式管理（休眠/工作）"
+    keywords: ["电源工作模式", "低功耗休眠模式", "多级电源状态机", "省电模式切换", "90秒后休眠"]
+    mandatory: true
+    channels: ["local"]
+    priority: "must"
+    typical_count: 4
+    note: "多级电源模式管理：ACC关闭90s后进入休眠；休眠保持平台长连接+定时心跳；休眠态按可配间隔(默认30分钟)上报GB17761数据"
+    value_anchors:
+    - param: "休眠电流"
+      value: "≤3mA@48V（<TBOX_SLEEP_CURRENT>）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "工作电流"
+      value: "≤30mA@48V（<TBOX_ACTIVE_CURRENT>）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "休眠进入延迟"
+      value: "ACC关闭后90s"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-05-004
+    name: "休眠唤醒机制"
+    keywords: ["一线通唤醒", "ACC唤醒", "震动唤醒", "蓝牙唤醒", "网络唤醒", "轮动唤醒", "一键启动唤醒", "433遥控唤醒", "多源唤醒"]
+    mandatory: true
+    priority: must
+    channels: ["local", "sif", "ble", "rf433", "uart"]
+    typical_count: 4
+    note: "多源休眠唤醒：ACC/网络唤醒/震动唤醒(配G-SENSOR且震动报警开启)/轮动唤醒(锁车状态检测轮动信号)/一键启动唤醒/一线通485唤醒/433遥控唤醒/蓝牙唤醒(仅已绑定设备靠近)；唤醒后30秒再次自动进入休眠"
+
+  - anchor_id: A-05-005
+    name: "工作电流与休眠电流"
+    keywords: ["工作模式电流", "休眠模式电流", "待机功耗指标", "mA功耗测试"]
+    mandatory: true
+    priority: must
+    note: 整机工作电流与休眠电流约束指标（V1.2 对齐 NFR V3 分工：工作/峰值电流→P-02-001；静态/休眠电流量值规格→H-02-001）
+    route_to_nfr_anchor: P-02-001
+    route_to_nfr: P
+    channels: ["local"]
+    typical_count: 2
+
+  - anchor_id: A-05-006
+    name: "电源保护（过压/反向/短路）"
+    keywords: ["过压保护电路", "反向接保护", "短路保护", "防反接设计"]
+    mandatory: true
+    priority: must
+    note: 电源过压/反接/短路保护机制
+    channels: ["local"]
+    typical_count: 3
+    industry_standard: true
+
+  - anchor_id: A-05-007
+    name: "ADC电压检测"
+    keywords: ["ADC采样电压", "主电压检测", "备用电压检测", "电压精度指标", "多通道ADC"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "多通道ADC电压检测"
+
+    value_anchors:
+    - param: 电压检测范围
+      value: 9~100V / 分辨率≤1V / 误差≤3%
+      source: 产品需求规格书-电动车多合一BCM-TBOX报警器
+    - param: 检测通路
+      value: DVDD_POW 经 R102 1MΩ/R108 7.68KΩ 分压→DVDD_POW_AD 0.1~1.2V→模组 ADC0
+      source: 硬件原理图 EBR-H129
+  - anchor_id: A-05-008
+    name: "断电硬件检测"
+    keywords: ["ADC断电检测", "电源电压跌落检测", "主电源断开硬件事件", "断电硬件中断"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "断电事件电气层检测（ADC/中断）"
+    disambiguation: >
+      仅指硬件层的断电事件检测（ADC跌落、中断触发）。
+      断电后的告警推送归A-07-003（断电报警）。
+      CR-001适用：含"告警/推送/平台通知"语义则归A-07-003
+
+  # 06 数据采集与上报（REQ-F-060001~REQ-F-069999）
+- id: "06"
+  name: "数据采集与上报"
+  description: "车辆动态数据采集、格式封装、周期上报与历史数据补传"
+  range: "REQ-F-060001~REQ-F-069999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-06-900
+    name: 数据采集与上报(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：数据采集与上报域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-06-002
+    name: "GPS定位包上报"
+    keywords: ["GPS数据包上报", "定位包封装", "位置上报周期", "GPS帧格式"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 3
+    note: "GPS定位包周期上报"
+    disambiguation: "仅指GPS数据包的周期上报业务逻辑。GNSS底层自检归A-04-003"
+
+  - anchor_id: A-06-003
+    name: "车辆状态包上报"
+    keywords: ["车辆状态包", "整车状态上报", "车辆动态状态", "上报周期"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 3
+    note: "车辆状态包周期上报（ACC ON默认上报频率20s可配置；启动/充电状态按GB17761≤30s）"
+    disambiguation: >
+      仅指车辆动态状态数据包（车速/SOC/里程/充电状态等整车数据）的上报。
+      设备参数TLV状态查询归A-09-004。
+      OTA升级进度状态归A-09-005。
+      CR-006适用
+
+  - anchor_id: A-06-005
+    name: "平台动态信息上报"
+    keywords: ["平台动态信息帧", "整车数据上报协议", "信息类型体上报", "动态信息上报"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 4
+    note: "智联协议0x02动态信息上报：含11类信息类型标志（整车/位置/终端状态/电机/电池/单体/极值/报警/基站/故障/自定义扩展）；充电/里程/报警内嵌本报文无独立命令"
+
+  - anchor_id: A-06-006
+    name: "历史数据离线补传"
+    keywords: ["历史数据补传", "离线数据本地存储", "网络恢复后补发", "盲区数据存储", "补发信息上报"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 3
+    note: "链路异常本地存储，恢复后空闲时间补发（智联协议0x03补发信息上报，补发≥48小时数据）；本地支持240条盲区数据存储"
+    value_anchors:
+    - param: "补发范围"
+      value: "≥48小时链路异常期间数据"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+    - param: "盲区存储条数"
+      value: "≥200条（源文要求240条，≤100字节/条）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    disambiguation: >
+      仅指车辆历史业务数据（定位/状态/告警）的离线存储与恢复补传。
+      OTA消息超时重传归A-09-006。
+      CR-004适用：含"OTA/升级消息/重传次数"语义则归A-09-006
+
+  - anchor_id: A-06-007
+    name: "设备登录信息上报"
+    keywords: ["设备登录上报", "版本信息上报", "ICCID上报", "终端信息补充", "设备连接标识上报"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    note: "设备登录信息上报（智联协议0x01登入含ICCID 20字节；OTA终端信息补充0x0109含主机/MCU/通讯模块/定位模块/一线通DBC版本）"
+
+  - anchor_id: A-06-008
+    name: "法规动态信息上报"
+    keywords: ["GB17761法规上报", "国标动态检测数据", "法规电池信息上报", "合规数据帧"]
+    mandatory: true
+    channels: ["tsp"]
+    tags: ["china"]
+    priority: "must"
+    typical_count: 3
+    note: "GB 17761-2024 6.7.2/6.7.3要求的动态信息上报：a单体电池电压/b电池组总压温度电流/e北斗定位信息；启动/充电态≤30s、其他态≤60min、异常c/d/f/g首报≤60s续报≤30s"
+    value_anchors:
+    - param: "法规依据"
+      value: "GB 17761-2024 §6.7.2/6.7.3"
+      source: "GB_17761-2024"
+
+  - anchor_id: A-06-009
+    name: "自定义扩展状态上报"
+    keywords: ["自定义扩展状态位域", "高精度里程扩展", "关键状态位域上报"]
+    mandatory: true
+    priority: should
+    channels: ["tsp"]
+    typical_count: 2
+    note: "自定义扩展状态位域上报（智联协议0x0B-01高精度累计里程/0x0B-06车辆关键状态/0x0B-07异常人脸抓拍）"
+
+  - anchor_id: A-06-010
+    name: "CQC过检数据上报"
+    keywords: ["CQC停车前数据", "CQC测试模式", "CQC存储模式", "CQC信号模式", "过检数据存储"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    tags: ["china"]
+    typical_count: 2
+    note: "智联协议CQC过检支持：0x10 CQC停车前数据上报（默认60条定位/包）+ 0x85 CQC测试模式命令设置（0x01存储模式上传近N次停车数据/0x02信号模式上传N分钟定位数据）"
+    value_anchors:
+    - param: "停车前数据上报"
+      value: "0x10（默认60条有效定位/包）"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+    - param: "测试模式命令"
+      value: "0x85（0x01存储模式/0x02信号模式）"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+
+  - anchor_id: A-06-012
+    name: "停车前位置信息存储"
+    keywords: ["停车前位置存储", "停车数据存储", "停车前1分钟数据", "20次停车数据", "906字节"]
+    mandatory: true
+    channels: ["tsp"]
+    tags: ["china"]
+    priority: "must"
+    typical_count: 2
+    note: "存储最近20次停车前1min内每秒时间间隔的位置/速度信息（GB17761 §6.1.9，经营性车型强制）；判定停车=车速(优先仪表，无效用GNSS)为0持续10s；数据结构=时间BCD[6]+定位状态+经度+纬度+高程+GNSS车速+仪表车速≈906字节/次，存CAT1模组内置ROM；0x7E参数控制存储开关"
+    value_anchors:
+    - param: "存储次数/时长"
+      value: "最近20次停车前1min，每秒间隔"
+      source: "GB_17761-2024"
+    - param: "单次数据量"
+      value: "约906字节"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  # 07 报警（REQ-F-070001~REQ-F-079999，围栏从04迁入）
+  - anchor_id: A-06-013
+    name: 充电状态检测与上报
+    keywords:
+    - 充电状态检测
+    - 充电检测
+    - 充电态上报
+    - 车辆工作状态位
+    - 充电完成上报
+    mandatory: true
+    channels:
+    - tsp
+    priority: must
+    note: 充电状态检测与上报：充电状态内嵌于智联 0x02 动态信息上报帧内 信息类型 0x01 整车数据 车辆工作状态 Bit2~3（00未充电/01充电/02充电完成，表B.12），无独立命令 ID；充电态按 GB17761 §6.7.3 ≤30s 上报。与 A-08-003 远程断开充电（智联 0x83 命令 0x06）构成检测-执行互补而非重叠；与 A-06-005 内嵌载体边界：A-06-013 专责充电态上报语义。keywords 以'充电'为主语，规避注册表 banned_standalone '状态上报'。
+    value_anchors:
+    - param: 充电状态编码
+      value: 0x02 动态信息上报帧内 信息类型 0x01 整车数据 车辆工作状态 Bit2~3（00未充电/01充电/02充电完成）
+      source: 智联两轮电动车通信协议_v.2.4.1（表B.12）
+    - param: 充电态上报周期
+      value: ≤30s（启动/充电态）
+      source: GB_17761-2024 §6.7.3
+  - anchor_id: A-06-014
+    name: 控制器总线逐项数据采集
+    keywords:
+    - 控制器逐项采集
+    - 整车故障采集
+    - 总压采集
+    - 单体电压采集
+    - 电池状态采集
+    - 车速里程采集
+    - UART采集
+    mandatory: true
+    channels:
+    - uart
+    - tsp
+    priority: must
+    note: 车端控制器数据逐项采集：经 UART V2.0 定长字段命令逐项查询（0x07 整车故障 BYTE4 Bit1~4/0x08 温度/0x09 总压/0x0A 电流/0x0C SOH/0x0D SOC/0x0F 车速里程/0x16 电池状态/0x17 循环次数/0x24 单体电压），UART 为查询应答模型（主机查询→从机应答）无主动上报，采集后经智联 0x02 动态信息上报帧（信息类型 0x01 整车数据等）上报平台。注意 0x16 既为控制器从地址（0x16~0x19）又为电池状态数据命令，note 需避免歧义。承接 A-06-011（CTRINFO 死锚点）删除后的控制器采集语义；协议为定长字段非 TLV，命名语义正确。
+    value_anchors:
+    - param: 采集命令表
+      value: UART V2.0 定长字段命令 0x07整车故障(BYTE4)/0x08温度/0x09总压/0x0A电流/0x0C SOH/0x0D SOC/0x0F车速里程/0x16电池状态/0x17循环次数/0x24单体电压(mV)
+      source: 智能中控与控制器（UART）讯协议说明_V2.0 §3.1/§3.2
+- id: "07"
+  name: "报警"
+  description: "各类报警触发、平台推送、去重与屏蔽（含电子围栏越界报警）"
+  range: "REQ-F-070001~REQ-F-079999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-07-900
+    name: 报警(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：报警域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-07-001
+    name: "报警管理框架"
+    keywords: ["报警框架", "报警掩码屏蔽", "报警消息总线", "报警类型管理", "报警状态位图"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 3
+    note: "报警类型管理框架与消息总线广播；报警类型枚举来源：车端UART 0x02 BYTE2(0无/1非法电门/2轮动/3震动)、智联协议B.13普通报警位图(电池移除/欠压/震动/倒伏/超速/非法位移/碰撞/轮动/非法电门/限速/禁行/定位异常/人脸识别)、B.22电池电机报警(1~3级)。车端UART为查询应答模型（除0x01/0x06外均'主机查询→从机应答'，无主动上报帧，报警状态需 TBOX 周期查询 0x02 BYTE2——a3 UART V2.0 §2.1/§3.1 命令列表）。IMU 传感报警仅震动/倾倒/碰撞三型（用户确认 2026-08-13），其余报警（超速/轮动/非法电门/欠压/断电/定位异常等）非 IMU 传感"
+
+  - anchor_id: A-07-002
+    name: "震动报警"
+    keywords: ["震动报警触发", "振动报警阈值", "IMU震动事件", "设防后震动"]
+    mandatory: true
+    priority: must
+    channels: ["local", "tsp"]
+    typical_count: 3
+    note: "加速度传感器(IMU SC7A20HTR)震动检测（用户确认：震动报警基于 IMU）：默认关闭；关闭ACC且设防后，配3/6轴IMU检测震动（震动参数出厂标定基准值+触发阈值），触发唤醒并连接TSP上报（智联协议B.13 Bit2车辆震动报警）"
+
+  - anchor_id: A-07-003
+    name: "断电告警推送"
+    keywords: ["断电告警上报", "断电推送通知", "主电源断开报警", "电池移除报警", "断电持续位置上报"]
+    mandatory: true
+    priority: should
+    channels: ["tsp"]
+    typical_count: 2
+    note: "断电事件应用层告警推送（电池移除报警，默认关闭）：断电报警开启时，动力电池与TBOX断开→上报电池移除报警，报警后持续10分钟位置上报（软件可配置）"
+    value_anchors:
+    - param: "断电后位置上报"
+      value: "持续10分钟（软件可配置）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    disambiguation: >
+      仅指断电事件的应用层告警上报（推送到平台/APP）。
+      断电的硬件电气层检测归A-05-008。
+      CR-001适用：含"ADC/硬件检测/电压跌落"语义则归A-05-008
+
+  - anchor_id: A-07-004
+    name: "法规异常检测报警（电压/温度/速度）"
+    keywords: ["GB17761异常报警", "国标电压异常", "国标温度异常", "法规速度异常上报", "北斗定位功能异常上报"]
+    mandatory: true
+    channels: ["tsp"]
+    tags: ["china"]
+    priority: "must"
+    typical_count: 4
+    note: "GB 17761-2024 6.7.2 c/d/f/g异常检测与持续上报：异常电压(>最大输出电压+3V)、异常温度(>制造商规定+5℃或缺省80℃)、北斗定位功能异常、速度异常(>最高设计时速0.5km/h持续15s)；首报≤60s续报≤30s"
+    value_anchors:
+    - param: "异常电压阈值"
+      value: "电池组最大输出电压+3V"
+      source: "GB_17761-2024"
+    - param: "异常温度阈值"
+      value: "制造商规定+5℃（未规定取80℃）"
+      source: "GB_17761-2024"
+    - param: "速度异常阈值"
+      value: ">最高设计时速0.5km/h且持续>15s"
+      source: "GB_17761-2024"
+    - param: "上报方式"
+      value: "首报≤60s，续报间隔≤30s"
+      source: "GB_17761-2024"
+
+  - anchor_id: A-07-005
+    name: "侧翻/倒伏报警"
+    keywords: ["侧翻角度检测", "倒伏报警", "翻倒确认机制", "倾斜角度阈值"]
+    mandatory: true
+    priority: must
+    channels: ["local", "tsp"]
+    typical_count: 2
+    industry_standard: true
+    note: "侧翻/倒伏角度检测与确认机制（基于 IMU SC7A20HTR 加速度计，用户确认）：ACC开/关任意时候，配3/6轴IMU检测；倾倒阈值默认60度，ACC开启时立即上报后跟随实时周期，直到恢复正常姿态"
+    value_anchors:
+    - param: "倾倒阈值"
+      value: "默认60°"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-07-006
+    name: "超速报警"
+    keywords: ["超速阈值检测", "速度超限报警", "超速事件上报"]
+    mandatory: true
+    priority: must
+    channels: ["local", "tsp"]
+    typical_count: 2
+    industry_standard: true
+    note: "超速阈值检测与报警：默认开启，阈值1~250km/h默认25.5，持续时间默认10s；优先仪表车速，无效用GNSS车速；音效超速≥22km/h触发警报"
+    value_anchors:
+    - param: "超速阈值"
+      value: "1~250km/h，默认25.5"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "超速持续时间"
+      value: "默认10s"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-07-007
+    name: "轮动报警（非法位移）"
+    keywords: ["轮动检测报警", "非法位移事件", "停车移动告警", "轮动状态判定", "设防轮动报警"]
+    mandatory: true
+    priority: must
+    channels: ["local", "tsp"]
+    typical_count: 2
+    note: "轮动/非法位移检测与远程报警：设防后轮胎转动1圈触发一次轮动报警（车端UART 0x02 BYTE2=2）；非法位移报警采用圆形电子围栏，默认半径200m"
+
+  - anchor_id: A-07-008
+    name: "报警去重与抑制"
+    keywords: ["报警去重策略", "同类报警抑制", "报警合并频率", "报警防抖"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 2
+    industry_standard: true
+    note: "同类报警去重与频率抑制"
+
+  - anchor_id: A-07-009
+    name: "定位异常报警"
+    keywords: ["定位失败报警推送", "GPS失锁告警", "定位模块异常上报", "北斗定位异常上报", "卫星丢失报警上报"]
+    mandatory: true
+    priority: should
+    channels: ["tsp"]
+    typical_count: 2
+    note: "定位失败/定位模块异常后的应用层告警推送（智联协议B.13 Bit11定位异常报警）"
+    disambiguation: >
+      仅指定位失败/定位模块异常后触发的应用层报警推送（上报平台/APP）。
+      GNSS模组自检逻辑归A-04-003。
+      CR-002适用：含"GNSS模组/卫星信号/自检"语义则归A-04-003
+
+  - anchor_id: A-07-010
+    name: "电子围栏越界报警"
+    keywords: ["电子围栏", "geofence越界", "围栏区域判定", "越界事件触发", "非法位移围栏"]
+    mandatory: true
+    priority: must
+    channels: ["local", "tsp"]
+    typical_count: 3
+    industry_standard: true
+    note: "电子围栏越界判定与报警（通讯协议0x09电子围栏事件上报）；非法位移报警用圆形围栏默认半径200m可配100~1000m；关闭ACC且设防后记录最后位置，超出半径范围触发"
+    value_anchors:
+    - param: "圆形围栏默认半径"
+      value: "200m（可配100~1000m）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "电子围栏事件上报"
+      value: "0x09（区域ID+事件类型进/出+前后各10条定位）"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+    disambiguation: "围栏区域配置归A-09-001（参数与升级类）。本锚点仅指越界判定与报警触发"
+
+  - anchor_id: A-07-011
+    name: "非法电门报警"
+    keywords: ["非法电门报警", "非法上电报警", "强开电门报警", "设防状态电门开启"]
+    mandatory: true
+    channels: ["local", "tsp"]
+    priority: "must"
+    typical_count: 1
+    note: "设防(防盗)状态下未解防时电门开启→产生非法启动报警并上报（车端UART 0x02 BYTE2=1非法电门报警，智联协议B.13 Bit8）"
+
+  - anchor_id: A-07-012
+    name: "欠压报警"
+    keywords: ["欠压报警", "电池欠压报警", "电瓶低压报警", "电压低压上报"]
+    mandatory: true
+    channels: ["local", "tsp"]
+    priority: "must"
+    typical_count: 1
+    note: "车辆电瓶低压报警：从车端有线接口(UART/一线通)获取欠压事件，上报TSP（智联协议B.13 Bit1电池欠压报警）"
+
+  - anchor_id: A-07-013
+    name: "碰撞报警"
+    keywords: ["碰撞报警", "碰撞加速度阈值", "事故报警", "骑行碰撞检测"]
+    mandatory: false
+    channels: ["local", "tsp"]
+    priority: "should"
+    typical_count: 1
+    note: "骑行中碰撞报警（基于 IMU SC7A20HTR 加速度计，用户确认）：ACC开启时任意方向超过碰撞加速度阈值 4g 重力加速度（≈40×0.1g，智联参数 0x25 单位 0.1g，可配置）触发碰撞报警（智联协议B.13 Bit6碰撞报警，触发时上报且调整上报频率）"
+    value_anchors:
+    - param: 碰撞加速度阈值
+      value: 4g 重力加速度（≈40×0.1g，智联参数 0x25 单位 0.1g），可配置
+      source: 产品需求规格书-电动车多合一BCM-TBOX报警器 + 智联 v2.4.1
+    - param: 报警传感
+      value: 基于 IMU（SC7A20HTR 三轴加速度计）
+      source: 用户确认（2026-08-13）
+  - anchor_id: A-07-014
+    name: "车辆自身故障报警"
+    keywords: ["车辆自身故障", "刹把故障", "电机故障", "转把故障", "控制器故障", "整车故障上报"]
+    mandatory: true
+    channels: ["local", "tsp"]
+    priority: "must"
+    typical_count: 1
+    note: "车辆自身故障上报：刹把/电机/转把/控制器故障（车端UART 0x07 BYTE4 Bit1~4；整车故障信息经智联 0x02 动态信息上报帧内 信息类型标志 0x0A（B.4.3.3.10 表B.24）承载），经4G回传TSP。注意：0x0A 亦为命令标识=请求同步手环信息（B.4.23），需区分'命令标识'与'信息类型标志'两个维度，避免下游按 0x0A=整车故障命令错误编码"
+
+  - anchor_id: A-07-015
+    name: "SOS报警"
+    keywords: ["SOS报警", "SOS", "0x01 SOS"]
+    mandatory: true
+    channels: ["local", "tsp"]
+    priority: "must"
+    typical_count: 1
+    note: "SOS 报警事件检测与上报（报警码 0x01 SOS）"
+    disambiguation: "仅指 SOS 报警事件的检测与上报。报警管理框架归 A-07-001"
+    value_anchors:
+    - param: "报警码"
+      value: "0x01 SOS"
+      source: "recurrent-remediation-W10（2026-08-18）mandatory 化留痕"
+
+  # 08 控车与设防（REQ-F-080001~REQ-F-089999）
+  # V7.8：新增 433遥控控车(A-08-008)/自动设防(A-08-009)/BCM执行机构(A-08-010)；移除丢失模式(A-08-007)
+- id: "08"
+  name: "控车与设防"
+  description: "远程/近场/遥控控车指令执行逻辑、设防管理与控车指令路由（不区分指令来源通道，统一描述业务逻辑；含433遥控、无感设防解防、自动设防、BCM执行机构控制）"
+  range: "REQ-F-080001~REQ-F-089999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-08-900
+    name: 控车与设防(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：控车与设防域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-08-001
+    name: "设防/撤防/启停控制"
+    keywords: ["设防指令", "撤防指令", "远程设防", "远程撤防", "启动控制", "关闭控制", "电启动上电"]
+    mandatory: true
+    priority: must
+    channels: ["tsp", "ble", "rf433", "uart"]
+    typical_count: 4
+    note: "设防/撤防/启动/关闭指令执行（TSP/BLE/433遥控多通道触发，业务逻辑统一；车端执行口UART 0x01车辆控制：0x01设防/0x02解防/0x03启动/0x04寻车/0x0A坐垫开启，另有0x06车速及档位调节：0x01速度/0x02动力/0x03亏电骑行开关；设防状态经UART 0x02 BYTE1回读：0解防/1设防/2钥匙上电/3电启动上电；车停驶下才能执行启动/关闭）"
+    disambiguation: >
+      描述控车业务逻辑（执行动作/状态转换），不区分通道。
+      指令的通信接收/路由归A-08-006。
+      CR-007适用；433遥控指令归A-08-008，自动设防归A-08-009
+
+  - anchor_id: A-08-002
+    name: "寻车功能"
+    keywords: ["寻车指令", "闪灯鸣笛寻车", "声光寻车响应"]
+    mandatory: true
+    priority: must
+    channels: ["tsp", "ble", "rf433"]
+    typical_count: 2
+    note: "声光寻车响应模式：整车鸣笛报警+双闪（寻车次数1~10次，0停止，11长鸣；433遥控长按闪电键寻车）"
+
+  - anchor_id: A-08-003
+    name: "平台控车命令"
+    keywords: ["平台锁车命令", "平台解锁命令", "限速指令", "禁行指令", "远程断开充电"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 5
+    note: "多类型平台控车命令处理（智联协议0x83车辆控制：0x01远程锁车/解锁、0x03寻车、0x04限速1~100km/h+天数、0x05禁行天数、0x06远程断开充电）"
+
+  - anchor_id: A-08-005
+    name: "骑行中操作保护"
+    keywords: ["骑行状态保护", "轮动时禁止操作", "行驶中安全保护", "车停驶下执行"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "骑行状态安全保护：车停驶下才能执行车辆启动/关闭命令；车速不为0不允许熄火/设防/开座锁（BLE应答0x05）"
+
+    disambiguation: 协议支撑弱：车端 UART 报警状态仅 0x02 BYTE2 定义 0无/1非法电门/2轮动/3震动（a3 UART V2.0 §3.2.2），未定义轮动时禁操作；'骑行状态安全保护'主要源于产品规格书语义推断（BLE 应答 0x05 有据）——SWE 实现按产品规格书行为落地，待 Phase 0 澄清是否需协议级支撑
+  - anchor_id: A-08-006
+    name: "控车指令路由与分发"
+    keywords: ["控车指令接收", "指令协议解析", "控车消息路由", "多通道指令分发"]
+    mandatory: true
+    priority: must
+    channels: ["tsp", "ble", "rf433", "uart"]
+    typical_count: 4
+    cross_file_synthesis: true
+    synthesis_sources:
+    - "智联两轮电动车通信协议_v.2.4.1"
+    - "电动自行车蓝牙应用通讯交互协议V1.2"
+    - "智能中控与控制器（UART）讯协议说明_V2.0"
+    - "手环蓝牙应用通讯交互协议v1.3"
+    note: "从各通信通道接收控车指令，解析协议后路由分发至控车逻辑模块。跨协议文件合成——TSP侧0x83控车指令+BLE侧0x01~0x0A控车指令+车端UART 0x01执行口+433遥控指令"
+    disambiguation: >
+      仅指控车指令的通信层接收/解析/路由。
+      控车业务逻辑（设防/撤防/启停执行）归A-08-001~003/008~010。
+      CR-007适用：含"执行/动作/状态转换"语义则归A-08-001~003/008~010
+
+  - anchor_id: A-08-008
+    name: "433遥控控车"
+    keywords: ["433遥控", "遥控设防", "遥控撤防", "遥控寻车", "遥控启动", "钥匙学习", "遥控器按键"]
+    mandatory: true
+    channels: ["rf433"]
+    priority: "must"
+    typical_count: 3
+    note: "433遥控控车：设防(下电态短按上锁键)/解防(设防态短按解锁键)/寻车(长按闪电键)/启动(连按两下闪电键)/关闭(上电态短按解锁键)；433钥匙学习：设备上电后出厂上位机或连续开关钥匙5次进配对状态，按住闭锁键约6s学习成功蜂鸣两次确认，20s内学习超时退出"
+    value_anchors:
+    - param: "钥匙学习进入"
+      value: "连续开关钥匙5次或出厂上位机"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "学习超时"
+      value: "20s（超时退出学习模式）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-08-009
+    name: "自动设防"
+    keywords: ["自动设防", "关锁延迟设防", "自动设防延迟", "ACC关闭自动设防"]
+    mandatory: true
+    channels: ["local"]
+    priority: "must"
+    typical_count: 2
+    note: "自动设防：支持小程序开关（默认关闭）与关锁(下电)后自动设防延迟时间设置(5-300秒可配，默认5秒)；开启且监测到关锁(ACC关闭)后延迟设置时间进入设防状态"
+    value_anchors:
+    - param: "自动设防延迟"
+      value: "5~300秒可配，默认5秒"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  - anchor_id: A-08-010
+    name: "BCM执行机构控制（锁电机/电门锁/一键启动）"
+    keywords: ["锁电机执行机构", "电门锁", "一键启动", "MLOCK", "ECLOCK"]
+    disambiguation: "仅指BCM执行机构驱动本体（锁电机MLOCK/电门锁ECLOCK/一键启动OST/5V可控输出）。设防联动的业务触发归A-08-001。CR-008适用（V1.2：原裸词'锁电机'违反本模板banned注册表）"
+    mandatory: true
+    channels: ["local", "uart"]
+    priority: "must"
+    typical_count: 4
+    note: "BCM执行机构控制：锁电机(MLOCK低电平锁车，设防联动)、电门锁(ECLOCK ACC状态检测+电门锁输出)、一键启动(OST_IN低电平有效)、5V可控电源输出(产品规格书 PIN6 5V_OUT ≡ 原理图 J602 PIN2，300mA，可控开关+短路保护：Q605 SP2301SP + F600 LP-MSM050 自恢复保险丝)"
+
+  # 09 参数与升级（REQ-F-090001~REQ-F-099999，合并原07参数管理+08 OTA升级）
+- id: "09"
+  name: "参数与升级"
+  description: "终端参数远程读写、持久化存储、OTA固件升级、多通道OTA架构"
+  range: "REQ-F-090001~REQ-F-099999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-09-900
+    name: 参数与升级(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：参数与升级域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-09-001
+    name: "平台参数远程读写"
+    keywords: ["平台参数远程读取", "平台参数远程设置", "采集参数配置", "上报参数配置", "报警参数配置", "围栏参数设置", "超速参数配置"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 5
+    note: "平台参数远程读写（智联协议0x80参数查询/0x81参数设置，参数ID 0x01~0x2B含围栏0x10/超速0x11/心跳0x09/上报周期0x02/自动设防0x10/手环MAC 0x2A等；一项参数错则全局否定）；支持USB对TBOX参数修改"
+    value_anchors:
+    - param: "参数读写命令"
+      value: "0x80参数查询/0x81参数设置（参数ID 0x01~0x2B）"
+      source: "智联两轮电动车通信协议_v.2.4.1"
+
+  - anchor_id: A-09-003
+    name: "OTA固件完整性校验"
+    keywords: ["OTA固件MD5校验", "升级包完整性验证", "固件文件校验和", "升级门控校验"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    industry_standard: true
+    note: "OTA文件完整性校验与升级门控：升级包MD5校验码STRING[32]、升级包长度DWORD、是否压缩BYTE；错误码111文件校验不对/117版本号校验失败/118版本号一致不升级"
+    value_anchors:
+    - param: "校验码"
+      value: "MD5（STRING[32]）"
+      source: "OTA 协议规范"
+    disambiguation: >
+      仅指OTA固件文件的完整性校验（MD5/校验和）。
+      通信数据传输加密归A-10-008。
+      CR-005适用：含"通信链路加密"语义则归A-10-008
+
+  - anchor_id: A-09-004
+    name: "设备TLV参数状态查询"
+    keywords: ["TLV设备参数查询", "TLV参数状态上报", "设备配置项查询", "参数TLV格式"]
+    mandatory: true
+    priority: should
+    channels: ["tsp"]
+    typical_count: 3
+    note: "TLV格式设备参数状态查询与上报（智联协议0x80参数查询；维护平台0x0021终端状态上报TLV含IMSI/网络/定位/主备电源/存储/开关机原因等）"
+    disambiguation: >
+      仅指设备配置参数（TLV格式）的查询与上报，不包含车辆动态数据。
+      车辆动态状态包归A-06-003。
+      OTA升级进度归A-09-005。
+      CR-006适用
+
+  - anchor_id: A-09-005
+    name: "OTA升级状态上报"
+    keywords: ["OTA升级进度上报", "OTA升级结果上报", "固件升级状态码", "OTA状态流转"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    note: "OTA升级全流程状态上报（0x0028：状态0成功/1失败/2下载中；进度/错误码10项：100下载完成/110下载失败/111校验不对/112空间不足/113下载方式不支持/114升级文件错误/115过程异常/116硬件不匹配/117版本号校验失败/118版本号一致）"
+    disambiguation: >
+      仅指OTA升级流程中的状态上报（进度/结果）。
+      设备TLV参数状态归A-09-004。
+      车辆动态状态归A-06-003。
+      CR-006适用
+
+  - anchor_id: A-09-006
+    name: "OTA消息超时重传"
+    keywords: ["OTA消息超时重传", "OTA升级消息重发", "超时退避重传", "重传次数限制"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    industry_standard: true
+    note: "消息超时重传与递增退避机制：应答超时重传 TN+1=TN×(N+1)递增退避，超时初值T0=10s（CLQ-0038），超时时间与重传次数由平台参数指定"
+    value_anchors:
+    - param: "重传退避"
+      value: "TN+1=TN×(N+1)，T0=10s"
+      source: "OTA 协议规范"
+    disambiguation: >
+      仅指OTA升级协议中的消息超时重传（含退避算法）。
+      历史业务数据补传归A-06-006。
+      CR-004适用
+
+  - anchor_id: A-09-007
+    name: "平台OTA升级（多固件类型）"
+    keywords: ["平台OTA升级", "多固件类型升级", "OTA回滚机制", "固件版本切换"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 4
+    note: "多固件类型OTA升级与回滚机制（智联协议0x82-0x01远程升级：URL/APN/端口/硬件版本/固件版本/连服务器时限，宜FTP；版本类型MPU/MCU/通讯模块/定位模块/一线通DBC）"
+    disambiguation: "仅指平台侧发起的OTA。维护平台(808格式)OTA归A-09-008。OTA注册鉴权归A-10-007"
+
+  - anchor_id: A-09-008
+    name: "维护平台OTA升级通知与下载"
+    keywords: ["维护平台OTA通知", "OTA升级包下载", "HTTP固件下载", "OTA下载进度", "升级任务取消"]
+    mandatory: true
+    priority: should
+    channels: ["tsp"]
+    typical_count: 3
+    note: "维护平台(部标808格式)OTA：0x8024升级通知(任务ID/版本类型/新版本号/HTTP地址/MD5/长度/压缩)→0x0024应答→HTTP(0x01)下载→0x0028状态上报；0x8027升级任务取消(停止下载并删除半包文件)；每次点火连接一次平台(无业务120s关闭)"
+
+  - anchor_id: A-09-009
+    name: "OTA断点续传"
+    keywords: ["OTA断点续传", "OTA下载中断恢复", "固件下载续传", "OTA恢复下载"]
+    mandatory: false
+    priority: should
+    channels: ["tsp", "uart"]
+    typical_count: 2
+    industry_standard: true
+    note: "OTA断点续传与版本回退（待澄清/低置信）：0x46 文件传输偏移地址字段续传（GBT19056 文件B，串口/上位机 RS-232 升级通道：0x46 偏移地址从0开始+已接收长度）；OTA 两轮车裁剪版无独立续传字段，平台 HTTP 下载无 Range 续传。车端 485 接口本机升级（PRD L119，协议）为独立升级通道，与 GBT19056 串口续传并列、均待澄清适用性"
+    disambiguation: "断点续传仅当实现0x46文件传输时适用；平台HTTP升级包下载无Range续传字段，需按项目协议确认"
+
+  - anchor_id: A-09-010
+    name: "OTA多通道架构"
+    keywords:
+    - 平台OTA与维护平台OTA多通道
+    - 串口接口升级
+    - USB升级
+    - 蓝牙MCU升级
+    - OTA通道选择
+    mandatory: true
+    priority: must
+    channels: ["tsp", "uart", "ble"]
+    typical_count: 3
+    note: "OTA多通道架构：平台(智联0x82-0x01)+维护平台(0x8024 HTTP下载)+串口/上位机(GBT19056 5.1流程：0x41查版本→0x42设波特率→0x46固件传输→0x47校验→0x49进度，RS-232物理层)+有线透传0xA0/A1+USB+蓝牙(蓝牙芯片MCU升级)；升级完成后重启维持新程序"
+
+  - anchor_id: A-09-011
+    name: "参数持久化存储"
+    keywords: ["Flash参数存储", "参数持久化", "下电参数保存", "参数区管理"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    industry_standard: true
+    note: "参数持久化存储与下电保存机制"
+
+  - anchor_id: A-09-012
+    name: "出厂参数写入（产测工具）"
+    keywords: ["出厂IMEI写入", "出厂VIN写入", "蓝牙MAC写入", "产测参数烧录", "出厂配置写入"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 3
+    note: "出厂参数批量写入接口：工装文档仅支撑0xF3通用参数设置(设备识别码0x01/设备型号0x02)+0xF1恢复出厂+0x22版本/0x23系统信息核对+0x72手机模块IMEI读取核对；写IMEI/SN/标定数据需其他产测/烧录源取证"
+
+  - anchor_id: A-09-013
+    name: "DBC协议配置文件管理"
+    keywords: ["DBC配置文件", "协议解析配置", "sif.dbc", "一线通配置文件升级", "DBC配置管理"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 2
+    note: "DBC协议配置文件管理：一线通sif.dbc配置文件对象（版本类型0xF SIF_DBC_OBJ，终端信息补充0x0109含0x000F两轮车一线通配置sif.dbc版本项）"
+
+  # 10 安全（REQ-F-100001~REQ-F-109999）
+    disambiguation: 锚点 name 'DBC' 为一线通配置文件版本对象（sif.dbc / SIF_DBC_OBJ(0xF) / 0x0109·0x000F），非 CAN 数据库格式——本项目零 CAN 通道，DBC 命名易被误读为 CAN 数据库，下游实现按一线通配置文件语义落地
+- id: "10"
+  name: "安全"
+  description: "防拆防篡改、鉴权安全、通信加密、国密算法"
+  range: "REQ-F-100001~REQ-F-109999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-10-900
+    name: 安全(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：安全域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-10-001
+    name: "防拆防篡改"
+    keywords: ["防拆告警上报", "防篡改检测", "不可拆卸机构", "防拆卸防篡改", "通用工具验证"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "防拆卸防篡改（GB17761 §6.6.1北斗模块/§6.7.1通信模块）：安装于不易损坏的固定部件，具备防拆卸防篡改功能，采用通用工具/剪线/跳线等方式验证"
+    scope_boundary:
+      includes: ["篡改检测逻辑", "防篡改告警上报", "防拆传感器状态监测", "安全启动校验", "防拆卸防篡改验证"]
+      excludes: ["外壳材质", "超声波焊接", "防盗螺钉规格", "阻燃等级", "外壳结构尺寸", "安装固定方式"]
+      note: "V7.8: A-10-001含GB17761北斗/通信模块防拆卸防篡改要求。物理实现细节（材质/焊接/螺钉）归属M类"
+    disambiguation: "F类安全锚点仅包含软件行为（检测/告警/校验/上报）。物理防护手段归M-04-001(阻燃等级)/M-11-006(防拆设计·防拆螺丝/防拆贴)【V1.2：原引用 M-002/M-003 编号格式在 M 模板不存在，已对齐现存锚点】"
+
+  - anchor_id: A-10-002
+    name: "防改装与限速器防篡改（GB17761）"
+    keywords: ["防改装", "过压锁定", "限速器防篡改", "控制器防篡改", "物联网改装", "外置云盒"]
+    mandatory: true
+    priority: must
+    channels: ["tsp", "local"]
+    typical_count: 3
+    note: "GB17761 §6.8防篡改要求：控制器不应通过剪线/跳线/解码器/更换控制器/物联网技术/外置云盒改装（6.8.2.1）；控制器过压锁定（电源电压>最大输出电压+3V持续5s锁定）；限速器防篡改（6.8.3）；整车软硬件防篡改设计防擅自改装最高车速/电机功率/电压（4.2）"
+
+  - anchor_id: A-10-004
+    name: "车辆解绑处理"
+    keywords: ["车辆解绑流程", "车主解绑操作", "解绑配置清理", "设备绑定解除", "解绑手环"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    note: "车辆解绑与配置清理（智联协议0x88车主解绑车辆事件通知：清理手机蓝牙MAC/自动感应配置等；0x89车主解绑手环事件通知：清理手环蓝牙MAC）"
+
+  - anchor_id: A-10-005
+    name: "设备身份标识与登入认证"
+    keywords: ["设备登入认证", "VIN身份标识", "ICCID标识", "登入鉴权", "设备身份"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    note: "平台登入认证：智联协议0x01车辆登入携带VIN(17位)+ICCID；VIN全0时平台回0x05 VIN下发应答，设备改VIN后重新登录"
+    disambiguation: "仅指平台协议层的登入身份认证。BMS互认鉴权归FC-03(A-03-010)。BLE绑定鉴权归FC-02(A-02-009)。OTA注册鉴权归A-10-007"
+
+  - anchor_id: A-10-007
+    name: "OTA终端注册与鉴权"
+    keywords: ["OTA终端注册流程", "OTA登录", "VIN绑定注册", "终端注册请求"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 3
+    note: "OTA终端注册与登录鉴权（OTA 协议 0x0100终端注册/0x0102终端登录，换SIM卡需重新注册；0x0109终端信息补充含终端型号/企业编码/终端编号/ICCID/VIN等）"
+    disambiguation: "仅指OTA平台的注册与登录鉴权。OTA升级流程本身归A-09-007/008"
+
+  - anchor_id: A-10-008
+    name: "通信数据加密传输"
+    keywords: ["TSP通信加密", "通信SM2加密", "通信SM4加密", "通信链路加密", "数据单元加密"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 2
+    note: "TSP通信数据加密传输（智联协议数据单元级可选加密：0x02 SM2/0x03 SM4，先压缩后加密，帧头不加密）"
+    disambiguation: >
+      仅指通信链路数据的加密传输（SM2/SM4用于智联协议数据单元）。
+      OTA固件文件完整性校验归A-09-003。
+      一线通SIF加密算法归FC-03(A-03-010)。
+      CR-005适用
+
+  - anchor_id: A-10-009
+    name: "国密算法支持（SM2/SM4）"
+    keywords: ["SM2签名", "SM2加密", "SM4加密", "国密算法实现", "国密合规"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    tags: ["china"]
+    typical_count: 2
+    note: "国密算法（SM2签名/加密+SM4加密）支持：智联协议数据单元可选SM2/SM4加密与SM2签名（先压缩再加密再签名）"
+    disambiguation: "仅指国密算法模块的实现与合规。算法的具体应用场景分别由A-10-008/A-09-003引用"
+
+- id: "11"
+  name: "指示灯与音效"
+  description: "LED三色指示灯状态指示/指示灯闪烁时序（快闪1.5S、慢闪3S）/蜂鸣音效矩阵"
+  range: "REQ-F-110001~REQ-F-119999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-11-900
+    name: 指示灯与音效(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：指示灯与音效域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  # V1.3（2026-09-20）恢复三色 LED 锚点：V8.1（2026-08-17）曾按源文"无 LED 指示功能"删除 A-11-001~003
+  # 并把本域更名蜂鸣音效；源文规格书 §4.2 明确有三色 LED 状态表（绿3态/蓝4态/红2态 + 快闪1.5S/慢闪3S），
+  # 故按产品事实恢复。关键词只用全库唯一词（绿灯/红灯/指示灯/慢闪/熄灭/已定位/组网成功 会命中协议类文档 hex 表，
+  # 已剔除），状态值改由 value_anchors 契约承载。
+  - anchor_id: A-11-001
+    name: "绿色LED（GPS状态指示）"
+    keywords: ["绿灯(GPS信号灯)", "GPS信号灯", "绿灯定位指示", "定位关闭", "设备定位中",
+               "指示灯循环状态", "红绿蓝", "绿色LED"]
+    mandatory: true
+    priority: "must"
+    channels: ["local"]
+    typical_count: 2
+    note: "绿灯GPS定位状态指示：熄灭/慢闪/常亮三态映射 + 慢闪3S周期（占空比50%）。§3 整机参数表「三颗,红绿蓝」一行由本锚点承载（三色共用配置并入同一条目描述）"
+    disambiguation: >-
+      仅指设备侧绿灯本体（§4.2），覆盖熄灭/慢闪/常亮三态，值见参数契约；慢闪/常亮含义以CLQ-0009决议[B]为准
+      （源表反向值作废，派生参数source标CLQ-0009）。一锚点一条REQ，多态写入params，勿拆条；
+      定位功能归FC-04，验证方法归T-15-002
+    value_anchors:
+    - param: "绿灯熄灭含义"
+      value: "定位关闭"
+      source: "<产品线源文规格书> §4.2"
+    - param: "绿灯慢闪含义"
+      value: "搜星中"
+      source: "CLQ-0009 决议[B]"
+    - param: "绿灯常亮含义"
+      value: "定位成功"
+      source: "CLQ-0009 决议[B]"
+    - param: "绿灯慢闪周期"
+      value: "3"
+      unit: "S"
+      source: "<产品线源文规格书> §4.2"
+
+  - anchor_id: A-11-002
+    name: "蓝色LED（网络状态指示）"
+    keywords: ["蓝灯(网络信号灯)", "网络信号灯", "未识别SIM卡", "网络注册失败",
+               "服务器连接成功", "服务器连接失败", "快闪", "蓝色LED"]
+    mandatory: true
+    priority: "must"
+    channels: ["local"]
+    typical_count: 4
+    note: "蓝灯网络状态指示：熄灭(未识别SIM卡)/快闪(网络注册失败)/慢闪(服务器连接成功)/常亮(服务器连接失败)四态映射；快闪1.5S周期"
+    disambiguation: >-
+      仅指设备侧蓝灯本体（§4.2），覆盖熄灭/快闪/慢闪/常亮四态，值见参数契约；注册中过渡态按CLQ-0010决议[B]不补充，
+      维持四态。一锚点一条REQ，多态写入params，勿拆条；SIM硬件归H-04-004，网络注册业务归FC-01
+    value_anchors:
+    - param: "蓝灯熄灭含义"
+      value: "未识别SIM卡"
+      source: "<产品线源文规格书> §4.2"
+    - param: "蓝灯快闪含义"
+      value: "网络注册失败"
+      source: "<产品线源文规格书> §4.2"
+    - param: "蓝灯慢闪含义"
+      value: "服务器连接成功"
+      source: "<产品线源文规格书> §4.2"
+    - param: "蓝灯常亮含义"
+      value: "服务器连接失败"
+      source: "<产品线源文规格书> §4.2"
+    - param: "蓝灯快闪周期"
+      value: "1.5"
+      unit: "S"
+      source: "<产品线源文规格书> §4.2"
+
+  - anchor_id: A-11-003
+    name: "红色LED（工作状态指示）"
+    keywords: ["红色灯(ACC/工作状态)", "ACC/工作状态", "设备未组网", "工作状态指示灯",
+               "指示灯循环状态", "红色LED"]
+    mandatory: true
+    priority: "must"
+    channels: ["local"]
+    typical_count: 2
+    note: "红灯ACC/工作状态指示：慢闪(组网成功)/常亮(设备未组网)两态映射，慢闪3S周期；红灯无快闪模式"
+    disambiguation: >-
+      仅指设备侧红灯本体（§4.2），覆盖慢闪/常亮两态，值见参数契约；组网=一线通SIF通信建立，归FC-03，
+      ACC判定归A-08-006。一锚点一条REQ，多态写入params，勿拆条；蜂鸣音效归A-11-004
+    value_anchors:
+    - param: "红灯慢闪含义"
+      value: "组网成功"
+      source: "<产品线源文规格书> §4.2"
+    - param: "红灯常亮含义"
+      value: "设备未组网"
+      source: "<产品线源文规格书> §4.2"
+    - param: "红灯慢闪周期"
+      value: "3"
+      unit: "S"
+      source: "<产品线源文规格书> §4.2"
+
+  - anchor_id: A-11-004
+    name: "蜂鸣音效管理"
+    keywords: ["蜂鸣音效", "设防音效", "解防音效", "报警音效", "超速音效", "寻车音效", "上下电提示音"]
+    mandatory: true
+    channels: ["local"]
+    priority: "must"
+    typical_count: 4
+    note: "蜂鸣音效矩阵管理（音效表）：上电提示/下电提示/解锁(撤防)提示/闭锁(设防)提示/快速报警/慢速报警(超速)/寻车提示/电源开机提示共8种；超速音效车速≥22km/h触发。声压三口径并存并标注层级：①产品规格书 报警器声压≥80dB@2m（离地0.7m）②上游BMS口径 星恒A1.3.3表A.4 报警声≥85dB(A) 30s ③法规口径 GB17761-2024 §6.1.7.1 车速提示音 52~65dB(A)（电驱动车型行驶达22km/h时持续发出）"
+    value_anchors:
+    - param: "报警器声压"
+      value: "≥80dB（距报警器2m，安装高度0.7m）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+    - param: "音效类型"
+      value: "8种（上电/下电/解锁/闭锁/快速报警/慢速报警/寻车/电源开机）"
+      source: "产品需求规格书-电动车多合一BCM-TBOX报警器"
+
+  # 12 系统基础（REQ-F-120001~REQ-F-129999）
+    - param: 车速提示音声压级
+      value: 52~65dB(A)，行驶车速达22km/h时持续发出
+      source: GB_17761-2024 §6.1.7.1
+- id: "12"
+  name: "系统基础"
+  description: "系统启动自检/看门狗/日志/异常恢复/产线下线/设备激活/IMU标定/标签镭雕"
+  range: "REQ-F-120001~REQ-F-129999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-12-900
+    name: 系统基础(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：系统基础域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-12-001
+    name: "系统启动自检"
+    keywords: ["系统上电自检", "启动自检序列", "模组上电检测", "启动健康检查"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "系统启动时各模块自检序列"
+    disambiguation: "仅指系统上电启动时的自检。产线下线功能自检归A-12-006"
+
+  - anchor_id: A-12-002
+    name: "看门狗管理"
+    keywords: ["WDT看门狗超时", "硬件看门狗喂狗", "WDT复位触发", "看门狗喂食周期"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "看门狗喂食与超时复位机制"
+
+  - anchor_id: A-12-003
+    name: "日志记录与上传"
+    keywords: ["运行日志记录", "日志缓冲区", "日志远程上传", "调试日志管理"]
+    mandatory: false
+    priority: should
+    channels: ["tsp"]
+    typical_count: 2
+    note: "运行日志记录与远程调试上传"
+
+  - anchor_id: A-12-004
+    name: "系统异常重启恢复"
+    keywords: ["软件异常重启", "系统崩溃恢复", "异常复位流程", "Panic重启"]
+    mandatory: true
+    priority: must
+    channels: ["local"]
+    typical_count: 2
+    note: "软件异常导致的系统重启与恢复机制"
+    disambiguation: "仅指软件层面的异常重启。硬件WDT超时复位归A-12-002"
+
+  - anchor_id: A-12-005
+    name: "设备激活（首次登录VIN初始化）"
+    keywords: ["设备首次激活", "VIN初始化登录", "出厂VIN绑定", "首次上线激活"]
+    mandatory: true
+    priority: must
+    channels: ["tsp"]
+    typical_count: 3
+    note: "设备首次激活与VIN初始化（智联协议0x01登入：VIN全0初始化登录时平台回0x05 VIN下发应答，设备修改VIN后重新登录）"
+
+  - anchor_id: A-12-006
+    name: "产线功能自检"
+    keywords: ["产线功能自检流程", "下线SIM测试", "下线GNSS测试", "工装自检通过标准", "碰撞侧翻检测"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 4
+    note: "产线全模块功能自检（ITS工装流程：上电校准→电压→高压40V测试→看门狗→功能项→打印失败项；0x7E碰撞侧翻检测）"
+    disambiguation: "仅指产线下线阶段的整机功能自检。日常系统启动自检归A-12-001"
+
+  - anchor_id: A-12-007
+    name: "产线参数批量写入"
+    keywords: ["产线VIN烧录", "ICCID产线写入", "批量参数写入流程", "产线下线参数", "通用参数设置"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 3
+    note: "产线多通道参数批量写入（工装0xF3通用参数设置：设备识别码0x01/设备型号0x02；0xF1恢复出厂设置等级1/2）"
+
+  - anchor_id: A-12-008
+    name: "产测工装物理接口"
+    keywords: ["产测工装物理接口", "工装USB接口", "工装RS485接口", "下线工装连接", "J602接口对照"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 2
+    note: "产线工装物理接口定义（ITS工装：RS-232 9600bps；J602 14脚接口对照含锁电机MLOCK/ACC ECLOCK/电机A·B输出/485）"
+
+  - anchor_id: A-12-009
+    name: "IMU标定"
+    keywords: ["IMU加速度标定", "加速度基准校准", "远程IMU标定", "IMU校准流程", "IMU标定数据输入"]
+    mandatory: false
+    priority: should
+    channels: ["tsp", "local", "uart"]
+    typical_count: 2
+    note: "IMU标定与基准校准（产品规格书L120）：①小程序经TSP远程下发IMU校准指令(4G)，采集5s内100ms各轴平均值回传；②一线通/UART/485工装协议输入标定数据作基准值；③标定执行中剧烈震动(3轴幅度超阈值)则失败。智联协议0x86标定下发/0x87标定查询(X/Y/Z轴0.001g)"
+
+  - anchor_id: A-12-010
+    name: "设备标签镭雕要求"
+    keywords: ["设备标签镭雕", "二维码规范", "IMEI标签", "ICCID标签", "批次号标签"]
+    mandatory: true
+    priority: should
+    channels: ["local"]
+    typical_count: 2
+    note: "设备标签镭雕与二维码规范"
+    route_to_nfr: "M"
+    disambiguation: "标签/镭雕/二维码本质是结构需求(M类)，非功能行为(F类)。Extract阶段按A-12-010匹配内容后→TYPE-CHECK重分类为M；M模板暂无标签/镭雕专用锚点（V1.2 撤销原非法路由 route_to_nfr_anchor=NFR-M-005，该ID格式与目标均不存在），由domain-judge语义归域，无精确落点时进M类UNMATCHED兜底（聚合控制见 anchor-common extract_safety_net '标签/镭雕' per_source_type）"
+
+  - anchor_id: A-12-011
+    name: "远程维护管理"
+    keywords: ["远程重启设备", "恢复出厂设置", "设备重启硬件重启", "出厂参数重置恢复"]
+    mandatory: true
+    priority: should
+    channels: ["tsp"]
+    typical_count: 2
+    note: "远程重启设备与恢复出厂设置"
+    disambiguation: "仅指远程触发的设备重启与恢复出厂。软件异常自恢复归A-12-004"
+
+  - anchor_id: A-12-012
+    name: "设备出厂信息查询"
+    keywords: ["设备信息查询上报", "配置编码查询", "设备出厂信息查询", "设备序列号查询", "出厂编码查询"]
+    mandatory: true
+    priority: should
+    channels: ["tsp", "ble"]
+    typical_count: 2
+    note: "设备出厂信息查询（配置编码/序列号等静态出厂信息）"
+    disambiguation: "仅指静态设备信息查询。动态设备状态归A-06-003"
+
+  # 13 其他（REQ-F-130001~REQ-F-139999）
+- id: "13"
+  name: "其他"
+  description: "无法归入01~12功能域的其他需求（项目特定/待分类/边缘需求）"
+  range: "REQ-F-130001~REQ-F-139999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：具体功能锚点语义不匹配时由 merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: A-13-900
+    name: 其他(域内其它兜底)
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: 域伞形兜底锚点（is_umbrella）：其他域内具体锚点不匹配的功能统一归入本域大类，不映射独立功能语义
+  - anchor_id: A-13-001
+    name: "其他未分类功能"
+    keywords: ["其他功能", "未分类需求", "待定功能", "扩展功能"]
+    mandatory: false
+    priority: should
+    channels: ["local"]
+    typical_count: 2
+    note: "承接无法归入01~12功能域的其他需求，仅当所有锚点均不匹配时使用"
+    disambiguation: "仅当需求无法匹配01~12任何锚点时才归入此类。优先尝试匹配已有锚点"
+
+# ============================================================
+# 非功能需求类别扫描
+# 用途：Phase 0 Plan 在功能锚点匹配后，对未匹配文件执行非功能关键词扫描
+# 目标章节：M→第6章结构需求, T→第7章试验验证, H→第5章硬件需求
+# 使用方式：Plan agent 在 Step 3 功能匹配后，用此段 keywords 扫描剩余文件
+# 设计原则：keywords 须与功能锚点 keywords 无重叠，避免跨域错误匹配
+# ============================================================
+
+# ============================================================
+# 子系统推导规则（SYS.3 arch agent 使用）
+# 用途：从功能分类(FC)自动推导子系统框架，禁止 arch agent 硬编码子系统名/数量
+# 使用方式：arch agent Step 1.3 读取 categories + 本段 → 生成 subsystem_framework
+# 设计原则：
+#   - 默认 1:1 映射（一个 FC → 一个子系统），例外显式声明
+#   - 子系统名 = FC名 + "子系统"
+#   - 缩写从 FC name 提取英文关键词，无英文关键词的（如"定位"→GNSS）在 overrides 中声明
+#   - type 从 channels 推导：协议通道→protocol，其它→application
+# ============================================================
+
+subsystem_derivation:
+  default:
+    id_pattern: "SS-{ABBREV}"
+    name_pattern: "{FC_name}子系统"
+    allocation: "1:1"
+    type_rule:
+    - channels: ["tsp", "ble", "sif", "uart", "rf433"]
+      type: "protocol"
+    - default: "application"
+
+  overrides:
+  - fc: "04"
+    abbrev: "GNSS"
+    reason: "FC名称'定位'无英文关键词，显式指定缩写为GNSS"
+
+  - fc: "05"
+    type: "system_service"
+    reason: "电源管理为跨子系统的基础服务，非独立应用"
+
+  - fc: "09"
+    reason: "FC-09参数与OTA升级拆分为两个独立子系统"
+    split:
+    - id: "SS-OTA"
+      name: "OTA升级子系统"
+      type: "application"
+      sr_match: "OTA|升级|固件|下载|校验|回滚"
+    - id: "SS-CFG"
+      name: "参数配置管理子系统"
+      type: "system_service"
+      sr_match: "配置|参数|烧录|TLV|持久化|恢复出厂"
+
+  - fc: "10"
+    type: "system_service"
+    reason: "安全子系统为跨通信/控车/数据的横向服务"
+
+  - fc: "12"
+    type: "system_service"
+    aggregates_nfr: ["H", "M", "T", "R"]
+    reason: "系统基础为跨域服务，聚合全部系统级NFR需求"

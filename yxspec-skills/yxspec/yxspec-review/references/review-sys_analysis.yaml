@@ -1,0 +1,288 @@
+# Review Checklist — System Requirements Analysis
+# ASPICE: SYS.2
+# 用于 /yxspec.review sys_analysis 时逐项检查
+
+meta:
+  stage: sys_analysis
+  aspice_process: "SYS.2"
+  spec_type: "sys-req-*.md"
+  version: "3.0"
+  changelog:
+    - version: "2.1"
+      date: "2026-05-07"
+      change: "新增 CHK-SR-024 通信类接口实质完整性(关键词触发,宽松加固),修复字段存在性检查盲区"
+    - version: "2.2"
+      date: "2026-05-15"
+      change: "CHK-SR-003禁用词扩展(可接受); 新增CHK-SR-025接口方向标识一致性检查"
+    - version: "3.0"
+      date: "2026-05-21"
+      change: "整合适配SYS.2 Agent V3整改: CHK-SR-002(验收准则替代verification_method)/CHK-SR-004(SAF不再独立分类)/CHK-SR-005(编号格式SYS-{CLASS}-{seq})/CHK-SR-006(PRD-ID格式REQ-前缀)/CHK-SR-009(移除ASIL分配)/CHK-SR-011(confidence改为NEEDS-CLARIFICATION标记)/CHK-SR-013(接口字段统一)/CHK-SR-016(协议约束字段合并为单一约束字段)/CHK-SR-020(移除sw_decomposition_hint)/CHK-SR-022~023(normative_references→sor_references)/CHK-SR-024(字段名适配10字段表)"
+
+checklist:
+  - id: CHK-SR-001
+    category: 完整性
+    item: 系统需求是否完整覆盖PRD中所有功能及非功能需求
+    severity: Major
+    criteria: PRD中每条需求至少被一条SR追溯覆盖，覆盖矩阵无空行
+    evidence: 追溯矩阵中PRD条目覆盖率100%，无未映射的PRD需求
+
+  - id: CHK-SR-002
+    category: 可验证性
+    item: 每条SR是否可验证（有明确的验收准则）
+    severity: Major
+    criteria: 每条SR的"验收准则"字段非空，含具体的量化通过/失败判定条件（或合法占位符[DEFER-TO-SWE.1]）。验收准则必须可直接转化为测试用例的Pass/Fail判据。
+    evidence: 验收准则字段非空率100%，内容含量化数值或明确判定条件
+
+  - id: CHK-SR-003
+    category: 无歧义性
+    item: |-
+      每条SR是否无歧义（不含"等"、"适当"、"尽量"、"一般"、
+      "大约"、"若干"、"合理"、"较好"、"可接受"等模糊词）
+    severity: Major
+    criteria: |-
+      需求描述、约束、验收准则中不出现模糊词汇
+      （等/适当/尽量/一般/大约/若干/合理/较好/可接受），
+      每条表述唯一可解释。"可接受"必须替换为SHALL量化约束。
+    evidence: 全文检索禁用词列表，命中数为0
+
+  - id: CHK-SR-004
+    category: 分类完整性
+    item: 需求分类是否完整覆盖（功能F/性能P/硬件H/结构M/试验T/法规R六大类别）
+    severity: Major
+    criteria: SR需求覆盖PRD中全部实际存在的需求大类（F/P/H/M/T/R），无大类缺失。安全需求已并入各功能域对应分类，不再作为独立SAF类别。
+    evidence: category字段值集合覆盖PRD中所有实际存在的需求大类前缀
+
+  - id: CHK-SR-005
+    category: 编号规范
+    item: 每条SR是否有唯一编号且连续（F 类 SYS-F-{FC2}{seq4}，NFR 类 SYS-{CLASS}-{seq5}）
+    severity: Major
+    criteria: |-
+      编号符合 finalizer Step 3.5b 双方案口径（与 sys-req.md.tpl §3 起各章编号规则、A.3 G1 判定同源）：
+      F 类 = SYS-F-{FC2位}{seq4位}（如 SYS-F-010001，FC 与 PRD 功能域编号对齐，FC 内 seq 从 0001 起连续不跳号）；
+      NFR 类（P/H/M/T/R）= SYS-{CLASS}-{seq5位}（如 SYS-P-00001，各 CLASS 从 00001 起连续不跳号，
+      且 NFR 编号自 F 类末号+1 起连续）。全文无重复、无跳号。
+    evidence: 提取所有 id 字段，验证 F 类 6 位（FC2+seq4）/ NFR 类 5 位格式正确，各域/各类内序号连续
+
+  - id: CHK-SR-006
+    category: 追溯性
+    item: 每条SR的derived_from是否指向PRD中的有效条目
+    severity: Major
+    criteria: 每条SR的derived_from字段非空，值为有效的REQ-{类别}-{编号}标准格式（如REQ-F-010001），且该PRD条目确实存在（PRD-ID-EXIST校验）
+    evidence: derived_from字段值在PRD文件中均可找到对应ID，且符合REQ-前缀标准格式
+
+  - id: CHK-SR-007
+    category: 追溯性
+    item: 追溯链是否双向完整（SR→PRD正向、PRD→SR反向均可追溯）
+    severity: Major
+    criteria: 正向追溯无断链，反向追溯无孤立PRD（除明确标注为非软件实现的PRD外）
+    evidence: 生成双向追溯矩阵，检查无断链和无未覆盖条目
+
+  - id: CHK-SR-008
+    category: 一致性
+    item: 需求间无矛盾（同一功能/接口/参数的不同SR之间不冲突）
+    severity: Major
+    criteria: 无两条SR对同一对象定义矛盾的指标、行为或约束
+    evidence: 逐对比对相关SR组，冲突检测结果为空
+
+  - id: CHK-SR-009
+    category: 安全性
+    item: 安全相关需求是否被识别并标注（安全风险识别，不含ASIL分配）
+    severity: Major
+    criteria: |
+      所有与功能安全相关的SR（涉及车辆控制/电池管理/数据安全/加密鉴权等）已在描述或备注中标注安全风险。
+      SYS.2 阶段不分配 ASIL（ASIL 由安全工程师在 SWE.1 阶段完成），但必须标注安全相关标记（如 [SAFETY-RELATED] / [SECURITY-RELATED]）。
+      涉及安全场景的 SR 必须包含异常处理路径。
+    evidence: 安全相关的SR在description或约束字段含安全标记，异常处理字段非空
+
+  - id: CHK-SR-010
+    category: 验收准则
+    item: 系统级验收准则是否定义（每条SR有量化或可判定的通过标准）
+    severity: Major
+    criteria: 每条SR的acceptance_criteria字段非空，包含具体数值/行为/条件的通过判据
+    evidence: acceptance_criteria字段非空率100%，内容含具体判定条件
+
+  - id: CHK-SR-011
+    category: 置信度标注
+    item: 低置信度或信息不充分的SR条目是否标注[NEEDS CLARIFICATION]
+    severity: Minor
+    criteria: 信息不充分或存在假设的SR条目，其描述或约束字段中应含[NEEDS CLARIFICATION]标记。置信度信息在Worker自检阶段生成并写入质量报告，最终SYS-REQ中通过[NEEDS CLARIFICATION]标记体现低置信度条目。
+    evidence: 全文检索[NEEDS CLARIFICATION]，确认低置信度条目均已标注
+
+  - id: CHK-SR-012
+    category: 格式一致性
+    item: .md 文档结构是否符合模板规范（单格式输出）
+    severity: Major
+    criteria: .md文件包含模板定义的全部章节，YAML frontmatter格式正确，条目字段完整
+    evidence: 与sys-req.md.tpl章节逐一比对，无缺失章节；frontmatter可正常解析
+
+  - id: CHK-SR-013
+    category: 接口定义
+    item: 涉及硬件接口或通信接口的SR的"接口"字段是否完整填写
+    severity: Major
+    criteria: |
+      涉及硬件接口（UART/SPI/I2C/ADC/GPIO/RF）或通信接口（MQTT/BLE/SIF/CAN/4G）的SR，
+      其"接口"字段必须包含：方向标识（input:/output:，英文）、对端实体、协议类型、关键参数（波特率/帧格式等）。
+      方向标识禁止使用中文"输入:"/"输出:"。
+    evidence: 涉及接口的SR的接口字段含方向+对端+协议+参数，方向标识为英文
+
+  - id: CHK-SR-014
+    category: 格式规范
+    item: .md表格字段命名符合模板规范
+    severity: Minor
+    criteria: Markdown表格字段完整，所有字段名称符合模板定义的命名规范
+    evidence: 表格字段名与模板schema比对无差异
+
+  - id: CHK-SR-015
+    category: 术语一致
+    item: 术语使用与PRD及术语表一致，无自造缩写
+    severity: Minor
+    criteria: SR中使用的专业术语和缩写均在glossary中定义，与PRD阶段术语保持一致
+    evidence: 术语交叉比对无差异，无未定义缩写
+
+  - id: CHK-SR-016
+    category: 协议可推导性
+    item: 涉及协议交互的SR的约束字段是否包含足够的格式/枚举/编码约束
+    severity: Major
+    criteria: |
+      涉及协议交互的SR，其"约束"字段（10字段属性表中的单一约束字段）必须展开以下协议细节：
+      - 涉及数据包上报/解析 → 含字段名+字节数+类型；
+      - 涉及模式/指令码 → 含完整枚举（无"等"字省略）；
+      - 涉及位域 → 从高位到低位逐位定义。
+      禁止将协议细节推给下游（如"按协议定义"/"TLV格式"/"位域编码"等笼统描述）。
+      参见Worker agent PROTO-CHK-1~6规则及协议格式展开规则。
+    evidence: 抽检≥5条协议类SR，验证约束字段含具体协议展开内容
+
+  - id: CHK-SR-017
+    category: 协议可推导性
+    item: SR的description中是否包含协议颗粒度禁止模式
+    severity: Major
+    criteria: |
+      description中不含以下禁止模式:
+      "按协议定义" / "TLV格式封装" / "含XX/XX等" / "位域编码...等"
+      这些模式将协议细节推给下游，导致SW工程师必须回溯协议原文
+    evidence: 全文检索禁止模式列表(按协议|TLV格式|等$|位域.*等)，命中数为0
+
+  - id: CHK-SR-018
+    category: SW可分解性
+    item: 涉及阈值判定的SR是否包含具体数值(默认值+范围+可配性)
+    severity: Major
+    criteria: |
+      SR的description或acceptance_criteria中涉及"超过阈值"/"达到限值"/"可配置"时，
+      必须包含: 默认值(含单位) + 取值范围 + 是否可远程配置(参数ID)。
+      禁止出现无数值的阈值描述(如"超阈值"/"超限值"/"可配置灵敏度"而不给具体值)
+    evidence: |
+      检索description中含"阈值/限值/灵敏度/可配"的SR，
+      验证每条均有对应数值定义。无数值的标记[TECH-REVIEW]待确认
+
+  - id: CHK-SR-019
+    category: SW可分解性
+    item: 涉及检测/估算/计算的SR是否定义了实现方法或算法约束
+    severity: Major
+    criteria: |
+      SR描述中含"检测"/"估算"/"计算"/"识别"/"判定"时，
+      必须定义检测方法(传感器源+算法类型+判定逻辑)或标注[TECH-REVIEW]。
+      禁止出现"检测XX"但不说明检测方法的SR(如"检测倒伏"但不说用哪个轴/什么阈值)
+    evidence: |
+      检索description中含"检测/估算/计算/识别"的SR，
+      验证每条有方法描述或[TECH-REVIEW]标记
+
+  - id: CHK-SR-020
+    category: SW可分解性
+    item: 复合功能SR是否已合理拆分（原子性检查）
+    severity: Major
+    criteria: |
+      一条SR不应同时包含多种独立功能。以下情况应已拆分：
+      - 多种独立查询类型（每种数据结构/来源不同）
+      - 接收+处理+发送三个阶段且逻辑复杂
+      - 多个独立触发源驱动不同行为
+      若确需合并，description中必须明确说明合并理由。
+      参见Worker agent ATOM-001/ATOM-002规则（SR-granularity-rules.yaml）。
+    evidence: 逐条检查SR的description是否含"并且/同时/以及"连接多个独立功能点
+
+  - id: CHK-SR-021
+    category: SW可分解性
+    item: 验收准则中是否包含主观/不可测词汇
+    severity: Minor
+    criteria: |
+      acceptance_criteria中不含以下不可测词汇:
+      "可接受"/"合理"/"正确"/"正常"/"适当"(无量化定义时)
+      每条验收准则必须能直接转化为自动化测试的Pass/Fail判定
+    evidence: 检索acceptance_criteria中主观词，命中项须补充量化条件
+
+  - id: CHK-SR-022
+    category: 规范引用完整性
+    item: PRD来源涉及协议/法规/算法文档的SR是否建立了原始文档引用锚点
+    severity: Major
+    criteria: |
+      PRD来源字段引用了协议文档（通讯协议/组网协议/BMS协议/加密算法/国标等）的SR，
+      必须在"原始需求引用"字段（sor_references）中填写完整的文件名+版本+§章节号，
+      并且协议具体内容已展开到"约束"字段中。
+      参考SYS.2 Worker agent Step 3B（PRD来源追溯 — 协议文档section级精读）和Step 3A（parsed/sys/芯片DS引用）。
+      normative-reference-index.yaml 为可选的协议文档索引（当前未建），缺失时跳过 doc_id 注册校验，仅检查 sor_references 非空且路径有效。
+    evidence: |
+      抽检涉及协议的SR（至少10条），验证：
+      1. sor_references字段非空且含文件名+版本+§章节号
+      2. 约束字段含从协议文档展开的具体约束（字段/枚举/编码）
+      3. 无"按协议定义"等笼统引用
+
+  - id: CHK-SR-023
+    category: 规范引用完整性
+    item: 有原始需求引用的SR是否在约束/描述中保留摘要级约束（不依赖引用文档也能理解核心约束）
+    severity: Minor
+    criteria: |
+      有sor_references（原始需求引用）的SR，其描述或约束字段中仍包含：
+      关键字段名（如"含经纬度/速度/航向"）、特殊编码标注（如"LE-float"）、
+      枚举总数（如"11种模式"）。
+      读者不打开引用文档也能理解SR的核心行为和关键约束
+    evidence: 抽检5条有sor_references的SR，验证描述/约束字段含摘要级约束
+
+  - id: CHK-SR-024
+    category: 接口字段实质完整性
+    item: 通信/协议类SR的"接口"字段是否实质填写（非N/A、非空）
+    severity: Major
+    criteria: |
+      [关键词触发原则] 仅对触发关键词的SR强制要求,避免误伤纯本地/物理类SR。
+
+      触发条件(满足任一):
+      - 描述 含: MQTT / BLE / SIF / CAN / LIN / UDS / Topic / TL_A/ / TL_S/ / $KEY / $IMEI / 一线通 / 蓝牙 / 4G / TCP / 透传
+      - 原始需求引用 含: "通讯协议" / "通信协议"
+      - SR 属 F 类且描述含通信交互语义
+
+      满足触发条件的SR必须满足:
+      - "接口"字段非空,且值不得为 "N/A"/"NA"/null/空字符串
+      - 接口内容需含: 方向(input:/output:,英文) + 对端实体 + 协议/总线类型 (示例: "input: 设备→云平台(MQTT PUBLISH, Topic=<域>/<功能>)")
+
+      豁免类型(允许接口=N/A,Minor 警告):
+      - SR 属 P/H/M/T/R 类（非功能类）
+      - 描述 仅含本地行为(LED控制/RTC/配置文件烧录/算法计算)且不含上述关键词
+
+    evidence: |
+      Step 1: 全量遍历 sys-req.md,提取每条SR的 描述/原始需求引用/所属CLASS 信息
+      Step 2: 关键词扫描得到"触发集" T
+      Step 3: 在 T 中统计接口=N/A/空 的SR数量 N_violation
+      Step 4: 判定:
+        - N_violation = 0      → pass
+        - 0 < N_violation/|T| ≤ 20%  → Minor deviation
+        - N_violation/|T| > 20%      → Major deviation (强制阻断)
+      Step 5: 输出违规清单(SR-id + 触发关键词 + 当前值)供 worker 修复
+
+  - id: CHK-SR-025
+    category: 格式一致性
+    item: 所有SR的接口方向标识是否统一使用英文"input:"和"output:"
+    severity: Minor
+    criteria: |
+      全文中interface字段的方向标识应统一:
+      - 必须使用英文: "input:" / "output:"
+      - 禁止使用中文: "输入:" / "输出:"
+      - 禁止中英文混用
+      该规则不涉及接口内容的实质完整性（由CHK-SR-024覆盖），仅为格式统一要求
+    evidence: |
+      全文检索"输入:"和"输出:"（中文），命中数为0则为 pass；
+      命中的SR-id纳入违规清单，人工确认无需修复后豁免
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC文档是否未遗留任何TBD内容字段
+    severity: Major
+    criteria: 所有SPEC文档正文、表格、frontmatter、附录中的内容字段均不得保留"TBD"占位；如内容暂不可定稿，必须改为明确的未决项/CLQ/风险记录并给出责任人或闭环路径
+    evidence: 全文检索TBD（大小写不敏感）命中数为0；若命中，仅允许出现在本检查项规则说明或历史变更记录中，且不得作为SPEC内容字段值

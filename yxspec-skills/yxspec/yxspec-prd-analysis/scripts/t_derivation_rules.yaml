@@ -1,0 +1,167 @@
+# T 型试验条目派生规则（V2.0 锚点线，2026-08-30）
+# 当触发锚点条目存在且对应 T 型试验条目不存在时，确定性派生 T 条目
+#
+# V2.0 变更（指纹树 → 锚点线）:
+#   - 键名: trigger_fingerprint → trigger_anchor_id；derived.fingerprint → derived.anchor_id
+#   - 锚点 ID = 六大板块锚点模板真实 anchor_id（[A-Z]-\d{2}-\d{3}，EQ-5/C-G5-2 会拦截
+#     不在锚点索引中的自创 ID，故派生目标必须是模板已注册锚点）
+#   - 原 DERIVE-T-001/002（低温/高温贮存）合并: 新试验模板 T-06-002 单锚点覆盖高低温存储，
+#     同 anchor_id 双规则会产生同锚点多 REQ（MQ-6 唯一性违例）
+#   - 原 DERIVE-T-009（线束拉脱）删除: 新试验模板无对应锚点
+#
+# 设计原则:
+#   - 每一条规则对应一个 触发锚点 → T 锚点 的映射
+#   - 派生条目 derived_from 指向触发条目
+#   - 自动标注 [T-DERIVED] tag
+#   - 若对应 T 锚点条目已存在(同 anchor_id 或同域同试验核心词)，跳过派生
+#
+# 触发锚点来源速查:
+#   H-10-001 温度管理 / H-10-005 EMC要求 / H-02-002 异常电压处理（hardware 模板）
+#   P-04-002 工作湿度 / P-05-001 IP防护等级 / P-06-001 振动冲击跌落 / P-03-002 短路绝缘耐压（performance 模板）
+#   M-02-002 盐雾耐久（structure 模板）
+
+rules:
+  # ── 环境可靠性试验 ──────────────────────────────────────────
+  - id: DERIVE-T-001
+    trigger_anchor_id: "H-10-001"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-06-002"
+      title: "高低温贮存试验"
+      description: "按 GB/T 2423.1 执行低温贮存试验（-25°C、24h），按 GB/T 2423.2 执行高温贮存试验（85°C、48h）。试验后设备外观无损伤，通电功能正常。"
+      acceptance_criteria: "高低温贮存后外观无损伤，上电启动正常，PASS/FAIL"
+      standard_ref: "GB/T 2423.1 / GB/T 2423.2"
+
+  - id: DERIVE-T-003
+    trigger_anchor_id: "H-10-001"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-06-003"
+      title: "温度循环(高低温冲击)试验"
+      description: "按 GB/T 2423.22 执行温度循环试验，高低温极值按照工作温度范围设定，循环次数不少于 5 次。"
+      acceptance_criteria: "温度循环后功能正常，PASS/FAIL"
+      standard_ref: "GB/T 2423.22"
+
+  - id: DERIVE-T-004
+    trigger_anchor_id: "P-04-002"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-06-004"
+      title: "湿热循环试验"
+      description: "按 GB/T 2423.3 执行恒定湿热试验或按 GB/T 2423.4 执行交变湿热试验，试验条件按照工作湿度范围上限设定。"
+      acceptance_criteria: "湿热试验后功能正常，无凝露导致的短路或腐蚀，PASS/FAIL"
+      standard_ref: "GB/T 2423.3 / GB/T 2423.4"
+
+  - id: DERIVE-T-005
+    trigger_anchor_id: "M-02-002"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-06-005"
+      title: "盐雾(Ka)试验"
+      description: "按 GB/T 2423.17 执行盐雾试验，NaCl 浓度 50g/L±5g/L，pH 值 6.5~7.2，试验时间 24h。"
+      acceptance_criteria: "盐雾试验后外观无严重腐蚀，功能正常，PASS/FAIL"
+      standard_ref: "GB/T 2423.17"
+
+  # ── 机械可靠性试验 ──────────────────────────────────────────
+  - id: DERIVE-T-006
+    trigger_anchor_id: "P-06-001"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-07-001"
+      title: "机械振动试验"
+      description: "按 GB/T 2423.56 执行随机振动试验，频率范围 10Hz~500Hz，加速度谱密度按照车载电子设备等级设定。"
+      acceptance_criteria: "振动试验后结构无松动、无断裂，功能正常，PASS/FAIL"
+      standard_ref: "GB/T 2423.56"
+
+  - id: DERIVE-T-007
+    trigger_anchor_id: "P-06-001"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-07-002"
+      title: "机械冲击试验"
+      description: "按 GB/T 2423.5 执行机械冲击试验，峰值加速度 300m/s²，脉冲持续时间 11ms，半正弦波，每轴向 3 次。"
+      acceptance_criteria: "冲击试验后结构无损伤，功能正常，PASS/FAIL"
+      standard_ref: "GB/T 2423.5"
+
+  - id: DERIVE-T-008
+    trigger_anchor_id: "P-06-001"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-07-003"
+      title: "自由跌落试验"
+      description: "按 GB/T 2423.8 执行自由跌落试验，跌落高度 1.0m，跌落面为混凝土或钢板，每个面 2 次。"
+      acceptance_criteria: "跌落后外观允许轻微损伤，功能正常，PASS/FAIL"
+      standard_ref: "GB/T 2423.8"
+
+  # ── 防护等级试验 ────────────────────────────────────────────
+  - id: DERIVE-T-010
+    trigger_anchor_id: "P-05-001"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-06-006"
+      title: "防尘防水 IP 试验"
+      description: "按 GB/T 4208 执行 IPX6 强烈喷水试验，喷嘴内径 12.5mm，水流量 100L/min±5%，试验时间每平方米外壳表面 1min 且不少于 3min。"
+      acceptance_criteria: "IPX6 试验后外壳内部无进水，功能正常，PASS/FAIL"
+      standard_ref: "GB/T 4208"
+
+  # ── 电磁兼容试验 ────────────────────────────────────────────
+  - id: DERIVE-T-011
+    trigger_anchor_id: "H-10-005"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-05-002"
+      title: "传导发射试验"
+      description: "按 GB/T 9254.1 执行电源端子传导骚扰电压试验，频率范围 150kHz~30MHz，限值等级 A。"
+      acceptance_criteria: "传导骚扰电压不超过 GB/T 9254.1 Class A 限值，PASS/FAIL"
+      standard_ref: "GB/T 9254.1"
+
+  - id: DERIVE-T-012
+    trigger_anchor_id: "H-10-005"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-05-001"
+      title: "辐射发射试验"
+      description: "按 GB/T 9254.1 执行辐射骚扰场强试验，频率范围 30MHz~1GHz (可扩展至 6GHz)，测试距离 3m。"
+      acceptance_criteria: "辐射骚扰场强不超过 GB/T 9254.1 Class A 限值，PASS/FAIL"
+      standard_ref: "GB/T 9254.1"
+
+  - id: DERIVE-T-013
+    trigger_anchor_id: "H-10-005"
+    trigger_desc_contains: ""
+    derived:
+      anchor_id: "T-05-003"
+      title: "射频电磁场辐射抗扰度试验"
+      description: "按 GB/T 17626.3 执行射频电磁场辐射抗扰度试验，频率范围 80MHz~1GHz，场强 10V/m。"
+      acceptance_criteria: "试验期间功能正常，无性能降级，PASS/FAIL"
+      standard_ref: "GB/T 17626.3"
+
+  # ── 电气安全试验 ────────────────────────────────────────────
+  - id: DERIVE-T-014
+    trigger_anchor_id: "H-02-002"
+    trigger_desc_contains: "过压|过电压|耐压"
+    derived:
+      anchor_id: "T-04-002"
+      title: "过压保护试验"
+      description: "对设备施加 1.25 倍额定工作电压（上限取 DC 120V×1.25），持续 60min，验证过压保护功能。"
+      acceptance_criteria: "过压试验后设备保护功能动作正常，无损坏，恢复额定电压后功能正常，PASS/FAIL"
+      standard_ref: ""
+
+  - id: DERIVE-T-015
+    trigger_anchor_id: "H-02-002"
+    trigger_desc_contains: "反接|反向"
+    derived:
+      anchor_id: "T-04-003"
+      title: "电源反接保护试验"
+      description: "将电源正负极反接，持续 1min，验证反接保护功能。"
+      acceptance_criteria: "反接保护功能正常，恢复正确极性后设备功能正常，PASS/FAIL"
+      standard_ref: ""
+
+  - id: DERIVE-T-016
+    trigger_anchor_id: "P-03-002"
+    trigger_desc_contains: "短路"
+    derived:
+      anchor_id: "T-04-004"
+      title: "短路保护试验"
+      description: "对设备电源输入端执行短路保护试验，验证保护电路动作及短路故障排除后的恢复能力。"
+      acceptance_criteria: "短路保护功能正常，排除短路后设备功能正常，PASS/FAIL"
+      standard_ref: ""

@@ -1,0 +1,157 @@
+# Review Checklist — 系统合格性测试缺陷反馈闭环审查
+# ASPICE: SUP.8
+# 用于阶段审查 sqt_defect_feedback 时逐项检查
+# 版本号说明（MIN-10）：本字段为该检查单自身的独立修订计数器，随本检查单条目增删/重大修正递增；与 sqt-defect-feedback.md 命令文件版本无 1:1 对应关系，4 份 SQT 检查单各自独立演化，版本号不同属正常
+
+meta:
+  stage: sqt_defect_feedback
+  aspice_process: SUP.8
+  spec_type: "sqt-dr-*.md"
+  version: "1.3"
+  checklist_id: "review-sqt_defect_feedback"
+  review_object: "project/specs/sqt-dr/sqt-dr-*.md"
+  related_outputs:
+    - "project/specs/sqt-dr/review-sqt_defect_feedback-*.md"
+    - "project/specs/sqt-dr/review-sqt_defect_feedback-*-signoff.md"
+    - "project/tasks/task_review_sqt_defect_feedback.md"
+
+checklist:
+  - id: CHK-SQDF-001
+    category: 缺陷完整性
+    item: 是否覆盖 auto_test 批次中全部 failed/errored TC
+    severity: Major
+    criteria: SQT-DR §2 Fix Group 明细必须覆盖 auto_test 缺陷批次中全部 failed/errored DEF；来源 DEF 与 SQT-DR 缺陷 ID 必须一一对应，不得遗漏、重复或将非失败项误纳入。
+    evidence: 对比 project/tests/defect-reports/*/def-*/report.md、def-ctx.json 与 SQT-DR §1 批次概览、§2 Fix Group 明细；检查 DEF 总数、failed/errored 数量和来源 DEF 编号是否一致。
+
+  - id: CHK-SQDF-002
+    category: 缺陷登记准确性
+    item: 严重度/优先级评定是否依据明确判据
+    severity: Major
+    criteria: 每条 DEF 必须填写严重度（defect_severity 域 Critical/Major/Minor/Trivial，权威见 _sqt-constants.md §0.21）和 DEF 缺陷优先级（defect_priority 域，P1-Immediate~P4-Low；域边界见 §0.12）；优先级列列名为 `缺陷优先级`，在 SQT-DR §2 Fix Group 明细中位于 `缺陷id` 后一列，优先来自 def-ctx.json `defects[].def_priority`（由 severity 推导），DEFECT-SUMMARY `## 缺陷清单` 仅作兜底。缺陷优先级（P1-Immediate~P4-Low）与 tc_priority（P0~P3，§0.12.1）是独立 P 体系，禁止把 tc_priority 写入缺陷优先级列。严重度与逐 DEF 优先级、失败现象、责任分类和回归影响必须匹配。ASIL 不作为通用闭环强制字段；仅当 SQT-TC/SYS-REQ 明确提供 ASIL 来源时才检查 ASIL。
+    evidence: 抽查 def-ctx.json `defects[].def_priority` / `defects[].severity` 与 SQT-DR §2 Fix Group 明细，确认每条 DEF 的 `缺陷优先级` 已写入 `缺陷id` 后一列、取值属 P1-Immediate~P4-Low，逐 DEF 严重度、现象摘要均非空且与失败现象匹配。
+
+  - id: CHK-SQDF-003
+    category: 上游反馈识别
+    item: design / requirement / trace_gap 类根因是否生成 UF 候选
+    severity: Major
+    criteria: legacy 根因为 design/requirement、target_root_cause=需求/协议歧义、trace_status=partial/missing，或 requirement_impact.action 为 stale/review_required 的 DEF，必须生成上游反馈候选；无触发项时候选表可填”无”，但应能由 §4 需求影响状态和 §5 追溯矩阵证明。
+    evidence: 检查 SQT-DR §2 target 根因分布、§5 追溯矩阵、§4 需求影响状态、上游反馈候选表；如有候选，建议命令必须为该反馈闭环流程的等效命令。
+
+  - id: CHK-SQDF-004
+    category: ASIL 升级标注
+    item: ASIL-C/D 缺陷是否标注 [ESCALATION REQUIRED]
+    severity: Major
+    criteria: 仅当 SQT-TC/SYS-REQ/SQT-DR 明确提供 ASIL-C 或 ASIL-D 来源时，本项适用；ASIL-C/D 缺陷必须在缺陷描述、修复方案或闭环证据中标注 [ESCALATION REQUIRED]。若上游未提供 ASIL 数据，或全部为 QM/A/B，本项应判定为 N/A，不作为 DEF 闭环阻塞。
+    evidence: 检查是否存在可追溯 ASIL-C/D 来源；不存在时记录 N/A 原因，存在时核对升级标注数量。
+
+  - id: CHK-SQDF-005
+    category: 延期合规
+    item: ASIL-C/D 缺陷是否被禁止延期
+    severity: Critical
+    criteria: ASIL-C/D 缺陷不得处于 deferred、skipped 或无批准遗留状态；若无可追溯 ASIL-C/D 缺陷，本项应判定为 N/A，不作为 DEF 闭环阻塞。
+    evidence: 检查 DEF 状态与遗留缺陷评审；存在 ASIL-C/D 时确认没有未批准延期，缺少 ASIL 来源时记录 N/A。
+
+  - id: CHK-SQDF-006
+    category: 回归测试
+    item: 已修复或计划修复缺陷是否指定回归用例
+    severity: Major
+    criteria: DEF 状态为 fixed/verified/closed/assigned（`defect_status` 域，权威见 `sqt-strategy §0.22`）或 ci 状态为 planned（`ci_status` 域，权威见 §0.23）的缺陷必须指定至少一个回归 TC；回归 TC 必须使用合法 SQT-TC 编号，保留上游 Meta 用例ID 原始大小写（`{spec_id}-TC-...` 形态，如 `tlc25-2026-TC-...`；投影关系权威见 `sqt-strategy §0.7`「TC-ID 投影关系」），并在 §6 ci 回归计划中可追踪。
+    evidence: 检查 §6 ci 回归计划、§5 追溯矩阵回归 TC；确认 TC 编号格式有效且缺陷到 TC 映射无空值。
+
+  - id: CHK-SQDF-007
+    category: 缺陷追溯
+    item: 每条 DEF 是否具备 TC 与责任模块追溯
+    severity: Major
+    criteria: 每条 DEF 必须通过 TC 关联到责任模块和模块路径；环境类缺陷也必须至少追溯到触发用例。孤立缺陷必须给出处理动作。
+    evidence: 检查 frontmatter derived_from、§5 追溯矩阵；确认每条 DEF 至少具备来源 DEF、TC ID、责任模块、模块路径、trace_status/trace_gap_reason，孤立缺陷必须有处理动作。
+
+  - id: CHK-SQDF-008
+    category: 密度统计
+    item: 缺陷密度分析是否输出精简版测试失败率统计
+    severity: Major
+    criteria: SQT-DR 精简版必须输出缺陷密度分析，且仅要求覆盖面向测试结果的失败率统计：总体 TC 失败率、模块 TC 失败率、失败模块率。总体表必须包含总TC数、失败TC数、失败率；模块表必须包含模块、模块路径、模块TC数、模块失败TC数、模块失败率，模块范围以 DEF 责任模块 / def-ctx 中实际出现的失败模块为准，不强制补充 0 DEF 模块；失败模块率表必须包含项目总模块数、本轮测试模块数、失败模块数、失败模块率。无需输出需求类别维度、DEF/TC 密度、DEF/100TC、公式/分母来源、未纳入统计说明或趋势解释。
+    evidence: 检查 SQT-DR `## 3. 缺陷密度分析`，确认存在 `3.1 总体 TC 失败率`、`3.2 模块 TC 失败率`、`3.3 失败模块率` 三个小节；确认表头分别包含总TC数/失败TC数/失败率、模块/模块路径/模块TC数/模块失败TC数/模块失败率、项目总模块数/本轮测试模块数/失败模块数/失败模块率；抽样确认模块表覆盖 DEF 责任模块 / def-ctx 中实际出现的失败模块即可。
+
+  - id: CHK-SQDF-009
+    category: DEF SEQ 一致性
+    item: 真实 DEF SEQ 是否沿用 auto_test 端编号且唯一
+    severity: Major
+    criteria: SQT-DR 来源 DEF 必须沿用 auto_test 端 def-YYYY-NNNN 编号；SQT-DR 自身缺陷 ID 展示统一小写，并必须复用来源 DEF 的 SEQ（如来源 `def-2026-0206` 对应 `sqt-dr-...-def-0206` 或 `<spec_id>-def-0206`），确保来源 DEF 与 SQT-DR 缺陷 ID 一一对应且唯一。不得要求 SQT-DR 内部 ID 重排为 def-0001..def-NNNN；不得因聚类、合并或重跑导致重复或漂移。
+    evidence: 对比 §2 Fix Group 明细来源DEF列与 defect-reports 中 DEF 编号；检查 SQT-DR 缺陷ID是否复用来源 DEF SEQ 且唯一，不检查从 0001 连续起号。
+
+  - id: CHK-SQDF-010
+    category: 四类根因分类
+    item: 每条 DEF 是否给出 target_root_cause 且取值受控
+    severity: Critical
+    criteria: 每条缺陷必须填写 target_root_cause，且取值必须限定为 协议/字段问题、业务逻辑问题、测试环境问题、需求/协议歧义 四类之一；§2 分类统计与根因分布合计必须等于 DEF 总数。
+    evidence: 检查 SQT-DR §2 Fix Group 明细 target_root_cause 列与分类统计中的 target_root_cause 分布；确认不存在空值、自由文本或合计不一致。
+
+  - id: CHK-SQDF-011
+    category: 完整追溯链
+    item: 每条 DEF 是否具备 TC → TR → PRD(REQ-F) → 代码模块追溯链
+    severity: Critical
+    criteria: 每条 DEF 必须具备 TC ID、代码模块和模块路径；`模块路径` 的唯一语义是责任模块对应的 app_src 代码模块目录，必须为 `project/source/app_src/...` 或 `TBD — 待人工确认`。`模块路径` 不得填写 `project/tests/auto_test/logs/...`、DEF 报告路径、TC 目录或其他证据路径。trace_status 必须为 complete/partial/missing 之一。TC、代码模块或 app_src 模块路径缺失时不得标记 complete。SQT-DR §5 追溯矩阵不输出 `SYS-REQ/SWR ID` 列（TRC-01 方案 a：追溯链锚定 PRD，经 TC.verifies→TR-ID→TR.prd_id 两跳回溯 REQ-F）。
+    evidence: 检查 §5 追溯矩阵；trace_status=complete 的行应有 TC、模块、`project/source/app_src/...` 模块路径且 trace_gap_reason=N/A；确认表头不包含 `SYS-REQ/SWR ID`；如出现 auto_test logs 路径或 DEF report 路径，应判定为 deviation。
+
+  - id: CHK-SQDF-012
+    category: 需求影响状态
+    item: 每条 DEF 是否明确 stale/review_required/none 需求影响状态
+    severity: Major
+    criteria: 每条 DEF 必须填写 requirement_impact.action 或需求影响状态，取值为 none、stale、review_required；target_root_cause=需求/协议歧义 时不得为 none，必须为 review_required 或 stale。判定理由字段为辅助说明，不要求引用具体需求锚点编号或协议版本号，泛化描述（如"证据中出现需求/规格不一致或 stale 信号"）视为合格。
+    evidence: 检查 §4 需求影响状态表；确认全部 DEF 均有合法取值，判定理由非空即可。
+
+  - id: CHK-SQDF-013
+    category: CI 回归集
+    item: DEF 状态 fixed/verified/closed/assigned（权威见 `sqt-strategy §0.22`）缺陷的回归 TC 是否进入 CI 回归集计划或说明原因
+    severity: Major
+    criteria: DEF 状态 fixed/verified/closed/assigned（权威见 `sqt-strategy §0.22`）的缺陷必须在 §6 ci 回归计划中记录；ci 状态（`ci_status` 域，权威见 §0.23）、ci 要求、证据状态必须填写；ci 回归计划唯一来源为当前 SQT-DR Markdown，不再生成或依赖 ci_regression_set.json。
+    evidence: 检查 §6 ci 回归计划的缺陷ID、TC-ID、ci 状态、ci 要求、证据状态；确认表格可解析且每条 required 项具备合法 TC，TC-ID 保留上游原始大小写。
+
+  - id: CHK-SQDF-014
+    category: KPI 完整性
+    item: defect-feedback KPI 是否完整输出并有计算口径
+    severity: Major
+    criteria: SQT-DR 必须输出 def追溯链完整率、四类根因分类覆盖率、责任分类覆盖率、需求影响标记率、缺陷闭环率、ci回归沉淀率六项 KPI（表头以 sqt-dr.md.tpl §7 为唯一权威）；每项必须有当前值、目标值和达标状态。
+    evidence: 检查 KPI 汇总表；确认六项 KPI 全部存在。ci回归沉淀率在未进入 ci 状态 verified/enforced（权威见 `sqt-strategy §0.23`）阶段时允许 N/A，但不得缺失。
+
+  - id: CHK-SQDF-015
+    category: 预期失败分流
+    item: "@known-fail 预期失败 DEF 是否正确分流（不进阻塞修复）"
+    severity: Major
+    criteria: >-
+      标 @known-fail 的 TC 失败生成的 DEF，必须走 known_fail_hold / R0_KNOWN_FAIL 分流
+      （路由判定序第 1 条优先短路，先于 app_src 默认路由吞噬），不进入 app-coding / test_script
+      阻塞 fix group，不计入"待修复/复测/补证据 def" KPI 分子；SQT-DR §1 批次概览须
+      单列"预期失败 def（@known-fail，不进阻塞修复）"计数。标签权威见 SQT-TP §11.5.6
+      + sqt-strategy §0.15；分流通则权威见 sqt-defect-feedback 命令「路由判定序（route_precedence）」节。
+    evidence: >-
+      检查 SQT-DR §1 批次概览"预期失败 def"行 + §2 Fix Group 明细；抽样核对标 @known-fail
+      的 DEF（其 TC 标签含 known-fail）是否不在 fix group、route action 为 known_fail_hold。
+
+  - id: CHK-SQDF-017
+    category: 状态流转速览
+    item: sqt-defect-feedback 命令是否包含「缺陷生命周期状态机与操作参考」章节且与状态机权威一致
+    severity: Major
+    criteria: >-
+      命令文档必须包含「缺陷生命周期状态机与操作参考」章节；
+      块内状态机投影必须与 _sqt-constants.md §0.22
+      （7 态 open/assigned/fixing/fixed/verified/closed/reopened + 完整转移集合，禁用 deferred）
+      和 §0.23（事件→ci 状态联动）一致；事件×角色表须覆盖 fix_start/fix_pass/fix_fail/
+      triage_pass/regression_pass/regression_fail/close_confirm/backfill_evidence 全部 8 事件。
+    evidence: >-
+      检查 sqt-defect-feedback.md「缺陷生命周期状态机与操作参考」标题与 ASCII 流转图存在；
+      抽样核对块内转移边（含 open→verified triage_pass 快捷边与 fixed/verified/closed→reopened 重开边）
+      与 §0.22 完整转移集合逐一对应，未出现 deferred。
+
+  - id: CHK-SQDF-016
+    category: 策略回溯
+    item: 缺陷分布是否可回溯至 SQT-TP 测试策略（§4.2 基线 / §5.2+§6.2 类别策略，原 §7 已并入）
+    severity: Minor
+    criteria: >-
+      SQT-DR §2 分类统计与根因分布可与 SQT-TP §4.2 预估基线（FUNC/NFR×8/IF 三分法）、
+      §5.2 层级 + §6.2 方法论类别策略（原 §7 逐类策略已并入 §5/§6/§10/§12）对照；不要求精确一致（缺陷是实测、TP 是预估），但某类别缺陷集中度
+      显著偏离基线时，应在 §4 需求影响状态或上游反馈候选中说明。ASIL-C/D 缺陷须与
+      TP §12.1 功能安全要求 / §5.2 SAFE 行可回溯（无 ASIL 时 N/A）。
+    evidence: >-
+      抽样核对 SQT-DR 根因分布与 SQT-TP §4.2 三分法基线、§5.2/§6.2 类别策略（原 §7 已并入）的对应关系；
+      显著偏差（如 IF 类缺陷占比远超 §4.2 IF 基线）是否有说明。

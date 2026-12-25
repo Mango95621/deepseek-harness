@@ -1,0 +1,296 @@
+# 统一歧义词库 V2.0
+# 所有PRD子Agent的禁止词检查统一引用此文件
+# 来源整合：
+#   - 历史基线 sys 澄清 agent 禁止词表（EQ-2、MQ-5、GQ-4；来源见迁移审计档案）
+#   - Dept/Produce/PRD Template-V1.0.md（附录C歧义词库 + 验收准则填写规范）
+#   - Dept/Produce/PRA Skill.md（填写禁忌 + 注意事项）
+version: "2.0"
+last_updated: "2026-04-28"
+
+# ──────────────────────────────────────────────
+# 功能描述中的禁止词（模糊/不可量化）
+# 来源：EQ-2禁止词表 + GQ-4可验证性检查 + PRD模板附录C + PRA Skill填写禁忌
+# ──────────────────────────────────────────────
+forbidden_words:
+  # ── EQ-2 / GQ-4 核心禁止词（模糊描述词，必须量化）──
+  - word: "快速"
+    replacement_hint: "替换为具体时间，如'≤500ms'或'≤3s'"
+    severity: major
+    source: "EQ-2, GQ-4"
+
+  - word: "稳定"
+    replacement_hint: "替换为量化标准，如'连续运行72h无异常重启'或'MTBF≥10000h'"
+    severity: major
+    source: "EQ-2, GQ-4, PRD附录C"
+
+  - word: "良好"
+    replacement_hint: "替换为Pass/Fail判据或量化指标，如'误码率≤0.01%'"
+    severity: major
+    source: "EQ-2, GQ-4, PRD模板验收准则, PRA Skill填写禁忌"
+
+  - word: "高性能"
+    replacement_hint: "替换为具体性能数值，如'吞吐量≥1Mbps'或'响应时间≤200ms'"
+    severity: major
+    source: "EQ-2, GQ-4"
+
+  - word: "足够"
+    replacement_hint: "替换为具体数值+单位，如'缓存容量≥1000条'"
+    severity: major
+    source: "EQ-2, GQ-4, PRD模板验收准则"
+
+  - word: "适当"
+    replacement_hint: "替换为具体范围或条件，如'延时100ms±20ms'"
+    severity: major
+    source: "EQ-2, GQ-4, PRD附录C, PRD模板验收准则"
+
+  - word: "合理"
+    replacement_hint: "替换为具体范围或判据，如量化指标"
+    severity: major
+    source: "EQ-2, GQ-4, PRD附录C"
+
+  - word: "尽量"
+    replacement_hint: "删除或改为SHALL/SHOULD+量化条件"
+    severity: major
+    source: "EQ-2, GQ-4"
+
+  - word: "及时"
+    replacement_hint: "替换为具体时间约束，如'≤1s内'"
+    severity: major
+    source: "EQ-2, GQ-4, PRD附录C"
+
+  - word: "大量"
+    replacement_hint: "替换为具体数量或容量，如'≥1000条'"
+    severity: major
+    source: "EQ-2, GQ-4"
+
+  - word: "正常"
+    replacement_hint: "替换为可测试的状态定义，如'Pass/Fail'或'各子模块无Fail'"
+    severity: major
+    source: "PRD模板验收准则, PRA Skill填写禁忌"
+
+  - word: "合格"
+    replacement_hint: "替换为具体验收标准，如'Pass/Fail+故障码'"
+    severity: major
+    source: "PRD模板验收准则"
+
+  - word: "符合要求"
+    replacement_hint: "替换为引用具体要求条目ID或标准编号"
+    severity: major
+    source: "PRD模板验收准则"
+
+  - word: "符合"
+    replacement_hint: "替换为引用具体标准编号或量化判据"
+    severity: major
+    source: "PRD模板验收准则"
+
+  - word: "优秀"
+    replacement_hint: "替换为量化指标"
+    severity: minor
+    source: "PRA Skill填写禁忌"
+
+  - word: "必要时"
+    replacement_hint: "替换为具体触发条件，如'电压<11.5V 且持续5s'"
+    severity: major
+    source: "EQ-2, GQ-4, PRD附录C, PRD模板验收准则"
+
+  - word: "尽快"
+    replacement_hint: "替换为具体时间约束，如'≤500ms内'"
+    severity: major
+    source: "EQ-2, GQ-4, PRD附录C, PRD模板验收准则"
+
+  - word: "视情况"
+    replacement_hint: "替换为明确触发条件"
+    severity: major
+    source: "PRD附录C"
+
+  # ── PRD附录C 程度副词类禁止词 ──
+  - word: "尽可能快"
+    replacement_hint: "替换为具体时间，如'≤__ms'"
+    severity: major
+    source: "PRD附录C"
+
+  - word: "尽可能"
+    replacement_hint: "替换为量化目标+具体数值"
+    severity: major
+    source: "PRD附录C"
+
+  - word: "若干"
+    replacement_hint: "替换为明确数字"
+    severity: major
+    source: "PRD附录C"
+
+  - word: "多个"
+    replacement_hint: "替换为具体数量，如'≥3个'"
+    severity: minor
+    source: "PRD附录C"
+
+  - word: "频繁"
+    replacement_hint: "替换为频率数值，如'≥10次/分钟'"
+    severity: major
+    source: "PRD附录C"
+
+  - word: "偶尔"
+    replacement_hint: "替换为频率数值，如'≤1次/小时'"
+    severity: major
+    source: "PRD附录C"
+
+  - word: "左右"
+    replacement_hint: "替换为公差范围，如'100ms±20ms'"
+    severity: major
+    source: "PRD附录C"
+
+  - word: "约"
+    replacement_hint: "替换为公差范围，如'100ms±20ms'"
+    severity: minor
+    source: "PRD附录C"
+
+  - word: "大概"
+    replacement_hint: "替换为公差范围"
+    severity: major
+    source: "PRD附录C"
+
+  # ── 后置条件/状态描述禁止词 ──
+  - word: "恢复正常"
+    replacement_hint: "替换为具体系统状态描述，如'设备重新进入正常工作模式，心跳周期=30s'"
+    severity: major
+    source: "PRD模板后置条件规范"
+
+# ──────────────────────────────────────────────
+# 需求描述中的非规范约束词（应替换为SHALL/SHOULD/MAY）
+# 来源：EQ-3需求描述格式强制 + MQ-5禁止行为检查 + GQ-4非规范约束词清零
+# ──────────────────────────────────────────────
+forbidden_constraint_words:
+  - word: "需要"
+    replacement: "SHALL"
+    note: "强制要求用SHALL；AI推断条目最高使用SHOULD"
+    source: "EQ-3, MQ-5, GQ-4"
+
+  - word: "应该"
+    replacement: "SHOULD"
+    note: "推荐要求用SHOULD"
+    source: "EQ-3, MQ-5, GQ-4"
+
+  - word: "应当"
+    replacement: "SHOULD"
+    note: "推荐要求用SHOULD"
+    source: "EQ-3, MQ-5, GQ-4"
+
+  - word: "希望"
+    replacement: "MAY"
+    note: "可选要求用MAY"
+    source: "EQ-3, MQ-5, GQ-4"
+
+  - word: "建议"
+    replacement: "MAY"
+    note: "可选要求用MAY"
+    source: "EQ-3, MQ-5, GQ-4"
+
+  - word: "必须"
+    replacement: "SHALL"
+    note: "强制要求用SHALL；AI推断条目禁止使用"
+    source: "EQ-3, MQ-5"
+
+  - word: "可以"
+    replacement: "MAY"
+    note: "可选要求用MAY"
+    source: "EQ-3, MQ-5"
+
+  - word: "尽量"
+    replacement: "SHOULD"
+    note: "推荐要求用SHOULD+量化条件，或直接量化"
+    source: "EQ-3, MQ-5"
+
+# ──────────────────────────────────────────────
+# 占位符禁止列表（PRD正式版本中不得出现）
+# 来源：GQ-1完整性检查（占位符清零）+ PRD模板填写规范 + PRA Skill填写禁忌
+# ──────────────────────────────────────────────
+forbidden_placeholders:
+  - pattern: "TBD"
+    note: "禁止填写TBD，未确定数值使用'__'（双下划线）占位，并创建OI"
+    source: "GQ-1, PRA Skill填写禁忌"
+
+  - pattern: "待定"
+    note: "替换为具体内容或创建OI记录"
+    source: "GQ-1"
+
+  - pattern: "暂无"
+    note: "替换为具体内容；如确实无内容须标注原因"
+    source: "GQ-1"
+
+  - pattern: "见XXX"
+    note: "替换为具体引用路径+章节号"
+    source: "GQ-1"
+
+  - pattern: "__"
+    note: "双下划线为合法的临时占位符（仅限草稿阶段），正式版须全部替换"
+    source: "PRA Skill填写禁忌, PRD模板"
+    allowed_in_draft: true
+
+  - pattern: "TODO"
+    note: "禁止出现在正式PRD文档中"
+    source: "GQ-1"
+
+  - pattern: "\\{\\{.*\\}\\}"
+    note: "未替换的模板占位符（双花括号格式），GQ-1要求占位符清零"
+    source: "GQ-1"
+
+  - pattern: "待确认"
+    note: "仅允许出现在需求状态字段，不得出现在功能描述/验收准则字段"
+    source: "GQ-1, PRD模板"
+    allowed_in_fields:
+      - "需求状态"
+      - "status"
+
+  - pattern: "待补充"
+    note: "替换为具体内容或创建OI"
+    source: "GQ-1"
+
+# ──────────────────────────────────────────────
+# 验收准则专项禁止词（B类字段集禁止词，同样适用A类）
+# 来源：PRD模板1.5.2节验收准则规范 + PRD模板附录C
+# ──────────────────────────────────────────────
+forbidden_acceptance_criteria_words:
+  - word: "正常"
+    replacement_hint: "使用Pass/Fail判据或'各子模块无Fail'"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "符合"
+    replacement_hint: "引用具体标准编号，如'符合GB/T 26149-2010'"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "合格"
+    replacement_hint: "使用量化判据，如'≤__V'或'Pass/Fail'"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "良好"
+    replacement_hint: "使用量化指标，如'误码率≤0.01%'"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "足够"
+    replacement_hint: "使用具体数值，如'缓存容量≥1000条'"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "适当"
+    replacement_hint: "使用具体范围，如'延时100ms±20ms'"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "尽快"
+    replacement_hint: "使用具体时间约束，如'≤500ms'"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "必要时"
+    replacement_hint: "替换为明确触发条件+量化指标"
+    severity: major
+    source: "PRD模板验收准则规范"
+
+  - word: "功能运行正常"
+    replacement_hint: "替换为'功能自检Pass（各子模块无Fail）'"
+    severity: major
+    source: "PRD模板验收准则对比示例"

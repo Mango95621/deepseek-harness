@@ -1,0 +1,482 @@
+# Review Checklist — 系统合格性测试策略方案审查
+# ASPICE: SYS.5 BP1 / MAN.3
+# 用于 /yxspec-review sqt_strategy 时逐项检查
+# 对齐 sqt-tp.md.tpl §3~§12 / /yxspec-sqt-strategy 命令 Step 1~12
+# 注：§8「测试环境架构与外设能力」已合并原 §8+§9（§9 号位作废跳号）；外设能力索引/依赖矩阵下沉为 §8.6/§8.7，§10+ 锚点不变
+# 版本号说明（MIN-10）：本字段为该检查单自身的独立修订计数器，随本检查单条目增删/重大修正递增；与 sqt-strategy.md 命令文件版本无 1:1 对应关系，4 份 SQT 检查单各自独立演化，版本号不同属正常
+# 版本历史：
+#   v2.4 —— 14 项全 LLM 目测，无机械门禁
+#   v3.0 —— 新增 meta.mechanical_gates（9 项 GATE，sqt-tp-review skill 脚本确定性预扫）；
+#            A 类可机械判据重构为引用 GATE 报告（CHK-SQTP-001/002/003/006/007/009/011/012/013）；
+#            B 类新增语义判据并带证据锚点（文件:行号）；修复自身漂移（meta 锚点/措辞）
+#   v3.1 —— 新增回环修复机制（skill 阶段 A5）：CHK-COMMON-LOOP-001 强制存在偏离时 AI 自主
+#            追溯流程根因 + 提出流程修复建议（先策略后落地，产出审查报告 §3.1/§4）
+#   v3.2 —— GATE-SYNC-CONSIST（第 10 项）：概述句/预估基线/汇总表数值 vs 上游权威同步
+#            （F-001 回环根治，见 tp-review.yaml 注释）；CHK-SQTP-014 判据补齐数值口径
+#   v3.3 —— 语义判定稳定性机制：meta.judgement_stability（判定协议：摘录→打标→规则推导；
+#            采样 K=3 自一致性投票；分歧→偏离登记 + 人工重点核验）；9 条 B 类 CHK 逐条补
+#            stability 字段（判定协议化，把 LLM 从"法官"降为"摘录员+打标员"，规则推导跨 run 稳定）
+#   v3.4 —— 借鉴 tc-review 1.2.0 确定性改造（学习结论落地）：
+#            meta.judgement_stability 补 evidence_precheck（铁证预筛：打标命中铁证词表 → 单点定格 fail，
+#            跳过 K=3 多数决——防"明确冲突/真无源"被多数一致稀释）+ root_cause_attribution
+#            （同一根因只归属最贴切一维，防跨 CHK 重复计数、防分数虚降）；
+#            CHK-SQTP-014/016 补专属「一锤定音表」（典型二义情形固定判定，防推导区间横跳）
+#   v3.5 —— 判定稳定性收敛机制重构（P2-1）：取消 v3.3 的 K=3 自一致性投票（K=3 只证"自洽"
+#            不证"正确"，同一上下文采样非独立样本，系统性误读会稳定地错）；改为**独立上下文
+#            事实提取 ×2 收敛判据**（对同一判据在独立上下文做 2 次摘录+打标，第 2 次不读第 1 次
+#            结论，2 次不一致率 <5% 收敛——跨上下文复测证正确）；sampling → facts_cross_check；
+#            evidence_precheck 位置改「收敛比较之前」；SIGNOFF §1.2 改「判定收敛记录」
+
+meta:
+  stage: sqt_strategy
+  aspice_process: "SYS.5 / MAN.3"
+  spec_type: "sqt-tp-*.md"
+  version: "3.5"
+  review_focus:
+    - 测试范围三分法覆盖（FUNC/NFR×8/IF）+ 排除范围
+    - 测试层级分配与 PRD/SYS-ARCH 一致性
+    - 可执行方法论（武器→结构落地 + oracle 来源 + 台架裁剪）
+    - 环境架构 / 外设能力 / 依赖矩阵
+    - 优先级框架与门槛（P0-P3 + 预标注）
+    - 用例生成策略与功能域映射表
+    - 标签体系生命周期与契约
+    - 生成序合规（不消费下游产物）
+    - 需求性（对照 raw SOR）与正确性（对照 raw 协议/SOR 标准）双轴
+  # 机械门禁：sqt-tp-review skill 阶段 A1 复跑 sqt_tp_gate_scan.py（10 项 GATE，确定性）。
+  # 任一 fail 记为该 GATE 对应 CHK 的 Major 偏离并阻塞进入 A2 语义阶段（除非技术负责人书面裁定接受）。
+  # 脚本输出 gate-sqt_strategy-{spec_id}-{ts}.md 对账报告，A 类 CHK 证据引用该报告。
+  mechanical_gates:
+    - id: GATE-TPL-ANCHOR
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: 章节锚点 vs 模板 1:1 + 作废跳号白名单 + 无 AI_FILL 残留（对齐 CHK-SQTP-012）
+    - id: GATE-CONST-DRIFT
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: 全文 §0.x 引用取值 vs _sqt-constants.md（对齐 CHK-SQTP-002/003/006/007/012）
+    - id: GATE-DOMAIN-1N
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: 功能域行 vs PRD；子系统行 vs SYS-ARCH（对齐 CHK-SQTP-001/002/007）
+    - id: GATE-ORACLE-LINK
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: oracle 来源引用 stimulus_observation_map 行存在性（对齐 CHK-SQTP-003/011；GAP 状态汇总一致性由 GATE-SYNC-CONSIST ③ 承接，F-003 回环根治）
+    - id: GATE-TRACE-PATH
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: §7.4.1 登记路径实测可读（对齐 CHK-SQTP-011）
+    - id: GATE-GEN-SEQ
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: TR-/TC-ID 命中分类（回链占位/前向声明/违规=0）（对齐 CHK-SQTP-013）
+    - id: GATE-NUM-CONSIST
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: §10.3 门槛 vs 常量 §0.12.1（对齐 CHK-SQTP-006）
+    - id: GATE-REF-CONSIST
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: §0.x 节号引用 vs 常量文件；md 路径引用存在性（对齐 CHK-SQTP-002/009）
+    - id: GATE-N5-TRACE
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: 决策点论证表 SOR/PRD ID 双向可定位（对齐 CHK-SQTP-009 / N5 需求性）
+    - id: GATE-SYNC-CONSIST
+      command: python3 project/traceability/mounts/scripts/gates-sqt-tp.py --root . --product project/config/yxspec.json
+      covers: 概述句/预估基线/汇总表数值 vs 上游权威同步——①概述句子系统数 vs SYS-ARCH；②PRD 需求数 vs PRD frontmatter；③GAP 状态汇总 vs stimulus §6（对齐 CHK-SQTP-014 / 001 / 012；F-001 回环根治）
+
+  # ============ 判据对齐对象参数化（P0-2） ============
+  # 10 项 GATE 的对齐对象（路径/锚点/取值）从本配置读取，sqt_tp_gate_scan.py 退化为
+  # 确定性执行器。换产品/换权威只需改本配置，不重写脚本。路径为项目根相对路径，
+  # {spec_id} 占位符运行时替换。
+  # 缺件降级（骨架模式）：template/constants 缺失时自动启用 skeleton 路径（插件自带
+  # 默认骨架，仅校验节号枚举/锚点结构/取值形态）；项目自有输入（PRD/SYS-ARCH/
+  # stimulus_map/decision_args）缺失时对应 GATE 降级跳过（标 na）。
+  gate_params:
+    paths:
+      product: project/specs/sqt-tp/sqt-tp-{spec_id}.md
+      template: project/traceability/mounts/templates/sqt-tp.md.tpl
+      constants: project/traceability/mounts/rules/sqt-constants.md
+      prd: project/specs/prd/prd-{spec_id}.md
+      sysarch: project/specs/sys/sys-arch-{spec_id}.md
+      stimulus_map: project/specs/sqt-tp/stimulus_observation_map.md
+      decision_args: project/specs/sqt-tp/tp-review-{spec_id}-decision-args.md
+      raw_sw: project/inputs/raw
+      parsed_sw: project/inputs/parsed
+    skeleton:
+      constants: project/traceability/mounts/references/_sqt-constants.md.tpl
+      template: project/traceability/mounts/references/sqt-tp.md.tpl
+    tpl_anchors:
+      # 章节锚点（GATE-TPL-ANCHOR）：一级章节全集 + 作废跳号白名单（允许缺不允许多）
+      allowed_top_sections: [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12]
+      deprecated_sections: ["7.1", "7.2", "7.3", "7.5", "7.6", "9", "10.1", "11.1"]
+      allowed_sub_only: ["7.4", "7.4.1"]
+    const_sections:
+      # 常量节号权威（GATE-CONST-DRIFT / REF-CONSIST / NUM-CONSIST）
+      nfr_subclasses_sec: "0.2"      # NFR 固定 8 子类
+      hierarchy_sec: "0.9"           # 测试层级
+      weapon_sec: "0.10"             # 主武器全集
+      threshold_sec: "0.12.1"        # TC 优先级通过率门槛
+      tag_sec: "0.15"                # 用例标签取值域
+    tc_priority_thresholds:
+      # §10.3 门槛形态（GATE-NUM-CONSIST 判定基准）
+      P0: 100
+      P1: 98
+      P2: 95
+      P3: 90
+    sysarch:
+      fake_subs: ["XXX", "AT"]       # SYS-ARCH 文本示例占位子系统名，剔除
+      count_pattern: "N 个子系统"     # 概述句子系统数权威提取（GATE-SYNC-CONSIST ①）
+
+  # ============ 语义判定稳定性机制（v3.5） ============
+  # 目的：语义判定（B 类）由 LLM 执行，判定存在方差。本机制把"LLM 自由判定"改写为
+  #       "LLM 摘录事实 + LLM 按固定词表打标 + 规则推导结论"三步判定协议，将不可复现的
+  #       "法官式判断"降为可复现的"摘录员+打标员"，规则推导跨 run 结论一致（同输入必同结论）。
+  # 收敛机制（v3.5，取代 v3.3 的 K=3 自一致性投票）：K=3 只证"自洽"不证"正确"（同一
+  #       上下文采样 3 次非独立样本，系统性误读会 3:0 稳定地错）。改为**独立上下文事实提取**：
+  #       对同一判据在**不共享本 run 结论的独立上下文**做 2 次事实提取 + 打标，比较收敛；
+  #       两次不一致率 <5% → 判定收敛（多数一致）；≥5% → 判定不收敛，登记分歧偏离（DEV-NNN）
+  #       并提请人工重点核验差异项（锚到证据行号）。收敛来自"跨上下文复测"，非过程自洽。
+  # v3.4 保留（借鉴 tc-review 1.2.0 铁证单点确定性）：
+  #       evidence_precheck（铁证预筛）——二次提取收敛之前先做铁证预筛：任一次提取打标命中
+  #       "铁证词表"（数值/枚举/极性/ID 明确矛盾、核心判据 raw 完全无源、命令式判据命中悬空词），
+  #       单点即定格 fail 并登记偏离，不参与收敛比较。防止"明确冲突/真无源"这类质变项被多数一致稀释。
+  #       root_cause_attribution（根因归属）——同一产物缺陷被多个 CHK/GATE 命中时，只归属最贴切一个
+  #       根因维度，不跨 CHK 重复计数、不重复登记偏离、防分数/偏离数虚高。
+  # 适用：检查单中所有 stability.protocol 非空的 B 类检查项（语义判定）。
+  judgement_stability:
+    protocol:
+      # 步骤 1：LLM 按该 CHK 的 stability.protocol 摘录事实。摘录为逐字原文（文件:行号 + 原文），
+      #         摘录对象与数量由该 CHK 的 stability.protocol 确定（命令式 → 摘录指令句；N/C 轴 → 摘录对照条文）。
+      #         摘录数量不足时判定协议不满足（提示需更多证据，禁止凭"印象"补判定）。
+      - "摘录事实（LLM）——逐字原文 + 文件:行号，对象与数量按各 CHK stability.protocol"
+      # 步骤 2：LLM 按固定词表打标。每条摘录标注为 强制动词命中 / 悬空词命中 / 数值一致 / 数值不一致 /
+      #         条文可定位 / 条文不可定位 / 其他。打标词表为闭集，禁止自由发挥新增词。
+      - "固定词表打标（LLM）——每条摘录按闭集词表打标，禁止自造标签"
+      # 步骤 3：规则推导结论。由 AI 对打标结果执行确定性推导（非 LLM 采样判定）：
+      #         B 类判据表定义 悬空/不可定位/数值不一致 任一命中即 fail；强制动词命中且无悬空即 pass；
+      #         推导规则须与判据逐条对应（对照 criteria 原文）。此步不引入新的采样随机性。
+      - "规则推导结论（确定性）——由打标结果推导 pass/fail/na，无采样随机性"
+    facts_cross_check:
+      rounds: 2
+      method: "独立上下文事实提取（independent-context extraction）"
+      # 适用：判定协议步骤 1-2（LLM 摘录+打标）在同一判据上执行 2 次独立上下文提取。
+      #       第 2 次提取不读第 1 次结论，从产物/权威原文独立摘录打标（换上下文复测）。
+      # 收敛判据：2 次打标/推导不一致率 <5% → 收敛（多数结论为准）；≥5% → 不收敛。
+      convergence_threshold: 0.05
+      convergence_rule: "两次独立提取不一致率 <5% → 判定收敛（多数结论为准）；≥5% → 判定不收敛，登记分歧偏离（DEV-NNN）并提请人工重点核验差异项（锚到证据行号）"
+      tie_rule: "不收敛时以多数结论为准，但分歧项登记偏离（DEV-NNN）并提请人工重点核验"
+    divergence_handling: "判定协议步骤 1-2 的独立上下文事实提取（2 次）不收敛（不一致率 ≥5%）时：以多数结论为准，同时将分歧项登记为偏离（DEV-NNN，关联该 CHK），偏离描述含 2 次提取差异详情（各次摘录/打标 + 证据行号）；该偏离进入正常偏离流程（A5 根因追溯），并在 SIGNOFF §1.2 判定稳定性记录表标注「不收敛」供人工重点核验。"
+    # v3.5 铁证预筛：二次独立提取收敛比较之前先执行。任一次提取在步骤 1-2 命中下述"铁证词表"
+    # 即单点定格 fail，不参与收敛比较、不做二次提取；该 CHK 直接判定偏离（DEV-NNN）并附铁证证据
+    # （文件:行号 + 逐字原文）。
+    # 铁证词表（闭集，跨 CHK 通用，禁止扩展）：
+    #   1. 数值/枚举/极性/ID 明确矛盾 —— 策略取值与已定稿权威值（raw 原文 / 常量权威 / CLQ 已裁决）直接不同；
+    #   2. 核心判据完全无源 —— 策略核心验证对象在 raw 完全无出处（非"可更正引源错误"）；
+    #   3. 命令式判据命中悬空词 —— 下游指令句含「待定/视情况/可由下游自行决定」等悬空词。
+    # 注：pending（CLQ 未裁决 / 工程结论 / 协议未定义）不判铁证 → 按常规判定走 ⚠️ 语义面，禁止升格铁证。
+    evidence_precheck:
+      enabled: true
+      position: "二次独立提取收敛比较之前（步骤 1-2 完成即触发）"
+      single_shot_rule: "任一次提取命中铁证词表 → 单点定格 fail + 登记偏离（DEV-NNN），跳过收敛比较与二次提取"
+      evidence_tags: ["数值/枚举/极性/ID 明确矛盾", "核心判据完全无源", "命令式判据命中悬空词"]
+      exempt: "值 pending（CLQ 未裁决 / 工程结论 / 协议未定义）不判铁证，按常规 ⚠️ 语义面判定"
+    # v3.4 根因归属：同一产物缺陷被多个 CHK/GATE 命中时，只归属最贴切一个根因维度。
+    # 归属优先级（取最先应属）：CHK-SQTP-016（正确性 C） > CHK-SQTP-014（下游可消费性） >
+    #                            CHK-SQTP-001（覆盖矩阵） > CHK-SQTP-015（需求性 N）
+    # 用于：A5 根因追溯合并去重、偏离计数去重、SIGNOFF §1.2 记录。避免同一缺陷重复登记为多个偏离。
+    root_cause_attribution:
+      enabled: true
+      priority: ["CHK-SQTP-016", "CHK-SQTP-014", "CHK-SQTP-001", "CHK-SQTP-015"]
+      dedup_rule: "同一证据锚点（文件:行）命中的缺陷只登记一次偏离，归属优先级最高 CHK；其余 CHK 判定仍各自记录，但偏离编号引用同一根因"
+
+checklist:
+  # ============ A 类 · 机械判据（引用 GATE 报告） ============
+  - id: CHK-SQTP-001
+    category: 测试范围
+    item: 测试范围是否覆盖三分法预归类全部类别和 SYS-ARCH 全部子系统
+    severity: Major
+    automated: true
+    automation_gate: GATE-DOMAIN-1N
+    criteria: >-
+      A 类机械判据由 GATE-DOMAIN-1N 覆盖（§4.1 子系统行 vs SYS-ARCH，§4.2 三分法基线）。
+      B 类语义补充：§4.2 需求覆盖范围表按三分法（FUNC/NFR×8 子类/IF）预估基线
+      （PRD 验收准则数 + 协议合法 cmd_id 数）汇总，NFR 8 子类（PERF/ENV/COMPAT/SAFE/REL/USAB/REG/OTHER，
+      清单权威见 _sqt-constants.md §0.2，与 §0.2 冲突时以 §0.2 为准）全部出现，
+      OTHER 无匹配时保留 0 条行不得删除；排除范围（§4.4）与 PRD/SOR 明确不测项一致。
+    evidence: GATE-DOMAIN-1N 报告 §4.1 子系统比对 pass；§4.2 表各类别行非空；§4.4 排除项可溯源 raw SOR
+      （N1 存在必要性）
+
+  - id: CHK-SQTP-002
+    category: 测试层级
+    item: 测试层级策略是否覆盖 FUNC / NFR×8 子类 / IF 三大类
+    severity: Major
+    automated: true
+    automation_gate: GATE-DOMAIN-1N
+    criteria: >-
+      A 类机械判据由 GATE-DOMAIN-1N 覆盖（§5.2.1 功能域行 vs PRD；§5.2.2 子类清单 vs 常量 §0.2）。
+      B 类语义补充：§5.1 层级定义引用 _sqt-constants.md §0.9 权威枚举 + 本项目工具链落地列非空；
+      §5.2.1 按 PRD 功能清单逐行展开（动态推导，禁止硬编码）；§5.2.3 接口需求按接口类型逐行展开；
+      ASIL-C/D 相关行强制实车验证（§0.4；被审对象无 ASIL 标注时整项 na）。
+    evidence: GATE-DOMAIN-1N 报告 §5.2.1 比对 pass；§5.2.2 子类齐全；ASIL-C/D 行实车强制句存在
+      （C 轴正确性）
+
+  - id: CHK-SQTP-003
+    category: 测试方法
+    item: 测试方法策略是否升级为可执行方法论（武器→结构落地 + oracle 来源 + 台架裁剪）
+    severity: Major
+    automated: true
+    automation_gate: GATE-ORACLE-LINK
+    criteria: >-
+      A 类机械判据由 GATE-ORACLE-LINK 覆盖（§6.2.1(b) oracle 来源表引用 stimulus_observation_map 行存在性）。
+      B 类语义补充：§6.2.1(a) 主武器→Logic 结构落地映射覆盖 FUNC 域权威武器全集
+      （ECP+BVA/STT/STT+时间标注/决策表·分类树/MSC+E2E-BVA，全集见 _sqt-constants.md §0.10，
+      与 §0.10 冲突时以 §0.10 为准），每型给 Examples 行结构与最小行数；
+      §6.2.2 NFR 8 子类逐行填「采样/容差准则 + 标准依据 + 台架可行性」；§6.3 PCT 8 原则完整。
+    evidence: GATE-ORACLE-LINK 报告 oracle 引用 pass；§6.2.1(a) 武器型覆盖权威全集且含结构落地列；
+      §6.2.2 各子类三列非空（C1/C5 正确性）
+
+  - id: CHK-SQTP-004
+    category: 环境架构
+    item: 测试环境架构是否包含 Mock-DUT 主从关系和 Mock/真机模式
+    severity: Major
+    criteria: >-
+      §8.1~§8.4 包含环境分层模型、Mock-DUT 主从关系与观察者视角、Mock/真机模式、环境规格。
+      观察者视角原则被明确为下游 SQT-TC / 脚本生成的强制遵守项。
+    evidence: §8.2 主从关系定义清晰（Mock=Master / DUT=Slave）+ 观察者视角原则；§8.3 对照表覆盖主要通信通道
+      （B 类语义判据，证据锚定文件:行）
+    stability:
+      protocol: 摘录 §8.1~§8.4 中定义 Mock-DUT 主从关系、观察者视角原则、Mock/真机模式的句子，逐字原文（≥3 条，文件:行号）；逐条打标（强制动词命中 / 悬空词命中 / 覆盖）；任一子项未定义或悬空即 fail
+      facts_cross_check: true
+
+  - id: CHK-SQTP-005
+    category: 外设能力
+    item: 自动化测试环境外设能力是否基于 peripheral_skill_capability_api.md
+    severity: Major
+    criteria: >-
+      §8.1 环境分层模型（三层栈 + DUT 边界，统一命名）+ §8.5 测试环境拓扑总图（ASCII，
+      DUT 类型与通道按 SYS-ARCH 裁剪，宽度 ≤ 70 字符）；§8.6 外设能力索引含
+      「外设类别 / 典型能力示例 / 硬件依赖 / 项目适用性」四列，行集按 peripheral_skill_capability_api.md
+      能力清单动态推导；§8.7 外设依赖矩阵为每个测试类别匹配必需/可选外设能力，
+      标注自动化可行性（全自动/部分自动/需人工介入）。
+    evidence: §8.6 索引行列结构与模板一致且能力清单可对照；§8.7 矩阵覆盖全部测试类别；
+      无法通过 API 调用实现的项已标注 [需人工介入] 或 [需新增API]
+      （B 类语义判据，证据锚定文件:行）
+    stability:
+      protocol: 摘录 §8.6 索引四列与 §8.7 矩阵对每个测试类别的必需/可选能力行（逐字原文，文件:行号）；逐条打标（四列齐全 / 行缺失 / 自动化标注存在 / 行覆盖缺失）；四列不全或矩阵覆盖类别缺失即 fail
+      facts_cross_check: true
+
+  - id: CHK-SQTP-006
+    category: 优先级框架
+    item: 需求优先级框架是否按"频率 × 影响范围"二维定义，且域/协议级预标注完整
+    severity: Major
+    automated: true
+    automation_gate: GATE-NUM-CONSIST
+    criteria: >-
+      A 类机械判据由 GATE-NUM-CONSIST 覆盖（§10.3 门槛数值 vs 常量 §0.12.1）。
+      B 类语义补充：§10 包含 TC 用例优先级矩阵（P0/P1/P2/P3，tc_priority 域，4 档）、
+      通过率门槛要求（门槛数值权威见 _sqt-constants.md §0.12.1，与 §0.12.1 冲突时以 §0.12.1 为准）、
+      §10.4 域/协议级预标注表（非逐 TR，按 D1a：逐条评定移交下游 sqt-tr-analysis §4；
+      D1a 定义见 _sqt-constants.md §0.19）；维度定义（频率×影响判据）权威见 §0.12.1。
+    evidence: GATE-NUM-CONSIST 报告门槛数值 pass；§10.4 预标注表对每个功能域/NFR子类/协议类型均有
+      典型频率/典型影响范围/预期优先级分布/评估依据（N5 双向可定位）
+
+  - id: CHK-SQTP-007
+    category: 用例生成策略
+    item: 测试用例生成策略是否定义了双层用例模型（正向主武器 + 辅助武器边界/异常）+ 功能域映射表
+    severity: Major
+    automated: true
+    automation_gate: GATE-DOMAIN-1N
+    criteria: >-
+      A 类机械判据由 GATE-DOMAIN-1N 覆盖（§11.3 功能域映射表行数 vs PRD 功能域）。
+      B 类语义补充：§11.2 用例生成模型明确——正向每条 TR-FUNC 1~2 条 Happy Path（主武器结构）+ 辅助武器非空时
+      另派生边界/异常 TC-FUNC（复用 TC-FUNC-{FD}-{SEQ:3} 编号（格式见 _sqt-constants.md §0.7）、
+      不另立 TC-EXCP / TC-BND，标 @known-fail @needs-mcp-{cap}-negative），IF 用例数以协议合法 cmd_id 为主基线
+      （口径见 §4.2，DRY）；§11.4 AI 可执行性要求齐全（前置条件/执行步骤/输入数据/预期结果/Step 依赖/优先级）。
+    evidence: GATE-DOMAIN-1N 报告 §11.3 比对 pass；§11.2 含辅助武器边界/异常派生条目且不另立 TC-EXCP/TC-BND 编号；
+      §11.4 字段引用 step_capability.md（Step 依赖）与 §10 优先级框架（B 类语义，证据锚定文件:行）
+
+  - id: CHK-SQTP-008
+    category: 特殊要求
+    item: 测试特殊要求是否覆盖功能安全/法规合规/网络安全/性能压力/长期稳定性
+    severity: Major
+    criteria: >-
+      §12 五个子章节齐全；§12.1 功能安全提取 ASIL 等级分布，ASIL-C/D 强制 100% MC/DC 覆盖、
+      故障注入强制性、独立验证要求（量化阈值权威见 _sqt-constants.md §0.4）。
+    evidence: §12 各子章节非空；ASIL-C/D 要求与 §5.2 SAFE 行对齐（B 类语义判据，证据锚定文件:行）
+    stability:
+      protocol: 摘录 §12.1~§12.5 各子章节标题行（逐字原文，文件:行号，五子节齐全）；对 §12.1 摘录 ASIL-C/D MC/DC/故障注入/独立验证要求句；逐条打标（子节存在 / 子节缺失 / 量化句存在 / 量化句缺失）；子节缺失或量化要求缺失即 fail
+      facts_cross_check: true
+
+  - id: CHK-SQTP-009
+    category: 追溯性
+    item: 测试策略方案是否追溯到 PRD、SYS-ARCH 与协议 references
+    severity: Major
+    automated: true
+    automation_gate: GATE-REF-CONSIST
+    criteria: >-
+      A 类机械判据由 GATE-REF-CONSIST 覆盖（§0.x 节号引用 vs 常量文件；md 路径引用存在性）。
+      B 类语义补充：§3.3 参考文档列出 PRD-* / SYS-ARCH-* / 协议 references；策略各章节可追溯到
+      PRD 需求 / SYS-ARCH 子系统 / 协议 references；决策点论证表（A2 产物）SOR/PRD ID 双向可定位（N5）。
+    evidence: GATE-REF-CONSIST 报告引用 pass；决策点论证表逐决策点 SOR 依据逐条 ID + 行号
+      （N1 存在必要性 / N5 双向可定位）
+
+  - id: CHK-SQTP-010
+    category: 安全性
+    item: ASIL-C/D 相关测试策略是否满足 ISO 26262 要求
+    severity: Major
+    criteria: >-
+      §5.2 SAFE 行 ASIL-C/D 强制实车验证；§12.1 功能安全要求 MC/DC 覆盖率 100%、故障注入、独立验证；
+      §8.7 外设依赖矩阵中 SAFE 类别有对应外设能力（如 故障注入/电源跌落）。
+    evidence: ASIL-C/D 相关条目在 §5.2 / §8.7 / §12.1 中相互一致（B 类语义判据，证据锚定文件:行）
+    stability:
+      protocol: 摘录 §5.2 SAFE 行、§8.7 SAFE 行、§12.1 功能安全要求句中 ASIL-C/D 相关条目（逐字原文，文件:行号）；逐条打标（实车验证存在 / 外设能力存在 / MC/DC 100% 存在 / 交叉一致 / 交叉不一致）；任一量化点三处不一致即 fail
+      facts_cross_check: true
+
+  - id: CHK-SQTP-011
+    category: 接口输入源
+    item: §7.4.1 协议文档输入源清单是否登记有效且路径可读（下游 Gate 强制消费锚点）
+    severity: Major
+    automated: true
+    automation_gate: GATE-TRACE-PATH
+    criteria: >-
+      A 类机械判据由 GATE-TRACE-PATH 覆盖（§7.4.1 登记 skill 目录 + parsed 文档路径实测可读）。
+      B 类语义补充：存在 IF 需求时，§7.4.1 必须登记协议解析 skill 路径（优先级 1，*-parser/references/*.md）
+      或客户原始协议文档路径（优先级 2，project/inputs/parsed/）；激励-观测映射表 verified 分流规则
+      （passed/blocked/untested/无行）完整；cmd_id 完备性口径指向 §4.2、不重复展开数字（DRY）。
+      无 IF 需求时本项 N/A。
+    evidence: GATE-TRACE-PATH 报告登记路径可读 pass；§7.4.1 输入源路径非空且与 Gate 判定一致；
+      §7 章无遗留空 AI_FILL 逐类策略子节
+
+  - id: CHK-SQTP-012
+    category: 标签体系完整性
+    item: §11.5 标签体系方法章节是否固定正文未被改写且生命周期表已填
+    severity: Major
+    automated: true
+    automation_gate: GATE-TPL-ANCHOR
+    criteria: >-
+      A 类机械判据由 GATE-TPL-ANCHOR 覆盖（§11.5 锚点 vs 模板；无 AI_FILL 残留）。
+      B 类语义补充：① §11.5.2 / §11.5.4 / §11.5.5 为模板固定正文（逐字保留，禁止 AI 改写或精简）——
+      锚句抽查：§11.5.2 含互斥矩阵代码块与"@automated 仅可与 @known-fail 叠加"规则句；
+      §11.5.4 含"分子 = @automated 的 TC 数（含 @known-fail）"与"分母 = 全部 TC 数 − @closed TC 数 − @untested-by-design TC 数"公式；
+      §11.5.5 含"以源文档 @closed 标签为准"规则句；② §11.5.1 / §11.5.3 为取值域指针（指向 _sqt-constants.md §0.15），
+      不得回退为内联全集表或内联命名法；③ §11.5.6 生命周期表 5 行（@known-fail / @needs-{cap} / @manual @risky /
+      @untested-by-design / @manual·blocked_by_capability_gap）的含义/入列/清退/计入自动化率四列均已填非空。
+    evidence: GATE-TPL-ANCHOR 报告 §11.5 锚点 pass；§11.5.2/§11.5.4/§11.5.5 锚句逐一命中且语义未被精简；
+      §11.5.1/§11.5.3 含指向 §0.15 的指针句且无内联全集；§11.5.6 表无空 AI_FILL 残留；
+      能力缺口契约（capability_gap[] / known_failures[] / manual_excluded[] 透传声明）存在
+
+  - id: CHK-SQTP-013
+    category: 生成序合规
+    item: SQT-TP 是否未在生成期消费下游产物（上游不依赖下游 · 节点对调后专项）
+    severity: Major
+    automated: true
+    automation_gate: GATE-GEN-SEQ
+    criteria: >-
+      A 类机械判据由 GATE-GEN-SEQ 覆盖（全文 TR-/SQT-TR/SQT-TC 命中分类：
+      回链占位 / 前向声明 / 违规=0）。
+      sqt-strategy 全链先行（2026-07-04 节点对调，先于 sqt-tr-analysis），SQT-TP 产物正文中出现
+      SQT-TR / TR-ID / TR-FUNC / TR-NFR / TR-IF / SQT-TC 的位置，必须属于以下两类之一：
+      ① 回链占位——含「TR 完成后回链」「后置回链」等占位表述，字段值为占位符而非实际 TR-ID；
+      ② 前向声明——含「下游」「后置」「移交」「届时」「供 … 消费」等限定词，定义下游将如何消费本框架。
+      出现「取自 / 引用 / 依据 SQT-TR（SQT-TC）实际内容」作为本文档生成依据的表述，
+      或任何位置填入了实际存在的 TR-ID / TC-ID 值（非占位符），即计违规。
+    evidence: GATE-GEN-SEQ 报告违规命中数=0；§4.2 预估基线分类依据为 _sqt-constants.md §0.1
+      （非 sqt-tr-analysis 细化规则）；§5.2.1/§11.3 的 TR-ID 范围列为回链占位
+
+  # ============ B 类 · 语义判据（LLM + 证据锚点） ============
+  - id: CHK-SQTP-014
+    category: 下游可消费性
+    item: 策略方案是否无歧义可被下游（sqt-tr-analysis / sqt-case-design / sqt-script-gen）消费
+    severity: Major
+    criteria: >-
+      L1 目的达成（满分画像最本质层）：覆盖矩阵/字段语义/观察者视角契约对下游是命令式而非描述式——
+      下游读到 §11.2 用例生成模型能直接产出用例、读到 §6.3.8 oracle 归属能直接定判据、
+      读到 §11.5 标签体系能直接打标；不含"待定/视情况/可由下游自行决定"式悬空指令。
+      **数值口径一致性（F-002 判据补齐）**：概述句/预估基线/汇总表中的关键数值（PRD 需求数、子系统数、GAP 状态）必须与上游权威一致——
+      A 类机械判据由 GATE-SYNC-CONSIST 覆盖（概述句子系统数 vs SYS-ARCH；PRD 需求数 vs PRD frontmatter；
+      §11.5.6 GAP 状态 vs stimulus §6），B 类语义补充抽查其余内联数值（NFR 子类计数 / IF cmd_id 口径等）是否随上游更新。
+    evidence: 抽查 §11.2 / §6.3.8 / §11.5 对下游的关键指令句，判定是否命令式（B 类语义，证据锚定文件:行）；
+      GATE-SYNC-CONSIST 报告数值一致性 pass/fail；概述句/预估基线数值 vs 权威 frontmatter/主表
+    stability:
+      protocol: 命令式判定——摘录 §11.2 用例生成模型、§6.3.8 oracle 归属、§11.5 标签体系中对下游的指令句（≥3 条，逐字原文，文件:行号）；逐条打标（含强制动词「必须/应/供…消费」/ 含悬空词「待定/视情况/可由下游自行决定」）；任一悬空词命中即 fail，全部强制动词且无悬空即 pass；数值口径一致性由 GATE-SYNC-CONSIST 机械覆盖，其余内联数值（NFR 子类计数 / IF cmd_id 口径）抽查打标（数值一致 / 数值不一致 / 无权威可对照），不一致即 fail
+      facts_cross_check: true
+      # v3.4 一锤定音表（CHK-SQTP-014 专属）：命令式判定典型二义情形固定判定，命中即定格，禁止两档横跳
+      verdict_override:
+        - "情形：指令句含「待定/视情况/可由下游自行决定」→ 固定：fail（悬空词铁证，单点定格，跳过收敛比较）"
+        - "情形：指令句含强制动词但无悬空词，且指令对象可定位（§节 + 下游承接方）→ 固定：pass"
+        - "情形：指令句含强制动词但指令对象不可定位（无 §节锚 / 无下游承接方）→ 固定：fail（不可消费）"
+        - "情形：指令句既含强制动词又含悬空词（如「必须……视情况可……」）→ 固定：fail（悬空优先，任一悬空即 fail）"
+        - "情形：内联数值（NFR 子类计数 / IF cmd_id）无权威可对照 → 固定：打标「无权威可对照」，不判铁证，登记为待确认，不 fail"
+        - "情形：内联数值与权威不一致 → 固定：fail（数值铁证，单点定格）"
+
+  - id: CHK-SQTP-015
+    category: 需求性（N 轴 · 对照 raw SOR）
+    item: 策略条目是否真实需要——逐决策点在 raw SOR 有条文支撑
+    severity: Major
+    criteria: >-
+      需求性轴 N1~N5（N1 存在必要性 / N2 覆盖充分性 / N3 粒度匹配 / N4 例外处理 / N5 双向可定位）：
+      8 决策点（功能域划分 / 武器→结构落地 / oracle 来源 / 层级选择 / 优先级预标注 / 裁剪排除降级 /
+      协议族完备性 / 标签生命周期）逐点在 raw SOR（product/inputs/raw/ 对应文档）找到条文，
+      论证表（tp-review-decision-args.md）SOR 依据逐条 ID + 行号。
+      任一决策点无 SOR 依据即偏离（N1 违反）。
+    evidence: 决策点论证表逐决策点 SOR 条文 ID + 行号；SOR 依据与策略条目语义匹配
+      （N 轴全维，证据锚定 raw SOR 文件:行）
+    stability:
+      protocol: 摘录决策点论证表每个决策点的 SOR 依据条文（逐字原文，文件:行号，逐决策点 ≥1 条）；再摘录该决策点对应策略落点的关键句；逐条打标（条文可定位 / 条文不可定位 / 语义匹配 / 语义不匹配）；任一决策点无 SOR 依据或语义不匹配即 fail（N1 违反）；打标词表闭集，禁止新增
+      facts_cross_check: true
+
+  - id: CHK-SQTP-016
+    category: 正确性（C 轴 · 对照 raw 协议/SOR 标准）
+    item: 策略是否符合协议与 SOR 标准——引用协议/数值/域划分正确
+    severity: Major
+    criteria: >-
+      正确性轴 C1~C6（C1 协议命令正确性 / C2 协议族完备性 / C3 数值口径一致性 / C4 常量引用一致性 /
+      C5 权威落点一致性 / C6 方法有效性）：策略引用的 cmd_id/报文/字段对照 raw 协议原文正确；
+      涉及协议族全集覆盖（TSP/BLE/UART/SIF/OTA/GBT）；门槛/容差/指标与 raw 量化值及常量权威一致；
+      §0.x 节号引用与 _sqt-constants.md 一致；域划分/oracle/观测通道锚定权威文件
+      （§11.3 / stimulus_observation_map）；测试方法（武器/oracle/层级）对目标需求有效。
+      证据对比一律锚定 project/inputs/raw/ 对应文档（文件 + 行号），不用 parser references 作证据原文。
+      §7.4.1 排除项节号归属与文档限定（F-002 补）：排除声明中的 `§x.y` 节号必须为**协议文档表节**（§0.26），
+      且该节或其子树正文须含被排除对象（含 `0xNN` 与 `NNH` 写法归一）；引用其他文档（SQT-TR / PRD /
+      SYS-ARCH 等）节号时必须带文档限定词，不得以裸节号搬入。违反即 C4 引用一致性 fail（语义级，非铁证）。
+    evidence: 抽查代表性策略条目的 C1~C6 判定，证据锚定 raw 协议文件:行（C 轴全维）
+    stability:
+      protocol: 摘录策略条目引用的 cmd_id/报文/字段/数值（逐字原文，文件:行号）+ 对应 raw 协议/SOR 条文（逐字原文，文件:行号）；逐条打标（数值一致 / 数值不一致 / 节号引用一致 / 节号引用不一致 / 权威落点一致 / 权威落点不一致）；任一不一致即 fail；按 C1~C6 逐维对照，不适用须给理由（禁止跳维）
+      facts_cross_check: true
+      # v3.4 一锤定音表（CHK-SQTP-016 专属）：正确性 C 轴典型二义情形固定判定，命中即定格，禁止两档横跳
+      verdict_override:
+        - "情形：cmd_id/数值/枚举 与已定稿权威值（raw 原文 / 常量权威 / CLQ 已裁决）直接不同 → 固定：fail（值铁证，单点定格，跳过收敛比较）"
+        - "情形：值 pending（CLQ 未裁决 / 工程结论 / 协议未定义）→ 固定：打标「pending」，不判铁证，登记待确认，不 fail"
+        - "情形：节号/表号/引用标错但核心取值正确（可更正引源错误）→ 固定：C4 引用一致性 fail（⚠️ 级语义，非铁证）"
+        - "情形：策略值严于权威（更严、方向对，如 5m vs 资料性 10m）→ 固定：不 fail，注明属产品规格从严"
+        - "情形：核心验证对象在 raw 完全无出处 → 固定：fail（无源铁证，单点定格，跳过收敛比较）"
+        - "情形：同一证据锚点同时命中多 CHK → 固定：归属优先级最高 CHK（CHK-SQTP-016 > 014 > 001 > 015），只登记一次偏离"
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC 文档是否未遗留任何"裸 TBD"（无责任人/无闭环路径的占位）内容字段
+    severity: Major
+    criteria: 所有 SPEC 文档正文、表格、frontmatter、附录中的内容字段均不得保留无说明的"裸 TBD"占位；
+      如内容暂不可定稿，必须改为明确的未决项 / CLQ / 风险记录并给出责任人或闭环路径。
+    evidence: |
+      全文检索 TBD（大小写不敏感），对每处命中判定：
+      - 白名单（不计违规）：命中文本紧跟破折号/连字符 + 责任人或下游闭环路径说明，如
+        `TBD — 待项目经理确认`、`TBD-待澄清（下游 sqt-tr-analysis 拆解时补全）`——
+        本命令 Step 11「模板引用」章节明文规定的标准占位写法即属此类，视为已登记未决项
+      - 违规（计入本检查项）：命中文本为裸 `TBD` / `<TBD>` 且其后无任何责任人或下游承接说明；
+        或出现在本检查项规则说明、历史变更记录以外的裸占位
+      裸 TBD 命中数为 0 即通过；不要求全文 TBD 字符串命中数为 0（既定合规占位写法不算违规）
+    stability:
+      protocol: 摘录全文所有 TBD 命中（大小写不敏感，逐字原文 + 文件:行号）；逐条打标（裸 TBD=无责任人或下游承接 / 合规占位=紧跟「— 责任人」或「（下游…补全）」）；裸 TBD 计数为 0 即 pass，否则 fail（违规条目数计入偏离）
+      facts_cross_check: false
+
+  - id: CHK-COMMON-LOOP-001
+    category: 回环修复
+    item: 存在偏离时是否完成流程根因追溯并给出流程修复建议（先策略后落地）
+    severity: Major
+    criteria: >-
+      当本审查存在任一偏离项（CHK 判定为 deviation / GATE fail）时：
+      ① 审查报告 §3.1 对每条偏离给出流程根因追溯（产物层现象 + 流程层根因分类
+      `判据缺失/权威未纳入校验/生成序违规/同步遗漏/其他` + 根因明细 + 证据）；
+      ② §4 回环修复策略给出分层修复方案（产物层 Fixed: + 流程层 Enhanced:）+ 回归验证方案；
+      ③ 决策点论证表 §4 对存在缺口的决策点给出决策点层根因输入。
+      无偏离项时本检查项不适用（na）。
+    evidence: 审查报告 §3.1 每条偏离根因非空且分类正确、证据锚定上游权威文件:行；
+      §4 每条 F 项含类型/对象/修复内容；论证表 §4 决策点根因行非空
+      （回环修复，机制与具体偏离解耦）
+    stability:
+      protocol: 摘录审查报告 §3.1 每条偏离的根因分类行 + §4 每条 F 项的类型/对象/修复内容行（逐字原文，文件:行号）；逐条打标（根因分类 ∈ 闭集{判据缺失/权威未纳入校验/生成序违规/同步遗漏/其他} / F 项类型 ∈ 闭集{判据补齐/GATE 扩展/模板修正/权威同步/流程规范} / 分类越界）；存在偏离时任一分类越界即 fail；无偏离时本项不适用（na）
+      facts_cross_check: false

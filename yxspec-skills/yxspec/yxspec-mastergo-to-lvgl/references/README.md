@@ -1,0 +1,46 @@
+# Component Specs Index
+
+Generated from `lvgl/src/components/definitions`.
+
+Before using `add_component`, include `get_component_type_spec` for the selected component type in `batch_get`. The runtime MCP spec is authoritative because it matches the currently running Designer version.
+
+Use these `.md` files only as supplemental explanations when the runtime spec needs more context. Each component folder may also contain a `.example` file for practical usage notes. Examples are reference-only and must not override the runtime spec.
+
+- `animimg`: [component-specs/animimg/animimg.md](animimg/animimg.md), [example](animimg/animimg.example)
+- `arc`: [component-specs/arc/arc.md](arc/arc.md), [example](arc/arc.example)
+- `bar`: [component-specs/bar/bar.md](bar/bar.md), [example](bar/bar.example)
+- `barchart`: [component-specs/barchart/barchart.md](barchart/barchart.md), [example](barchart/barchart.example)
+- `barcode`: [component-specs/barcode/barcode.md](barcode/barcode.md), [example](barcode/barcode.example)
+- `button`: [component-specs/button/button.md](button/button.md), [example](button/button.example)
+- `buttonmatrix`: [component-specs/buttonmatrix/buttonmatrix.md](buttonmatrix/buttonmatrix.md), [example](buttonmatrix/buttonmatrix.example)
+- `calendar`: [component-specs/calendar/calendar.md](calendar/calendar.md), [example](calendar/calendar.example)
+- `canvas`: [component-specs/canvas/canvas.md](canvas/canvas.md), [example](canvas/canvas.example)
+- `chart`: [component-specs/chart/chart.md](chart/chart.md), [example](chart/chart.example)
+- `checkbox`: [component-specs/checkbox/checkbox.md](checkbox/checkbox.md), [example](checkbox/checkbox.example)
+- `digitalclock`: [component-specs/digitalclock/digitalclock.md](digitalclock/digitalclock.md), [example](digitalclock/digitalclock.example)
+- `dropdown`: [component-specs/dropdown/dropdown.md](dropdown/dropdown.md), [example](dropdown/dropdown.example)
+- `image`: [component-specs/image/image.md](image/image.md), [example](image/image.example)
+- `imagebutton`: [component-specs/imagebutton/imagebutton.md](imagebutton/imagebutton.md), [example](imagebutton/imagebutton.example)
+- `keyboard`: [component-specs/keyboard/keyboard.md](keyboard/keyboard.md), [example](keyboard/keyboard.example)
+- `label`: [component-specs/label/label.md](label/label.md), [example](label/label.example)
+- `led`: [component-specs/led/led.md](led/led.md), [example](led/led.example)
+- `line`: [component-specs/line/line.md](line/line.md), [example](line/line.example)
+- `linechart`: [component-specs/linechart/linechart.md](linechart/linechart.md), [example](linechart/linechart.example)
+- `list`: [component-specs/list/list.md](list/list.md), [example](list/list.example)
+- `menu`: [component-specs/menu/menu.md](menu/menu.md), [example](menu/menu.example)
+- `msgbox`: [component-specs/msgbox/msgbox.md](msgbox/msgbox.md), [example](msgbox/msgbox.example)
+- `obj`: [component-specs/obj/obj.md](obj/obj.md), [example](obj/obj.example)
+- `qrcode`: [component-specs/qrcode/qrcode.md](qrcode/qrcode.md), [example](qrcode/qrcode.example)
+- `roller`: [component-specs/roller/roller.md](roller/roller.md), [example](roller/roller.example)
+- `scale`: [component-specs/scale/scale.md](scale/scale.md), [example](scale/scale.example)
+- `scatterchart`: [component-specs/scatterchart/scatterchart.md](scatterchart/scatterchart.md), [example](scatterchart/scatterchart.example)
+- `slider`: [component-specs/slider/slider.md](slider/slider.md), [example](slider/slider.example)
+- `spangroup`: [component-specs/spangroup/spangroup.md](spangroup/spangroup.md), [example](spangroup/spangroup.example)
+- `spinbox`: [component-specs/spinbox/spinbox.md](spinbox/spinbox.md), [example](spinbox/spinbox.example)
+- `spinner`: [component-specs/spinner/spinner.md](spinner/spinner.md), [example](spinner/spinner.example)
+- `switch`: [component-specs/switch/switch.md](switch/switch.md), [example](switch/switch.example)
+- `table`: [component-specs/table/table.md](table/table.md), [example](table/table.example)
+- `tabview`: [component-specs/tabview/tabview.md](tabview/tabview.md), [example](tabview/tabview.example)
+- `textarea`: [component-specs/textarea/textarea.md](textarea/textarea.md), [example](textarea/textarea.example)
+- `tileview`: [component-specs/tileview/tileview.md](tileview/tileview.md), [example](tileview/tileview.example)
+- `win`: [component-specs/win/win.md](win/win.md), [example](win/win.example)

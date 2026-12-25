@@ -1,0 +1,176 @@
+{
+  "schema": "yxspec-flow-contract/v2",
+  "flow": "<flow-name>",
+  "project_binding_tokens": [],
+  "roots": {
+    "repository": "<absolute-repository-root>",
+    "command_root": "<path-or-null>",
+    "agent_root": "<old-source-agent-root-or-null>",
+    "legacy_skill_root": "<path-or-null>",
+    "target_skill_root": "<absolute-target-skill-root>",
+    "project_root": "<source-project-data-root-or-null>",
+    "shared_script_root": "<repository-shared-script-root-or-null>",
+    "migration_record_root": "<repository-root>/.agents/migration-records/<target-skill-name>"
+  },
+  "source": {
+    "entrypoint": "<path>",
+    "pipeline_skill": "<path-or-null>",
+    "agents": [],
+    "scripts": [],
+    "configs_and_templates": [],
+    "tests_and_fixtures": [],
+    "control_plane": {
+      "preflight": "<true-or-false-from-source>",
+      "workflow_confirmation": "<true-or-false-from-source>",
+      "running_session_decision": "<true-or-false-from-source>"
+    },
+    "baseline": {
+      "revision": "<reachable commit 40-hex, or working-tree(...) embedding a reachable parent 40-hex; 纯 dirty 哈希无 parent 锚不被 baseline 门禁接受>",
+      "files_sha256": {}
+    }
+  },
+  "target": {
+    "controller": "<absolute-target-skill-root>/SKILL.md",
+    "private_prompt_dir": "<absolute-target-skill-root>/prompts",
+    "prompt_manifest": "<migration-record-root>/prompt-manifest.json",
+    "distribution_mode": "standalone|workspace-integrated",
+    "flow_local_script_dir": "<absolute-target-skill-root>/scripts",
+    "script_manifest": "<migration-record-root>/scripts-manifest.json",
+    "resource_manifest": "<migration-record-root>/resources-manifest.json",
+    "workspace_resolver": "<absolute-target-skill-root>/scripts/resolve_workspace.py",
+    "delivery_closure": [
+      "<absolute-target-skill-root>",
+      "<shared-root-when-used>"
+    ],
+    "legacy_preserved": true,
+    "legacy_user_only": true
+  },
+  "invocation": {
+    "mode": "user-only",
+    "explicit_required": true,
+    "implicit_allowed": false,
+    "workflow_confirmation": "<old behavior or none>"
+  },
+  "authority": {
+    "normative": [
+      "<source constraints or built-in fallback>",
+      "<role prompts>",
+      "<controller control plane>"
+    ],
+    "instantiation": [
+      "<project config/assets>",
+      "<runtime parameters>"
+    ],
+    "adjudication": [
+      "<scripts>",
+      "<gate JSON>"
+    ],
+    "same_layer_conflict_action": "NEEDS_CONTEXT"
+  },
+  "dispatch": {
+    "mechanism": "host-native generic fresh subagent or script-only",
+    "required_payload_fields": [
+      "worker_role",
+      "prompt_path",
+      "prompt_file",
+      "prompt_sha256",
+      "workspace_root",
+      "script_dir",
+      "attempt",
+      "run_parameters",
+      "output_contract",
+      "retry_fix_context",
+      "rules_inline"
+    ],
+    "rules_inline": [
+      {
+        "slice_id": "<slice under .agents/contracts/slices/ (kebab-case) or omit rules_inline entirely when source had no execution constitution>",
+        "sha256": "<64 lowercase hex of contracts/slices/<slice_id>.md>"
+      }
+    ],
+    "worker_statuses": [
+      "DONE",
+      "BLOCKED",
+      "NEEDS_CONTEXT"
+    ],
+    "controller_owned": [
+      "workflow_state",
+      "user_decisions",
+      "retries",
+      "stop",
+      "commit_authorization"
+    ]
+  },
+  "phases": [
+    {
+      "id": "phase-<n>",
+      "name": "<name>",
+      "depends_on": [],
+      "workers": {
+        "kind": "none|generic-subagent|script",
+        "max_concurrency": "<max_concurrency: int — source 实测并发槽位，勿保留占位符>",
+        "retry_limit": "<retry_limit: int — source 实测重试上限，勿保留占位符>"
+      },
+      "inputs": [],
+      "outputs": [],
+      "gates": [],
+      "user_decisions": [],
+      "completion_criteria": [
+        "<mechanically checkable condition>"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "name": "<gate-name>",
+      "command": "<CLI command>",
+      "required": true,
+      "advisory": false,
+      "input_paths": [],
+      "output_path": "<gate JSON path>",
+      "sidecars": [],
+      "schema": "<schema name>",
+      "failure_reason": "<reason code and action>"
+    }
+  ],
+  "approved_adaptations": [
+    "command-to-user-only-skill",
+    "named-agent-to-generic-subagent",
+    "remove-frontmatter-discovery",
+    "remove-model-frontmatter",
+    "remove-tools-frontmatter",
+    "package-local-resources",
+    "package-relative-resource-resolution",
+    "workspace-binding",
+    "inject-execution-contract",
+    "neutralize-harness-primitives",
+    "script-rendered-prompt-dispatch"
+  ],
+  "manual_cleanup_candidates": [],
+  "artifacts": {
+    "state": [],
+    "intermediate": [],
+    "final": [],
+    "evidence": [
+      "component-map.md",
+      "flow-contract.json",
+      "prompt-manifest.json",
+      "scripts-manifest.json",
+      "resources-manifest.json",
+      "static-validation.md",
+      "migration-ledger.md"
+    ]
+  },
+  "status": {
+    "STATIC_PORTED": "pending",
+    "ENTRY_PORTED": "pending",
+    "FLOW_PORTABLE": "pending",
+    "runtime_evidence": {
+      "entry_probes": [],
+      "multi_harness_e2e": []
+    },
+    "open_blockers": []
+  },
+  "project_binding_note": "必填：列出本项目专名（客户/型号/slug，≥2 字符，NFKC 归一小写匹配）；留空 [] 使守门 inactive（无拦截力，迁移器不得留空了事）。自指 byte-identical 条目若需 project_binding 豁免，在顶层 project_binding_alias_exempt 显式枚举（用户批准）。",
+  "project_binding_alias_exempt": []
+}

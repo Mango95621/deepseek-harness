@@ -1,0 +1,3164 @@
+# ============================================================
+# IC 功能锚点模板 V2.0（2026-09-04 重建）
+# 数据源：prd锚点-融合版-待判定.xlsx（16 一级 = 原 8 显示/行为组 + 8 新增功能域；180 L2）
+# 重建方式：融合版 L2 逐行成锚点 + 每域 -900 伞形兜底；旧锚点语义经 158 条 AI 映射承接，
+#   keywords 富化自旧锚点并集，1:1 映射的旧锚点继承 channels/value_anchors。
+# 旧版（V1.1，21 域 179 锚点）备份：scripts/_bak_20260904_ic-anchor-fusion/ic-function-anchor-template.yaml
+#   及同目录 .bak（本文件同目录 ic-function-anchor-template.yaml.bak）。
+# 缺漏对比：project/specs/prd/prd-ams7-ic-anchor-old-vs-new-gap.md
+# ============================================================
+# 功能锚点模板（通用多产品框架）
+# 用途：PRD Phase 0 Plan 阶段生成功能锚点清单的基础模板
+# 字段 schema 与其余七份锚点模板完全同构（见 anchor_schema 段）
+# 说明：从 ic-anchor-template.yaml V6.1 剥离（仪表 IC 模板，16 功能域 180 具体锚点 + 16 域伞形兜底）
+# V1.1（2026-08-29）：anchor_schema.optional_fields 补齐 layer / nfr_class 两个可选字段（与 tbox/bcm 功能锚点模板对齐）
+# v2.1（2026-09-04）：补 5 条 none 补强行（报警枚举/去重、音量执行、音乐压制、双闪报警）；
+#   55 条 container 旧锚点 keywords 桥接并入父锚；总数 180 L2 + 16 伞形。旧 V1.1 见 .bak；v2.0 见 scripts/_bak_20260904_ic-anchor-fusion/ic-function-anchor-template-v2.0.yaml
+# v2.1.1（2026-09-04）：协议命令码回填 —— 9 份源文的十六进制命令码确定性分配到相关 F 锚点 keywords；
+#   每文件按相关锚点集均摊、跨域重复码跳过。总数 180 L2 + 16 伞形。
+product_type: ic
+dimension: function
+version: "2.1.1"
+last_updated: "2026-09-04"
+total_anchors: 196
+anchor_schema:
+  required_fields:
+  - anchor_id
+  - name
+  - keywords
+  - mandatory
+  - priority
+  - note
+  optional_fields:
+  - channels
+  - industry_standard
+  - typical_count
+  - disambiguation
+  - value_anchors
+  - tags
+  - matched_files
+  - scope_boundary
+  - route_to_fc
+  - route_to_nfr
+  - route_to_nfr_anchor
+  - cross_file_synthesis
+  - synthesis_sources
+  - layer
+  - cross_refs
+  - nfr_class
+  prohibited_fields:
+  - prd_refs
+  - product_name
+  - specific_values
+
+extraction_mode_rules:
+  protocol_behavioral:
+    description: 协议类文档（CAN矩阵/蓝牙/TPMS/OTA）— 启用 P-2 过滤，排除字段定义表
+    file_patterns:
+    - CAN_Matrix|通讯矩阵|CAN矩阵|DBC
+    - 蓝牙.*协议|蓝牙模块通讯|蓝牙协议公共定义
+    - TPMS|广播协议
+    - OTA|升级协议
+    - 投屏协议|投影
+    - NFC|RS485
+  regulatory_exact:
+    description: 法规文档 — 禁用 P-2 过滤，逐字提取
+    file_patterns:
+    - GB_|国标|法规|3C
+  spec_full:
+    description: 非协议文档（功能规范/开发需求/产品方案/功能清单/DVPR/UI链接）— 禁用 P-2 过滤，全量提取
+    catch_all: true
+# ============================================================
+# 协议文档提取设置（P-2豁免锚点已按 V6.1 新ID更新）
+# ============================================================
+
+protocol_settings:
+  behavioral_exceptions:
+  - section_keyword: 权限
+  - section_keyword: 时序
+  - section_keyword: 超时
+  - section_keyword: 重试
+  - section_keyword: 状态切换
+  - section_keyword: 鉴权
+  - section_keyword: 持久化
+  - section_keyword: 注册
+  - section_keyword: 指令
+  - section_keyword: 报警类型
+  - section_keyword: 连接
+  - section_keyword: 恢复
+  - section_keyword: 心跳
+  - section_keyword: 解锁
+  - section_keyword: 设防
+  - section_keyword: 优先级
+  p2_exemption_anchors:
+  - "A-10-005"
+  - "A-10-001"
+  - "A-10-003"
+  - "A-11-007"
+  - "A-11-004"
+  - "A-11-001"
+  - "A-11-005"
+  - "A-14-003"
+  - "A-14-004"
+  - "A-14-002"
+  - "A-09-001"
+  - "A-11-010"
+  - "A-12-001"
+  - "A-12-002"
+
+  p2_exemption_rule: '当 extract worker 处理 protocol_behavioral 模式文件时， 若当前段落匹配 p2_exemption_anchors 列表中锚点的 keywords， P-2 过滤对该段落不生效，必须提取为独立需求条目。 豁免锚点提取的条目标记 [P2-EXEMPTED: {anchor_id}]
+
+    '
+  table_behavioral_keywords:
+    timing:
+    - 秒
+    - 分钟
+    - 小时
+    - ms
+    - S
+    - min
+    - h
+    - 周期
+    - 间隔
+    - 频率
+    - Hz
+    threshold:
+    - ≥
+    - ≤
+    - '>'
+    - <
+    - V
+    - A
+    - dB
+    - km/h
+    - bar
+    - ℃
+    - '%'
+    - nit
+    - cd/m
+    - 超过
+    - 低于
+    - 不低于
+    - 不大于
+    strategy:
+    - 触发
+    - 显示
+    - 熄灭
+    - 闪烁
+    - 停止
+    - 断开
+    - 恢复
+    - 切换
+    - 锁定
+    - 解锁
+    - 重试
+    - 超时
+    - 立即
+    - 禁止
+    - 允许
+    conditional:
+    - 当
+    - 若
+    - 状态下
+    - 时
+    - 否则
+    - 则
+    config_management:
+    - 配置
+    - 参数设置
+    - 恢复出厂
+    - 默认值
+    - 重启生效
+    - 立即生效
+    - 读写
+    - 查询
+    - 下发
+    - 保存
+    - 持久化
+    - 烧录
+    - 产测
+    - 产线
+    - 配置字
+    ota_behavior:
+    - 升级
+    - 下载
+    - 校验
+    - 断点续传
+    - 固件
+    - OTA
+    - 版本
+    - 更新包
+    - 回滚
+    - 静默升级
+    storage_behavior:
+    - 存储
+    - 日志
+    - 记录
+    - 缓存
+    - Flash
+    - EEPROM
+    - 循环覆盖
+    - 掉电保存
+# ============================================================
+# 通道路由优先级规则（V6.1：纯协议→通道FC，行为→业务/HMI层+cross_refs）
+# ============================================================
+
+channel_routing_priority:
+  description: V6.1：纯协议条目归通道FC，行为条目保留业务/HMI层并 cross_ref 通道FC
+  # informational：脚本不消费；新 16 域下协议条目路由归属
+  channel_fc_map:
+    can: '10'
+    ble: '11'
+    bt_classic: '11'
+    wifi: '11'
+    tpms: '11'
+    nfc: '16'
+    rs485: '11'
+    local: '12'
+
+  rules:
+  - id: CHANNEL-ROUTE-COMM
+    condition: anchor 为纯协议/帧/命令表定义
+    action: 强制 functional_class = 对应通道FC（can→03/ble→04/bt_classic→07/wifi→05/tpms→08/nfc→09/rs485→10/local板内→06）
+    exception: 诊断报文定义按FC-13，OTA帧定义按FC-02
+  - id: CHANNEL-ROUTE-BEHAVIOR
+    condition: 条目含行为语义
+    action: 保留在行为 FC（业务/HMI层），添加 cross_refs 指向涉及通道FC
+    exception: 无
+  audit:
+    enable: true
+    purity_check:
+    - pattern: functional_class 非通道FC 且含纯协议内容
+      severity: WARN
+      action: 标记 [CHANNEL-PURITY-VIOLATION]
+# ============================================================
+# 通道枚举定义（8通道）
+# ============================================================
+
+channel_enum:
+  can:
+    name: 整车CAN通讯通道
+    description: CAN 2.0 500kbps，与BCM(0x07)/BCMP(0x08)/MCU(0x0B)/OBC(0xA5)/ABS(0x0F)/BMS0-2(0xA7-A9)/ADAS(0x06)/DVR(0x09)/DESAC(0x13)/TBOX(0x11)交互，IC自身0x10
+    keywords_hint:
+    - CAN
+    - 总线
+    - 报文
+    - 信号
+    - DBC
+    - '0x18000710'
+  ble:
+    name: 蓝牙私有协议通道
+    description: BLE私有协议，与手机APP交互（控车/状态/导航/OTA）
+    keywords_hint:
+    - 蓝牙
+    - BLE
+    - 私有协议
+    - APP
+    - 绑定
+  bt_classic:
+    name: 经典蓝牙多媒体通道
+    description: 经典蓝牙多媒体（音乐/电话/导航语音）
+    keywords_hint:
+    - 经典蓝牙
+    - BT
+    - 多媒体
+    - 音乐
+    - 电话
+  wifi:
+    name: WiFi通道
+    description: WiFi（导航地图/OTA下载/行车记录仪无线传输）
+    keywords_hint:
+    - WiFi
+    - 无线
+    - 热点
+  tpms:
+    name: TPMS广播通道
+    description: TPMS胎压传感器蓝牙广播接收
+    keywords_hint:
+    - TPMS
+    - 胎压广播
+    - 胎压传感器
+  nfc:
+    name: NFC通道
+    description: NFC读卡/上电/解锁（FM17450）
+    keywords_hint:
+    - NFC
+    - 读卡
+    - 刷卡
+  rs485:
+    name: RS485预留通道
+    description: RS485通讯预留
+    keywords_hint:
+    - RS485
+    - '485'
+  local:
+    name: 本地逻辑
+    description: 本地显示/按键/检测/控制逻辑（无外部通讯）
+    keywords_hint:
+    - 本地
+    - 显示
+    - 按键
+    - ADC
+    - 内部
+# ============================================================
+# keywords唯一性约束（V6.1：按21域扩展冲突规则）
+# ============================================================
+
+
+categories:
+# ============================================================
+# 01 电源管理   REQ-F-010001~REQ-F-019999
+# ============================================================
+- id: '01'
+  name: "电源管理"
+  description: "上电/下电/开关机触发、ACC、休眠静态电流、离车/自动关机、电源状态机"
+  range: "REQ-F-010001~REQ-F-019999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-01-900"
+    name: "电源管理(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：电源管理域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-01-001"
+    name: "异动报警"
+    keywords:
+    - "异动报警"
+    - "防盗锁电机"
+    - "电机锁定"
+    - "锁电机"
+    - "IC_LockElectricMotor"
+    - "角速度判定"
+    - "IMU报警"
+    - "轮动报警"
+    - "加速度判定"
+    - "六轴判定"
+    - "防盗报警"
+    - "异动通知"
+    - "异动报警提示"
+    - "报警通知页"
+    - "锁电机输出"
+    - "车辆失联锁车"
+    - "远程防盗命令"
+    - "LockElectricMotor"
+    mandatory: true
+    priority: "must"
+    note: "1. 防盗/倾倒报警：车辆OFF+设防状态，X/Y/Z加速度>±0.2g或角速度>±10°/s任一满足即触发，仪表显示\"车主已收到异动报警通知\" 2. 下电推行报警：车辆OFF+设防状态，轮动信号>1.5V(PIN15)触发报警 3. 外发信号IC_Anti_theftSt=0x2；下电时才触发异动"
+  - anchor_id: "A-01-002"
+    name: "NFC开机"
+    keywords:
+    - "NFC开机"
+    - "刷卡上电"
+    - "NFC上电"
+    - "NFC学习"
+    - "NFC绑定"
+    - "NFC卡"
+    - "NFC删除"
+    - "NFC卡数量"
+    - "NFC解锁"
+    - "NFC读卡"
+    - "NFC识别"
+    - "NFC刷卡"
+    - "NFC天线"
+    - "NFC刷卡识别"
+    mandatory: false
+    priority: "should"
+    note: "1. 整车下电状态刷NFC卡且车速<0.1km/h时执行上电开机，上电同时输出ACC 2. 外发信号：IC_MotorLockSt=1（NFC解锁）、IC_ShutDownMode=0（UnLocked） 3. NFC开关机防误刷：刷卡后3s内不重复响应（20260721） 4. 出厂模式：未绑定手"
+  - anchor_id: "A-01-003"
+    name: "APP开机"
+    keywords:
+    - "APP开机"
+    - "感应上电"
+    - "无感上电"
+    - "无感多连接"
+    - "乘坐感应上电开关"
+    mandatory: false
+    priority: "should"
+    note: "1. 近距离蓝牙：APP操作上电，车速<0.1km/h时执行开机，上电同时输出ACC 2. 远距离4G：仪表接收0x14100711-TBOX_MotorSt车辆状态信号触发上电 3. 无感解锁：手机靠近仪表自动解防（不触发异动报警），长按一键启动开机；离开10s后自动设防 4. 外发IC_Moto"
+    channels:
+    - "local"
+    - "ble"
+    - "nfc"
+  - anchor_id: "A-01-004"
+    name: "解锁+一键操作开机"
+    keywords:
+    - "解锁+"
+    - "键操作开机"
+    - "P键上电"
+    - "一键启动"
+    - "一键开机"
+    mandatory: false
+    priority: "should"
+    note: "1. 蓝牙已解锁时，长按(3s)一键启动开关(PIN14)触发开机，车速<0.1km/h，上电同时输出ACC 2. 外发信号：IC_MotorLockSt=2（感应解锁）、IC_ShutDownMode=0 3. 开机流程中边撑状态变化不打断流程，待流程走完后再判断开关机条件"
+    channels:
+    - "local"
+    - "ble"
+    - "nfc"
+  - anchor_id: "A-01-005"
+    name: "离车关机"
+    keywords:
+    - "离车关机"
+    - "关机倒计时"
+    - "边撑检测"
+    - "离车检测"
+    - "乘坐感应上电"
+    mandatory: false
+    priority: "should"
+    note: "1. 只开启坐垫感应：上电状态坐垫无乘员（座垫传感器电阻≥10KΩ）且车速<0.1km/h，倒计时结束后自动关机 2. 只开启边撑感应：上电状态边撑放下（PIN24低电平）且车速<0.1km/h，倒计时结束后自动关机 3. 边撑与坐垫均开启：边撑放下+坐垫无乘员+车速<0.1km/h，倒计时结束后自"
+    channels:
+    - "local"
+    - "can"
+    value_anchors:
+    - param: "离车关机倒计时"
+      value: "10s"
+      source: "产品功能规范 上下电-离车关机"
+  - anchor_id: "A-01-006"
+    name: "NFC关机"
+    keywords:
+    - "NFC关机"
+    - "关机流程"
+    mandatory: false
+    priority: "should"
+    note: "1. 整车上电状态刷NFC卡且车速<0.1km/h时执行下电关机，直接熄屏（无关机倒计时），防误刷3s 2. 关闭ACC输出，外发IC_ShutDownMode、IC_MotorLockSt=0（Locked）；关机后蓝牙保持连接不中断（20260721） 3. 关机过程中检测到NFC信号可中断关机"
+    channels:
+    - "local"
+    - "ble"
+    - "nfc"
+  - anchor_id: "A-01-007"
+    name: "APP关机"
+    keywords:
+    - "APP关机"
+    mandatory: false
+    priority: "should"
+    note: "1. 整车上电状态收到APP下电指令（蓝牙/4G）且车速<0.1km/h时执行关机，直接熄屏（无关机倒计时） 2. 关闭ACC输出，外发IC_ShutDownMode、IC_MotorLockSt=0（Locked） 3. App下电/车速信号丢失>10个报文周期，继续执行当前关机流程"
+  - anchor_id: "A-01-008"
+    name: "一键操作关机"
+    keywords:
+    - "键操作关机"
+    mandatory: false
+    priority: "should"
+    note: "1. 整车上电状态长按(3s)一键启动开关(PIN14)且车速<0.1km/h时执行下电，直接熄屏（无关机倒计时） 2. 关闭ACC输出，外发IC_ShutDownMode、IC_MotorLockSt=0（Locked） 3. 关机倒计时统一为3s且不可被打断（20260618）"
+  - anchor_id: "A-01-009"
+    name: "机械钥匙"
+    keywords:
+    - "机械钥匙"
+    mandatory: false
+    priority: "should"
+    note: "前置条件（如当前电源状态），输入，输出，打断逻辑"
+  - anchor_id: "A-01-010"
+    name: "ACC 输出控制（上电输出·限流）"
+    keywords:
+    - "ACC"
+    - "输出控制"
+    - "上电输出"
+    - "限流"
+    - "电源输出"
+    - "ACC控制"
+    - "ACC输出"
+    mandatory: true
+    priority: "must"
+    note: "整车上电输出 ACC 并按平台限流（72V）；下电关闭 ACC；ACC 通断与外发联动（A-01-001）"
+    channels:
+    - "local"
+    - "can"
+    value_anchors:
+    - param: "ACC输出电压"
+      value: "72V（限流1A）"
+      source: "产品功能规范 上下电"
+  - anchor_id: "A-01-011"
+    name: "休眠与静态电流"
+    keywords:
+    - "休眠与静态电流"
+    - "待机功耗"
+    - "低功耗"
+    - "休眠唤醒"
+    mandatory: true
+    priority: "must"
+    note: "设防静置/无操作后进入休眠；唤醒源：按键/NFC/蓝牙/充电/防盗事件（A-01-006）"
+    channels:
+    - "local"
+    value_anchors:
+    - param: "静态电流"
+      value: "≤8mA（S7仪表功能规范 §3.2.2）；产品功能规范 20260721 为 32V时15mA，产品方案 20260403 为 <0.1mA — 文档冲突，记为 CLQ"
+      source: "S7仪表功能规范 §3.2.2 / 产品功能规范 电气规格 / 产品方案 性能指标"
+  - anchor_id: "A-01-012"
+    name: "电源状态机"
+    keywords:
+    - "电源状态机"
+    - "上电状态"
+    - "下电状态"
+    - "状态转换"
+    - "工作模式"
+    mandatory: true
+    priority: "must"
+    note: "OFF→ACC→工作→休眠→下电状态机；异常复位后状态恢复（A-01-007）"
+    channels:
+    - "local"
+  - anchor_id: "A-01-013"
+    name: "无操作自动关机/自动下电"
+    keywords:
+    - "无操作自动关机"
+    - "自动下电"
+    - "无操作关机"
+    - "自动关机"
+    - "超时关机"
+    mandatory: true
+    priority: "must"
+    note: "默认600s无操作自动关机；蓝牙/APP可设 0~65535s 无操作下电时长；倒计时结束下电（A-01-009）"
+    channels:
+    - "local"
+# ============================================================
+# 02 常显   REQ-F-020001~REQ-F-029999
+# ============================================================
+- id: '02'
+  name: "常显"
+  description: "中心行车数据常显：车速/功率/电量续航/时间/里程/档位/驾驶模式"
+  range: "REQ-F-020001~REQ-F-029999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-02-900"
+    name: "常显(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：常显域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-02-001"
+    name: "车速"
+    keywords:
+    - "车速"
+    - "车速表"
+    - "实时车速"
+    - "中心车速"
+    - "速度指示"
+    - "显示车速"
+    - "实时车速显示"
+    mandatory: true
+    priority: "must"
+    note: "1. 显示范围0~110km/h，根据MCU_MotorRpm电机转速计算：V2=电机转速×轮周（轮周约1442mm，轮径459mm） 2. 表显车速V1=实际车速×1.03倍，且满足0≤V1-V2≤(V2/10)+4；总线上外发IC_ActualSpeed 3. 车速信号丢失>10个报文周期：显示"
+    channels:
+    - "local"
+    - "can"
+  - anchor_id: "A-02-002"
+    name: "电机功率"
+    keywords:
+    - "电机功率"
+    - "功率表"
+    - "输出功率显示"
+    - "功率动态"
+    mandatory: false
+    priority: "should"
+    note: "1. 显示MCU_DrivePower驱动功率，范围-3.0~15.0KW，区分正负（20260721），超出范围显示最值 2. 前置条件：整车上电；仅高配仪表有此功能 3. 信号丢失>10个报文周期显示\"-.-Kw\"，信号恢复后实时显示"
+    channels:
+    - "local"
+    - "can"
+  - anchor_id: "A-02-003"
+    name: "续航电量"
+    keywords:
+    - "续航电量"
+    - "低电量显示"
+    - "SOC显示"
+    - "电量表"
+    - "续航电量百分比"
+    - "剩余电量"
+    mandatory: false
+    priority: "should"
+    note: "1. 电量条按SOC百分比显示：电量>20%正常琥珀色；≤20%红色；≤10%红色闪烁(1HZ)并点亮低电量提醒指示灯 2. 锂电（配置字0x03-Byte3-Bit5:1）取BMS0_AvgSOC；铅酸（0x03-Byte3-Bit4:1）取BCM_SOC，两信号或逻辑互斥 3. 剩余里程按积分计"
+    channels:
+    - "local"
+    - "can"
+    value_anchors:
+    - param: "低电量阈值"
+      value: "≤20% 红色，≤10% 红色闪烁+低电指示灯"
+      source: "产品功能规范 仪表显示-电量表"
+  - anchor_id: "A-02-004"
+    name: "时间"
+    keywords:
+    - "时间"
+    - "节假日日期"
+    - "时间显示"
+    - "时钟显示"
+    - "24小时制"
+    - "校时显示"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收TBOX_Hour/TBOX_Min，24小时制显示北京时间 2. 时间信号丢失>10个报文周期显示00:00"
+    channels:
+    - "local"
+    - "ble"
+    - "can"
+  - anchor_id: "A-02-005"
+    name: "小计里程"
+    keywords:
+    - "小计里程"
+    mandatory: true
+    priority: "must"
+    note: "1. 仪表根据车速和行驶时间自行计算累加，最大999.9km，精度0.1km，有效数字前的0不显示 2. 菜单行车信息界面长按+键3s清零，清零后重新累计；超过999.9km从0重新累加 3. 外发信号IC_TripMeter；车速信号丢失>10个报文周期保持丢失前数据（数据存储在仪表）"
+  - anchor_id: "A-02-006"
+    name: "剩余里程"
+    keywords:
+    - "剩余里程"
+    - "可行驶里程"
+    - "续航里程"
+    - "剩余续航"
+    mandatory: true
+    priority: "must"
+    note: "1. 根据当前电量与车辆状态预估可继续行驶距离（详见续航电量逻辑） 2. 锂电依据MCU_AvgConsumption/BMS0_AvgSOC/BMS0_TotalVolt/BMS0_SOH；铅酸依据MCU_AvgConsumption/BCM_SOC/BCM_CpacityActual 3. 信号"
+    channels:
+    - "local"
+    - "can"
+  - anchor_id: "A-02-007"
+    name: "总计里程"
+    keywords:
+    - "总计里程"
+    - "单次里程"
+    - "小计里程"
+    - "总里程"
+    - "里程清零"
+    - "里程计算"
+    mandatory: true
+    priority: "must"
+    note: "1. 仪表根据车速和行驶时间累加计算，6位显示（0~999999km），精度1km，掉电保存，外发IC_odometer 2. 达到999999km后保持最大值显示，存储值继续累加 3. ODO可且仅允许一次清零：ODO<50km时在行车信息界面长按+键30s 4. 车速信号丢失>10个报文周期保持"
+    channels:
+    - "local"
+    - "can"
+  - anchor_id: "A-02-008"
+    name: "驾驶模式"
+    keywords:
+    - "驾驶模式"
+    - "动力模式显示"
+    - "驾驶模式显示"
+    - "ECO标识"
+    - "Normal标识"
+    - "Sport标识"
+    - "动力模式标识显示"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收MCU_ActualDriveMode：0x0=ECO、0x1=Comfort/Normal（默认）、0x2=Sport、0x3~0xF无效 2. 以文字或图标方式显示，模式切换实时更新 3. 模式信号丢失>10个报文周期：熄灭状态图标，背景按当前模式继续显示"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-02-009"
+    name: "档位"
+    keywords:
+    - "档位"
+    - "空挡指示"
+    - "P档指示"
+    - "R档指示"
+    - "D档指示"
+    - "挡位指示灯"
+    mandatory: true
+    priority: "must"
+    note: "1. 接收MCU_ActualGear：0x1=D（解P后进入D档，同READY）、0x2=R、0x3=P（默认）、0x4=A推行助力(F)、0x5=H坡道驻车 2. 档位为0或0x6~0xF时不显示；对应档位激活时点亮指示灯，其余熄灭，切换后实时更新 3. 档位信号丢失>10个报文周期显示P档"
+    channels:
+    - "can"
+    - "local"
+# ============================================================
+# 03 指示灯   REQ-F-030001~REQ-F-039999
+# ============================================================
+- id: '03'
+  name: "指示灯"
+  description: "状态栏整车状态指示灯（转向/灯光/READY/主动安全/舒适/通信/充电/胎压/故障警示）"
+  range: "REQ-F-030001~REQ-F-039999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-03-900"
+    name: "指示灯(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：指示灯域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-03-001"
+    name: "GPS连接指示灯"
+    keywords:
+    - "GPS连接指示灯"
+    - "GPS信号指示"
+    - "WiFi指示"
+    - "4G信号指示"
+    - "GPS连接状态"
+    - "定位状态"
+    - "APP连接指示"
+    - "蓝牙连接指示"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收TBOX_ThreemodePositionSt（三模定位状态）：=0熄灭，=1定位成功常亮（20260714修订） 2. 信号丢失>10个报文周期熄灭定位图标"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-03-002"
+    name: "手机APP连接指示灯"
+    keywords:
+    - "手机APP连接指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 根据手机蓝牙连接状态显示：蓝牙连接即点亮，未连接熄灭 2. 信号丢失>10个报文周期熄灭图标"
+  - anchor_id: "A-03-003"
+    name: "蓝牙连接指示灯"
+    keywords:
+    - "蓝牙连接指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 蓝牙未建立连接时熄灭，连接成功后点亮 2. 信号丢失>10个报文周期熄灭图标"
+  - anchor_id: "A-03-004"
+    name: "4G信号指示灯"
+    keywords:
+    - "4G信号指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收TBOX_4GStrength：0=熄灭灰显，1~4按强度点亮1~4格，5=满格 2. 信号丢失>10个报文周期显示灰色状态"
+  - anchor_id: "A-03-005"
+    name: "WIFI状态指示灯"
+    keywords:
+    - "WIFI状态指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. WIFI开启并连接时点亮，强度按实际接收信号显示；关闭或未连接时熄灭 2. 功能故障时显示WIFI不可用图标；仅高配有此功能"
+  - anchor_id: "A-03-006"
+    name: "左转指示灯"
+    keywords:
+    - "左转指示灯"
+    - "转向灯"
+    - "右转指示灯"
+    - "双闪指示灯"
+    mandatory: true
+    priority: "must"
+    note: "1. 接收BCM_TurnLeftInd：0=熄灭，1=点亮并闪烁 2. 双闪状态下左右转向指示灯同时闪烁（双闪由左右转信号共同控制，无单独信号） 3. 信号丢失>10个报文周期熄灭图标，与双闪触发逻辑后触发优先"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-03-007"
+    name: "自动大灯指示灯"
+    keywords:
+    - "自动大灯指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收BCM_AdaptiveHeadLight=1且光线传感器识别到光线变暗时点亮，其余熄灭 2. 光线传感器或CAN信号丢失>10个报文周期保持丢失前状态"
+  - anchor_id: "A-03-008"
+    name: "近光指示灯"
+    keywords:
+    - "近光指示灯"
+    - "远光指示灯"
+    - "位置灯"
+    - "自动大灯"
+    - "照明总开关"
+    mandatory: true
+    priority: "must"
+    note: "1. 接收BCM_LowerBeamInd：0=熄灭，1=点亮 2. 近光/自动大灯/远光信号丢失>10个报文周期保持丢失前状态"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-03-009"
+    name: "右转指示灯"
+    keywords:
+    - "右转指示灯"
+    mandatory: true
+    priority: "must"
+    note: "1. 接收BCM_TurnRightInd：0=熄灭，1=点亮并闪烁 2. 双闪状态下左右转向指示灯同时闪烁（由左右转信号共同控制） 3. 信号丢失>10个报文周期熄灭图标，与双闪触发逻辑后触发优先"
+  - anchor_id: "A-03-010"
+    name: "行车记录仪指示灯"
+    keywords:
+    - "行车记录仪指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收DVR_DVRSt：0=关闭熄灭，1=录制中点亮，2=不做处理熄灭，3=Error以1.5HZ闪烁 2. 功能配置字0x03-Byte6-Bit0:1时处理；=0不处理信号逻辑且不显示；仅高配有此功能 3. 信号丢失>10个报文周期熄灭指示灯（是否检测按配置字）"
+  - anchor_id: "A-03-011"
+    name: "座椅加热指示灯"
+    keywords:
+    - "座椅加热指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收BCM_SeatHeatSt坐垫加热状态：0=关闭熄灭，1/2/3档点亮并显示档位 2. 功能配置字0x03-Byte4-Bit4:1时处理；仅高配有此功能 3. 信号丢失>10个报文周期熄灭状态图标"
+  - anchor_id: "A-03-012"
+    name: "中箱锁指示灯"
+    keywords:
+    - "中箱锁指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 中箱锁由仪表控制：解锁状态下短按两次一键启动开关触发打开中箱锁 2. 打开中箱锁后显示2s指示灯然后熄灭；也可由蓝牙\"开座桶\"指令触发（a|b） 3. 仅高配有此功能；中箱锁电源5V/峰值2A（PIN21/22）"
+  - anchor_id: "A-03-013"
+    name: "ABS指示灯"
+    keywords:
+    - "ABS指示灯"
+    - "定速巡航指示"
+    - "TCS指示灯"
+    - "防抱死指示"
+    mandatory: false
+    priority: "should"
+    note: "1. ABS_ABSWarning=1时常亮；ABS关闭状态下收到ABSWarning=0x1常亮、=0x2以2HZ闪烁 2. ABS自检状态（ABS_SystemSt=0x01）点亮ABS灯，优先自检；IC_ABSSet控制ABS功能开关 3. 功能配置字0x03-Byte6-Bit4:1时处理；"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-03-014"
+    name: "胎压故障指示灯"
+    keywords:
+    - "胎压故障指示灯"
+    - "胎压异常指示"
+    - "胎压报警"
+    - "胎压故障"
+    mandatory: false
+    priority: "should"
+    note: "1. 胎压通过蓝牙接收：前轮>2.5Bar或<1.3Bar、后轮>2.8Bar或<1.5Bar时点亮指示灯且数值红色显示 2. 外发信号：IC_FrontTirePressureFlt、IC_RearTirePressureFlt 3. 功能配置字0x03-Byte6-Bit3:1时处理；仅高配有此"
+    channels:
+    - "local"
+    - "tpms"
+  - anchor_id: "A-03-015"
+    name: "TCS指示灯"
+    keywords:
+    - "TCS指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. ABS_TCSWarning：0=熄灭、1=warning常亮、2=Flashing以2HZ闪烁、3=OFF点亮关闭图标（TCS图标加灰色斜杠） 2. MCU_TCSActive=0x1激活信号；TCS关闭状态下收到Warning=0x1常亮、=0x2闪烁2HZ 3. 功能配置字0x03-By"
+  - anchor_id: "A-03-016"
+    name: "定速巡航指示灯"
+    keywords:
+    - "定速巡航指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收MCU_CruiseActive：0=未触发熄灭，1=触发点亮 2. 巡航关闭或退出时指示灯熄灭，显示状态与整车系统保持一致 3. 定速巡航信号丢失>10个报文周期熄灭指示灯"
+  - anchor_id: "A-03-017"
+    name: "READY指示灯"
+    keywords:
+    - "READY指示灯"
+    - "准备就绪"
+    - "READY"
+    - "可行驶指示"
+    mandatory: true
+    priority: "must"
+    note: "1. 接收MCU_ReadySt：0=Not熄灭，1=Ready点亮（系统完成初始化且满足行驶条件） 2. 信号丢失>10个报文周期熄灭READY指示灯"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-03-018"
+    name: "位置指示灯"
+    keywords:
+    - "位置指示灯"
+    mandatory: true
+    priority: "must"
+    note: "1. 接收BCM_SideLight位置灯信号：0=熄灭，1=点亮 2. 信号丢失>10个报文周期保持丢失前状态"
+  - anchor_id: "A-03-019"
+    name: "故障报警指示灯"
+    keywords:
+    - "故障报警指示灯"
+    - "故障灯解除"
+    - "一般故障"
+    - "严重故障"
+    - "故障提示优先级"
+    - "故障指示规则"
+    - "故障提示灯"
+    - "故障灯逻辑"
+    - "故障报警灯"
+    - "跛行模式图标"
+    mandatory: true
+    priority: "must"
+    note: "1. 检测到高优先级故障或进入跛行模式时点亮红色故障报警指示灯 2. 解除方式：重新开关机/信号源自动停止发送/收到跛车模式信号（需去维修店） 3. 故障码参考《S7故障列表》；信号丢失>10个报文周期故障灯保持常亮"
+    channels:
+    - "local"
+  - anchor_id: "A-03-020"
+    name: "故障提示指示灯"
+    keywords:
+    - "故障提示指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 检测到一般级别故障时点亮，一般故障指示灯为黄色，具体故障如胎压故障指示灯为琥珀色 2. 该类故障支持短时间内自动恢复，故障消除后指示灯自动熄灭（优先级第一） 3. 信号丢失>10个报文周期故障灯保持常亮"
+  - anchor_id: "A-03-021"
+    name: "边撑指示灯"
+    keywords:
+    - "边撑指示灯"
+    - "中箱锁指示灯"
+    - "照明总开关指示灯"
+    - "行车记录仪指示灯"
+    mandatory: true
+    priority: "must"
+    note: "1. 边撑展开（PIN24低电平）时点亮，完全收起后自动熄灭 2. 信息通过硬线PIN24获取，确保显示与实际车辆状态一致"
+    channels:
+    - "can"
+    - "local"
+    - "ble"
+  - anchor_id: "A-03-022"
+    name: "手把加热状态灯"
+    keywords:
+    - "手把加热状态灯"
+    - "减震阻尼指示"
+    - "手把加热指示灯"
+    - "哨兵指示"
+    - "坐垫加热指示灯"
+    mandatory: false
+    priority: "should"
+    note: "1. 接收BCM_HandGripHeatSt：0=关闭熄灭，1/2/3档点亮并显示档位 2. 功能配置字0x03-Byte4-Bit3:1时处理；仅高配有此功能 3. 信号丢失>10个报文周期熄灭状态图标"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-03-023"
+    name: "充电器连接指示灯"
+    keywords:
+    - "充电器连接指示灯"
+    - "电量不足"
+    - "低电量指示"
+    - "充电指示灯"
+    mandatory: true
+    priority: "must"
+    note: "1. 检测到充电器连接（PIN20低电平）且车速<0.1km/h时点亮，充电完成或断开后熄灭 2. 充电过程中边撑状态变化不改变充电状态显示；不需要检测边撑 3. 车速信号丢失>10个报文周期熄灭充电连接图标"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-03-024"
+    name: "低电量提醒指示灯"
+    keywords:
+    - "低电量提醒指示灯"
+    mandatory: true
+    priority: "must"
+    note: "1. 电池剩余电量≤10%时点亮，与电量条红色闪烁同时生效；电量恢复后自动解除 2. 锂电取BMS0_AvgSOC、铅酸取BCM_SOC（按配置字选择） 3. 信号丢失>10个报文周期指示灯常亮；仅高配有此功能"
+# ============================================================
+# 04 弹窗（灵动岛）   REQ-F-040001~REQ-F-049999
+# ============================================================
+- id: '04'
+  name: "弹窗（灵动岛）"
+  description: "灵动岛浮层与弹窗内容：档位/故障/预警/多媒体/设置反馈；报警枚举与去重抑制"
+  range: "REQ-F-040001~REQ-F-049999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-04-900"
+    name: "弹窗（灵动岛）(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：弹窗（灵动岛）域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-04-001"
+    name: "车辆状态一切正常"
+    keywords:
+    - "车辆状态"
+    - "切正常"
+    mandatory: false
+    priority: "should"
+    note: "1. 无任何提示触发即显示\"车辆状态一切正常\"（0x0） 2. 多信息同时触发时按触发顺序轮询显示，后触发优先级高；导航/音乐/电话类优先级靠后"
+  - anchor_id: "A-04-002"
+    name: "R档已激活"
+    keywords:
+    - "R档已激活"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_ActualGear=0x2时显示\"R档已激活 请注意观察后方车辆\""
+  - anchor_id: "A-04-003"
+    name: "小心后方来车"
+    keywords:
+    - "小心后方来车"
+    - "前碰提醒"
+    - "前碰警告弹窗"
+    - "动效弹窗"
+    - "小心来车"
+    - "盲区弹窗"
+    mandatory: false
+    priority: "should"
+    note: "1. ADAS_RCWWarning=0x1时RCW报警，固定动效弹窗提示\"小心后方来车\" 2. 车速>1km/h时雷达监测报警（配置字0x03-Byte6-Bit2:1）；信号丢失>10个报文周期取消报警"
+    channels:
+    - "local"
+    - "can"
+  - anchor_id: "A-04-004"
+    name: "坡道驻车已激活"
+    keywords:
+    - "坡道驻车已激活"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_HillHoldActive=0x1时显示\"坡道驻车已激活 请注意观察\""
+  - anchor_id: "A-04-005"
+    name: "助力推行已激活"
+    keywords:
+    - "助力推行已激活"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_WorkMode==0x1时显示\"助力推行已激活 请注意观察\"（20260714信号修订）"
+  - anchor_id: "A-04-006"
+    name: "氮气加速已激活"
+    keywords:
+    - "氮气加速已激活"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_NitroMeasure=100%且MCU_NitroSt=0x2待触发时显示\"待触发氮气加速\" 2. MCU_NitroSt=0x3触发中时激活氮气充能图标；充能值归0%后熄灭图标回到常规行驶界面"
+  - anchor_id: "A-04-007"
+    name: "后方碰撞危险"
+    keywords:
+    - "后方碰撞危险"
+    mandatory: false
+    priority: "should"
+    note: "1. ADAS_RCWGrade!=0x0时显示\"后方碰撞危险\""
+  - anchor_id: "A-04-008"
+    name: "小心左侧来车"
+    keywords:
+    - "小心左侧来车"
+    mandatory: false
+    priority: "should"
+    note: "1. ADAS_BSDWarnType=0x1时BSD报警，固定动效弹窗提示\"小心左侧来车\""
+  - anchor_id: "A-04-009"
+    name: "小心右侧来车"
+    keywords:
+    - "小心右侧来车"
+    mandatory: false
+    priority: "should"
+    note: "1. ADAS_BSDWarnType=0x2时BSD报警，固定动效弹窗提示\"小心右侧来车\""
+  - anchor_id: "A-04-010"
+    name: "转把故障"
+    keywords:
+    - "转把故障"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_TwistGripOpenCircuitFlt=0x1或MCU_TwistGripShortCircuitFlt=0x1时提示\"转把故障\""
+  - anchor_id: "A-04-011"
+    name: "控制器故障"
+    keywords:
+    - "控制器故障"
+    mandatory: false
+    priority: "should"
+    note: "1. 0x1212FF0B过温、过压、欠压、内部故障触发时提示\"控制器故障\""
+  - anchor_id: "A-04-012"
+    name: "电机霍尔故障"
+    keywords:
+    - "电机霍尔故障"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_EncoderFlt=0x1时提示\"电机霍尔故障\""
+  - anchor_id: "A-04-013"
+    name: "电机缺相"
+    keywords:
+    - "电机缺相"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_MotorPhaseLossFlt=0x1时提示\"电机缺相\""
+  - anchor_id: "A-04-014"
+    name: "电池故障"
+    keywords:
+    - "电池故障"
+    mandatory: false
+    priority: "should"
+    note: "1. 0x1028FFA7与0x1028FFA8任一故障触发即提示\"电池故障\"（0x1028FFA8不检测信号丢失）"
+  - anchor_id: "A-04-015"
+    name: "前轮胎压异常"
+    keywords:
+    - "前轮胎压异常"
+    mandatory: false
+    priority: "should"
+    note: "1. 蓝牙接收前轮胎压信号：>2.5Bar或<1.3Bar时提示\"前轮胎压异常\"且数值红色"
+  - anchor_id: "A-04-016"
+    name: "通讯异常"
+    keywords:
+    - "通讯异常"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_CANErr=0x1时提示\"通讯异常\""
+  - anchor_id: "A-04-017"
+    name: "车辆存在故障"
+    keywords:
+    - "车辆存在故障"
+    mandatory: false
+    priority: "should"
+    note: "1. 故障列表任一故障触发即提示\"车辆存在故障\""
+  - anchor_id: "A-04-018"
+    name: "后轮胎压故障"
+    keywords:
+    - "后轮胎压故障"
+    mandatory: false
+    priority: "should"
+    note: "1. 蓝牙接收后轮胎压信号：>2.8Bar或<1.5Bar时提示\"后轮胎压异常\"且数值红色"
+  - anchor_id: "A-04-019"
+    name: "电池电量过低"
+    keywords:
+    - "电池电量过低"
+    mandatory: true
+    priority: "must"
+    note: "1. BMS0_AvgSOC≤10%时提示\"电池电量过低，进入跛行模式\""
+  - anchor_id: "A-04-020"
+    name: "环境温度过高，不开启加热"
+    keywords:
+    - "环境温度过高"
+    - "不开启加热"
+    mandatory: false
+    priority: "should"
+    note: "1. BCM_HeatingConditionNotSatisfied=0x2时提示\"环境温度过高，不开启加热\"（20260618修订为0x2）"
+  - anchor_id: "A-04-021"
+    name: "导航"
+    keywords:
+    - "导航"
+    mandatory: false
+    priority: "should"
+    note: "1. 蓝牙连接后灵动岛显示导航信息：前方路段信息（转向、路名）、预计到达时间、里程 2. 退出导航取消显示；蓝牙/WLAN中断后界面提示5s返回行车界面"
+  - anchor_id: "A-04-022"
+    name: "音乐"
+    keywords:
+    - "音乐"
+    - "灵动岛音乐"
+    - "灵动岛电话"
+    - "灵动岛设置"
+    - "灵动岛多媒体内容"
+    mandatory: false
+    priority: "should"
+    note: "1. 蓝牙音乐播放时显示歌名+歌手+播放状态；歌词歌名增加滚动（20260721） 2. 退出音乐取消显示；断开蓝牙时当前页面为音乐/导航/电话界面则直接显示蓝牙未连接，其他菜单弹灵动岛提示\"蓝牙已断开\""
+    channels:
+    - "local"
+  - anchor_id: "A-04-023"
+    name: "电话"
+    keywords:
+    - "电话"
+    mandatory: false
+    priority: "should"
+    note: "1. 来电/通话时显示来电状态+人名+通话状态；挂断电话取消显示"
+  - anchor_id: "A-04-024"
+    name: "TCS已开启/已关闭"
+    keywords:
+    - "TCS已开启"
+    - "已关闭"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_TCSSt=0x0关闭/0x1打开，菜单或自定义开关设置后灵动岛弹窗显示\"TCS已开启/已关闭\""
+  - anchor_id: "A-04-025"
+    name: "动能回收等级"
+    keywords:
+    - "动能回收等级"
+    mandatory: false
+    priority: "should"
+    note: "1. MCU_EnergyRecoveryClass能量回收等级：0=关闭、1/2/3=Level1/2/3，设置后灵动岛显示当前等级"
+  - anchor_id: "A-04-026"
+    name: "座垫感应：已开启/已关闭"
+    keywords:
+    - "座垫感应：已开启"
+    - "已关闭"
+    mandatory: false
+    priority: "should"
+    note: "1. 菜单或自定义开关设置座垫感应后灵动岛显示\"已开启/已关闭\""
+  - anchor_id: "A-04-027"
+    name: "导航播报：已开启/已关闭"
+    keywords:
+    - "导航播报：已开启"
+    - "已关闭"
+    mandatory: false
+    priority: "should"
+    note: "1. IC_NavBroadcastSt导航播报状态：0=关闭、1=开启，设置后灵动岛显示当前状态"
+  - anchor_id: "A-04-028"
+    name: "同类报警去重与抑制"
+    keywords:
+    - "同类报警去重与抑制"
+    - "报警提示音"
+    - "警示"
+    - "异常警示"
+    mandatory: true
+    priority: "must"
+    note: "报警/提示音按优先级去重：Level 数字大优先级高、同优先级后触发优先、重复报警不重复播报（模板补行 A-20-004）"
+    channels:
+    - "local"
+  - anchor_id: "A-04-029"
+    name: "报警与提醒枚举（消息类型/触发映射）"
+    keywords:
+    - "报警与提醒枚举"
+    - "消息类型"
+    - "触发映射"
+    - "胎压异常提醒"
+    - "密码错误提醒"
+    - "低电量提醒"
+    - "定速巡航提醒"
+    - "充电器连接提醒"
+    mandatory: true
+    priority: "must"
+    note: "车辆状态一切正常(0x0)/R档(0x2)/坡道驻车/氮气就绪/转把·控制器·电机霍尔·缺相·电池·通讯异常/前·后轮胎压异常/车辆存在故障/电池电量过低/加热条件不满足… 按类型映射触发（模板补行 A-20-003）"
+    channels:
+    - "local"
+    - "can"
+    - "tpms"
+# ============================================================
+# 05 充电界面   REQ-F-050001~REQ-F-059999
+# ============================================================
+- id: '05'
+  name: "充电界面"
+  description: "充电界面显示（状态/电压/电流/百分比/剩余时间/故障页/静默）与充电器连接检测"
+  range: "REQ-F-050001~REQ-F-059999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-05-900"
+    name: "充电界面(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：充电界面域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-05-001"
+    name: "充电状态"
+    keywords:
+    - "充电状态"
+    - "充电器连接"
+    - "充电器插入"
+    - "PIN20"
+    - "充电器检测"
+    - "充电故障"
+    - "充电故障页"
+    - "充电器故障"
+    - "充电异常"
+    - "充电电流"
+    - "充电电压"
+    - "充电功率"
+    - "充电百分比"
+    - "充电界面"
+    - "充电中显示"
+    - "剩余充电时间"
+    - "充电动画"
+    - "充电完成"
+    mandatory: true
+    priority: "must"
+    note: "1. 充电中：PIN20低电平+充电电流>0.05A+SOC<100%；充电完成：PIN20低电平+电流≤0.05A+SOC=100% 2. 充电系统异常或供电电压过高显示充电故障页面（OBC_ChgrSt/OBC_ChgrFlt非0即故障） 3. 整车ON档充电显示充电信息，+键可切换充电界面与P"
+  - anchor_id: "A-05-002"
+    name: "充电剩余时间"
+    keywords:
+    - "充电剩余时间"
+    mandatory: false
+    priority: "should"
+    note: "1. 锂电取BMS0_ChgFullRemainingTime，铅酸取BCM_ChgFullRemainingTime，显示充电剩余时间 2. 充电剩余时长实时更新显示（与充电剩余时间同源信号）"
+  - anchor_id: "A-05-003"
+    name: "当前电量百分比"
+    keywords:
+    - "当前电量百分比"
+    mandatory: false
+    priority: "should"
+    note: "1. 实时显示当前SOC百分比；SOC数据丢失>10个报文周期显示000%"
+  - anchor_id: "A-05-004"
+    name: "电压"
+    keywords:
+    - "电压"
+    mandatory: true
+    priority: "must"
+    note: "前置条件（如当前电源状态），输入，输出，最值，异常处理（如信号丢失）"
+  - anchor_id: "A-05-005"
+    name: "电流"
+    keywords:
+    - "电流"
+    mandatory: true
+    priority: "must"
+    note: "前置条件（如当前电源状态），输入，输出，最值，异常处理（如信号丢失）"
+  - anchor_id: "A-05-006"
+    name: "静默充电显示"
+    keywords:
+    - "静默充电显示"
+    - "静默充电"
+    - "熄屏充电"
+    - "低亮充电"
+    - "充电熄屏"
+    mandatory: false
+    priority: "should"
+    note: "ON 档充电 5 分钟无动作熄屏进入静默充电；OFF 档充电唤醒 ACC 显示充电信息；拔出充电器退出（A-17-005）"
+    channels:
+    - "local"
+# ============================================================
+# 06 声音提示   REQ-F-060001~REQ-F-069999
+# ============================================================
+- id: '06'
+  name: "声音提示"
+  description: "各场景提示音与音效、音源优先级/压制/音量执行、声音报警目录、逐音条目"
+  range: "REQ-F-060001~REQ-F-069999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-06-900"
+    name: "声音提示(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：声音提示域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-06-001"
+    name: "转向提示音"
+    keywords:
+    - "转向提示音"
+    mandatory: true
+    priority: "must"
+    note: "1. Level 1，次数/单次时间/间隔随总线信号变化（1点亮/0熄灭），音频文件\"5转向提示音\" 2. 在播放蓝牙音乐时触发提示音，提示音压制蓝牙音乐播放"
+  - anchor_id: "A-06-002"
+    name: "转向故障提示音"
+    keywords:
+    - "转向故障提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，随信号变化，音频文件\"5转向提示音\""
+  - anchor_id: "A-06-003"
+    name: "双闪提示音"
+    keywords:
+    - "双闪提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，随信号变化，音频文件\"5转向提示音\""
+  - anchor_id: "A-06-004"
+    name: "充电器连接提示音"
+    keywords:
+    - "充电器连接提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"2-3通用音效\""
+  - anchor_id: "A-06-005"
+    name: "定速巡航提示音"
+    keywords:
+    - "定速巡航提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"2-2提示音\""
+  - anchor_id: "A-06-006"
+    name: "低电量提示音"
+    keywords:
+    - "低电量提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 2，持续到开始充电，间隔1s，音频文件\"2-3通用音效\" 2. 跛行提示音与低电量提示音同时触发时优先响应跛行声音，完成后再播低电量"
+  - anchor_id: "A-06-007"
+    name: "胎压过高/过低提示音"
+    keywords:
+    - "胎压过高"
+    - "过低提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 3，播放5次，单次1s，间隔1s，音频文件\"14报警音\""
+  - anchor_id: "A-06-008"
+    name: "P档提示音"
+    keywords:
+    - "P档提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"11档位\""
+  - anchor_id: "A-06-009"
+    name: "R档提示音"
+    keywords:
+    - "R档提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"11档位\""
+  - anchor_id: "A-06-010"
+    name: "D档提示音"
+    keywords:
+    - "D档提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"11档位\""
+  - anchor_id: "A-06-011"
+    name: "跛行模式提示音"
+    keywords:
+    - "跛行模式提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 2，播放5次，单次1s，间隔1s，音频文件\"14报警音\""
+  - anchor_id: "A-06-012"
+    name: "音效开启提示音"
+    keywords:
+    - "音效开启提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"2-3通用音效\""
+  - anchor_id: "A-06-013"
+    name: "氮气已就绪提示音"
+    keywords:
+    - "氮气已就绪提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"13氮气加速已就绪\""
+  - anchor_id: "A-06-014"
+    name: "后碰提示音"
+    keywords:
+    - "后碰提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 3紧急报警，持续播放，音频文件\"16-3紧急报警\""
+  - anchor_id: "A-06-015"
+    name: "RCW提示音"
+    keywords:
+    - "RCW提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 2异常报警，持续播放，音频文件\"16-2异常报警\""
+  - anchor_id: "A-06-016"
+    name: "BSD提示音"
+    keywords:
+    - "BSD提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 2异常报警，持续播放，音频文件\"16-2异常报警\""
+  - anchor_id: "A-06-017"
+    name: "关机提示音"
+    keywords:
+    - "关机提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"8-1关机音效\""
+  - anchor_id: "A-06-018"
+    name: "开机提示音"
+    keywords:
+    - "开机提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 1，播放1次，音频文件\"7-1开机音效wav\""
+  - anchor_id: "A-06-019"
+    name: "故障提醒提示音"
+    keywords:
+    - "故障提醒提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 2，播放3次，单次1s，间隔1s，音频文件\"6故障提示\""
+  - anchor_id: "A-06-020"
+    name: "故障报警提示音"
+    keywords:
+    - "故障报警提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. Level 3，播放3次，单次1s，间隔1s，音频文件\"16-2异常报警\""
+  - anchor_id: "A-06-021"
+    name: "解锁提示音"
+    keywords:
+    - "解锁提示音"
+    mandatory: true
+    priority: "must"
+    note: "1. Level 1，播放1次，音频文件\"3解锁\""
+  - anchor_id: "A-06-022"
+    name: "上锁提示音"
+    keywords:
+    - "上锁提示音"
+    mandatory: true
+    priority: "must"
+    note: "1. Level 1，播放1次，音频文件\"4上锁\""
+  - anchor_id: "A-06-023"
+    name: "寻车提示音"
+    keywords:
+    - "寻车提示音"
+    mandatory: true
+    priority: "must"
+    note: "1. Level 1一键寻车，播放3次，单次3s，间隔1s，音频文件\"1一键寻车\" 2. TBOX_SearchCar=1且Valid=1寻车时拉起ACC输出10s（单次收到3帧为准，再次收到更新时间）"
+  - anchor_id: "A-06-024"
+    name: "前碰预警提示音"
+    keywords:
+    - "前碰预警提示音"
+    mandatory: false
+    priority: "should"
+    note: "1. DVR_FrontCollisionWarning=0x1前碰提醒，Level 2异常报警，持续播放，音频文件\"16-2异常报警\" 2. 灵动岛同步显示前碰提醒弹窗（20260521新增） 3. DVR_FrontCollisionWarning=0x2前碰警告，Level 3紧急报警，持续播"
+  - anchor_id: "A-06-025"
+    name: "提示音/声音报警目录（逐条承载）"
+    keywords:
+    - "提示音"
+    - "声音报警目录"
+    - "逐条承载"
+    - "声音报警"
+    - "报警音"
+    - "蜂鸣告警"
+    - "场景音效"
+    - "关机音效"
+    - "充电提示音"
+    - "开机音效"
+    - "档位音"
+    - "充电器连接音"
+    - "充电音效"
+    - "声音抢占"
+    - "声音提示"
+    - "音源优先级"
+    - "报警音优先级"
+    mandatory: true
+    priority: "must"
+    note: "转向提示音 L1 随信号(音频\"5转向提示音\")；低电量 L2 持续到开始充电、间隔1s；胎压 L3 播5次×1s 间隔1s(音频\"14报警音\")；后碰 L3 紧急持续(音频\"16-3\")；寻车 L1 播3次×3s 间隔1s(音频\"1一键寻车\")；本目录承接 24 条逐音（A-19-001/002，"
+  - anchor_id: "A-06-026"
+    name: "自定义/个性化音效"
+    keywords:
+    - "自定义"
+    - "个性化音效"
+    - "自定义音效"
+    - "录音音效"
+    - "彩蛋音效"
+    mandatory: false
+    priority: "should"
+    note: "用户录音作为自定义提示音，上传时长<5s，增益 -10~+30dB；彩蛋音效由配置字 0x02-Byte2-Bit5 控制（A-19-004）"
+    channels:
+    - "local"
+    - "ble"
+  - anchor_id: "A-06-027"
+    name: "蓝牙音乐压制逻辑"
+    keywords:
+    - "蓝牙音乐压制逻辑"
+    - "提示音压制蓝牙音乐"
+    - "音乐页面"
+    - "歌词歌名滚动"
+    - "音乐压制"
+    mandatory: true
+    priority: "must"
+    note: "在播放蓝牙音乐时触发提示音压制蓝牙音乐；优先级：通话>导航>蓝牙音乐>车辆音效（模板补行 A-19-005）"
+    channels:
+    - "local"
+    - "bt_classic"
+  - anchor_id: "A-06-028"
+    name: "报警音量执行策略"
+    keywords:
+    - "报警音量执行策略"
+    - "报警音量"
+    - "音量执行"
+    - "报警声"
+    - "最大音量"
+    mandatory: true
+    priority: "must"
+    note: "报警时按报警音量执行策略：Level3 紧急持续最大音量优先；音量与提示音抢占规则（模板补行 A-19-003）"
+    channels:
+    - "local"
+# ============================================================
+# 07 菜单   REQ-F-070001~REQ-F-079999
+# ============================================================
+- id: '07'
+  name: "菜单"
+  description: "菜单页功能（行车信息/胎压/导航/蓝牙音乐/电话/车辆/驾驶/连接/系统）及配置容器"
+  range: "REQ-F-070001~REQ-F-079999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-07-900"
+    name: "菜单(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：菜单域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-07-001"
+    name: "行车信息"
+    keywords:
+    - "行车信息"
+    - "平均能耗"
+    - "累计能耗"
+    - "能耗统计"
+    - "能量消耗"
+    - "电耗统计"
+    - "行驶时间"
+    - "平均速度"
+    - "行车信息统计"
+    mandatory: true
+    priority: "must"
+    note: "1. 查看单次里程、平均速度、行驶时间、平均能耗（只读展示，系统自动统计实时更新） 2. 长按+键3s清除单次里程、平均速度、行驶时间；长按+键30s允许一次清零ODO（ODO<50km） 3. 单次里程下电清零，不做断电数据保持；切换页面不清零数据，断电后数据保持 4. 平均速度根据小计里程和骑行"
+  - anchor_id: "A-07-002"
+    name: "胎压显示"
+    keywords:
+    - "胎压显示"
+    - "胎压数值"
+    - "前后胎压"
+    - "胎温显示"
+    mandatory: false
+    priority: "should"
+    note: "1. 通过蓝牙获取胎压数据，显示前轮和后轮胎压，范围0~3.0bar，超过3.0Bar显示-.-Bar 2. 前轮>2.5Bar或<1.3Bar、后轮>2.8Bar或<1.5Bar时数字红色显示并点亮胎压报警指示灯 3. 外发信号：IC_FrontTirePressure、IC_RearTirePr"
+    channels:
+    - "local"
+    - "tpms"
+    - "can"
+  - anchor_id: "A-07-003"
+    name: "导航"
+    keywords:
+    - "导航"
+    - "全屏导航"
+    - "扫码连接"
+    - "导航投屏"
+    - "导航显示"
+    - "简易导航"
+    - "亿联投屏"
+    - "投屏协议"
+    mandatory: false
+    priority: "should"
+    note: "1. 默认未开启投屏导航，菜单展示二维码页面；手机扫码连接后进入导航显示状态 2. 简易导航：前方路段信息（转向、路名）、预计到达时间、里程；全屏导航：地图、当前定位、前方路段信息、预计到达时间、里程（高配做全屏导航） 3. 导航结束或断开连接后按任意键退出导航界面 4. 蓝牙/WLAN连接中断后中"
+    channels:
+    - "ble"
+    - "bt_classic"
+    - "local"
+  - anchor_id: "A-07-004"
+    name: "蓝牙音乐"
+    keywords:
+    - "蓝牙音乐"
+    - "经典蓝牙"
+    - "多媒体音频"
+    - "BT多媒体"
+    - "蓝牙电话"
+    - "歌手显示"
+    - "音乐显示"
+    - "专辑封面"
+    - "播放状态"
+    - "歌名显示"
+    mandatory: false
+    priority: "should"
+    note: "1. 查看当前音乐播放状态，显示设备的蓝牙名称方便配对（20260721），显示\"歌曲名称+歌手名称\"，歌词歌名滚动显示 2. +键播放/暂停，上拨上一曲，下拨下一曲，长按上拨音量+，长按下拨音量-，长按+键返回一级菜单 3. 音乐播放依赖手机蓝牙或投屏连接，未连接时菜单内不显示播放内容；仅高配有此"
+  - anchor_id: "A-07-005"
+    name: "蓝牙电话"
+    keywords:
+    - "蓝牙电话"
+    - "通话记录"
+    - "来电提醒"
+    - "来电挂断"
+    - "来电接听"
+    - "电话免提"
+    mandatory: false
+    priority: "should"
+    note: "1. 多媒体蓝牙连接后支持来电提醒：显示\"来电图标+来电人名+来电手机号\" 2. 接听显示\"接听图标+来电人名+正在通话中···+接听时间\"；挂断显示\"挂断图标+通话结束\"后自动返回原界面 3. 按+键显示通话记录，下拨选择电话，+键拨打，再+键挂断 4. 蓝牙终端连接后退出通话显示，恢复通话前显示"
+    channels:
+    - "bt_classic"
+    - "local"
+  - anchor_id: "A-07-006"
+    name: "车辆"
+    keywords:
+    - "车辆"
+    - "监测距离"
+    - "BSD"
+    - "后碰撞预警"
+    - "盲区监测"
+    - "RCW"
+    - "预警等级"
+    - "乘坐感应"
+    - "边撑感应"
+    - "座垫感应"
+    - "感应开关"
+    - "充电上限设置"
+    - "充电功率上限"
+    - "充电电量上限"
+    - "充电上限"
+    - "前碰预警"
+    - "前向碰撞"
+    - "FCW"
+    - "前方碰撞预警"
+    - "加热开关"
+    - "座垫加热"
+    - "坐垫加热"
+    - "座椅加热档位"
+    - "手把加热"
+    - "加热档位"
+    - "把手加热"
+    - "减震阻尼"
+    - "DESAC"
+    - "减震调节"
+    - "阻尼调节"
+    - "行车记录仪"
+    - "录像录制"
+    - "行车记录仪开关"
+    - "灵敏度设置"
+    - "雷达辅助"
+    - "雷达设置"
+    - "雷达功能"
+    - "雷达开关"
+    mandatory: false
+    priority: "should"
+    note: "1. 坐垫加热：OFF/1~3档设置，外发IC_SeatHeatCmd，配置字0x03-Byte4-Bit4:1，仅高配 2. 手把加热：OFF/1~3档设置，外发IC_HandGripHeatCmd，配置字0x03-Byte4-Bit3:1，仅高配 3. 行车记录仪：开/关设置，外发IC_DVRC"
+  - anchor_id: "A-07-007"
+    name: "驾驶"
+    keywords:
+    - "驾驶"
+    - "ABS开关"
+    - "防抱死"
+    - "ABS控制"
+    - "坡道驻车"
+    - "陡坡缓降"
+    - "HDC"
+    - "TCS"
+    - "TCS开关"
+    - "TCS强度"
+    - "牵引力控制"
+    - "Master"
+    - "驾驶模式"
+    - "动力模式切换"
+    - "软硬启动"
+    - "动力输出"
+    - "油门曲线"
+    - "油门响应"
+    - "转把开度"
+    - "动力曲线"
+    - "能量回收"
+    - "回收等级"
+    - "动能回收"
+    - "助力推行"
+    - "推行辅助"
+    - "定速巡航激活"
+    - "CruiseActive"
+    - "巡航激活"
+    - "M2档位"
+    - "档位速度"
+    - "档位限速"
+    - "M3档位"
+    - "M1档位"
+    - "速度上限"
+    - "氮气加速"
+    - "氮气异常"
+    - "氮气就绪"
+    - "油门校准"
+    - "转把故障"
+    - "转把校准"
+    - "坡道辅助"
+    - "坡道辅助开关"
+    - "自动驻车"
+    - "自动驻车开关"
+    mandatory: false
+    priority: "should"
+    note: "1. 雷达辅助：开启/关闭设置，外发IC_RadarCmd（0关闭/1开启），状态采用ADAS_RadarSt；仅高配；信号丢失显示关闭 2. 雷达灵敏度：灵敏/标准/一般三档设置，外发IC_RadarSensitivitySet（1敏捷/2一般/3标准），状态采用ADAS_RadarSensiti"
+  - anchor_id: "A-07-008"
+    name: "连接"
+    keywords:
+    - "连接"
+    mandatory: false
+    priority: "should"
+    note: "1. 手机：进入后只能查看已配对设备列表，不能进行连接操作，只显示配对设备的连接状态（20260618） 2. 清除连接：可选清除手机连接或全部连接，上下键选择是/否，+键确认执行 3. WIFI界面已删除（20260618变更：用户可查看历史连接记录的功能取消）"
+  - anchor_id: "A-07-009"
+    name: "系统"
+    keywords:
+    - "系统"
+    - "快捷键"
+    - "自定义映射"
+    - "自定义开关"
+    - "快捷开关"
+    - "屏幕亮度"
+    - "亮度百分比"
+    - "亮度设置"
+    - "主题亮度联动"
+    - "重置"
+    - "恢复出厂"
+    - "恢复默认"
+    - "出厂设置"
+    - "蓝牙MAC"
+    - "蓝牙版本"
+    - "SN查询"
+    - "设备型号"
+    - "系统信息"
+    - "硬件版本"
+    - "软件版本"
+    - "提示音开关"
+    - "音效设置"
+    - "车辆音效"
+    - "音效开关"
+    - "音量设置"
+    - "音量等级"
+    - "音量调节"
+    - "音量档位"
+    mandatory: true
+    priority: "must"
+    note: "1. 屏幕亮度：0%~100%调节，默认80%，调整后即时生效，断电保持状态 2. 显示模式：自动/浅色/深色（不开发白天模式，5.5.9白天/夜晚模式切换已删除） 3. 自定义开关设置：0x1 TCS开关/0x2 座垫感应开关/0x3 动能回收强度调节/0x4 导航播报语音开关/0x5 手把加热开"
+# ============================================================
+# 08 蓝牙控车   REQ-F-080001~REQ-F-089999
+# ============================================================
+- id: '08'
+  name: "蓝牙控车"
+  description: "APP/蓝牙控车业务：绑定鉴权、控车、状态查询（解锁/设防/哨兵/加热/DVR/里程设置等）"
+  range: "REQ-F-080001~REQ-F-089999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-08-900"
+    name: "蓝牙控车(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：蓝牙控车域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-08-001"
+    name: "绑定解绑及鉴权"
+    keywords:
+    - "绑定解绑及鉴权"
+    - "普通用户"
+    - "蓝牙绑定"
+    - "车主身份"
+    - "蓝牙鉴权"
+    - "绑定权限"
+    - "家庭用户"
+    - "蓝牙解绑"
+    - "用户角色"
+    - "绑定管理"
+    mandatory: true
+    priority: "must"
+    note: "1. 鉴权：仪表与APP按《蓝牙模块通讯协议》实现鉴权功能 2. NFC卡学习：支持NFC卡学习绑定，出厂前绑定两张主卡，后绑定为副卡；最多绑定5张NFC（含NFC卡+手机NFC） 3. NFC卡删除：恢复出厂设置等操作时副卡数据可被清除，主卡仍能正常刷卡开机 4. 心"
+    channels:
+    - "ble"
+  - anchor_id: "A-08-002"
+    name: "控车"
+    keywords:
+    - "控车"
+    - "远程控制"
+    - "滑动开关机"
+    - "打开中箱"
+    - "打开座桶"
+    - "龙头锁"
+    - "锁体控制"
+    - "座桶锁"
+    - "中箱锁"
+    - "撤防解防"
+    - "设防布防"
+    - "设防状态"
+    - "驻车监控"
+    - "哨兵模式"
+    - "鸣笛闪灯"
+    - "灯光延时"
+    - "伴我回家"
+    - "寻车鸣笛"
+    - "摇一摇寻车"
+    mandatory: true
+    priority: "must"
+    note: "1. 解锁：App解锁/蓝牙连接密码验证通过/NFC卡解锁任一方式，外发IC_MotorLockSt（a|b|c|d） 2. 加热控制：蓝牙下发手把/座垫加热档位与温度，仪表外发IC_HandGripHeatCmd/IC_SeatHeatCmd/IC_HandGripTemp/IC_SeatTemp"
+  - anchor_id: "A-08-003"
+    name: "状态查询"
+    keywords:
+    - "状态查询"
+    - "车辆信息"
+    - "车辆详情"
+    - "电池信息"
+    - "胎压学习"
+    - "安防状态查询"
+    - "安防状态上报"
+    - "安防状态应答"
+    mandatory: true
+    priority: "must"
+    note: "1. 车身控制状态变化上报：按《蓝牙协议公共定义》上报车身状态变化 2. 设防/解防：关机30s自动设防/上电自动解防/蓝牙设防解防/TBOX远程设防解防（a|b|c），外发IC_Anti_theftSt（0x1开启防盗/0x0解除防盗） 3. 远程操作：TBOX远程手把/"
+# ============================================================
+# 09 OTA升级与本地刷写   REQ-F-090001~REQ-F-099999
+# ============================================================
+- id: '09'
+  name: "OTA升级与本地刷写"
+  description: "OTA 固件升级（WiFi/蓝牙传输、静默、进度、版本）与本地/产线刷写通道"
+  range: "REQ-F-090001~REQ-F-099999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-09-900"
+    name: "OTA升级与本地刷写(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：OTA升级与本地刷写域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-09-001"
+    name: "OTA 固件升级（WiFi/蓝牙传输·静默·进度·版本）"
+    keywords:
+    - "OTA"
+    - "固件升级"
+    - "WiFi"
+    - "蓝牙传输"
+    - "静默"
+    - "进度"
+    - "版本"
+    - "升级进度"
+    - "蓝牙升级"
+    - "升级传输"
+    - "OTA升级"
+    - "静默升级"
+    - "WiFi升级"
+    mandatory: true
+    priority: "must"
+    note: "0x2600 OTA 服务(0x7001下行/0x7002上行)，0xA0/0xB0/0xA1/0xB1 分包，CRC16+MD5 校验；最后一包校验 4成功/5失败；静默升级熄屏（A-02-001）"
+    channels:
+    - "wifi"
+    - "ble"
+    - "local"
+    value_anchors:
+    - param: "OTA传输方式"
+      value: "WiFi/蓝牙"
+      source: "产品功能规范 升级方式"
+  - anchor_id: "A-09-002"
+    name: "本地升级/产线刷写通道"
+    keywords:
+    - "本地升级"
+    - "产线刷写通道"
+    - "产线刷写"
+    - "调试串口"
+    - "烧录"
+    mandatory: true
+    priority: "must"
+    note: "SOC/MCU 调试串口本地升级与产线刷写通道（A-21-012）"
+    channels:
+    - "local"
+    - "wifi"
+    - "ble"
+    - "can"
+# ============================================================
+# 10 整车CAN通讯与信号服务   REQ-F-100001~REQ-F-109999
+# ============================================================
+- id: '10'
+  name: "整车CAN通讯与信号服务"
+  description: "整车 CAN 通道：报文解析编码/矩阵/节点/硬件/丢失超时/信号词典/数据质量/时间同步"
+  range: "REQ-F-100001~REQ-F-109999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-10-900"
+    name: "整车CAN通讯与信号服务(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：整车CAN通讯与信号服务域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-10-001"
+    name: "CAN 报文解析与编码"
+    keywords:
+    - "0X00"
+    - "0X04"
+    - "0X05"
+    - "0X0B"
+    - "0X13"
+    - "0X3F"
+    - "0XA0"
+    - "0XB4"
+    - "0XFA"
+    - "CAN"
+    - "报文解析与编码"
+    - "ASIL"
+    - "E2E"
+    - "报文解析"
+    - "信号编码"
+    - "信号解析"
+    - "CRC校验"
+    - "报文编码"
+    - "CAN帧格式"
+    mandatory: true
+    priority: "must"
+    note: "按 CAN_Matrix V3.7 各节点报文解析/编码，含 E2E/CRC 校验（A-03-002）"
+    channels:
+    - "can"
+  - anchor_id: "A-10-002"
+    name: "CAN 通讯矩阵管理"
+    keywords:
+    - "0X01"
+    - "0X06"
+    - "0X0F"
+    - "0X17"
+    - "0X37"
+    - "0X4F"
+    - "0XA5"
+    - "0XBE"
+    - "0XFE"
+    - "CAN"
+    - "通讯矩阵管理"
+    - "报文ID"
+    - "信号定义"
+    - "CAN通讯矩阵"
+    - "DBC"
+    - "CAN矩阵"
+    - "CAN报文"
+    - "信号防抖滤波"
+    - "快发机制"
+    - "事件重发"
+    - "CAN通讯"
+    - "波特率防抖"
+    mandatory: true
+    priority: "must"
+    note: "IC 0x10 与 BCM/MCU/OBC/ABS/BMS/ADAS/DVR/DESAC/TBOX 报文交互矩阵，含快发/事件重发/防抖（A-03-005）"
+    channels:
+    - "can"
+    value_anchors:
+    - param: "CAN波特率"
+      value: "500kbps"
+      source: "CAN_Matrix V3.7"
+  - anchor_id: "A-10-003"
+    name: "CAN 通讯节点对象管理"
+    keywords:
+    - "0X02"
+    - "0X07"
+    - "0X10"
+    - "0X1F"
+    - "0X5F"
+    - "0X89"
+    - "0XA7"
+    - "0XC8"
+    - "0XFF"
+    - "CAN"
+    - "通讯节点对象管理"
+    - "通讯节点"
+    - "节点管理"
+    - "BCM通信对象"
+    - "MCU通信对象"
+    - "OBC通信对象"
+    - "BMS通信对象"
+    - "ADAS通信对象"
+    - "TBOX通信对象"
+    - "节点ID"
+    - "ABS节点"
+    - "DESAC节点"
+    - "DVR节点"
+    mandatory: true
+    priority: "must"
+    note: "各节点(IC0x10/MCU0x0B/ABS0x0F/BMS0xA7…)对象与收发关系（A-03-004）"
+    channels:
+    - "can"
+  - anchor_id: "A-10-004"
+    name: "CAN 硬件通道管理"
+    keywords:
+    - "0X03"
+    - "0X08"
+    - "0X11"
+    - "0X20"
+    - "0X63"
+    - "0XA8"
+    - "0XEA"
+    - "CAN"
+    - "硬件通道管理"
+    - "CAN硬件"
+    - "收发器"
+    - "波特率"
+    - "终端电阻"
+    mandatory: true
+    priority: "must"
+    note: "CAN2.0 500kbps 收发器/波特率/终端电阻（A-03-003）"
+    channels:
+    - "can"
+  - anchor_id: "A-10-005"
+    name: "CAN 信号丢失与超时处理"
+    keywords:
+    - "0X03"
+    - "0X04"
+    - "0X09"
+    - "0X12"
+    - "0X3B"
+    - "0X64"
+    - "0XA9"
+    - "0XF0"
+    - "CAN"
+    - "信号丢失与超时处理"
+    - "信号丢失"
+    - "报文超时"
+    - "信号无效"
+    - "丢失处理"
+    - "默认值"
+    - "无效值"
+    - "初始值"
+    - "非使能值"
+    mandatory: true
+    priority: "must"
+    note: "各信号丢失>10个报文周期的超时/默认值处理（A-03-001）"
+    channels:
+    - "can"
+    - "local"
+  - anchor_id: "A-10-006"
+    name: "信号词典与发布订阅总线"
+    keywords:
+    - "信号词典与发布订阅总线"
+    - "通信矩阵"
+    - "信号清单"
+    - "蓝牙信号清单"
+    mandatory: true
+    priority: "must"
+    note: "跨 CAN/蓝牙/核间聚合的统一信号词典+发布订阅（A-03-008）"
+    channels:
+    - "local"
+    - "can"
+    - "ble"
+    - "nfc"
+    - "tpms"
+    - "wifi"
+    - "rs485"
+  - anchor_id: "A-10-007"
+    name: "数据质量标记与统一丢失判定"
+    keywords:
+    - "数据质量标记与统"
+    - "丢失判定"
+    - "不检测信号丢失"
+    - "保持丢失前的数据"
+    - "数据有效性"
+    - "数据质量判定"
+    mandatory: true
+    priority: "must"
+    note: "\"丢失>10报文周期\"统一判定服务，及\"不检测丢失/保持丢失前数据\"特例（A-03-009）"
+    channels:
+    - "local"
+    - "can"
+    - "ble"
+    - "tpms"
+    - "nfc"
+  - anchor_id: "A-10-008"
+    name: "时间同步"
+    keywords:
+    - "时间同步"
+    - "TBOX校时"
+    - "时间戳"
+    - "网络校时"
+    - "蓝牙校时"
+    mandatory: true
+    priority: "must"
+    note: "TBOX 校时(0x14201011)为主、BLE 设时(0x2C)为辅（A-03-010）"
+    channels:
+    - "ble"
+    - "can"
+    - "local"
+# ============================================================
+# 11 无线协议与连接通道（蓝牙/WiFi/TPMS/RS485）   REQ-F-110001~REQ-F-119999
+# ============================================================
+- id: '11'
+  name: "无线协议与连接通道（蓝牙/WiFi/TPMS/RS485）"
+  description: "BLE 帧/安全/广播/指令/连接/心跳/上报/产测、WiFi、TPMS、RS485"
+  range: "REQ-F-110001~REQ-F-119999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-11-900"
+    name: "无线协议与连接通道（蓝牙/WiFi/TPMS/RS485）(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：无线协议与连接通道（蓝牙/WiFi/TPMS/RS485）域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-11-001"
+    name: "蓝牙协议公共定义与帧格式"
+    keywords:
+    - "0X30"
+    - "0X39"
+    - "0X44"
+    - "0X75"
+    - "0X82"
+    - "0X85"
+    - "0X8A"
+    - "0X8D"
+    - "0X92"
+    - "0X95"
+    - "0X99"
+    - "0X9F"
+    - "0XA1"
+    - "0XAC"
+    - "0XAD"
+    - "0XB5"
+    - "0XB6"
+    - "0XBD"
+    - "0XC6"
+    - "0XFC"
+    - "蓝牙协议公共定义与帧格式"
+    - "蓝牙协议"
+    - "命令码分类"
+    - "特征值"
+    - "帧格式"
+    - "空中包"
+    - "应答码"
+    - "CRC16"
+    mandatory: true
+    priority: "must"
+    note: "空中包 Flag|Length|Cmd|CRC16|Data；命令码分类/特征值 0x7800-0x7807（A-04-003）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-002"
+    name: "蓝牙安全与密钥管理"
+    keywords:
+    - "0X31"
+    - "0X3A"
+    - "0X3D"
+    - "0X45"
+    - "0X7A"
+    - "0X83"
+    - "0X86"
+    - "0X8B"
+    - "0X8F"
+    - "0X93"
+    - "0X96"
+    - "0X9A"
+    - "0XA1"
+    - "0XA2"
+    - "0XAD"
+    - "0XAE"
+    - "0XB6"
+    - "0XB7"
+    - "0XBF"
+    - "0XFB"
+    - "蓝牙安全与密钥管理"
+    - "AES128"
+    - "密钥协商"
+    - "K0根密钥"
+    - "K1会话密钥"
+    - "SessionKey"
+    - "SHA256"
+    - "通信加密"
+    - "三元组"
+    - "ProductKey"
+    mandatory: true
+    priority: "must"
+    note: "AES128-ECB(PKCS7)；三级密钥 K0出厂/K1绑定/SK会话；阿里云三元组（A-04-004）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-003"
+    name: "蓝牙广播与发现"
+    keywords:
+    - "0X32"
+    - "0X3C"
+    - "0X46"
+    - "0X7A"
+    - "0X7F"
+    - "0X84"
+    - "0X87"
+    - "0X8C"
+    - "0X90"
+    - "0X94"
+    - "0X99"
+    - "0X9B"
+    - "0XA2"
+    - "0XA3"
+    - "0XAE"
+    - "0XAF"
+    - "0XB7"
+    - "0XB8"
+    - "0XC0"
+    - "0XFC"
+    - "蓝牙广播与发现"
+    - "广播发现"
+    - "蓝牙广播"
+    - "蓝牙发现"
+    - "广播包"
+    mandatory: true
+    priority: "must"
+    note: "广播参数与设备发现（A-04-005）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-004"
+    name: "蓝牙指令交互"
+    keywords:
+    - "0X33"
+    - "0X38"
+    - "0X3D"
+    - "0X75"
+    - "0X81"
+    - "0X82"
+    - "0X85"
+    - "0X88"
+    - "0X8D"
+    - "0X91"
+    - "0X95"
+    - "0X9A"
+    - "0X9C"
+    - "0XA3"
+    - "0XA4"
+    - "0XAF"
+    - "0XB0"
+    - "0XB8"
+    - "0XB9"
+    - "0XC1"
+    - "蓝牙指令交互"
+    - "控制指令"
+    - "查询指令"
+    - "主动上报指令"
+    - "debug控制指令"
+    mandatory: true
+    priority: "must"
+    note: "控制/查询/设置指令请求-应答（加热/哨兵/设防/状态）（A-04-007）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-005"
+    name: "蓝牙连接与配对管理"
+    keywords:
+    - "0X34"
+    - "0X39"
+    - "0X3E"
+    - "0X7A"
+    - "0X82"
+    - "0X84"
+    - "0X86"
+    - "0X8A"
+    - "0X8F"
+    - "0X92"
+    - "0X96"
+    - "0X9C"
+    - "0X9D"
+    - "0XA4"
+    - "0XA6"
+    - "0XB0"
+    - "0XB1"
+    - "0XB9"
+    - "0XC0"
+    - "0XC2"
+    - "蓝牙连接与配对管理"
+    - "蓝牙配对"
+    - "UUID"
+    - "蓝牙连接"
+    - "蓝牙重连"
+    - "GATT"
+    - "连接管理"
+    mandatory: true
+    priority: "must"
+    note: "GATT 服务0xFF78/特征0x7800-0x7807；配对/重连（A-04-010）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-006"
+    name: "蓝牙心跳与链路保活"
+    keywords:
+    - "0X35"
+    - "0X3C"
+    - "0X40"
+    - "0X7F"
+    - "0X83"
+    - "0X85"
+    - "0X87"
+    - "0X8B"
+    - "0X90"
+    - "0X93"
+    - "0X97"
+    - "0X9D"
+    - "0X9E"
+    - "0XA6"
+    - "0XAB"
+    - "0XB1"
+    - "0XB2"
+    - "0XBB"
+    - "0XC1"
+    - "0XC4"
+    - "蓝牙心跳与链路保活"
+    - "链路保活"
+    - "蓝牙心跳"
+    - "长连接"
+    - "心跳包"
+    mandatory: true
+    priority: "must"
+    note: "长连接心跳保活（A-04-006）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-007"
+    name: "蓝牙主动上报"
+    keywords:
+    - "0X38"
+    - "0X40"
+    - "0X42"
+    - "0X81"
+    - "0X84"
+    - "0X88"
+    - "0X8C"
+    - "0X91"
+    - "0X94"
+    - "0X98"
+    - "0X9E"
+    - "0X9F"
+    - "0XAB"
+    - "0XAC"
+    - "0XB2"
+    - "0XB3"
+    - "0XB6"
+    - "0XBC"
+    - "0XC5"
+    - "0XFB"
+    - "蓝牙主动上报"
+    - "蓝牙上报"
+    - "主动上报"
+    - "状态上报"
+    - "蓝牙推送"
+    mandatory: true
+    priority: "must"
+    note: "车身状态变化主动上报（A-04-001）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-008"
+    name: "蓝牙产测与自测指令"
+    keywords:
+    - "蓝牙产测与自测指令"
+    - "蓝牙自测"
+    - "产测指令"
+    - "工装指令"
+    - "蓝牙产测"
+    mandatory: false
+    priority: "should"
+    note: "产测/自测指令及应答（A-04-002）"
+    channels:
+    - "ble"
+  - anchor_id: "A-11-009"
+    name: "WiFi 连接"
+    keywords:
+    - "WiFi"
+    - "连接"
+    - "WiFi功能"
+    - "WiFi指示灯"
+    - "wifi4"
+    - "DVR_WIFIName"
+    mandatory: true
+    priority: "must"
+    note: "WiFi 连接/配置/信号强度；承载导航地图/OTA下载/行车记录仪无线传输（A-05-001）"
+    channels:
+    - "wifi"
+  - anchor_id: "A-11-010"
+    name: "TPMS 胎压广播接收"
+    keywords:
+    - "0X4D"
+    - "0X50"
+    - "0X54"
+    - "TPMS"
+    - "胎压广播接收"
+    - "胎压广播"
+    - "胎压传感器"
+    - "广播协议"
+    - "胎压数据"
+    mandatory: true
+    priority: "must"
+    note: "前/后胎压、胎温、TPMS 电压广播接收与解析转 CAN 上发（A-08-001）"
+    channels:
+    - "tpms"
+  - anchor_id: "A-11-011"
+    name: "RS485 预留通讯"
+    keywords:
+    - "RS485"
+    - "预留通讯"
+    - "485通讯"
+    mandatory: false
+    priority: "may"
+    note: "RS485 预留通道（A-10-001）"
+    channels:
+    - "rs485"
+# ============================================================
+# 12 SOC-MCU与板级接口   REQ-F-120001~REQ-F-129999
+# ============================================================
+- id: '12'
+  name: "SOC-MCU与板级接口"
+  description: "SOC-MCU 核间协议与板级器件接口（NFC/WiFi/BT/Flash/光感/屏/音频/存储）"
+  range: "REQ-F-120001~REQ-F-129999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-12-900"
+    name: "SOC-MCU与板级接口(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：SOC-MCU与板级接口域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-12-001"
+    name: "SOC-MCU 核间通信协议"
+    keywords:
+    - "0X0A"
+    - "0X0C"
+    - "0X0E"
+    - "0X14"
+    - "0X16"
+    - "0X1A"
+    - "0X1C"
+    - "0X1D"
+    - "0X21"
+    - "0X22"
+    - "0X24"
+    - "0X25"
+    - "0X28"
+    - "0X29"
+    - "0X2B"
+    - "0X2C"
+    - "0X2E"
+    - "0X2F"
+    - "0X66"
+    - "0XAA"
+    - "SOC"
+    - "MCU"
+    - "核间通信协议"
+    - "核间通信"
+    - "UART串口"
+    - "指令下发"
+    - "MCU上报"
+    - "soc_mcu_protocol"
+    - "SOC与MCU"
+    - "核间协议"
+    mandatory: true
+    priority: "must"
+    note: "UART 帧格式/时序；MCU 上报车辆信号、SOC 下发控制/设置指令（A-06-001）"
+    channels:
+    - "local"
+  - anchor_id: "A-12-002"
+    name: "板级内部接口协议"
+    keywords:
+    - "0X0D"
+    - "0X15"
+    - "0X1B"
+    - "0X1E"
+    - "0X23"
+    - "0X27"
+    - "0X2A"
+    - "0X2D"
+    - "0X55"
+    - "0XBA"
+    - "板级内部接口协议"
+    - "板级接口"
+    - "SOC外设"
+    - "I2C"
+    - "MIPI"
+    - "I2S"
+    - "SPI"
+    - "PCM"
+    - "RGB"
+    - "内部总线"
+    - "SDIO"
+    - "QSPI"
+    mandatory: true
+    priority: "must"
+    note: "NFC(UART)/WiFi(SDIO)/BT(UART·SPI)/Flash(QSPI)/光感(I2C)/屏(RGB·MIPI)/音频(I2S·PCM)（A-06-002）"
+    channels:
+    - "local"
+  - anchor_id: "A-12-003"
+    name: "存储/音频板级接口"
+    keywords:
+    - "存储"
+    - "音频板级接口"
+    - "Flash板级接口"
+    - "SPIFlash接口"
+    - "I2S音频接口"
+    mandatory: true
+    priority: "must"
+    note: "SPI/QSPI Flash + I2S/PCM→CODEC（A-06-003）"
+    channels:
+    - "local"
+  - anchor_id: "A-12-004"
+    name: "显示板级接口"
+    keywords:
+    - "显示板级接口"
+    - "屏板级接口"
+    - "RGBTFT显示接口"
+    - "LCD屏控制"
+    - "FPC屏接口"
+    mandatory: true
+    priority: "must"
+    note: "RGB TFT 24bit/MIPI；FPC-50 RGB/FPC-40 MIPI、屏控与屏电源（A-06-004）"
+    channels:
+    - "local"
+# ============================================================
+# 13 界面框架与交互系统   REQ-F-130001~REQ-F-139999
+# ============================================================
+- id: '13'
+  name: "界面框架与交互系统"
+  description: "HMI 框架与交互：主题/布局/多界面切换/开机动画/灵动岛机制/背景灯光/按键/密码/菜单体系"
+  range: "REQ-F-130001~REQ-F-139999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-13-900"
+    name: "界面框架与交互系统(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：界面框架与交互系统域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-13-001"
+    name: "UI 主题与显示模式"
+    keywords:
+    - "UI"
+    - "主题与显示模式"
+    - "UI主题"
+    - "主题设置"
+    - "主题切换"
+    - "仪表换肤"
+    - "显示模式"
+    mandatory: true
+    priority: "must"
+    note: "自然/科技/经典主题换肤；显示模式（A-14-001）"
+    channels:
+    - "local"
+    - "ble"
+  - anchor_id: "A-13-002"
+    name: "主页 UI 分区与布局"
+    keywords:
+    - "主页"
+    - "UI"
+    - "分区与布局"
+    - "主页布局"
+    - "UI布局"
+    - "显示分区"
+    - "状态栏布局"
+    - "底部栏布局"
+    - "动态界面"
+    - "主页布局切换"
+    mandatory: true
+    priority: "must"
+    note: "主页 UI 分区与布局切换（A-14-002）"
+    channels:
+    - "local"
+  - anchor_id: "A-13-003"
+    name: "多界面切换与界面管理"
+    keywords:
+    - "多界面切换与界面管理"
+    - "界面切换"
+    - "多界面"
+    - "界面管理"
+    - "P档界面"
+    - "充电界面切换"
+    mandatory: true
+    priority: "must"
+    note: "P档/充电界面切换，+键切换充电与P档界面（A-14-004）"
+    channels:
+    - "local"
+  - anchor_id: "A-13-004"
+    name: "开机动画与开机自检"
+    keywords:
+    - "开机动画与开机自检"
+    - "开机动画"
+    - "开机自检"
+    - "开机Logo"
+    - "全灯点亮"
+    - "进场动效"
+    mandatory: true
+    priority: "must"
+    note: "开机动画 3s；开机自检全灯点亮 1s（A-14-005）"
+    channels:
+    - "local"
+  - anchor_id: "A-13-005"
+    name: "灵动岛浮层机制"
+    keywords:
+    - "灵动岛浮层机制"
+    - "灵动岛"
+    - "灵动岛浮层"
+    - "消息弹窗"
+    - "浮层机制"
+    - "通知展示"
+    - "弹窗提示"
+    - "确认弹窗"
+    - "密码错误提示"
+    - "恢复出厂确认"
+    - "提示弹窗"
+    - "状态弹窗"
+    - "灵动岛弹窗"
+    mandatory: true
+    priority: "must"
+    note: "多信息同时触发按触发顺序轮询显示，后触发优先级高（A-14-007）"
+  - anchor_id: "A-13-006"
+    name: "背景灯光与亮度调节"
+    keywords:
+    - "背景灯光与亮度调节"
+    - "背景灯光"
+    - "夜间模式"
+    - "亮度调节"
+    - "光感变暗"
+    - "背光调节"
+    mandatory: true
+    priority: "must"
+    note: "开大灯仪表亮度降至 70%；光感调节（A-14-008）"
+    channels:
+    - "local"
+    - "can"
+  - anchor_id: "A-13-007"
+    name: "按键检测与交互"
+    keywords:
+    - "按键检测与交互"
+    - "长按解锁"
+    - "点火按键"
+    - "坐垫锁"
+    - "一键启动按键"
+    - "中箱锁按键"
+    - "滚轮切换"
+    - "滚轮选择"
+    - "滚轮操作"
+    - "滚轮"
+    - "电阻分压"
+    - "AD按键"
+    - "上拨"
+    - "组合开关"
+    - "按键识别"
+    - "下拨"
+    - "自定义按键"
+    - "多键"
+    - "长按组合"
+    - "按键组合"
+    - "组合键"
+    mandatory: true
+    priority: "must"
+    note: "短按/长按(3s)/双击、上拨下拨、+键、组合键进入密码输入等（A-18-001/003/004/005）"
+  - anchor_id: "A-13-008"
+    name: "密码输入交互"
+    keywords:
+    - "密码输入交互"
+    - "滚轮选数"
+    - "密码输入"
+    - "四位密码"
+    - "密码交互"
+    mandatory: true
+    priority: "must"
+    note: "下拨循环切数字0-9、+键切位数、4位输完上电（A-18-002）"
+    channels:
+    - "local"
+  - anchor_id: "A-13-009"
+    name: "菜单体系"
+    keywords:
+    - "菜单体系"
+    - "设置菜单"
+    - "一级菜单"
+    - "菜单"
+    - "菜单导航"
+    - "二级菜单"
+    - "超时返回"
+    mandatory: true
+    priority: "must"
+    note: "行车信息/导航/音乐/电话/车辆/驾驶/连接/系统 菜单导航（A-18-007）"
+    channels:
+    - "local"
+  - anchor_id: "A-13-010"
+    name: "触控交互（预留）"
+    keywords:
+    - "触控交互"
+    - "预留"
+    - "触摸屏"
+    mandatory: false
+    priority: "may"
+    note: "预留（A-18-008）"
+    channels:
+    - "local"
+# ============================================================
+# 14 故障诊断服务   REQ-F-140001~REQ-F-149999
+# ============================================================
+- id: '14'
+  name: "故障诊断服务"
+  description: "故障诊断：仪表上报/诊断报文/故障列表解析/故障码优先级/跛行"
+  range: "REQ-F-140001~REQ-F-149999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-14-900"
+    name: "故障诊断服务(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：故障诊断服务域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-14-001"
+    name: "仪表故障上报"
+    keywords:
+    - "仪表故障上报"
+    - "DiagRes"
+    - "IC故障"
+    - "故障上报CAN"
+    mandatory: true
+    priority: "must"
+    note: "仪表自身故障经 CAN DiagRes 上报（A-13-001）"
+    channels:
+    - "local"
+    - "can"
+  - anchor_id: "A-14-002"
+    name: "诊断报文定义"
+    keywords:
+    - "诊断报文定义"
+    - "诊断响应"
+    - "诊断请求"
+    - "诊断协议"
+    - "诊断报文"
+    mandatory: true
+    priority: "must"
+    note: "诊断 Request/Response 定义与 DiagRes_ID/DiagResp_ID（A-13-008）"
+    channels:
+    - "can"
+  - anchor_id: "A-14-003"
+    name: "故障列表解析"
+    keywords:
+    - "故障列表解析"
+    - "故障内容"
+    - "故障分页"
+    - "故障翻页"
+    - "故障菜单"
+    - "F5能源"
+    - "F1显示"
+    - "F3动力"
+    - "故障区域"
+    - "F4底盘"
+    - "故障代码"
+    - "故障码解析"
+    - "故障列表"
+    - "F2车身"
+    mandatory: true
+    priority: "must"
+    note: "故障信号→故障代码/故障区域F1-F5/控制器代码，按《S7故障列表》（A-13-006）"
+  - anchor_id: "A-14-004"
+    name: "故障码优先级"
+    keywords:
+    - "故障码优先级"
+    - "故障等级"
+    - "故障优先级"
+    mandatory: true
+    priority: "must"
+    note: "多故障同时时的显示顺序判定（A-13-007）"
+    channels:
+    - "local"
+  - anchor_id: "A-14-005"
+    name: "跛行模式处理"
+    keywords:
+    - "跛行模式处理"
+    - "跛行模式"
+    - "跛车信号"
+    - "跛行提示"
+    - "跛行联动"
+    mandatory: true
+    priority: "must"
+    note: "收到跛车信号进入跛行模式并提示（A-13-009）"
+    channels:
+    - "local"
+    - "can"
+# ============================================================
+# 15 系统设置与安全   REQ-F-150001~REQ-F-159999
+# ============================================================
+- id: '15'
+  name: "系统设置与安全"
+  description: "系统设置与安全：产测/配置字/启动序列/安全存储/密钥/异常恢复/亮度/灯效/看门狗/日志/持久化/体检"
+  range: "REQ-F-150001~REQ-F-159999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-15-900"
+    name: "系统设置与安全(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：系统设置与安全域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-15-001"
+    name: "产测工装与产线测试"
+    keywords:
+    - "产测工装与产线测试"
+    - "工厂模式"
+    - "产线产测"
+    - "工装"
+    - "产线测试"
+    - "出厂配置"
+    - "NFC工装"
+    - "产测工装"
+    mandatory: true
+    priority: "must"
+    note: "产测指令/工装NFC/出厂参数写入/功能测试（A-21-002）"
+    channels:
+    - "local"
+    - "ble"
+    - "nfc"
+  - anchor_id: "A-15-002"
+    name: "功能配置字控制"
+    keywords:
+    - "0X18"
+    - "0X19"
+    - "0X26"
+    - "0X36"
+    - "0X41"
+    - "0X43"
+    - "0X8E"
+    - "0XC3"
+    - "0XFD"
+    - "功能配置字控制"
+    - "配置字"
+    - "Base配置"
+    - "功能使能"
+    - "功能配置字"
+    - "菜单显隐"
+    mandatory: true
+    priority: "must"
+    note: "锂电/铅酸SOC、加热、ABS、胎压、DVR、雷达、减震显隐（A-21-003）"
+    channels:
+    - "local"
+    - "can"
+    - "ble"
+  - anchor_id: "A-15-003"
+    name: "启动序列/装配序编排"
+    keywords:
+    - "启动序列"
+    - "装配序编排"
+    - "初始化待自检"
+    - "完成初始化"
+    - "时序交互"
+    - "READY指示灯点亮条件"
+    mandatory: true
+    priority: "must"
+    note: "上电启动序列与自检时序编排（A-21-004）"
+    channels:
+    - "local"
+  - anchor_id: "A-15-004"
+    name: "安全存储与防篡改"
+    keywords:
+    - "安全存储与防篡改"
+    - "K1加密"
+    - "R1签名"
+    - "R2签名"
+    - "SK指令"
+    - "鉴权步骤"
+    mandatory: true
+    priority: "must"
+    note: "R1/R2 签名+K1 加密+SK 指令（A-21-005）"
+    channels:
+    - "local"
+  - anchor_id: "A-15-005"
+    name: "密钥管理与鉴权基础"
+    keywords:
+    - "密钥管理与鉴权基础"
+    - "密钥管理"
+    - "鉴权基础"
+    - "AES"
+    - "密码存储"
+    mandatory: true
+    priority: "must"
+    note: "密钥管理与鉴权基础（A-21-006）"
+    channels:
+    - "local"
+    - "ble"
+    - "nfc"
+  - anchor_id: "A-15-006"
+    name: "异常恢复现场"
+    keywords:
+    - "异常恢复现场"
+    - "掉电保存"
+    - "数据存储在仪表"
+    - "存储值继续累加"
+    - "复位保持数据"
+    mandatory: true
+    priority: "must"
+    note: "复位后保持里程/设置/配对（A-21-008）"
+    channels:
+    - "local"
+  - anchor_id: "A-15-007"
+    name: "显示亮度与防漏光"
+    keywords:
+    - "显示亮度与防漏光"
+    - "亮度等级"
+    - "显示亮度"
+    - "显示均匀度"
+    - "防漏光"
+    mandatory: true
+    priority: "must"
+    note: "显示亮度等级与防漏光要求（A-21-010）"
+    channels:
+    - "local"
+  - anchor_id: "A-15-008"
+    name: "灯光效果设置"
+    keywords:
+    - "灯光效果设置"
+    - "氛围灯"
+    - "迎宾灯"
+    - "投影灯"
+    - "Hello灯"
+    - "交互灯"
+    - "RGB灯效"
+    - "灯光效果"
+    - "效果灯"
+    mandatory: false
+    priority: "should"
+    note: "氛围灯3模式+30颜色、迎宾灯；配置字 0x03-Byte5（A-21-013）"
+    channels:
+    - "local"
+    - "ble"
+    - "can"
+    value_anchors:
+    - param: "氛围灯"
+      value: "3模式(关闭/常亮/呼吸/流水)+颜色(随驾驶/循环30色/自定义)+亮度0-100%(BSP VEHICLE_STATUS_LAMP_EFFECT)"
+      source: "BSP"
+    - param: "RGB色谱"
+      value: "自定义色谱色号0-30+RGB 0-255(BSP VEHICLE_STATUS_CHROM/RGB 0x2F)"
+      source: "BSP"
+  - anchor_id: "A-15-009"
+    name: "看门狗/异常复位/掉电保护"
+    keywords:
+    - "看门狗"
+    - "异常复位"
+    - "掉电保护"
+    - "掉电存储"
+    mandatory: true
+    priority: "must"
+    note: "掉电保护里程/配置存储（A-21-014）"
+    channels:
+    - "local"
+  - anchor_id: "A-15-010"
+    name: "系统日志与诊断通道"
+    keywords:
+    - "系统日志与诊断通道"
+    - "系统日志"
+    - "日志诊断"
+    - "诊断通道"
+    - "K线"
+    - "诊断日志通道"
+    mandatory: true
+    priority: "must"
+    note: "系统日志与诊断通道（A-21-016）"
+    channels:
+    - "local"
+    - "can"
+    - "ble"
+  - anchor_id: "A-15-011"
+    name: "设置项持久化中间件"
+    keywords:
+    - "设置项持久化中间件"
+    - "设置持久化"
+    - "配置保存"
+    - "B3"
+    - "设置项持久化"
+    mandatory: true
+    priority: "must"
+    note: "亮度/音量/音效/边撑/乘坐感应/离车关机/自定义开关断电保存（A-21-018）"
+    channels:
+    - "local"
+  - anchor_id: "A-15-012"
+    name: "车辆体检/健康评分"
+    keywords:
+    - "车辆体检"
+    - "健康评分"
+    - "体检报告"
+    mandatory: false
+    priority: "should"
+    note: "蓝牙 0x7802 0x04-05 车辆体检/健康评分（A-21-019）"
+    channels:
+    - "ble"
+    - "local"
+# ============================================================
+# 16 防盗与安防（残项）   REQ-F-160001~REQ-F-169999
+# ============================================================
+- id: '16'
+  name: "防盗与安防（残项）"
+  description: "防盗与安防：密码解锁/无感解锁/围栏/自动设防/SOS/震动灵敏度/双闪报警"
+  range: "REQ-F-160001~REQ-F-169999"
+  anchors:
+  # 域伞形兜底锚点（is_umbrella）：merge-judge fallback ASSIGN；keywords 空不参与 L1 提取
+  - anchor_id: "A-16-900"
+    name: "防盗与安防（残项）(域内其它兜底)"
+    keywords: []
+    is_umbrella: true
+    mandatory: false
+    priority: must
+    note: "域伞形兜底锚点（is_umbrella）：防盗与安防（残项）域内具体锚点不匹配的功能统一归入本域大类"
+  - anchor_id: "A-16-001"
+    name: "密码解锁判定与安全机制"
+    keywords:
+    - "密码解锁判定与安全机制"
+    - "密码解锁"
+    - "密码验证"
+    - "密码设置"
+    - "密码错误"
+    - "剩余次数"
+    mandatory: true
+    priority: "must"
+    note: "IC_MotorLockSt=3 密码解锁；IC_PasswordVerificationst 验证状态上报（A-09-007）"
+    channels:
+    - "local"
+    - "ble"
+    value_anchors:
+    - param: "密码错误次数上限"
+      value: "5次"
+      source: "产品功能规范 上下电-密码解锁"
+  - anchor_id: "A-16-002"
+    name: "无感/感应解锁"
+    keywords:
+    - "无感"
+    - "感应解锁"
+    - "无感解锁"
+    - "RSSI"
+    - "距离标定"
+    mandatory: false
+    priority: "should"
+    note: "手机靠近无感解防（不触发异动报警），离开自动设防（A-09-008）"
+    channels:
+    - "ble"
+    - "local"
+    - "can"
+  - anchor_id: "A-16-003"
+    name: "电子围栏"
+    keywords:
+    - "电子围栏"
+    - "围栏范围"
+    - "位移报警"
+    mandatory: false
+    priority: "should"
+    note: "APF#81 电子围栏，最小精度1km（A-09-009）"
+    channels:
+    - "ble"
+    - "local"
+  - anchor_id: "A-16-004"
+    name: "自动设防设置"
+    keywords:
+    - "自动设防设置"
+    - "自动设防"
+    - "自动设防延时"
+    - "自动设防开启时间"
+    mandatory: false
+    priority: "should"
+    note: "关机后自动设防延时参数设置（A-09-002）"
+    channels:
+    - "local"
+    - "can"
+    - "ble"
+  - anchor_id: "A-16-005"
+    name: "SOS 碰撞报警"
+    keywords:
+    - "SOS"
+    - "碰撞报警"
+    - "紧急联系人"
+    - "SOS求救"
+    mandatory: false
+    priority: "should"
+    note: "APF#82 SOS 设置；碰撞 SOS（A-09-005）"
+    channels:
+    - "ble"
+    - "local"
+  - anchor_id: "A-16-006"
+    name: "震动/异动灵敏度设置"
+    keywords:
+    - "震动"
+    - "异动灵敏度设置"
+    - "震动灵敏度"
+    - "异动灵敏度"
+    mandatory: true
+    priority: "must"
+    note: "异动报警触发灵敏度设置（A-13-011）"
+    channels:
+    - "local"
+    - "ble"
+  - anchor_id: "A-16-007"
+    name: "双闪报警设置"
+    keywords:
+    - "双闪报警设置"
+    - "双闪报警"
+    - "报警双闪"
+    mandatory: false
+    priority: "should"
+    note: "报警触发双闪/纵向长度报警联动设置（模板补行 A-13-014，需源文核实）"
+    channels:
+    - "local"
+    - "can"
+    - "ble"
+    value_anchors:
+    - param: "伴我回家时长"
+      value: "30s"
+      source: "产品功能规范 功能&信号逻辑"
+
+
+subsystem_derivation:
+  default:
+    id_pattern: SS-{ABBREV}
+    name_pattern: '{FC_name}子系统'
+    allocation: '1:1'
+    type_rule:
+    - channels:
+      - can
+      - ble
+      - bt_classic
+      - wifi
+      - tpms
+      - nfc
+      - rs485
+      type: protocol
+    - default: application
+  overrides:
+  - fc: '01'
+    name: "电源管理"
+    abbrev: PWR
+    type: system_service
+  - fc: '02'
+    name: "常显"
+    abbrev: DATA
+    type: application
+  - fc: '03'
+    name: "指示灯"
+    abbrev: IND
+    type: application
+  - fc: '04'
+    name: "弹窗（灵动岛）"
+    abbrev: ALM
+    type: application
+  - fc: '05'
+    name: "充电界面"
+    abbrev: CHG
+    type: application
+  - fc: '06'
+    name: "声音提示"
+    abbrev: AUD
+    type: application
+  - fc: '07'
+    name: "菜单"
+    abbrev: MENU
+    type: application
+  - fc: '08'
+    name: "蓝牙控车"
+    abbrev: BTCTL
+    type: application
+  - fc: '09'
+    name: "OTA升级与本地刷写"
+    abbrev: OTA
+    type: application
+  - fc: '10'
+    name: "整车CAN通讯与信号服务"
+    abbrev: CAN
+    type: protocol
+  - fc: '11'
+    name: "无线协议与连接通道（蓝牙/WiFi/TPMS/RS485）"
+    abbrev: WLC
+    type: protocol
+  - fc: '12'
+    name: "SOC-MCU与板级接口"
+    abbrev: NUC
+    type: protocol
+  - fc: '13'
+    name: "界面框架与交互系统"
+    abbrev: UI
+    type: application
+  - fc: '14'
+    name: "故障诊断服务"
+    abbrev: DGN
+    type: application
+  - fc: '15'
+    name: "系统设置与安全"
+    abbrev: CFG
+    type: system_service
+  - fc: '16'
+    name: "防盗与安防（残项）"
+    abbrev: SEC
+    type: application
+
+# 非功能类别（M/T/H/P/R 五类，V6.1 保留）
+# ============================================================

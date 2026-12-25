@@ -1,0 +1,333 @@
+﻿# switch example
+
+Purpose: keep reference examples for the switch component.
+
+Paste one or more .bkprj component object snippets for switch below. These examples should describe practical use cases, common property values, layout choices, style choices, and child/component relationships when relevant.
+
+AI usage rules:
+
+- Read switch.md first. It is the strict source of truth for allowed fields, property names, property types, style parts, states, and style names.
+- Use this .example file only as a reference for intent and usage patterns.
+- Do not copy examples blindly. Adapt ids, names, layout, properties, styles, assets, and children to the user's current project and request.
+
+Example snippets:
+
+Scenario description:
+
+This is a `switch` component usage example. In most real applications, follow this example and keep the default switch behavior and visual style. Only make additional changes when the user has special requirements for size, color, initial on/off state, touch feedback, or theme matching.
+
+Use this pattern for simple on/off settings, such as enabling Wi-Fi, Bluetooth, dark mode, notifications, auto mode, power-saving mode, device features, or other boolean preferences. A switch is best when changing the value takes effect immediately.
+
+When custom styling is needed, use the correct parts and states. The `main` (`MAIN`) part controls the switch track/background, the `indicator` (`INDICATOR`) part controls the active/checked fill area, and the `knob` (`KNOB`) part controls the draggable handle. Use `default` for the off/normal appearance and `checked` for the on state, keeping the two states visually distinct.
+
+        "components": [
+          {
+            "wid": "page_1_switch_1",
+            "type": "switch",
+            "name": "switch_1",
+            "description": "LVGL switch component for toggle functionality",
+            "category": {
+              "id": "form",
+              "name": "表单输入",
+              "description": "Form and input components"
+            },
+            "properties": [
+              {
+                "pid": "x",
+                "name": "x",
+                "type": "Common/Number",
+                "value": 188,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "y",
+                "name": "y",
+                "type": "Common/Number",
+                "value": 113,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "width",
+                "name": "width",
+                "type": "Common/Number",
+                "value": 60,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "height",
+                "name": "height",
+                "type": "Common/Number",
+                "value": 30,
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex",
+                "name": "flex",
+                "type": "Common/Enum",
+                "value": "NO_LAYOUT",
+                "isVisible": true,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_flow",
+                "name": "flex_flow",
+                "type": "Common/Enum",
+                "value": "ROW",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_main_align",
+                "name": "flex_main_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_cross_align",
+                "name": "flex_cross_align",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flex_track",
+                "name": "flex_track",
+                "type": "Common/Enum",
+                "value": "START",
+                "isVisible": false,
+                "category": "layout"
+              },
+              {
+                "pid": "flags",
+                "name": "flags",
+                "type": "LVGL/FLAGS",
+                "value": [
+                  "SCROLL_CHAIN_HOR",
+                  "SCROLL_ELASTIC",
+                  "CHECKABLE",
+                  "CLICKABLE",
+                  "SCROLL_CHAIN",
+                  "SCROLL_ON_FOCUS",
+                  "SNAPPABLE",
+                  "CLICK_FOCUSABLE",
+                  "SCROLL_CHAIN_VER",
+                  "PRESS_LOCK",
+                  "SCROLL_WITH_ARROW",
+                  "GESTURE_BUBBLE",
+                  "SCROLL_MOMENTUM"
+                ],
+                "isVisible": true,
+                "category": "behavior"
+              },
+              {
+                "pid": "state",
+                "name": "state",
+                "type": "LVGL/STATE",
+                "value": [],
+                "isVisible": true,
+                "category": "behavior"
+              }
+            ],
+            "style": {
+              "parts": [
+                {
+                  "id": "main",
+                  "name": "MAIN",
+                  "target": "main",
+                  "states": [
+                    {
+                      "id": "default",
+                      "name": "DEFAULT",
+                      "enabled": true,
+                      "styles": [
+                        {
+                          "pid": "bg_color",
+                          "name": "bg_color",
+                          "type": "LVGL/Color",
+                          "value": "#c0c0c0ff",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_opa",
+                          "name": "bg_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_dir",
+                          "name": "bg_grad_dir",
+                          "type": "Common/Enum",
+                          "value": "NONE",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_color",
+                          "name": "bg_grad_color",
+                          "type": "LVGL/Color",
+                          "value": "#ffffffff",
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_opa",
+                          "name": "bg_grad_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_main_stop",
+                          "name": "bg_main_stop",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_grad_stop",
+                          "name": "bg_grad_stop",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_src",
+                          "name": "bg_img_src",
+                          "type": "LVGL/ImageSrc",
+                          "value": "",
+                          "isVisible": true,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_opa",
+                          "name": "bg_img_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_recolor",
+                          "name": "bg_img_recolor",
+                          "type": "LVGL/Color",
+                          "value": "#ffffff00",
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "bg_img_recolor_opa",
+                          "name": "bg_img_recolor_opa",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": false,
+                          "category": "background"
+                        },
+                        {
+                          "pid": "shadow_color",
+                          "name": "shadow_color",
+                          "type": "LVGL/Color",
+                          "value": "#1e7fcfff",
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_opa",
+                          "name": "shadow_opa",
+                          "type": "Common/Number",
+                          "value": 255,
+                          "isVisible": false,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_width",
+                          "name": "shadow_width",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_spread",
+                          "name": "shadow_spread",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_offset_x",
+                          "name": "shadow_offset_x",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        },
+                        {
+                          "pid": "shadow_offset_y",
+                          "name": "shadow_offset_y",
+                          "type": "Common/Number",
+                          "value": 0,
+                          "isVisible": true,
+                          "category": "shadow"
+                        }
+                      ],
+                      "enabledGroups": {
+                        "background": true,
+                        "shadow": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "indicator",
+                  "name": "INDICATOR",
+                  "states": [
+                    {
+                      "id": "default",
+                      "name": "DEFAULT",
+                      "enabled": true,
+                      "styles": [],
+                      "enabledGroups": {}
+                    }
+                  ],
+                  "target": "main"
+                },
+                {
+                  "id": "knob",
+                  "name": "KNOB",
+                  "states": [
+                    {
+                      "id": "default",
+                      "name": "DEFAULT",
+                      "enabled": true,
+                      "styles": [],
+                      "enabledGroups": {}
+                    }
+                  ],
+                  "target": "main"
+                }
+              ]
+            },
+            "children": [],
+            "layout": {
+              "parent": "",
+              "zIndex": 0,
+              "isLocked": false,
+              "isVisible": true
+            },
+            "events": []
+          }
+        ]

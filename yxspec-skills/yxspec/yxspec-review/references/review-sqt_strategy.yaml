@@ -1,0 +1,125 @@
+# Review Checklist — 系统合格性测试策略方案审查
+# ASPICE: SYS.5 BP1 / MAN.3
+# 用于阶段审查 sqt_strategy 时逐项检查
+# 对齐 sqt-tp.md.tpl §3~§12 / 测试策略生成流程 Step 1~12
+# 注：§8「测试环境架构与外设能力」已合并原 §8+§9（§9 号位作废跳号）；外设能力索引/依赖矩阵下沉为 §8.6/§8.7，§10+ 锚点不变
+# 版本号说明（MIN-10）：本字段为该检查单自身的独立修订计数器，随本检查单条目增删/重大修正递增；与 sqt-strategy.md 命令文件版本无 1:1 对应关系，4 份 SQT 检查单各自独立演化，版本号不同属正常
+
+meta:
+  stage: sqt_strategy
+  aspice_process: "SYS.5 / MAN.3"
+  spec_type: "sqt-tp-*.md"
+  version: "2.4"
+
+checklist:
+  - id: CHK-SQTP-001
+    category: 测试范围
+    item: 测试范围是否覆盖三分法预归类全部类别和 SYS-ARCH 全部子系统
+    severity: Major
+    criteria: §4 测试范围包含被测对象、需求覆盖范围、接口测试范围、排除范围；§4.2 需求覆盖范围表按三分法（FUNC/NFR×8 子类/IF）预估基线（PRD 验收准则数 + 协议合法 cmd_id 数）汇总，NFR 8 子类(PERF/ENV/COMPAT/SAFE/REL/USAB/REG/OTHER，清单权威见 sqt-strategy §0.2，与 §0.2 冲突时以 §0.2 为准)全部出现，OTHER 无匹配时保留 0 条行不得删除
+    evidence: §4.2 表中各类别行非空（预估基线口径）；子系统列表与 SYS-ARCH 一致
+
+  - id: CHK-SQTP-002
+    category: 测试层级
+    item: 测试层级策略是否覆盖 FUNC / NFR×8 子类 / IF 三大类
+    severity: Major
+    criteria: §5.1 层级定义引用 sqt-strategy §0.9 权威枚举 + 本项目工具链落地列非空；§5.2.1 功能性需求按 PRD 产品需求功能清单逐行展开（动态推导，禁止硬编码）；§5.2.2 非功能性需求覆盖 PERF/ENV/COMPAT/SAFE/REL/USAB/REG/OTHER 共 8 子类（清单权威见 sqt-strategy §0.2，与 §0.2 冲突时以 §0.2 为准）；§5.2.3 接口需求按接口类型逐行展开
+    evidence: §5.2.1 功能域行数与 PRD 功能域分组数量一致；§5.2.2 子类齐全；ASIL-C/D 相关行强制实车验证
+
+  - id: CHK-SQTP-003
+    category: 测试方法
+    item: 测试方法策略是否升级为可执行方法论（武器→结构落地 + oracle 来源 + 台架裁剪），而非一刀切方法名映射
+    severity: Major
+    criteria: >-
+      §6.2.1 FUNC 三表齐全——(a) 主武器→Logic 结构落地映射覆盖 FUNC 域权威武器全集（ECP+BVA/STT/STT+时间标注/决策表·分类树/MSC+E2E-BVA，10 值全集见 `sqt-strategy §0.10`，与 §0.10 冲突时以 §0.10 为准；本命令执行时点 SQT-TR 尚未生成，覆盖判据升级为权威全集而非"TR 实际出现型"子集，判据由子集升全集反而更强），每型给出 Examples 行结构与最小行数；(b) 逐功能域 oracle 来源表行数与 PRD 功能域 1:1，每行标 DUT 观测通道 + oracle 字段来源，观测点非平凡者引用 stimulus_observation_map.md；(c) 台架方法裁剪已据本项目台架能力填写。§6.2.2 NFR 8 子类逐行填「采样/容差准则 + 标准依据 + 台架可行性」。§6.3 PCT 8 原则完整。逐条武器归属由下游 SQT-TR 承载，不在 §6.2 重复罗列；方法缩写全称权威见 `sqt-strategy §0.10`，§6.1 保留缩写名索引（含 MSC/E2E-BVA）单向指向 §0.10、不内联全表
+    evidence: §6.2.1(a) 武器型覆盖权威 10 值全集中属 FUNC 域者且含结构落地列；§6.2.1(b) oracle 来源表与 PRD 功能域 1:1 且字段来源非空；§6.2.2 各子类容差/标准/可行性三列非空；不存在"FUNC→ECP/BVA"式仅列方法名无落地规则的空泛行
+
+  - id: CHK-SQTP-004
+    category: 环境架构
+    item: 测试环境架构是否包含 Mock-DUT 主从关系和 Mock/真机模式
+    severity: Major
+    criteria: §8.1~§8.4 包含环境分层模型、Mock-DUT 主从关系与观察者视角、Mock/真机模式、环境规格；观察者视角原则被明确为下游 SQT-TC / 脚本生成的强制遵守项
+    evidence: §8.2 主从关系定义清晰（Mock=Master / DUT=Slave）+ 观察者视角原则；§8.3 对照表覆盖主要通信通道
+
+  - id: CHK-SQTP-005
+    category: 外设能力
+    item: 自动化测试环境外设能力是否基于 peripheral_skill_capability_api.md
+    severity: Major
+    criteria: §8.1 环境分层模型（三层栈 + DUT 边界，统一命名）+ §8.5 测试环境拓扑总图（ASCII，DUT 类型与通道按 SYS-ARCH 裁剪，宽度 ≤ 70 字符）；§8.6 外设能力索引含「外设类别 / 典型能力示例 / 硬件依赖 / 项目适用性」四列，行集按 peripheral_skill_capability_api.md 能力清单动态推导（能力清单新增类别须补行、无该类硬件不出行）；§8.7 外设依赖矩阵为每个测试类别匹配必需/可选外设能力，标注自动化可行性（全自动/部分自动/需人工介入）
+    evidence: §8.6 索引行列结构与模板一致且能力清单可对照；§8.7 矩阵覆盖全部测试类别；无法通过 API 调用实现的项已标注 [需人工介入] 或 [需新增API]
+
+  - id: CHK-SQTP-006
+    category: 优先级框架
+    item: 需求优先级框架是否按"频率 × 影响范围"二维定义，且域/协议级预标注完整
+    severity: Major
+    criteria: §10 包含 TC用例优先级矩阵（P0/P1/P2/P3，tc_priority 域，4 档）、通过率门槛要求（P0=100% / P1≥98% / P2≥95% / P3≥90%，门槛数值权威见 sqt-strategy §0.12.1，与 §0.12.1 冲突时以 §0.12.1 为准）、§10.4 域/协议级预标注表（非逐 TR，按 D1a：逐条评定移交下游 sqt-tr-analysis §4；D1a 定义见 sqt-strategy §0.19「D 编号族三体系声明」）；维度定义（频率×影响判据）权威见 §0.12.1，原 §10.1 表已作废跳号；5 域边界见 sqt-strategy §0.12
+    evidence: §10.4 预标注表对每个功能域/NFR子类/协议类型均有 典型频率/典型影响范围/预期优先级分布/评估依据；表中不逐条列需求 ID
+
+  - id: CHK-SQTP-007
+    category: 用例生成策略
+    item: 测试用例生成策略是否定义了双层用例模型（正向主武器 + 辅助武器边界/异常）+ 功能域映射表
+    severity: Major
+    criteria: §11.2 用例生成模型明确：正向每条 TR-FUNC 1~2 条 Happy Path（主武器结构）+ 辅助武器非空时另派生边界/异常 TC-FUNC（复用 TC-FUNC-{FD}-{SEQ:3} 编号（格式见 sqt-strategy §0.7）、不另立 TC-EXCP / TC-BND，标 @known-fail @needs-mcp-{cap}-negative），IF 用例数以协议合法 cmd_id 为主基线；§11.3 功能域映射表行数与 **PRD** 功能域一致（动态推导，禁止硬编码），TR-ID 范围列**允许**填「待 sqt-tr-analysis 完成后回链」（C5：本表为全链域划分权威，下游 TR 继承）；§11.4 AI 可执行性要求齐全（前置条件/执行步骤/输入数据/预期结果/Step 依赖/优先级）（原 §11.1 核心原则表已作废跳号，其"正向主武器全覆盖+辅助武器派生"要点由 §11.2 承载、"可追溯/AI可执行/Step契约"由 §11.4 承载）
+    evidence: §11.3 行数与 PRD 功能域一致，TR-ID 范围列非空（具体范围或回链占位均可）；§11.2 含辅助武器边界/异常派生条目且不另立 TC-EXCP / TC-BND 编号；§11.4 字段引用 §8.6/§8.7 外设能力索引/依赖矩阵（原 §9 已下沉，号位作废）与 §10 优先级框架
+
+  - id: CHK-SQTP-008
+    category: 特殊要求
+    item: 测试特殊要求是否覆盖功能安全/法规合规/网络安全/性能压力/长期稳定性
+    severity: Major
+    criteria: §12 五个子章节齐全；§12.1 功能安全提取 ASIL 等级分布，ASIL-C/D 强制 100% MC/DC 覆盖、故障注入强制性、独立验证要求
+    evidence: §12 各子章节非空；ASIL-C/D 要求与 §5.2 SAFE 行对齐
+
+  - id: CHK-SQTP-009
+    category: 追溯性
+    item: 测试策略方案是否追溯到 PRD、SYS-ARCH 与协议 references
+    severity: Major
+    criteria: §3.3 参考文档列出 PRD-* / SYS-ARCH-* / 协议 references；策略各章节可追溯到 PRD 需求 / SYS-ARCH 子系统 / 协议 references
+    evidence: §4.2 需求覆盖、§5.1 功能域、§8.7 外设依赖矩阵 均可逆向定位至 PRD / SYS-ARCH / 协议 references 条目
+
+  - id: CHK-SQTP-010
+    category: 安全性
+    item: ASIL-C/D 相关测试策略是否满足 ISO 26262 要求
+    severity: Major
+    criteria: §5.2 SAFE 行 ASIL-C/D 强制实车验证；§12.1 功能安全要求 MC/DC 覆盖率 100%、故障注入、独立验证；§8.7 外设依赖矩阵中 SAFE 类别有对应外设能力（如 故障注入/电源跌落）
+    evidence: ASIL-C/D 相关条目在 §5.2 / §8.7 / §12.1 中相互一致
+
+  - id: CHK-SQTP-011
+    category: 接口输入源
+    item: §7.4.1 协议文档输入源清单是否登记有效且路径可读（下游 Gate 强制消费锚点）
+    severity: Major
+    criteria: >-
+      存在 IF 需求时，§7.4.1 必须登记协议解析 skill 路径（优先级 1，`*-parser/references/*.md`）或客户原始协议文档路径（优先级 2，project/inputs/parsed/）；激励-观测映射表 verified 分流规则（passed/blocked/untested/无行）完整；cmd_id 完备性口径指向 §4.2、不重复展开数字（DRY）。无 IF 需求时本项 N/A。
+      注：原 §7「测试类别策略」逐类子节（§7.1/§7.2/§7.3/§7.5/§7.6）已删除并入 §5/§6/§10/§12，§7 章仅保留 §7.4.1 输入源登记锚点（节号 §7.4/§7.4.1 冻结不迁移，保下游 sqt-tr-if / sqt-case-design 硬引用有效）
+    evidence: §7.4.1 输入源路径非空且与 Gate 3 判定一致；下游 sqt-tr-if.md.tpl / sqt-case-design Gate 6 可据此路径读到 references 内容；§7 章无遗留空 AI_FILL 逐类策略子节
+
+  - id: CHK-SQTP-012
+    category: 标签体系完整性
+    item: §11.5 标签体系方法章节是否固定正文未被改写且生命周期表已填
+    severity: Major
+    criteria: >-
+      ① §11.5.2 / §11.5.4 / §11.5.5 为模板固定正文（逐字保留，禁止 AI 改写或精简）——锚句抽查：§11.5.2 含互斥矩阵代码块与"@automated 仅可与 @known-fail 叠加"规则句；§11.5.4 含"分子 = @automated 的 TC 数（含 @known-fail）"与"分母 = 全部 TC 数 − @closed TC 数 − @untested-by-design TC 数"公式；§11.5.5 含"以源文档 @closed 标签为准"规则句；
+      ② §11.5.1 / §11.5.3 为取值域指针（指向 sqt-strategy §0.15），不得回退为内联全集表或内联命名法；
+      ③ §11.5.6 生命周期表 5 行（@known-fail / @needs-{cap} / @manual @risky / @untested-by-design / @manual·blocked_by_capability_gap）的含义/入列/清退/计入自动化率四列均已填非空
+    evidence: §11.5.2/§11.5.4/§11.5.5 锚句逐一命中且语义未被精简；§11.5.1/§11.5.3 含指向 §0.15 的指针句且无内联全集；§11.5.6 表无空 AI_FILL 残留；能力缺口契约（capability_gap[] / known_failures[] / manual_excluded[] 透传声明）存在
+
+  - id: CHK-SQTP-013
+    category: 生成序合规
+    item: SQT-TP 是否未在生成期消费下游产物（上游不依赖下游 · 节点对调后专项）
+    severity: Major
+    criteria: >-
+      sqt-strategy 全链先行（2026-07-04 节点对调，先于 sqt-tr-analysis），SQT-TP 产物正文中出现 SQT-TR / TR-ID / TR-FUNC / TR-NFR / TR-IF / SQT-TC 的位置，必须属于以下两类之一：
+      ① 回链占位——含「TR 完成后回链」「后置回链」等占位表述，字段值为占位符而非实际 TR-ID；
+      ② 前向声明——含「下游」「后置」「移交」「届时」「供 … 消费」等限定词，定义下游将如何消费本框架。
+      出现「取自 / 引用 / 依据 SQT-TR（SQT-TC）实际内容」作为本文档生成依据的表述，或任何位置填入了实际存在的 TR-ID / TC-ID 值（非占位符），即计违规。
+    evidence: 全文检索 TR-|SQT-TR|SQT-TC 命中处逐一判定归类①或②；违规命中数为 0 即通过；§4.2 预估基线分类依据为 sqt-strategy §0.1（非 sqt-tr-analysis 细化规则）；§5.2.1/§11.3 的 TR-ID 范围列为回链占位
+
+  - id: CHK-COMMON-TBD-001
+    category: 通用完整性
+    item: SPEC 文档是否未遗留任何"裸 TBD"（无责任人/无闭环路径的占位）内容字段
+    severity: Major
+    criteria: 所有 SPEC 文档正文、表格、frontmatter、附录中的内容字段均不得保留无说明的"裸 TBD"占位；如内容暂不可定稿，必须改为明确的未决项 / CLQ / 风险记录并给出责任人或闭环路径
+    evidence: |
+      全文检索 TBD（大小写不敏感），对每处命中判定：
+      - 白名单（不计违规）：命中文本紧跟破折号/连字符 + 责任人或下游闭环路径说明，如 `TBD — 待项目经理确认`、`TBD-待澄清（下游 sqt-tr-analysis 拆解时补全）`——本命令 Step 11「模板引用」章节明文规定的标准占位写法即属此类，视为已登记未决项
+      - 违规（计入本检查项）：命中文本为裸 `TBD` / `<TBD>` 且其后无任何责任人或下游承接说明；或出现在本检查项规则说明、历史变更记录以外的裸占位
+      裸 TBD 命中数为 0 即通过；不要求全文 TBD 字符串命中数为 0（既定合规占位写法不算违规）

@@ -1,0 +1,182 @@
+version: "1.0"
+description: "Review阶段质量门规则 — yxspec-prd-review 专用。Agent 引用规则 ID 执行，规则定义集中在本文件维护。"
+applies_to: "Phase 4 Review"
+references:
+  - "包内 rules/ambiguity-dictionary.yaml"
+
+rq_rules:
+
+  - id: RQ-1
+    name: "完整性审查（三层）"
+    severity: mandatory
+    description: |
+      RQ-1a 文件级：grep 每个 parsed 文件是否出现在 PRD 来源列中，缺失 → extract。
+      RQ-1b 段落级：独立随机抽取 8-12 段落 + 3-5 条目双向验证覆盖矩阵可信度。
+        正向（段落→PRD）和反向（PRD→段落）均无 gap → PASS；任一 ≥1 gap → FAILED，打回 Merge。
+      RQ-1c 章节级：PRD 章节与模板一致（第1~8章+附录A），NFR 五章非空。
+      RQ-1d 指纹级（V8.1 新增）：对每个 F 型功能域，从 fp_index.json 取 mandatory=true 的 fingerprint 集合，
+        与 PRD §3.2.x 中实际出现的 fingerprint（通过 §A.6 映射表反查）做差集。
+        差集非空 → [MANDATORY-FP-MISSING]，列出缺失 fingerprint 及对应 leaf_name，打回 extract。
+        **执行方式**：确定性脚本交叉对比（非 AI 判断），fp_index.entries[*].mandatory==true ∩ A.6 fingerprint 列表。
+          RQ-1e 提取产额检查（V8.2 新增；2026-10-09 收窄）：对每个 development_agreement 类型的源文档，统计其 0xXX 协议命令章节数
+        （**剔除主体命中 product_scope.out_of_scope 的章节**——这些章节按范围外处置，不计入分母、不计漏提），
+        与对应 partial-extract 的条目数对比。若（范围内）协议命令章节数 > extract 条目数×1.5 → [EXTRACT-UNDER-YIELD]，
+        可能因 AI Worker 注意力限制导致漏提，打回 extract。
+        **执行方式**：确定性计数对比（非 AI 判断），brief §5 清单（剔除 out_of_scope 项后）条目数 vs partial-extract entries 数。
+    output_tag: "[COVERAGE-GAP]|[NFR-SECTION-EMPTY]|[COVERAGE-UNTRUSTED]|[MANDATORY-FP-MISSING]|[EXTRACT-UNDER-YIELD]"
+    rq_summary_field: "rq1_completeness"
+
+  - id: RQ-2
+    name: "正确性审查"
+    severity: mandatory
+    description: |
+      数值/范围/阈值与 prd-merged value_anchors.exact_value 比对，不一致 → generate/extract。
+      AI推断条目：推断链>2步 → [INFERENCE-CHAIN-TOO-LONG]；AI推断用SHALL → [INFERENCE-SHALL-FORBIDDEN]。
+      模糊来源（"客户反馈"等）→ 记录 finding。
+    output_tag: "[VALUE-MISMATCH]|[INFERENCE-CHAIN-TOO-LONG]|[INFERENCE-SHALL-FORBIDDEN]"
+    rq_summary_field: "rq2_correctness"
+
+  - id: RQ-3
+    name: "一致性审查"
+    severity: mandatory
+    description: |
+      术语一致性：TSP/BLE/SIF/GNSS/OTA/ECU/MCU 全文无混用。
+      接口一致性：§5.2 PIN定义与§3.2功能描述通道一致。
+      数值一致性：同参数全文多次出现时数值一致或已标注冲突。
+    output_tag: "[TERM-INCONSISTENT]|[IFACE-INCONSISTENT]|[VALUE-INCONSISTENT]"
+    rq_summary_field: "rq3_consistency"
+
+  - id: RQ-4
+    name: "合规审查"
+    severity: mandatory
+    description: |
+      GB 17761-2024 强制条款全覆盖：北斗定位(6.6.2)、定位自检(6.6.3)、4G/5G(6.7.1)、
+      动态监测(6.7.2)、法规频次(6.7.3)、电池电压(6.3.5)、车速限值(6.1.1)、数据存储(6.1.9)。
+      缺失 → extract。R/P类条目数 cross-check（prd-merged vs PRD正文）。
+      引用标准版本号校验（如 GB/T 18655-2018 不写为 2017）。
+    output_tag: "[GB17761-MISSING]|[R-CLASS-DROPPED]|[P-CLASS-DROPPED]|[STD-VERSION-ERROR]"
+    rq_summary_field: "rq4_compliance"
+
+  - id: RQ-5
+    name: "OI 审查"
+    severity: mandatory
+    description: |
+      每个 OI 有期望解决日期（缺失→[OI-MISSING-DATE]）、有责任人（缺失→[OI-MISSING-OWNER]）、
+      描述清晰可理解（模糊→[OI-VAGUE]）。OI 与 prd-merged conflict_note 匹配。
+    output_tag: "[OI-MISSING-DATE]|[OI-MISSING-OWNER]|[OI-VAGUE]"
+    rq_summary_field: "rq5_oi"
+
+  - id: RQ-6
+    name: "格式审查"
+    severity: mandatory
+    description: |
+      编号连续性：F/P/H/M/T/R 各类编号各自连续不跳号（跳号→generate）。
+      模糊词清零：ambiguity-dictionary.yaml forbidden_words 残留→generate。
+      {{...}}或<XXX>占位符残留（含TBD值）→generate。A.1统计与正文条目数一致（不一致→generate）。
+      V1.1 占位符识别扩展：除 `<!-- TBD -->` 外，必须识别 `<!-- AI_FILL -->`、
+      `<!-- Verifier 填充 -->`、`<!-- 由 GQ-8/5/14 ...填充 -->`、`[*-PENDING]`
+      （如 [CUSTOMER-PENDING]/[NAME-PENDING]）。任一残留→[PLACEHOLDER-RESIDUAL]（P0），
+      **不得报"占位符 0"**。
+    output_tag: "[ID-GAP]|[AMBIGUOUS-RESIDUAL]|[PLACEHOLDER-RESIDUAL]|[STATS-MISMATCH]"
+    rq_summary_field: "rq6_format"
+
+  - id: RQ-7
+    name: "OI 完整性审查"
+    severity: mandatory
+    description: |
+      SOURCE-PENDING 条目已转为 OI（A.2 存在对应条目），缺失→[OI-MISSING-FROM-APPENDIX]。
+      OI 分级正确：DEFERRED锚点→OI-AUTO，confidence<0.70→OI-AMBIGUOUS。
+      每个 OI 有日期+责任人。OI 率门控复核（引用 Generate Step 4B，不重新计算）。
+    output_tag: "[OI-MISSING-FROM-APPENDIX]|[OI-CLASS-WRONG]"
+    rq_summary_field: "rq7_oi_completeness"
+
+  - id: RQ-8
+    name: "质量规范合规终审（11 项）"
+    severity: mandatory
+    description: |
+      基于完整 PRD.md（post 模式）逐项核查 11 项质量提升规范，作为流水线兜底终审。
+      修复循环以本条 11 项规范为遵从准则；涉及需客户/产品经理确认的
+      数值与测试方法不得擅自改值，只能登记 OI。
+    checks: |
+      RQ-8.1 来源章节精确（规范#1）：来源列统一「文件名 + §章节号（+页码）」格式，
+        100% 条目可跳转到源文件具体章节/页码（UNMATCHED 条目除外，须在 OI 登记）。
+      RQ-8.2 触发具体化（规范#2）：触发条件为具体触发事件（收到 TSP 下发控制指令时 / 车辆上电完成时 /
+        ACC 信号从 ON 变为 OFF 时），样板词（系统运行/操作触发/用户操作/按需/正常工作时/相关事件发生时）为 0。
+      RQ-8.3 要素列独立（规范#3）：描述/触发/输出/验收四列各司其职、表述独立，相邻列相似度 ≤80%，无复制列。
+      RQ-8.4 规格值权威（规范#4）：同一参数正文只有唯一权威值（如 CAN 波特率全文单一值 / 存储温度全文 -40~85℃）；
+        裁决值已回填规格值列，无"旧值+[RESOLVED:取新值]"并存。
+      RQ-8.5 标记登记受控（规范#5）：正文所有残留标记（PENDING/待确认/未定/NEEDS CLARIFICATION/类型歧义/
+        SOURCE-PENDING）都能在 A.2 OI 表找到对应记录（含优先级/责任人/期望日期），无未登记裸标记。
+      RQ-8.6 FC 覆盖均衡（规范#6）：无零条目功能域——每个已启用功能域有明确功能行为条目
+        （非仅靠 NFR 覆盖），确属产品不含的域须在 OI 明确降级，禁止静默空缺；
+        单一 FC 占 F 类条目比例 >40% 记 WARNING 曝光供人工复核（非硬门）。
+      RQ-8.7 主体明确一致（规范#7）：每条需求写明行为主体（产品主体，同 EQ-3 subject_rules），
+        无泛指主体（接口调用方/用户/系统/操作者），同类主体用词一致。
+      RQ-8.8 描述纯语义（规范#8）：描述列 100% 需求语义，无 [CLQ-x]/[AI-INFERRED]/[RESOLVED]/
+        [CONFLICT-DETECTED] 等过程性元信息（数值处 [CLQ-x] 引用已澄清结论除外）。
+      RQ-8.9 长描述拆分（规范#9）：无 >300 字符堆砌条目（协议细节/字段表/枚举值已移入附录数据表或拆分）。
+      RQ-8.10 元数据自评闭合（规范#10）：封面产品型号/零部件料号无占位符；变更履历 / A.5 六维自评 /
+        A.3 审计表结论与正文实际一致，自评数字可勾稽，无"自评通过"与"实际残留"矛盾。
+      RQ-8.11 粒度收敛合规（规范#11）：同原子能力不得双轨（聚合条+逐值条并存，RQ-3 V9.2 口径）；
+        V 型折叠组（MQ-17 [FOLDED]）item_manifest 子项判据零丢失（抽查被折叠子项判据在主条目可找到）；
+        追溯链不断（被折叠子项可追溯到来源章节）；无行为实质不同被误折叠导致的新一致性错误
+        （反值域 hoard / 编号空洞，MQ-17 反例口径）。
+      RQ-8.12 无跨子项/跨源重复（规范#12/#13）：扫描 §3.2 与 §4~8 全表，无"同 title + 同 desc 核心相同"
+        的重复条目（如 title 仅控制器编号/源序号不同，或跨源同行为）；合理并存条目（法规基准 vs
+        客户严格指标）均有 [DUAL-SOURCE] 标注 + OI 记录（MQ-18），无裸重复。
+    pass_criteria: |
+      11 项全部 PASS → 终审通过。
+      任一 FAIL → finding 记录 rq_id=RQ-8.N + severity + location，routing 到 extract/merge/generate
+      对应阶段回炉；critical 级别 finding 不得标 auto_fixable。
+    output_tag: "[QUALITY-NORM-8.1]|[QUALITY-NORM-8.2]|[QUALITY-NORM-8.3]|[QUALITY-NORM-8.4]|[QUALITY-NORM-8.5]|[QUALITY-NORM-8.6]|[QUALITY-NORM-8.7]|[QUALITY-NORM-8.8]|[QUALITY-NORM-8.9]|[QUALITY-NORM-8.10]|[QUALITY-NORM-8.11]|[QUALITY-NORM-8.12]"
+    rq_summary_field: "rq8_quality_norm"
+
+  - id: RQ-12
+    name: "来源回指门禁（漏点 A 收口，2026-10-09）"
+    severity: mandatory
+    description: |
+      PRD 每条 REQ 必须有**需求源**文档背书。需求源 = 项目 source-catalog.yaml 中
+      type ∈ {regulatory, customer_spec} 的条目（如 QR 需求规格书 / DVPR）。
+      仅被协议/内部资料（development_agreement / enterprise_standard / baseline）背书的
+      REQ → [NO-REQ-SOURCE]，**不直接删**，须人工裁决：
+        - 能映射到某条需求源要求 → 降为该要求的细节（value_anchors / 验收判据）；
+        - 映射不上 → 打回 extract 或标 CLQ/OI 待裁。
+      背景：需求规格书描述常不完整，协议文档是必需的细节来源；但「协议里有」≠「产品要做」。
+      本门禁把「无需求源背书」的条目显式暴露强制裁决，而非静默保留（实证：某项目 V1 PRD
+      388 条中 205 条无 QR/DVPR 背书，其中 19 条为范围外功能）。
+      **执行方式**：确定性脚本 `pipeline.py verify` 的 `_check_requirement_source`
+      （由项目 config `source_corroboration.enabled` 开启；`level=issue` 阻塞 / `warning` 只报）。
+      无 source-catalog 或无需求源 globs → fail-open（不判）。
+    output_tag: "[NO-REQ-SOURCE]"
+
+  - id: RQ-13
+    name: "枚举权威门禁（漏点 A 收口，2026-10-09）"
+    severity: mandatory
+    description: |
+      可枚举域（故障位 / 故障码 / 配置字位 / 音效名…）的取值只认项目
+      source-catalog.yaml 的 `enum_authority` 声明（权威文件 + authority_codes/names）。
+      PRD 中出现：
+        - `forbidden_tokens`（协议位域中未被权威表登记的位名）→ [ENUM-OUT-OF-AUTHORITY]；
+        - F 码但不在 `authority_codes`（哨兵 FFFFFFFF/FFFFFFFE 除外）→ [ENUM-OUT-OF-AUTHORITY]。
+      背景：协议文档的位域/故障码表是「总线可能带这些位」，不等于「产品要做这些故障」；
+      权威 = 产品自己的枚举表（如 故障列表）。实证：某项目 V1 协议 §3.1.1 运行/智能设备故障
+      位域共 16 个已定义位，其中 10 个进了 PRD，而权威故障列表只有 4 条。
+      **执行方式**：确定性脚本 `pipeline.py verify` 的 `_check_enum_authority`
+      （由项目 config `source_corroboration.enabled` 开启）。无 enum_authority 声明 → fail-open。
+    output_tag: "[ENUM-OUT-OF-AUTHORITY]"
+
+# ═══════════════════════════════════════════════
+# 输出元数据模板
+# ═══════════════════════════════════════════════
+output_meta_template:
+  review_result:
+    rq1_completeness: "PASS / FAILED / WARNING"
+    rq2_correctness: "PASS / FAILED / WARNING"
+    rq3_consistency: "PASS / FAILED / WARNING"
+    rq4_compliance: "PASS / FAILED / WARNING"
+    rq5_oi: "PASS / FAILED / WARNING"
+    rq6_format: "PASS / FAILED / WARNING"
+    rq7_oi_completeness: "PASS / FAILED / WARNING"
+    rq8_quality_norm: "PASS / FAILED / WARNING"
+    total_findings: 0
+    verdict: "PASS / completed_with_warnings / escalated"

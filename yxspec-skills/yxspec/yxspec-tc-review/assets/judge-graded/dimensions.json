@@ -1,0 +1,42 @@
+{
+  "note": "评分模型的机读单源：维度名/权重、G→分映射、质量结论带、测试价值闸门、risk_flag 与 checklist 枚举。AI 判定与 run.py 渲染（汇总表权重列）共用本文件，禁在别处另定义同一批数字。权重逐个照抄源 SKILL.md §A（四舍五入和实为 1.0001，源示例 98.71 即按此算出——本文件不做归一化，归一化会改变源示例结果）。",
+  "dims": [
+    {"id": "1", "name": "需求追溯性（有依据）", "weight": 0.1304},
+    {"id": "2", "name": "因果映射（有对应）", "weight": 0.1304},
+    {"id": "3", "name": "判据可观测性（锚定DUT）", "weight": 0.1304},
+    {"id": "4", "name": "正反闭环", "weight": 0.0870},
+    {"id": "5", "name": "数值口径一致性", "weight": 0.1304},
+    {"id": "6", "name": "可执行性", "weight": 0.0870},
+    {"id": "7", "name": "方法有效性", "weight": 0.0435},
+    {"id": "8", "name": "引用一致性", "weight": 0.0870},
+    {"id": "9", "name": "注入是否合法", "weight": 0.0870},
+    {"id": "10", "name": "协议是否完整", "weight": 0.0870}
+  ],
+  "grade_scores": {"G0": 100, "G1": 90, "G2": 80, "G3": 60, "G4": 45, "G5": 30},
+  "conclusions": [
+    {"worst": ["G0"], "text": "优秀 ✅"},
+    {"worst": ["G1"], "text": "良好"},
+    {"worst": ["G2"], "text": "基本合理 ⚠️"},
+    {"worst": ["G3"], "text": "需改进"},
+    {"worst": ["G4", "G5"], "text": "问题"}
+  ],
+  "conclusion_order": ["优秀 ✅", "良好", "基本合理 ⚠️", "需改进", "问题"],
+  "value_gates": {
+    "V0": null,
+    "V1": null,
+    "V2": "基本合理 ⚠️",
+    "V3": "需改进",
+    "note": "闸门 = 在质量结论基础上压上限（取更严一档）；V2/V3 无论分数一律列入问题清单。"
+  },
+  "risk_flags": ["value_conflict", "no_source", "self_proof", "missing_capability",
+                 "protocol_incomplete", "citation_mismatch", "design_gap", "pending"],
+  "checklist_keys": ["ref", "domain", "pre", "reverse", "iface", "dut", "value", "self", "tr"],
+  "checklist_values": ["pass", "fail", "check", "n/a"],
+  "problem_list_scope": {
+    "note": "问题用例清单入列条件与分节（源阶段 8，固定规则）",
+    "include_when": ["任一维 G3/G4/G5", "测试价值 V2/V3（强制，不因分数豁免）", "用例总评分 < 80"],
+    "section_by": "最终（最差维 + V 闸门）质量结论",
+    "sections": ["问题", "需改进", "基本合理 ⚠️"],
+    "score_floor": 80
+  }
+}

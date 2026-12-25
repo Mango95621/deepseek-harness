@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "yxspec.coding-plan/v2",
+  "title": "yxspec 编码计划 frontmatter schema",
+  "description": "do 阶段 spawn worker 时透传 plan frontmatter 的必填字段定义。新增必填字段只需追加 required 数组。",
+  "type": "object",
+  "required": [
+    "module_id",
+    "module_name",
+    "module_type",
+    "baseline_action_arch",
+    "baseline_action_actual",
+    "arch_anchor",
+    "source_files",
+    "repo_interfaces_file",
+    "swrs",
+    "upstream_apis",
+    "assembly",
+    "tasks"
+  ],
+  "properties": {
+    "module_id": {"type": "string"},
+    "module_name": {"type": "string"},
+    "module_type": {"type": "string"},
+    "baseline_action_arch": {"enum": ["new", "evolve", "retain"]},
+    "baseline_action_actual": {"enum": ["new", "evolve", "retain"]},
+    "arch_anchor": {"type": "string"},
+    "source_files": {"type": "array"},
+    "repo_interfaces_file": {"type": "string"},
+    "swrs": {"type": "array"},
+    "upstream_apis": {"type": "array"},
+    "assembly": {"type": "object"},
+    "tasks": {"type": "array"}
+  }
+}
