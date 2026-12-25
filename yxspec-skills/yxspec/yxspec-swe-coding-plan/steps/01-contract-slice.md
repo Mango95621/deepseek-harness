@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage swe-coding-plan --node contract-slice \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-plan', node: 'contract-slice', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **轨与路径单源（本步每个 bash 块的序幕）** —— 承接轨与全部上游路径由 `track_env.py` 一次解析（轨来源：`project/runtime/swe-coding/track_current`（driver 进轨写入）→ 回退 `project/runtime/swe-arch/track_current`；双轨项目缺轨即 rc=2 停步）。**禁止**在块内手拼 `sw-srs-*.md` / `sw-arch-*.md` glob 或另读 `project/runtime/swe-analysis/track_current`（该运行态不存在，旧正文据此回退到单层 `project/specs/sw-srs/` 致 SRS 路径落空）。shell 状态不跨块保留，故每块首行重跑序幕；`$SPAWN`/`$INDEX` 等批次变量在 ① 之后的块经 `coding_batch current-batch` 反查（**禁止重跑 ① 取变量**——① 每跑一次分配一个新批次号）：
@@ -220,20 +217,16 @@ echo "post: 产物就绪（1 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/snapshot-git-checkpoint.py --trace-root project/traceability --stage swe-coding-plan \
-  --node contract-slice --outputs "project/tasks" --repo "" \
-  --tag True --tag-prefix "yxspec"
+```
+yxspec_snapshot_checkpoint { traceRoot: 'project/traceability', stage: 'swe-coding-plan', node: 'contract-slice', outputs: ['project/tasks'], repo: '', tag: true, tagPrefix: 'yxspec' }
 ```
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage swe-coding-plan \
-  --node contract-slice --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'swe-coding-plan', node: 'contract-slice', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。
+```
+```

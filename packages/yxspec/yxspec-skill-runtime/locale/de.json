@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "yxspec-skill-runtime",
+    "description": "YXSpec-Skill-Runtime: gemeinsame Werkzeuge für Schrittablage, Snapshot, Fehlererfassung und Schrittausgabe."
+  }
+}

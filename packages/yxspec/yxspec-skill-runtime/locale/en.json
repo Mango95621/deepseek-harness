@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "yxspec-skill-runtime",
+    "description": "YXSpec skill runtime: shared step-ledger, snapshot, fault-capture, and step-dispensing tools."
+  }
+}

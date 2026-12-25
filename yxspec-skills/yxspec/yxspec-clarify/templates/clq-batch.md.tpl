@@ -48,7 +48,7 @@
 填完后保存本文件，回仓库根续跑 clarify 回收段（导入答案 → 写回副本 → 生成决策与日志）：
 
 ```
-python3 steps/commands/req/clarify/_core_vendor/exec/inject/inject.py --stage clarify --goto clq-import
+yxspec_skill_inject { skill: 'yxspec-clarify', stage: 'clarify', goto: 'clq-import' }
 ```
 
 （或直接对主 agent 说「继续 yxspec-clarify 回收段」；不要 `--reset` 重来——已填内容受保护，但 `--goto` 最直接。）

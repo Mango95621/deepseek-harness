@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage swe-coding-verify --node log-verify \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verify', node: 'log-verify', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **策略：hil（日志级验证判定：G1/G2/C4/S1 + 可选 M1/M2）** —— 入口前置判定 → init run_state → 逐模块写 `verify_start` 首打点 → 启动采集器 → 硬门扫描 → G1→G2→C4→S1 逐组判定 → 可选 M1/M2 → 汇总追加 plan.md「验证执行记录」。**判定正确性之根三规则完整保留**（逐字，未删改）：硬门 `project/traceability/mounts/rules/hard-gates.md`、根因 `project/traceability/mounts/rules/root-cause-classify.md`、S1 语义 `project/traceability/mounts/rules/stability-semantics.md`——判定前必读，判定冲突以规则文件为准。
@@ -135,20 +132,14 @@ echo "post: 产物就绪（4 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/snapshot-git-checkpoint.py --trace-root project/traceability --stage swe-coding-verify \
-  --node log-verify --outputs "project/tasks project/tasks project/tasks project/tasks" --repo "" \
-  --tag True --tag-prefix "yxspec"
+```
+yxspec_snapshot_checkpoint { traceRoot: 'project/traceability', stage: 'swe-coding-verify', node: 'log-verify', outputs: ['project/tasks', 'project/tasks', 'project/tasks', 'project/tasks'], repo: '', tag: true, tagPrefix: 'yxspec' }
 ```
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage swe-coding-verify \
-  --node log-verify --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'swe-coding-verify', node: 'log-verify', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。

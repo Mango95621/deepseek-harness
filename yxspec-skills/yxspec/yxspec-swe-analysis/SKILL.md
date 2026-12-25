@@ -25,7 +25,10 @@ if [ -z "$LATEST" ] || [ -f "$LATEST/trace.jsonl" ]; then
   LATEST="$RUNS/RUN-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$LATEST"
 fi
 RUN_ID="$(basename "$LATEST")"
-python3 project/traceability/mounts/scripts/ledger-command.py
+```
+
+```
+yxspec_ledger_command {}
 ```
 
 执行期间把**命令级关键决策/阶段推进/产物/异常**追加进台账（只记命令级；步级指标与执行遥测各由 step 策略写入，收口统一汇总）——落本次 run 目录，重跑新档互不覆盖：
@@ -46,11 +49,11 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
    - 整轨跑完（`=== DONE ===`）→ 收轨：在台账 master.md 记一行轨完成里程碑 → 若还有未跑轨，`--reset` 重开步循环进下一轨
    - 全轨完成 → 跑「收口（命令级）」→ 清轨标：`rm -f project/runtime/swe-analysis/track_current`
    - 轨内失败停步：只影响当前轨，按失败分诊处理；换轨前当前轨必须 DONE 或用户明示跳过
-1. **启动**：`python3 project/traceability/mounts/scripts/inject.py --stage swe-analysis --reset` → 返回 **Step 0** 正文。
-   ⚠ 首次运行 / 刚 `pack_clear` 后：`project/traceability/mounts/scripts/inject.py`（工作区根相对）尚不存在（类型根是脚本首次运行时才挂的）——改跑**本 skill 自己目录**下的同名文件一次（`.claude/skills/yxspec-swe-analysis/scripts/inject.py` 或 `.agents/skills/...`），之后按上式调用。
+1. **启动**：`yxspec_skill_inject { skill: 'yxspec-swe-analysis', stage: 'swe-analysis', reset: true }` → 返回 **Step 0** 正文。
+   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需先找脚本）。
 2. **执行**：只读当前一步正文（每步详情在该步 SKILL 内，本 driver 不展开）；首判输入就绪 → 跑本步逻辑 → 末判产物落盘，未落盘停步重做。gen-config 是唯一同时产出母版与两轨 config 的步骤；其余步骤天然只作用于当前轨（$SWR/$SRS 已轨化）。
-3. **下一步**：`python3 project/traceability/mounts/scripts/inject.py --stage swe-analysis --next` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
-4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `python3 project/traceability/mounts/scripts/inject.py --stage swe-analysis --goto <目标步名>`。
+3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-swe-analysis', stage: 'swe-analysis', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
+4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-swe-analysis', stage: 'swe-analysis', goto: '<目标步名>' }`。
 
 **禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。**禁止跨轨混合**：同一时刻只有一条轨在跑，禁止两轨步骤交错执行（游标/幂等过滤都按单轨设计）。
 
@@ -74,9 +77,10 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 ```bash
 RID="$(basename "$(ls -1d project/traceability/swe-analysis/runs/RUN-* 2>/dev/null | sort | tail -1)")"
-python3 project/traceability/mounts/scripts/ledger-report.py --trace project/traceability/swe-analysis/runs/$RID/trace.jsonl \
-  --metrics project/traceability/swe-analysis/runs/$RID/metrics.jsonl \
-  --out project/traceability/swe-analysis/runs/$RID/run-report.md
+```
+
+```
+yxspec_ledger_report { trace: 'project/traceability/swe-analysis/runs/$RID/trace.jsonl', metrics: 'project/traceability/swe-analysis/runs/$RID/metrics.jsonl', out: 'project/traceability/swe-analysis/runs/$RID/run-report.md' }
 ```
 
 跑完向用户复述两行：**最慢节点** + **优化候选**。

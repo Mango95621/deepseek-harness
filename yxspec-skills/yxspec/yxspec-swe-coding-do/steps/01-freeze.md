@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage swe-coding-do --node freeze \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-do', node: 'freeze', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **批次与轨（本步每个 bash 块的序幕）** —— 批次经 `coding_batch current-batch` 反查（批次为权威）；承接轨与全部路径由包内 `track_env.py --index "$INDEX"` **从批次 INDEX 反推**（`arch_file` / `project_path` 由 coding-plan 步 01 ⑧ 固化）：运行态 `project/runtime/swe-coding/track_current`（或 `YXSPEC_TRACK`）若与批次轨不一致 → rc=2 停步（`current-batch` 取的是全局最新批次，跨轨误用即臆造）。shell 状态不跨块保留，每块首行重跑序幕：
@@ -44,7 +41,7 @@ echo "gate: 输入就绪（4 项，batch=$BATCH 轨=${TRACK:-单轨} 工程=$PRO
 
 ```bash
 for p in gate_check.py transition.py submodule_commit.py pipeline_state.py plan_io.py coding_batch.py track_env.py helpers/__init__.py helpers/subprocess.py; do
-  [ -e "project/traceability/mounts/scripts/$p" ] || { echo "包内依赖缺失: project/traceability/mounts/scripts/$p（mounts 未挂到本包？先跑 inject.py --stage swe-coding-do）"; exit 1; }
+  [ -e "project/traceability/mounts/scripts/$p" ] || { echo "包内依赖缺失: project/traceability/mounts/scripts/$p（mounts 未挂到本包？先跑 yxspec_skill_inject { skill: 'yxspec-swe-coding-do', reset: true }）"; exit 1; }
 done
 BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
 TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "project/tasks/coding-$BATCH/coding-plan-index.md") || exit $?; eval "$TE"
@@ -167,12 +164,8 @@ PY
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage swe-coding-do \
-  --node freeze --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'swe-coding-do', node: 'freeze', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。

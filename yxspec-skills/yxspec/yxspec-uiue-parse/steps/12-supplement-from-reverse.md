@@ -4,10 +4,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage uiue-parse --node supplement-from-reverse \
-  --action "<策略标识>" --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'uiue-parse', node: 'supplement-from-reverse', action: '<策略标识>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **gate（就绪门控，双向）** —— `project/design/uiue-reverse/ALIGNMENT-OK` 标记不存在 → 本步**跳过**（ledger 记 skipped=1，summary 注明「reverse 未完成与新 parsed_ui_ue 的格式对齐」），**不阻塞**下游（首次重跑 uiue-parse 即此状态）。存在 → 读 `uiue-reverse/page-map.json`、`code-inventory.json`、`semantics/*.json` 与本轮 `name_map.json` 进入补充。
@@ -31,3 +29,4 @@ python3 project/traceability/mounts/scripts/supplement-reverse-check.py --parsed
 - 校验②：输出补充统计（触及屏数/补充条数/证据行数），由收口写进 `总览.md` 各屏补充条数。
 
 **post** —— 总览补充计数已写、ledger 已记、红线机检 rc=0。
+```

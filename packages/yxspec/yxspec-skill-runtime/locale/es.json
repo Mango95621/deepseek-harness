@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "yxspec-skill-runtime",
+    "description": "Entorno de ejecución de skills YXSpec: herramientas compartidas de registro, instantáneas, captura de fallos y entrega de pasos."
+  }
+}

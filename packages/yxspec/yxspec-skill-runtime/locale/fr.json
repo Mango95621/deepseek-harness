@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "yxspec-skill-runtime",
+    "description": "Runtime des skills YXSpec : outils partagés de registre, instantané, capture de fautes et distribution d’étapes."
+  }
+}

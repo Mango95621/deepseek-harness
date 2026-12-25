@@ -147,3 +147,5 @@
             name: '@deepseek-ai/dsh-yxspec-remote/tools'
           - id: yxspec-uiue-parse
             name: '@deepseek-ai/dsh-yxspec-uiue-parse'
+          - id: yxspec-skill-runtime
+            name: '@deepseek-ai/dsh-yxspec-skill-runtime'

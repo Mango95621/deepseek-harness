@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "yxspec-skill-runtime",
+    "description": "YXSpec 技能运行时：共享步骤台账、快照、故障埋点与步骤派发工具。"
+  }
+}

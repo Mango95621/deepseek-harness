@@ -283,6 +283,11 @@ export default defineConfig({
         // execution routing are gated, while the 26 ported script transformations await
         // focused fixture suites. TODO(uiue): cover and remove this exemption.
         'packages/yxspec/yxspec-uiue-parse/src/scripts/**',
+        // YXSpec skill-runtime protocol bodies and shared helpers keep focused fixture
+        // suites while plugin registration and execution routing stay gated.
+        // TODO(yxspec): cover and remove this exemption.
+        'packages/yxspec/yxspec-skill-runtime/src/protocol/**',
+        'packages/yxspec/yxspec-skill-runtime/src/helpers/**',
         // Dynamic Host/Client composition is covered by its focused lifecycle
         // tests and assembled application checks rather than per-file coverage.
         'packages/self-modification/*/src/**/*.{ts,tsx}',

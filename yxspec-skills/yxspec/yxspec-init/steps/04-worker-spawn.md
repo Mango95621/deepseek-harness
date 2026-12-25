@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage init --node worker-spawn \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'init', node: 'worker-spawn', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **gate（前置门控）** —— 本步开始前确认**所需输入**就绪；缺任 → 停步，不得自报完成：
@@ -51,7 +48,7 @@ WORKER_LIST=$(python3 -c "import json;print('\n'.join(b['bucket_id'] for b in js
 3. **阶段 A · 备料（当前窗口全部待派桶一次做完；本阶段零派发，不调任何 subagent）**：
    1. 幂等过滤：剔除 `project/inputs/extracted/init/bucket_ambiguity_<id 小写>.json` 已存在的桶
    2. **批量生成 brief —— 一条 bash 循环跑完全窗口，禁止逐桶开回合**（worker 的输出 JSON 与 brief 同目录：bucket_ambiguity_{id}.json）：
-      ```bash
+```bash
       for B in $WORKER_LIST; do
         L=${B,,}
         [ -f "project/inputs/extracted/init/bucket_ambiguity_${L}.json" ] && continue
@@ -61,12 +58,12 @@ WORKER_LIST=$(python3 -c "import json;print('\n'.join(b['bucket_id'] for b in js
       ```
    3. **role prompt 按 kind 去重读取，全窗口最多两份**（native|convert 各一）：读 `project/traceability/mounts/prompts/worker-<kind>.md` 全文，确认入参与输出契约。**无独立「组装」回合**——每桶派发 prompt 直接在阶段 B 的派发消息里现写
 4. **阶段 B · 派发（全部桶一条 assistant 消息、一次性发出）**：阶段 A 完成后的**下一条 assistant 消息**必须**同时包含窗口内每个待派桶各一个 Agent 调用**——一条消息 N 个 invoke，不是 N 条消息各 1 个 invoke。每个 invoke 的 prompt = 该桶 role prompt 全文 + 绑参（`bucket_id / bucket_brief / output_json / parsed_root / raw_root`；convert 桶追加 `source_file / output_md / output_json / convert_skill`）；prompt 是长文本、**全部在同一条消息里写完**，单条消息数千 token 属正常。形状示例（窗口 4 桶 → 同一条消息 4 个 invoke）：
-   ```
+```
    Agent(description="歧义识别 worker INIT-W01", prompt=<worker-native.md 全文 + W01 绑参>)
    Agent(description="歧义识别 worker INIT-W02", prompt=<worker-native.md 全文 + W02 绑参>)
    Agent(description="歧义识别 worker INIT-W03", prompt=<worker-native.md 全文 + W03 绑参>)
    Agent(description="歧义识别 worker INIT-W04", prompt=<worker-native.md 全文 + W04 绑参>)
-   ```
+```
    发出前自检：本批**全部**桶的 invoke 都已出现在当前消息内，才发送。**三类退化均禁止**：
    - **禁止逐桶阻塞等待**（发一个 → 等它返回 → 再发下一个）：N 桶耗时退化为各桶之和而非最大值
    - **禁止备料/派发交替**（备一桶、发一桶）：主 agent 每个回合自身推理约 10–20s，交替执行会把 N 桶启动时刻逐回合摊开
@@ -142,20 +139,14 @@ echo "post: 产物就绪（1 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/snapshot-git-checkpoint.py --trace-root project/traceability --stage init \
-  --node worker-spawn --outputs "project/inputs/extracted/init" --repo "" \
-  --tag True --tag-prefix "yxspec"
+```
+yxspec_snapshot_checkpoint { traceRoot: 'project/traceability', stage: 'init', node: 'worker-spawn', outputs: ['project/inputs/extracted/init'], repo: '', tag: true, tagPrefix: 'yxspec' }
 ```
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage init \
-  --node worker-spawn --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'init', node: 'worker-spawn', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。

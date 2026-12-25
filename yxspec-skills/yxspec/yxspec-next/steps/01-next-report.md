@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage next --node next-report \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'next', node: 'next-report', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **next（项目状态与下一步建议，只读分析）** —— 新架构没有全局运行时路由——路由**编译在编排图**（正文下方注册表的路由边 + `when:` 磁盘事实条件），执行遥测在**台账**（`project/traceability/<stage>/`），进行中状态在**游标**（`project/traceability/<stage>/`）。本步把注册表静态事实与这几路运行时事实合成为一份**给人看**的项目状态报告 + 唯一下一步推荐；自己不判定任何流程规则，一切状态从磁盘与注册表派生。
@@ -58,7 +55,7 @@ python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/
    - **进行中优先**：游标未走完 → 推荐「续跑」（inject `--next`）——这是最硬的磁盘事实，压过一切路由判定
    - 取当前命令的出边（注册表编排图表 from = 当前命令的行），逐条把 `when:` 条件对照磁盘求值：条件中的产物名 → 在各命令注册表「产物（名 = 路径）」列对号 → 查盘（存在且非空 → 非空；缺失或空 → 为空）；条件里的字面文件名/目录名 → 直接查盘；**两路都对不上 → 该边标「条件不可判定」**，原样展示条件句，不猜
    - 推荐出 when 成立那条边的 `to`；多条成立 → 按编排图顺序取首条并列出其余；无出边 → 图末端如实输出「无下一步路由」
-3. **推荐动作形态**：进行中 → inject 续跑命令行；路由命中/规则命中 → 目标本仓命令给 `steps/commands/<组>/<命令>/_core_vendor/exec/inject/inject.py --stage <命令> --reset` 形态的启动方式；无本仓命令（外部路由目标 / 专项流程）→ 只给编排图原句或触发方式说明，**不杜撰入口**
+3. **推荐动作形态**：进行中 → inject 续跑命令行；路由命中/规则命中 → 目标本仓命令给 `yxspec_skill_inject { skill: '<目标 skill>', stage: '<命令>', reset: true }` 形态的启动方式；无本仓命令（外部路由目标 / 专项流程）→ 只给编排图原句或触发方式说明，**不杜撰入口**
 4. **并列与冲突**：只给一个「立即执行」（并列取首条并列出其余）；P1.5 / P1.3 不抢占立即执行，只进阻塞项与修正要点
 
 ### 第五步：输出报告（固定模板，仅终端）
@@ -642,12 +639,8 @@ python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage next \
-  --node next-report --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'next', node: 'next-report', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。

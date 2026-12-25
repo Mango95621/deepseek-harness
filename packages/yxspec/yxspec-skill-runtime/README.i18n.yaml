@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-skill-runtime/README.md
+/:
+  en: a4461454e391d374
+  zh: 02714cc69461c9a7
+/deepseek-ai-dsh-yxspec-skill-runtime:
+  en: 491a37d383397fb2
+  zh: a7b39eb8f5e71e22
+/deepseek-ai-dsh-yxspec-skill-runtime/summary:
+  en: c3f936c6df07918f
+  zh: 6047b87181a48d7d
+/deepseek-ai-dsh-yxspec-skill-runtime/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-skill-runtime/use-this-package:
+  en: 8d69d99fa86f1014
+  zh: 4cc0c3fffce62187
+/deepseek-ai-dsh-yxspec-skill-runtime/use-this-package/when-to-choose-it:
+  en: 1d75776686e9fac5
+  zh: d13edf2e5daa8d95
+/deepseek-ai-dsh-yxspec-skill-runtime/use-this-package/minimal-configuration:
+  en: ba89962e8a7a34c4
+  zh: d0db0ab4c37807f2
+/deepseek-ai-dsh-yxspec-skill-runtime/use-this-package/tools:
+  en: 4d241dc3292287d9
+  zh: f49b5dc467ad52d1
+/deepseek-ai-dsh-yxspec-skill-runtime/understand-the-implementation:
+  en: ff84f037fb8ee7ae
+  zh: 1b60cb3eadd83a39
+/deepseek-ai-dsh-yxspec-skill-runtime/understand-the-implementation/source-map:
+  en: deed23afc7729090
+  zh: ba7c7322be08b279
+/deepseek-ai-dsh-yxspec-skill-runtime/further-exploration:
+  en: 31da70b081796d77
+  zh: 3ad8a82965b218aa
+/deepseek-ai-dsh-yxspec-skill-runtime/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-skill-runtime/model-experience/yxspec-skill-runtime-tool-results:
+  en: f0494612c40c0f67
+  zh: cf6ee792e8d8003d
+/deepseek-ai-dsh-yxspec-skill-runtime/model-experience/yxspec-skill-runtime-tool-results/what-the-model-sees:
+  en: 63ced65d2a968400
+  zh: 9394f8e71b012be8
+/deepseek-ai-dsh-yxspec-skill-runtime/model-experience/yxspec-skill-runtime-tool-results/token-effect:
+  en: 414e37d22c659baa
+  zh: a04dd8788c7adb0a
+/deepseek-ai-dsh-yxspec-skill-runtime/model-experience/yxspec-skill-runtime-tool-results/kv-cache-effect:
+  en: f7e85ba95b5d30a9
+  zh: f2b12cbb4c3f0dfe
+/deepseek-ai-dsh-yxspec-skill-runtime/known-limitations-and-deferred-work:
+  en: 3dd260817c56af03
+  zh: c71dadd8203d32e1
+/deepseek-ai-dsh-yxspec-skill-runtime/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

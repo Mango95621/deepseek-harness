@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage swe-coding-do --node spawn-coding-workers \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-do', node: 'spawn-coding-workers', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **策略：sliding-window（coding-worker 滑窗盲派发 + 三波重试 + 单模块收口）** —— 批次反查定位 `$BDIR` → ① 执行清单 + task_blockers 派生 → ② 备料（宿主资产铺设 + context pack + 基础设施切片）→ ③ 滑窗并行盲派发（共享文件互斥）→ ④ 单模块收口（self_check 五分支）→ ⑤ 异常收尾 → ⑥ rebake 一轮 → ⑦ 依赖解锁二波补码一轮。worker 契约（plan frontmatter 信号字段 / spawn 附加参数表 / 接口消费约定 / prompt 字段优先级）见 `project/traceability/mounts/rules/worker-contract.md`；收口五分支完整 transition 命令模板见 `project/traceability/mounts/rules/closeout-branches.md`；重试波次细则见 `project/traceability/mounts/rules/retry-waves.md`；fix-loop 规约（与宿主 coding-fix-loop 同源）见 `project/traceability/mounts/rules/plan-worker-mod-prompt.md`；worker brief 模板见 `project/traceability/mounts/prompts/worker-prompt.md`。
@@ -240,20 +237,16 @@ echo "post: 产物就绪（1 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/snapshot-git-checkpoint.py --trace-root project/traceability --stage swe-coding-do \
-  --node spawn-coding-workers --outputs "project/tasks" --repo "" \
-  --tag True --tag-prefix "yxspec"
+```
+yxspec_snapshot_checkpoint { traceRoot: 'project/traceability', stage: 'swe-coding-do', node: 'spawn-coding-workers', outputs: ['project/tasks'], repo: '', tag: true, tagPrefix: 'yxspec' }
 ```
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage swe-coding-do \
-  --node spawn-coding-workers --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'swe-coding-do', node: 'spawn-coding-workers', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。
+```
+```

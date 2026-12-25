@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage mbd-dev --node mbd-codegen \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'mbd-dev', node: 'mbd-codegen', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **gate（前置门控）** —— 本步开始前确认**所需输入**就绪；缺任 → 停步，不得自报完成：
@@ -55,12 +52,12 @@ python3 project/traceability/mounts/scripts/mbd_gate.py --gate codegen --phase p
 - 生成代码落地后有 extern 全局变量 → **以生成代码实际声明为准重写**（去 `GENERATED-STUB`），或保留 stub 且 ⑤ 的 `check_rte_contract` 全过；
 - 幂等：stub 已替换为生成版（无标记）→ 不重复覆盖（`gen_rte_stub --skip` 语义）；逃生/收尾：
 
-  ```bash
+```bash
   python3 project/traceability/mounts/scripts/gen_rte_stub.py --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json \
     --out-dir project/source/app_src/rte --json          # 生成/跳过（已为生成版即 skipped_generated）
   python3 project/traceability/mounts/scripts/gen_rte_stub.py --finalize --out-dir project/source/app_src/rte --json
                                                           # 就地声明收尾（只插 FINALIZED-GENERATED 标记，不重渲染内容）
-  ```
+```
 
   `--force` 会覆盖生成版并先备份 `.bak.<ts>`（会打印将丢失行数）——**非人工确认不得使用**。
 
@@ -123,20 +120,14 @@ echo "post: 产物就绪（2 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/snapshot-git-checkpoint.py --trace-root project/traceability --stage mbd-dev \
-  --node mbd-codegen --outputs "project/source/app_src/rte/ASW_RTE.h project/tasks/mbd-dev/.spawn/codegen_done.json" --repo "" \
-  --tag True --tag-prefix "yxspec"
+```
+yxspec_snapshot_checkpoint { traceRoot: 'project/traceability', stage: 'mbd-dev', node: 'mbd-codegen', outputs: ['project/source/app_src/rte/ASW_RTE.h', 'project/tasks/mbd-dev/.spawn/codegen_done.json'], repo: '', tag: true, tagPrefix: 'yxspec' }
 ```
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage mbd-dev \
-  --node mbd-codegen --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'mbd-dev', node: 'mbd-codegen', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。

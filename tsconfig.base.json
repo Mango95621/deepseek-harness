@@ -688,6 +688,7 @@
       "@deepseek-ai/dsh-yxspec-freeze": ["./packages/yxspec/yxspec-freeze/src"],
       "@deepseek-ai/dsh-yxspec-gate": ["./packages/yxspec/yxspec-gate/src"],
       "@deepseek-ai/dsh-yxspec-remote": ["./packages/yxspec/yxspec-remote/src"],
+      "@deepseek-ai/dsh-yxspec-skill-runtime": ["./packages/yxspec/yxspec-skill-runtime/src"],
       "@deepseek-ai/dsh-yxspec-step": ["./packages/yxspec/yxspec-step/src"],
       "@deepseek-ai/dsh-yxspec-uiue-parse": ["./packages/yxspec/yxspec-uiue-parse/src"]
       // END generated package aliases

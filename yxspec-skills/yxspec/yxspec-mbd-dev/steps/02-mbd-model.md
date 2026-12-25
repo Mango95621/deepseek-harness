@@ -5,11 +5,8 @@
 
 **step 指标台账** —— post 通过后**必须**追加一行（append-only；停步也照记；字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/ledger-step.py --trace-root project/traceability --stage mbd-dev --node mbd-model \
-  --action "<策略标识，<capability>/<impl>>" \
-  --in <输入规模> --out <产出规模> --skipped <跳过数> --retry <重试数> --error <失败数> \
-  --summary "<一句话 + 关键计数>"
+```
+yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'mbd-dev', node: 'mbd-model', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
 **gate（前置门控）** —— 本步开始前确认**所需输入**就绪；缺任 → 停步，不得自报完成：
@@ -90,7 +87,7 @@ mcp__matlab__detect_matlab_toolboxes
 5. `save_system` 落 `project/source/app_src/mbd_gen/<module>/<model>.slx`；MATLAB 内 `sltest`/`sim` + 结构核验（状态数/迁移数/数据数：**以 scope_items 逐项推导的预期结构为核对基准**，防止建模漂移；历史硬编码基线仅作参考不再作权威）。
 6. **存储类配置（F1-G2 强制）**：按 rte_contract 每信号的 `storage_class` 字段执行 coder mapping 配置——
 
-   ```matlab
+```matlab
    coder.mapping.utils.create(m);
    cm = coder.mapping.api.get(m);
    setDataDefault(cm,'Inports','StorageClass','ImportedExtern');
@@ -126,7 +123,7 @@ mcp__matlab__detect_matlab_toolboxes
 1. **生成结构**：manifest + `model_c`/`model_h`/`rtwtypes_h` 存在性（`check_mbd_generated`）；
 2. **scope 逐项推导表（R7 强制）**：引用 `check_mbd_scope.py` 输出的推导表 JSON（scope_items 逐条 → 模型元素证据：状态名/迁移条件/计时算子/端口符号），逐条给 pass/fail；**禁止无推导表写「任务书语义 1:1」类总结论**（历史教训：报告曾写「状态数 5｜灯光状态机+故障双频+刹车｜1:1」而实际 5 态中无故障双频——overstated 结论按证据失实处理）：
 
-   ```bash
+```bash
    # 主通道：先经 MATLAB 提取模型事实（project/tasks/mbd-dev/.spawn/<module>_scope_facts.json），再跑推导
    python3 project/traceability/mounts/scripts/check_mbd_scope.py --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json \
      --gen-root project/source/app_src/mbd_gen --mode facts-file --facts-dir project/tasks/mbd-dev/.spawn \
@@ -172,20 +169,14 @@ echo "post: 产物就绪（3 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/snapshot-git-checkpoint.py --trace-root project/traceability --stage mbd-dev \
-  --node mbd-model --outputs "project/source/app_src/mbd_gen project/tasks/mbd-dev/.spawn/skill-load.json project/tasks/mbd-dev/.spawn/scope-derivation.json" --repo "" \
-  --tag True --tag-prefix "yxspec"
+```
+yxspec_snapshot_checkpoint { traceRoot: 'project/traceability', stage: 'mbd-dev', node: 'mbd-model', outputs: ['project/source/app_src/mbd_gen', 'project/tasks/mbd-dev/.spawn/skill-load.json', 'project/tasks/mbd-dev/.spawn/scope-derivation.json'], repo: '', tag: true, tagPrefix: 'yxspec' }
 ```
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 
-```bash
-python3 project/traceability/mounts/scripts/fault-capture.py record --trace-root project/traceability --stage mbd-dev \
-  --node mbd-model --phase <gate|execute|post|dispatch|other> \
-  --category <gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other> \
-  --rc <失败命令退出码，机械抄> --repro "<可重放的失败命令行，机械抄>" \
-  --evidence "<错误输出头几行/缺失路径，机械抄>"
+```
+yxspec_fault_record { traceRoot: 'project/traceability', stage: 'mbd-dev', node: 'mbd-model', phase: '<gate|execute|post|dispatch|other>', category: '<gate_missing_input|exec_error|post_missing_output|contract_mismatch|env_dep|prose_ambiguity|other>', rc: <失败命令退出码，机械抄>, repro: '<可重放的失败命令行，机械抄>', evidence: '<错误输出头几行/缺失路径，机械抄>' }
 ```
 
 > 本步收尾（台账/快照/埋点）按总纲「## 步协议」执行，收尾命令在同一轮响应中一并提交；未按协议收尾 = 本步未完成。
