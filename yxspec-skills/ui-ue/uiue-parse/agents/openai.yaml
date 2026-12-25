@@ -1,5 +1,0 @@
-# Host invocation policy only. Not a role directory; this flow has no worker prompts.
-type: skill
-invocation: explicit-user-only
-autoinvoke: false
-allow_implicit_invocation: false

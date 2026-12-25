@@ -1,10 +1,10 @@
 /**
- * Audit alignment between UI/UE markdown documents, manifests, overview, clarifications, and README.
+ * Audit alignment between UI/UE markdown documents, manifests, overview, and README.
  * @module @deepseek-ai/dsh-yxspec-uiue-parse/src/scripts/mg-doc-sync
  */
 
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import type { InferArgs, ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { ScriptContext, ScriptResult } from './types.ts'
 
@@ -24,8 +24,9 @@ const SIZE_RE = /^(\d+)\s*[x×]\s*(\d+)$/
 const LINK_RE = /\]\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g
 const TYPE_RE = /^[A-Z_]{3,}$/
 
-const CHECK_ORDER = ['S1', 'S2', 'S7', 'S3', 'S4', 'S5', 'S6'] as const
+const CHECK_ORDER = ['S1', 'S2', 'S7', 'S3', 'S4', 'S5'] as const
 type CheckKey = (typeof CHECK_ORDER)[number]
+type ResultKey = CheckKey | 'S6'
 
 const CHECK_NAMES: Record<CheckKey, string> = {
   S1: 'ui md ↔ manifest',
@@ -33,8 +34,7 @@ const CHECK_NAMES: Record<CheckKey, string> = {
   S7: '表结构一致(13/14列)',
   S3: '文档互链可解析',
   S4: '总览 ↔ 实况',
-  S5: '澄清清单 ↔ 实况',
-  S6: 'README 声明 ↔ 实况',
+  S5: 'README 声明 ↔ 实况',
 }
 
 interface ScreenInfo {
@@ -44,7 +44,7 @@ interface ScreenInfo {
 }
 
 /** Model-facing description of the document synchronization audit. */
-export const description = 'Audit alignment between UI/UE markdown documents, manifests, overview, clarifications, and README.'
+export const description = 'Audit alignment between UI/UE markdown documents, manifests, overview, and README.'
 
 /** Operation parameters mirroring the original CLI flags. */
 export const parameters = {
@@ -240,15 +240,6 @@ function countersEqual(left: ReadonlyMap<string, number>, right: ReadonlyMap<str
   return true
 }
 
-/** Yield every directory in depth-first order, matching Python's os.walk. */
-function* walkDirectories(root: string): Generator<string> {
-  if (!isDirectory(root)) return
-  yield root
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (entry.isDirectory()) yield* walkDirectories(join(root, entry.name))
-  }
-}
-
 /**
  * Run the document synchronization audit.
  * @param args - validated operation parameters.
@@ -260,7 +251,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   try {
     const root = resolve(ctx.cwd, args.root ?? DEFAULT_ROOT)
     const out = args.out ?? ''
-    const results: Record<CheckKey, string[]> = {
+    const results: Record<ResultKey, string[]> = {
       S1: [],
       S2: [],
       S7: [],
@@ -271,7 +262,6 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     }
     const uiRoot = join(root, 'ui')
     const ueRoot = join(root, 'ue')
-    const clRoot = join(root, '澄清')
     const screens: ScreenInfo[] = []
     for (const dom of readdirSync(uiRoot).sort()) {
       const domainDir = join(uiRoot, dom)
@@ -287,7 +277,6 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       const manifestPath = join(sdir, 'manifest.json')
       const uiMd = join(sdir, `${deliv}.md`)
       const ueMd = join(ueRoot, dom, `${deliv}.md`)
-      const clMd = join(clRoot, dom, `${deliv}-澄清.md`)
       if (!isFile(manifestPath)) {
         results.S1.push(`${rel} 缺 manifest.json`)
         continue
@@ -453,17 +442,6 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
           results.S3.push(`ue/${dom}/${deliv}.md 链接失效：${target}`)
         }
       }
-      if (isFile(clMd)) {
-        const baseCl = dirname(clMd)
-        for (const target of links(clMd)) {
-          if (target.startsWith('http')) continue
-          if (!existsSync(resolve(baseCl, target))) {
-            results.S3.push(`澄清/${dom}/${deliv}-澄清.md 链接失效：${target}`)
-          }
-        }
-      } else {
-        results.S5.push(`澄清/${dom}/${deliv}-澄清.md 缺失`)
-      }
     }
 
     // S4: overview document against reality.
@@ -524,39 +502,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       }
     }
 
-    // S5: clarification index against actual clarification files.
-    const clarificationIndex = join(root, '澄清清单.md')
-    const clarificationFiles = new Set<string>()
-    for (const dir of walkDirectories(clRoot)) {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.md')) {
-          clarificationFiles.add(relative(clRoot, join(dir, entry.name)).replaceAll('\\', '/'))
-        }
-      }
-    }
-    if (!isFile(clarificationIndex)) {
-      results.S5.push('缺 澄清清单.md')
-    } else {
-      const text = readText(clarificationIndex)
-      const listedLinks = [...text.matchAll(LINK_RE)]
-        .map(match => group(match, 1))
-        .filter(target => target.startsWith('./澄清/'))
-      if (listedLinks.length !== clarificationFiles.size) {
-        results.S5.push(`澄清清单 条目 ${listedLinks.length} ≠ 实际澄清文件 ${clarificationFiles.size}`)
-      }
-      const baseIndex = dirname(clarificationIndex)
-      for (const target of listedLinks) {
-        if (!existsSync(resolve(baseIndex, target))) {
-          results.S5.push(`澄清清单 链接失效：${target}`)
-        }
-      }
-      const listed = new Set(listedLinks.map(target => target.slice('./澄清/'.length)))
-      for (const name of [...clarificationFiles].filter(name => !listed.has(name)).sort(compareText).slice(0, 10)) {
-        results.S5.push(`澄清清单 缺条目：${name}`)
-      }
-    }
-
-    // S6: README domain/screen declaration against reality.
+    // S5: README domain/screen declaration against reality.
     const readmePath = join(root, 'README.md')
     if (isFile(readmePath)) {
       const text = readText(readmePath)
@@ -572,7 +518,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
 
     const screenCount = screens.length
     const domainCount = new Set(screens.map(screen => screen.dom)).size
-    lines.push(`[结构] 屏 ${screenCount}  域 ${domainCount}  澄清文件 ${clarificationFiles.size}`)
+    lines.push(`[结构] 屏 ${screenCount}  域 ${domainCount}`)
     lines.push('')
     lines.push('【文档同步审计】')
     let total = 0
@@ -595,7 +541,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       const report: string[] = [
         '# UIUE 文档层同步审计报告',
         '',
-        `- 屏 **${screenCount}** / 域 **${domainCount}** / 澄清文件 **${clarificationFiles.size}**`,
+        `- 屏 **${screenCount}** / 域 **${domainCount}**`,
         `- **问题合计 ${total}**`,
         '',
         '| 检查 | 条数 | 说明 |',

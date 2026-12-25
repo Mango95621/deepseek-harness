@@ -131,7 +131,12 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
 
   const baseline: Record<string, number> = {}
   for (const s of screens) {
-    baseline[clean(s.deliverable)] = Number(s.elem_count ?? 0) || 0
+    baseline[clean(s.deliverable)] = Math.trunc(Number(s.elem_count ?? 0)) || 0
+  }
+  // Node-count baseline keyed by screen nodeId; diff checks compare by id because duplicate names merge.
+  const baselineById: Record<string, number> = {}
+  for (const s of screens) {
+    if (s.screen_nodeId) baselineById[String(s.screen_nodeId)] = Math.trunc(Number(s.elem_count ?? 0)) || 0
   }
   const needsClarify: Record<string, unknown>[] = []
   for (const s of screens) {
@@ -172,6 +177,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     counts,
     domains,
     baseline,
+    baseline_by_id: baselineById,
     needs_clarify: needsClarify,
     glue: {
       screens: join(glue, 'screens.json'),
@@ -198,7 +204,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       + `元素 ${counts.elements} / 需澄清 ${counts.needs_clarify}`)
   }
   if (needsClarify.length > 0) {
-    lines.push(`[nn-name] 提示：${needsClarify.length} 屏按 fallback/重名定名 → 必须逐屏进澄清`
+    lines.push(`[nn-name] 提示：${needsClarify.length} 屏按 fallback/重名定名 → 必须向用户复述并由人工确认定名`
       + '（原始帧名与备注已记入 name_report.json）')
   }
   return { exitCode: EXIT_OK, output: lines.join('\n'), data: payload }

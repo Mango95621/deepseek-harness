@@ -65,13 +65,17 @@ describe('yxspec-uiue-parse plugin', () => {
     uiueParse.apply(ctx)
 
     expect([...registrations.keys()].sort()).toEqual([
-      'uiue_apply_font', 'uiue_check_complete', 'uiue_complete', 'uiue_corpus_rebuild',
-      'uiue_doc_normalize', 'uiue_doc_sync', 'uiue_domain_doc', 'uiue_enum_prefix_tree',
-      'uiue_export_api', 'uiue_final_audit', 'uiue_fix_coords', 'uiue_fix_residue',
-      'uiue_index_rebuild', 'uiue_list_deferred', 'uiue_naming', 'uiue_nn_name',
-      'uiue_rebuild_ui', 'uiue_recheck', 'uiue_reconcile', 'uiue_rename_apply',
-      'uiue_state_card', 'uiue_topo_check', 'uiue_topo_fix', 'uiue_topo_qa',
-      'uiue_verify_live', 'uiue_verify_ui',
+      'uiue_cdp_browser', 'uiue_check_complete', 'uiue_complete', 'uiue_corpus_rebuild',
+      'uiue_credential_pat_link', 'uiue_doc_normalize', 'uiue_doc_sync', 'uiue_domain_doc',
+      'uiue_enum_prefix_tree', 'uiue_export_api', 'uiue_export_variants', 'uiue_final_audit',
+      'uiue_fix_coords', 'uiue_fix_residue', 'uiue_font_note_backfill', 'uiue_gatecheck_toolchain',
+      'uiue_index_rebuild', 'uiue_migrate_zh_dirs', 'uiue_naming', 'uiue_nn_name', 'uiue_note_join',
+      'uiue_parsed_supplement', 'uiue_purge_hidden', 'uiue_rebuild_ui', 'uiue_recheck',
+      'uiue_reconcile', 'uiue_rename_apply', 'uiue_state_card', 'uiue_supplement_apply',
+      'uiue_supplement_reverse_check', 'uiue_topo_check', 'uiue_topo_fix', 'uiue_topo_qa',
+      'uiue_ue_coverage_report', 'uiue_ue_slim_migrate', 'uiue_ue_variant_asset_coverage',
+      'uiue_ue_wave_accept', 'uiue_variants_link', 'uiue_verify_live', 'uiue_verify_ui',
+      'uiue_vnext_build',
     ])
     for (const { definition, options } of registrations.values()) {
       expect(definition.description.length).toBeGreaterThan(0)

@@ -276,6 +276,15 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         }
       }
 
+      // Section 0b: pass through hidden-layer traces skipped by the exporter.
+      const skippedHidden = exported.skippedHidden
+      if (manifest !== null && skippedHidden !== undefined && skippedHidden !== null
+        && !deepEqual(manifest.skippedHidden, skippedHidden)) {
+        manifest.skippedHidden = skippedHidden
+        if (apply) dumpJson(manifestPath, manifest)
+        stats.manifest_skipped_hidden = (stats.manifest_skipped_hidden ?? 0) + 1
+      }
+
       // Section 1: hidden variants.
       const invisible = arrayOf(exported.invisible)
       if (invisible.length > 0) {

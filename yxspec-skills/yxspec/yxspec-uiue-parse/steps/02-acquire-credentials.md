@@ -18,9 +18,8 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'uiue-parse', nod
 
 **第二步（机械）**：
 
-```bash
-python3 project/traceability/mounts/scripts/credential-pat-link.py --link "<用户给的文件链接>" --token-file project/traceability/uiue-parse/.mg_token \
-  --context project/traceability/uiue-parse/credentials.json --cdp-port 9334 --json
+```
+uiue_credential_pat_link { link: '<用户给的文件链接>', tokenFile: 'project/traceability/uiue-parse/.mg_token', context: 'project/traceability/uiue-parse/credentials.json', cdpPort: 9334, json: true }
 ```
 
 判定（源 A2 + §5）：

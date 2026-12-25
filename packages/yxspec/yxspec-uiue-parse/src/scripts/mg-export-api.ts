@@ -12,8 +12,8 @@ import {
   connectCdp,
   errorMessage,
   evaluateInPage,
+  fetchCdpTargets,
   isRecord,
-  locateMasterGoPage,
   readEvaluateResult,
 } from './cdp.ts'
 
@@ -30,6 +30,8 @@ export const parameters = {
   only: { type: 'string', description: 'Export only the screen with this id.' },
   exportTimeout: { type: 'integer', description: 'Per-node export timeout in milliseconds. Defaults to 15000.' },
   enumOnly: { type: 'boolean', description: 'Enumerate elements into elements.enum.json without exporting images.' },
+  allowNoHero: { type: 'boolean', description: 'Warn instead of failing with exit code 5 when cover images are missing.' },
+  fileId: { type: 'string', description: 'MasterGo file id used to select the matching page tab; defaults to the first /file/ page.' },
 } as const satisfies ParameterSchemaSpec
 
 /** Validated operation arguments. */
@@ -61,9 +63,28 @@ const PAGE_ENUM = `function pageEnum(sid) {
   const asElm = c => isElm(c) || isBgRef(c) || isTextScr(c);
   const isRealScr = c => isScrQ(c) && !isBgRef(c) && !isTextScr(c) && !isPassThrough(c);
   const elName = c => (isElm(c) ? c.name : 'qt_' + String(c.name || '').replace(/^(qb_|wb_)/, ''));
+  // ★ 隐藏图层一律不拉（2026-10-28）：isVisible===false 的节点**连同整棵子树**都不进元素表、不导切片、不收备注。
+  //   旧做法只靠 exportAsync 抛 \`transparent or invisible\` 事后识别，实测漏：父组被隐藏而子节点自身 isVisible 仍为 true、
+  //   或导出未抛错时，隐藏元素照常导出（案例：qt_home_btn_v+_2 已在 MasterGo 隐藏，产物里仍有切片）。
+  //   现改为枚举阶段直接剔除；walk 逐层下降时遇到隐藏节点即整棵跳过，因此祖先隐藏天然被覆盖。
+  //   ⚠ MasterGo 插件 API 的字段是 isVisible（visible 恒为 undefined，实机 10.8 万节点实测）。
+  //   ⚠ pageExportAt / mg_verify_live.js / mg_enum_prefix_tree.js 各有同源的 isHid 与跳过逻辑（toString() 注入不共享作用域），须同改。
+  const isHid = n => { try { return n.isVisible === false; } catch (e) { return false; } };
+  const hiddenAnc = n => { for (let p = n, i = 0; p && i < 200; p = p.parent, i++) { if (isHid(p)) return true; } return false; };
+  const skippedHidden = [];                               // 被跳过的元素留痕（仅 name/nodeId，不产切片、不进 elements）
+  function noteHidden(n, via, d) {
+    if (d > 60) return;
+    if (asElm(n)) { skippedHidden.push({ name: elName(n), type: n.type, nodeId: n.id, via: via }); return; }
+    for (const c of (n.children || [])) noteHidden(c, via, d + 1);
+  }
   if (typeof mg === 'undefined' || !mg.document) return { ok: false, err: 'mg 未定义（未登录 / 非 /file/ 页）' };
   const scr = mg.getNodeById(sid);
   if (!scr) return { ok: false, err: '找不到屏节点 ' + sid };
+  // ★ 屏本身或其任一祖先被隐藏 → 整屏不拉（实机对账发现：只查屏以下会漏掉「隐藏的 qb_ 节点 / 被隐藏的上层分组」下的整屏元素）
+  if (hiddenAnc(scr)) {
+    let by = ''; for (let p = scr, i = 0; p && i < 200; p = p.parent, i++) { if (isHid(p)) { by = p.name; break; } }
+    return { ok: true, hiddenScreen: true, hiddenBy: by, screenId: scr.id, nodeName: scr.name };
+  }
 
   function absOf(n) {
     let x = 0, y = 0, p = n;
@@ -117,17 +138,36 @@ const PAGE_ENUM = `function pageEnum(sid) {
     return null;
   }
   function fontOf(n) {
+    // ★ 属性名以 MasterGo 插件 API 实测为准（2026-10-23）：
+    //   对齐 = textAlignHorizontal（不是 textAlign）；颜色 = fills[首个可见 SOLID].color（不是 fillColor）；
+    //   字体族/字重 = 文本样式 style.fontName.{family,style}（节点自身常无 fontName/fontWeight）；
+    //   行高 = style.lineHeight {value,unit}；字号/字间距同在 style 上。节点自身有值时优先节点值。
     const st = textStyleOf(n) || {};
     const g = k => { try { return n[k]; } catch (e) { return undefined; } };
-    const pick = (nk, sk) => { const a = g(nk); if (a !== undefined && a !== null && a !== '') return a; return st[sk]; };
+    const has = v => v !== undefined && v !== null && v !== '';
+    const pick = (nk, sk) => { const a = g(nk); if (has(a)) return a; return st[sk]; };
+    const fn = (function () { const a = g('fontName'); if (a && typeof a === 'object') return a; return st.fontName || {}; })();
+    const fillHex = (function () {
+      try {
+        const fs = g('fills'); const f = (fs || []).find(x => x && x.type === 'SOLID' && x.isVisible !== false);
+        if (f && f.color) return hex(f.color);
+      } catch (e) {}
+      return hex(pick('fillColor', 'color') || st.fillColor || st.textColor);
+    })();
+    const lh = (function () {
+      const v = pick('lineHeight', 'lineHeight');
+      if (!has(v)) return null;
+      if (typeof v === 'object') return v.unit === 'PERCENT' ? Math.round(((v.value || 0) / 100) * (pick('fontSize', 'fontSize') || 0)) : Math.round(v.value || 0);
+      return Math.round(v);
+    })();
     const o = {
-      fontSize: (function () { const v = pick('fontSize', 'fontSize'); return (v === undefined || v === null || v === '') ? null : Math.round(v); })(),
-      fontWeight: weightOf(pick('fontWeight', 'fontWeight') || (st.fontName && st.fontName.fontWeight)),
-      color: hex(pick('fillColor', 'color') || st.fillColor || st.textColor),
-      fontFamily: pick('fontFamily', 'fontFamily') || (st.fontName && st.fontName.family) || null,
-      lineHeight: (function () { const v = pick('lineHeight', 'lineHeight'); return (v === undefined || v === null || v === '') ? null : Math.round(v); })(),
-      letterSpacing: (function () { const v = pick('letterSpacing', 'letterSpacing'); return (v === undefined || v === null || v === '') ? null : v; })(),
-      textAlign: (function () { const v = pick('textAlign', 'textAlign'); return (v === undefined || v === null || v === '') ? null : String(v); })()
+      fontSize: (function () { const v = pick('fontSize', 'fontSize'); return has(v) ? Math.round(v) : null; })(),
+      fontWeight: weightOf(pick('fontWeight', 'fontWeight') || fn.style || fn.fontWeight),
+      color: fillHex,
+      fontFamily: fn.family || pick('fontFamily', 'fontFamily') || null,
+      lineHeight: lh,
+      letterSpacing: (function () { const v = pick('letterSpacing', 'letterSpacing'); return has(v) ? v : null; })(),
+      textAlign: (function () { const v = g('textAlignHorizontal') || pick('textAlign', 'textAlign'); return has(v) ? String(v) : null; })()
     };
     o.fontMissing = FONT_KEYS.filter(k => o[k] === null);
     return o;
@@ -136,7 +176,7 @@ const PAGE_ENUM = `function pageEnum(sid) {
   const remarks = [];
   function collectRemarks(host, hostLevel) {
     for (const c of (host.children || [])) {
-      if (String(c.type) !== 'TEXT' || asElm(c)) continue;
+      if (String(c.type) !== 'TEXT' || asElm(c) || isHid(c)) continue;
       const a = absOf(c);
       remarks.push({
         hostNodeId: host.id, host: host.name, hostLevel: hostLevel, nodeId: c.id, name: c.name,
@@ -175,6 +215,7 @@ const PAGE_ENUM = `function pageEnum(sid) {
     // 外壳的直接子级彼此同父，局部坐标即可比较（最近邻结果与绝对坐标口径无关）
     const ctr = function (n) { return { x: (n.x || 0) + (n.width || 0) / 2, y: (n.y || 0) + (n.height || 0) / 2 }; };
     const out = [];
+    const wHid = hiddenAnc(w);                            // 外壳自身或其祖先隐藏 → 收养元素一并视为隐藏
     for (const c of (w.children || [])) {
       if (!asElm(c)) continue;
       let tgt = inners[0];
@@ -185,7 +226,9 @@ const PAGE_ENUM = `function pageEnum(sid) {
           if (dd < best) { best = dd; tgt = q; }
         }
       }
-      if (tgt === scr) out.push(c);
+      if (tgt !== scr) continue;
+      if (wHid || isHid(c)) { noteHidden(c, wHid ? w.name : c.name, 0); continue; }
+      out.push(c);
     }
     return out;
   }
@@ -202,6 +245,7 @@ const PAGE_ENUM = `function pageEnum(sid) {
   function walk(n, d) {
     if (d > 60) return;
     for (const c of (n.children || [])) {
+      if (isHid(c)) { noteHidden(c, c.name, 0); continue; }   // 隐藏节点整棵子树不拉
       if (asElm(c)) { nodes.push(c); collectRemarks(c, 'element'); }
       else if (isRealScr(c)) { /* 嵌套真屏：元素归它，不下钻（与枚举器同口径） */ }
       else walk(c, d + 1);
@@ -236,6 +280,23 @@ const PAGE_ENUM = `function pageEnum(sid) {
       w: Math.round(nd.width || 0), h: Math.round(nd.height || 0), nodeId: nd.id
     };
     if (!isElm(nd)) { rec.srcName = nd.name; if (isBgRef(nd)) rec.bgRef = true; }   // 背景参考：还原时不画，只作效果图对照
+    // ★ 屏外内容标记（2026-10-27）：元素左上角落在屏界 1024×600 之外 = 滚动列表后续项 / 分页图标等设计本意的超出内容，
+    //   数据保留不删；判据与 mg_recheck.py 的「屏外多余」口径一致，复检凭此标记 + 豁免清单放行（未登记仍硬拦）。
+    if (rec.x < -1 || rec.y < -1 || rec.x >= 1024 || rec.y >= 600) rec.offscreen = true;
+    // ★ 组件变体状态（MasterGo 里 UE「状态」的一手数据）：设计师把组件状态做成变体集合，如 qt_page 的
+    //   变体 qt_page_n（常态）/ qt_page_s（选中）、dock 按钮 *_n / *_s / *_p。记录：所属集合、本帧取值、集合内全部取值。
+    //   本帧实例显示哪个状态 + 该组件还有哪些状态，是「元素有哪些态」的事实依据，不得再靠元素名猜。
+    if (String(nd.type) === 'INSTANCE') {
+      try {
+        const mc = nd.mainComponent, set = mc && mc.parent && mc.parent.type === 'COMPONENT_SET' ? mc.parent : null;
+        if (set) {
+          const vals = function (x) { try { return (x.variantProperties || []).map(function (v) { return v.value; }).join('/'); } catch (e) { return ''; } };
+          const all = []; (set.children || []).forEach(function (c) { const v = vals(c) || c.name; if (v && all.indexOf(v) < 0) all.push(v); });
+          const vp = nd.variantProperties || [];
+          rec.variant = { set: set.name, current: vals(nd) || (mc && mc.name) || '', property: vp[0] ? vp[0].property : '', all: all };
+        }
+      } catch (e) {}
+    }
     if (String(nd.type) === 'TEXT') {
       try { rec.text = nd.characters || ''; } catch (e) { rec.text = ''; }
       rec.font = fontOf(nd);                              // TEXT 不导 PNG
@@ -248,6 +309,7 @@ const PAGE_ENUM = `function pageEnum(sid) {
     ok: true, screenId: scr.id, nodeName: scr.name, nodeType: scr.type,
     canvasW: Math.round(scr.width || 0), canvasH: Math.round(scr.height || 0),
     absX: sb.x, absY: sb.y, qtCount: nodes.length, unprefixedCount: unprefixedCount,
+    skippedHidden: skippedHidden,
     elements: elements, todo: todo, remarks: remarks
   };
 }`
@@ -277,6 +339,10 @@ const PAGE_EXPORT_AT = `function pageExportAt(sid, idx, scale) {
   const asElm = c => isElm(c) || isBgRef(c) || isTextScr(c);
   const isRealScr = c => isScrQ(c) && !isBgRef(c) && !isTextScr(c) && !isPassThrough(c);
   const elName = c => (isElm(c) ? c.name : 'qt_' + String(c.name || '').replace(/^(qb_|wb_)/, ''));
+  // ★ 隐藏图层一律不拉：与 pageEnum 内同名 isHid/hiddenAnc **同源**（须同序同集合，否则按 idx 导出会取到错元素）
+  const isHid = n => { try { return n.isVisible === false; } catch (e) { return false; } };
+  const hiddenAnc = n => { for (let p = n, i = 0; p && i < 200; p = p.parent, i++) { if (isHid(p)) return true; } return false; };
+  const noteHidden = function () {};                      // 留痕只在 pageEnum 做；此处仅保持 adoptedFor 同源
   const isScrN = isRealScr;
   function adoptedFor(scr) {
     let w = scr.parent;                                   // 最近的外壳祖先
@@ -299,6 +365,7 @@ const PAGE_EXPORT_AT = `function pageExportAt(sid, idx, scale) {
     // 外壳的直接子级彼此同父，局部坐标即可比较（最近邻结果与绝对坐标口径无关）
     const ctr = function (n) { return { x: (n.x || 0) + (n.width || 0) / 2, y: (n.y || 0) + (n.height || 0) / 2 }; };
     const out = [];
+    const wHid = hiddenAnc(w);                            // 外壳自身或其祖先隐藏 → 收养元素一并视为隐藏
     for (const c of (w.children || [])) {
       if (!asElm(c)) continue;
       let tgt = inners[0];
@@ -309,13 +376,15 @@ const PAGE_EXPORT_AT = `function pageExportAt(sid, idx, scale) {
           if (dd < best) { best = dd; tgt = q; }
         }
       }
-      if (tgt === scr) out.push(c);
+      if (tgt !== scr) continue;
+      if (wHid || isHid(c)) { noteHidden(c, wHid ? w.name : c.name, 0); continue; }
+      out.push(c);
     }
     return out;
   }
 
   const nodes = [];
-  (function w(n, d) { if (d > 60) return; for (const c of (n.children || [])) { if (asElm(c)) nodes.push(c); else if (isRealScr(c)) { /* 嵌套真屏不下钻 */ } else w(c, d + 1); } })(scr, 0);
+  (function w(n, d) { if (d > 60) return; for (const c of (n.children || [])) { if (isHid(c)) continue; if (asElm(c)) nodes.push(c); else if (isRealScr(c)) { /* 嵌套真屏不下钻 */ } else w(c, d + 1); } })(scr, 0);
   for (const c of adoptedFor(scr)) nodes.push(c);         // 收养元素追加在末尾（与 pageEnum 同序）
   const nd = nodes[idx];
   if (!nd) return Promise.resolve({ ok: false, err: 'idx 越界 ' + idx });
@@ -330,11 +399,32 @@ const PAGE_EXPORT_AT = `function pageExportAt(sid, idx, scale) {
 const PAGE_HERO = `function pageHero(sid, scale) {
   const scr = mg.getNodeById(sid);
   if (!scr) return Promise.resolve({ ok: false, err: '找不到屏 ' + sid });
+  const toB64 = function (bytes) {
+    let s = ''; const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    return btoa(s);
+  };
   return scr.exportAsync({ format: 'PNG', constraint: { type: 'SCALE', value: scale } })
     .then(function (bytes) {
-      let s = ''; const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) s += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-      return { ok: true, b64: btoa(s) };
+      // ★ 效果图裁回屏自身边界（2026-10-27）：屏 clipsContent=false 且有越界子节点（如摆在屏外很远的 \`_note\` 文字）时，
+      //   exportAsync 按「渲染边界」出图（实测 qb_主页-应用中心-2：屏 1024×600，图 1024×2836，屏只占底部）。
+      //   MasterGo 的 useAbsoluteBounds / contentsOnly / clipContent 选项均不生效，故按 absoluteBoundingBox 相对
+      //   absoluteRenderBounds 的偏移裁剪；两者一致（绝大多数屏）时原样返回，不做任何处理。
+      try {
+        const bb = scr.absoluteBoundingBox, rb = scr.absoluteRenderBounds;
+        if (bb && rb && (Math.abs(rb.x - bb.x) > 0.5 || Math.abs(rb.y - bb.y) > 0.5 ||
+                         Math.abs(rb.width - bb.width) > 0.5 || Math.abs(rb.height - bb.height) > 0.5)) {
+          const sx = Math.round((bb.x - rb.x) * scale), sy = Math.round((bb.y - rb.y) * scale);
+          const sw = Math.round(bb.width * scale), sh = Math.round(bb.height * scale);
+          return createImageBitmap(new Blob([bytes], { type: 'image/png' })).then(function (bmp) {
+            const cv = new OffscreenCanvas(sw, sh);
+            cv.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+            return cv.convertToBlob({ type: 'image/png' });
+          }).then(function (blob) { return blob.arrayBuffer(); })
+            .then(function (ab) { return { ok: true, b64: toB64(new Uint8Array(ab)), cropped: true }; });
+        }
+      } catch (e) { /* 裁剪失败则退回原图，由下游尺寸核对兜底 */ }
+      return { ok: true, b64: toB64(bytes) };
     })
     .catch(function (e) { return { ok: false, err: String(e && e.message || e) }; });
 }`
@@ -436,17 +526,21 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   const screensArg = args.screens
   const outArg = args.out
   if (!screensArg || !outArg) {
-    lines.push('用法: node mg_exportapi.js --screens <screens.json> --out <dir> [--cdp 9333] [--scale 2] [--hero-scale 1] [--only <id>] [--export-timeout 15000] [--enum-only]')
+    lines.push('用法: node mg_exportapi.js --screens <screens.json> --out <dir> [--cdp 9333] [--scale 2] [--hero-scale 1] [--only <id>] [--export-timeout 15000] [--enum-only] [--allow-no-hero] [--file-id <fileId>]')
     return { exitCode: 2, output: lines.join('\n') }
   }
   const cdp = args.cdp ?? '9333'
+  const fileIdArg = args.fileId ?? ''
   const scale = args.scale ?? 2
   const heroScale = args.heroScale ?? 1
   const enumOnly = args.enumOnly ?? false
+  const allowNoHero = args.allowNoHero ?? false
   const exportTimeoutMs = args.exportTimeout ?? 15000
   const only = args.only ?? ''
   const screensPath = resolve(ctx.cwd, screensArg)
   const outDir = resolve(ctx.cwd, outArg)
+  const heroMiss: { screen: string; id: unknown; err: string }[] = []
+  const hiddenScreens: { id: unknown; name: unknown; domain: unknown; hiddenBy: unknown }[] = []
 
   try {
     const screensDocument: unknown = JSON.parse(readFileSync(screensPath, 'utf8'))
@@ -458,15 +552,28 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     }
     const targets = only ? screens.filter(screen => screen.id === only) : screens
 
-    const { page } = await locateMasterGoPage(cdp)
+    const cdpTargets = await fetchCdpTargets(cdp)
+    const page = cdpTargets.find(target =>
+      target.type === 'page'
+      && /\/file\//.test(target.url)
+      && (!fileIdArg || target.url.includes('/file/' + fileIdArg)))
     if (page === undefined) {
-      lines.push('未找到 MasterGo /file/ 页面')
+      lines.push(`未找到 MasterGo /file/${fileIdArg} 页面（CDP ${cdp}）`)
       return { exitCode: 3, output: lines.join('\n') }
     }
 
-    lines.push(
-      `[mg_exportapi] 目标屏 ${targets.length}/${screens.length}  scale=${scale} hero=${heroScale} export-timeout=${exportTimeoutMs}ms`,
-    )
+    let versionInfo: Record<string, unknown> = {}
+    try {
+      const versionResponse = await fetch(`http://127.0.0.1:${cdp}/json/version`)
+      const versionPayload: unknown = await versionResponse.json()
+      if (isRecord(versionPayload)) versionInfo = versionPayload
+    } catch (error) {
+      // Version metadata is optional; absent metadata falls back to the browser label.
+      void error
+    }
+    const isDesktop = /master-desktop/.test(versionInfo['User-Agent'] ? textOf(versionInfo['User-Agent']) : '')
+    const browserName = typeof versionInfo.Browser === 'string' && versionInfo.Browser ? versionInfo.Browser : '浏览器'
+    lines.push(`[mg_exportapi] CDP 来源：${isDesktop ? 'MasterGo 桌面客户端' : browserName} | ${page.url.slice(0, 80)}`)
 
     let okN = 0
     let failN = 0
@@ -479,9 +586,54 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
 
     const connection = await connectCdp(page.webSocketDebuggerUrl)
     try {
+      const ensureVisible = async (tag: string): Promise<boolean> => {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const visibility = await evalT(connection, 'document.visibilityState', 8000)
+          if (visibility === 'visible') return true
+          lines.push(`[mg_exportapi] ${tag} 页面不可见（${textOf(visibility)}），bringToFront 后重试 ${attempt + 1}/5`)
+          await connection.send('Page.bringToFront', {})
+          await new Promise<void>((resolveSleep) => { setTimeout(resolveSleep, 2000) })
+        }
+        return false
+      }
+
+      await connection.send('Page.bringToFront', {})
+      if (!(await ensureVisible('开跑前'))) {
+        lines.push('[mg_exportapi] ✗ 页面始终不可见（hidden）：请把 MasterGo 窗口切到前台、取消最小化/遮挡后重跑（hidden 时渲染停摆，导出必挂）')
+        return { exitCode: 6, output: lines.join('\n') }
+      }
+
+      const firstTarget = targets[0]
+      if (!enumOnly && firstTarget !== undefined) {
+        const probeStart = Date.now()
+        const probe = await evalT(
+          connection,
+          `(${PAGE_HERO})(${JSON.stringify(firstTarget.id)},${heroScale})`,
+          Math.max(exportTimeoutMs, 20000),
+        )
+        if (!isImageResult(probe)) {
+          const probeDetail = isRecord(probe)
+            ? (probe.err ? textOf(probe.err) : (probe.__timeout ? '超时' : '无返回'))
+            : '无返回'
+          lines.push(`[mg_exportapi] ✗ 导出探针失败：首屏整屏 ${Date.now() - probeStart}ms 内无结果（${probeDetail}）。`
+            + '\n  常见原因：①窗口在后台/被遮挡（visibilityState≠visible）②MasterGo 渲染进程长时间运行后卡死 → 切前台，或关闭后用调试端口重启客户端/浏览器再跑'
+            + '\n  （整轮跑下去只会得到全部超时与缺图，已中止；--enum-only 不受影响）')
+          return { exitCode: 6, output: lines.join('\n') }
+        }
+        lines.push(`[mg_exportapi] 导出探针通过：首屏整屏 ${Date.now() - probeStart}ms`)
+      }
+
+      lines.push(
+        `[mg_exportapi] 目标屏 ${targets.length}/${screens.length}  scale=${scale} hero=${heroScale} export-timeout=${exportTimeoutMs}ms`,
+      )
+
       for (const screen of targets) {
         const domainText = textOf(screen.domain || '?')
         const screenNameText = textOf(screen.name)
+        if (!(await ensureVisible('屏 ' + screenNameText))) {
+          lines.push('[mg_exportapi] ✗ 导出中页面变为不可见，中止（避免整轮缺图）')
+          return { exitCode: 6, output: lines.join('\n') }
+        }
         const screenId = screen.id
         const screenIdJson = JSON.stringify(screenId)
         const enumValue = await evalT(connection, `(${PAGE_ENUM})(${screenIdJson})`, 60000)
@@ -489,6 +641,11 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
           const errText = isRecord(enumValue) && enumValue.err ? textOf(enumValue.err) : '枚举失败'
           lines.push(`[x] ${domainText} / ${screenNameText} : ${errText}`)
           failN++
+          continue
+        }
+        if (enumValue.hiddenScreen) {
+          hiddenScreens.push({ id: screen.id, name: screen.name, domain: screen.domain, hiddenBy: enumValue.hiddenBy })
+          lines.push(`[h] ${domainText} / ${screenNameText} : 屏被隐藏（${textOf(enumValue.hiddenBy)}），整屏跳过`)
           continue
         }
 
@@ -551,17 +708,28 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         }
 
         mkdirSync(screenDir, { recursive: true })
+        let heroErr = ''
         if (!enumOnly) {
-          const heroResult = await evalT(
-            connection,
-            `(${PAGE_HERO})(${screenIdJson},${heroScale})`,
-            exportTimeoutMs,
-          )
+          // Cover export failures are never silent: record the reason in elements.json and the exit code.
+          let heroResult: unknown = null
+          try {
+            heroResult = await evalT(
+              connection,
+              `(${PAGE_HERO})(${screenIdJson},${heroScale})`,
+              exportTimeoutMs,
+            )
+          } catch (error) {
+            heroErr = '调用异常/超时: ' + errorMessage(error)
+          }
           if (isImageResult(heroResult)) {
             writeFileSync(join(screenDir, '效果图.png'), Buffer.from(heroResult.b64, 'base64'))
+          } else if (!heroErr) {
+            heroErr = isRecord(heroResult) && heroResult.err ? textOf(heroResult.err) : '无返回（exportAsync 未给出图）'
           }
+          if (heroErr) heroMiss.push({ screen: screenNameText, id: screenId, err: heroErr })
         }
 
+        const skippedHidden = Array.isArray(enumValue.skippedHidden) ? enumValue.skippedHidden : []
         const meta = {
           origin: [0, 0],
           canvasW: enumValue.canvasW,
@@ -572,11 +740,13 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
           nodeName: enumValue.nodeName,
           qtCount: enumValue.qtCount,
           unprefixedCount: enumValue.unprefixedCount,
+          skippedHidden,
           remarks,
           elements,
           invisible,
           exportFailed,
           exportTimeout,
+          heroFailed: heroErr || null,
         }
         writeFileSync(
           join(screenDir, enumOnly ? 'elements.enum.json' : 'elements.json'),
@@ -597,21 +767,45 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
           : ` (TEXT ${nText}, 导图 ${exportedCount})`
         lines.push(`[o] ${domainText} / ${screenNameText} : qt_=${textOf(enumValue.qtCount)}${detail}`
           + ` | 备注 ${remarks.length}`
-          + (invisible.length ? ` | 隐藏 ${invisible.length}` : '')
+          + (skippedHidden.length ? ` | 隐藏跳过 ${skippedHidden.length}` : '')
+          + (invisible.length ? ` | 导出判隐藏 ${invisible.length}` : '')
           + (exportFailed.length ? ` | 导出失败 ${exportFailed.length}` : '')
-          + (exportTimeout.length ? ` | 导出超时 ${exportTimeout.length}` : ''))
+          + (exportTimeout.length ? ` | 导出超时 ${exportTimeout.length}` : '')
+          + (heroErr ? ` | 效果图失败: ${heroErr.slice(0, 60)}` : ''))
       }
     } finally {
       connection.close()
     }
 
+    mkdirSync(outDir, { recursive: true })
+    writeFileSync(
+      join(outDir, 'hidden_screens.json'),
+      JSON.stringify({ count: hiddenScreens.length, screens: hiddenScreens }, null, 1),
+      'utf8',
+    )
+    if (hiddenScreens.length > 0) {
+      lines.push(`[mg_exportapi] 隐藏整屏跳过 ${hiddenScreens.length} 屏（明细 ${join(outArg, 'hidden_screens.json')}）`)
+    }
     lines.push(`[mg_exportapi] 完成 成功屏 ${okN} 失败屏 ${failN} 元素(含 TEXT) ${elN} 切片 ${imgN}`
       + ` 隐藏 ${invN} 导出失败 ${failExpN} 导出超时 ${toN}`)
     lines.push('[mg_exportapi] 恒等式 qt_ 计 = 切片 + TEXT + 隐藏 + 失败 + 超时 → '
       + `${nTextN} + ${imgN} + ${invN} + ${failExpN} + ${toN} = `
       + `${nTextN + imgN + invN + failExpN + toN}   （元素合计 ${elN}）`)
+    if (heroMiss.length > 0) {
+      lines.push(`[mg_exportapi] ✗ 效果图缺失 ${heroMiss.length}/${okN} 屏（下游 ui/效果图.png、同构判定依赖它；不得静默放行）：`)
+      for (const miss of heroMiss.slice(0, 10)) {
+        lines.push(`    ${textOf(miss.id)} ${miss.screen} — ${miss.err.slice(0, 80)}`)
+      }
+      if (heroMiss.length > 10) {
+        lines.push(`    … 共 ${heroMiss.length} 屏，见各屏 elements.json 的 heroFailed`)
+      }
+      lines.push('  处置：调大 --export-timeout 或 --hero-scale 降到 0.5 后只重导缺图屏（--only <id>）；确属平台限制须登记 UF 豁免（元素名 效果图.png）并留证据')
+    }
+    if (heroMiss.length > 0 || toN > 0) {
+      lines.push('[mg_exportapi] ⚠ 有超时/缺图：先确认 MasterGo 窗口在前台且 document.visibilityState=visible（hidden 时渲染停摆，导出必挂；实测切前台后同一屏 ~200ms 即导出）；仍失败则关闭 MasterGo（客户端/浏览器）后带 --remote-debugging-port 重启，再整轮重导（同一屏目录先清后建，不留孤儿切片）')
+    }
     return {
-      exitCode: failN ? 1 : 0,
+      exitCode: failN ? 1 : (heroMiss.length > 0 && !allowNoHero ? 5 : 0),
       output: lines.join('\n'),
       data: {
         okScreens: okN,
@@ -621,6 +815,8 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         invisible: invN,
         exportFailed: failExpN,
         exportTimeout: toN,
+        hiddenScreens: hiddenScreens.length,
+        heroMissing: heroMiss.length,
       },
     }
   } catch (error) {

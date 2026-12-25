@@ -20,10 +20,8 @@ echo "gate: 输入就绪（5 项）"
 
 **策略：state-card（A8 完成门禁置位，脚本）** —— `uiue_complete` 只有一个生产方，就是这条命令。
 
-```bash
-python3 project/traceability/mounts/scripts/readiness-state-card.py --root project/inputs/parsed_ui_ue --state-out project/inputs/extracted/uiue/.uiue_state.json \
-  --tree project/traceability/uiue-parse/corpus/prefix_tree.json --export project/traceability/uiue-parse/export \
-  --verify-md project/inputs/extracted/uiue/uiue-verify.md --verify-json project/inputs/extracted/uiue/uiue-verify.json --json
+```
+uiue_state_card { root: 'project/inputs/parsed_ui_ue', stateOut: 'project/inputs/extracted/uiue/.uiue_state.json', tree: 'project/traceability/uiue-parse/corpus/prefix_tree.json', export: 'project/traceability/uiue-parse/export', verifyMd: 'project/inputs/extracted/uiue/uiue-verify.md', verifyJson: 'project/inputs/extracted/uiue/uiue-verify.json', json: true }
 ```
 
 判定（源 node-flow §七 1–8 + 契约 `project/traceability/mounts/references/uiue-output-contract.md` §四，缺一即未完成）：

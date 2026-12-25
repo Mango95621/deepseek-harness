@@ -20,10 +20,8 @@ echo "gate: 输入就绪（3 项）"
 
 **本步**：先真实导出（`**策略：api-export（A4 真实导出，脚本）** —— 一条命令跑完整轮导出（实测 88 屏全量十几分钟，`--enum-only` 约 1 分钟）：
 
-```bash
-node project/traceability/mounts/scripts/mg_exportapi.js --screens project/traceability/uiue-parse/screens.json --out project/traceability/uiue-parse/export \
-  --cdp 9334 --file-id <credentials.json 的 file_id> --scale 2 \
-  --hero-scale 1 --export-timeout 15000
+```
+uiue_export_api { screens: 'project/traceability/uiue-parse/screens.json', out: 'project/traceability/uiue-parse/export', cdp: '9334', fileId: '<credentials.json 的 file_id>', scale: 2, heroScale: 1, exportTimeout: 15000 }
 ```
 
 - **效果图缺失不再静默**：任一屏整屏效果图导不出 → 逐屏打印原因、写入该屏 `elements.json` 的 `heroFailed`，**rc=5**（`--allow-no-hero` 才降级为告警，且须另登记 UF 豁免）。
@@ -47,10 +45,8 @@ node project/traceability/mounts/scripts/mg_exportapi.js --screens project/trace
 > 幂等：同一屏目录先清后建 → 重复导出不产生「未被 manifest 引用的孤儿文件」。耗时较长属正常（逐元素真实导出），**不要**为省时间退化成只跑枚举。
 `），再对元素树基准做差集复核与守门（`**策略：count-diff（A4 复核，脚本）** —— 差集是硬门：`rc=0` 才放行语料步。
 
-```bash
-python3 project/traceability/mounts/scripts/reconcile-count-diff.py --export project/traceability/uiue-parse/export --prefix-tree project/traceability/uiue-parse/corpus/prefix_tree.json \
-  --name-report project/traceability/uiue-parse/corpus/name_report.json --report project/traceability/uiue-parse/export-reconcile.json \
-  --gap-ratio 0.5 --screens project/traceability/uiue-parse/screens.json [--waiver project/traceability/uiue-parse/export-waiver.json] --json
+```
+uiue_reconcile { export: 'project/traceability/uiue-parse/export', prefixTree: 'project/traceability/uiue-parse/corpus/prefix_tree.json', nameReport: 'project/traceability/uiue-parse/corpus/name_report.json', report: 'project/traceability/uiue-parse/export-reconcile.json', gapRatio: 0.5, screens: 'project/traceability/uiue-parse/screens.json', json: true }
 ```
 
 - 基准按屏 **nodeId** 比对（`name_report.json` 的 `baseline_by_id`；交付名会因同名屏合并，不再用作比对键）；`--screens` 只复核本轮导出范围。
@@ -76,10 +72,8 @@ python3 project/traceability/mounts/scripts/reconcile-count-diff.py --export pro
 
 **策略：api-export（A4 真实导出，脚本）** —— 一条命令跑完整轮导出（实测 88 屏全量十几分钟，`--enum-only` 约 1 分钟）：
 
-```bash
-node project/traceability/mounts/scripts/mg_exportapi.js --screens project/traceability/uiue-parse/screens.json --out project/traceability/uiue-parse/export \
-  --cdp 9334 --file-id <credentials.json 的 file_id> --scale 2 \
-  --hero-scale 1 --export-timeout 15000
+```
+uiue_export_api { screens: 'project/traceability/uiue-parse/screens.json', out: 'project/traceability/uiue-parse/export', cdp: '9334', fileId: '<credentials.json 的 file_id>', scale: 2, heroScale: 1, exportTimeout: 15000 }
 ```
 
 - **效果图缺失不再静默**：任一屏整屏效果图导不出 → 逐屏打印原因、写入该屏 `elements.json` 的 `heroFailed`，**rc=5**（`--allow-no-hero` 才降级为告警，且须另登记 UF 豁免）。
@@ -104,10 +98,8 @@ node project/traceability/mounts/scripts/mg_exportapi.js --screens project/trace
 
 **策略：count-diff（A4 复核，脚本）** —— 差集是硬门：`rc=0` 才放行语料步。
 
-```bash
-python3 project/traceability/mounts/scripts/reconcile-count-diff.py --export project/traceability/uiue-parse/export --prefix-tree project/traceability/uiue-parse/corpus/prefix_tree.json \
-  --name-report project/traceability/uiue-parse/corpus/name_report.json --report project/traceability/uiue-parse/export-reconcile.json \
-  --gap-ratio 0.5 --screens project/traceability/uiue-parse/screens.json [--waiver project/traceability/uiue-parse/export-waiver.json] --json
+```
+uiue_reconcile { export: 'project/traceability/uiue-parse/export', prefixTree: 'project/traceability/uiue-parse/corpus/prefix_tree.json', nameReport: 'project/traceability/uiue-parse/corpus/name_report.json', report: 'project/traceability/uiue-parse/export-reconcile.json', gapRatio: 0.5, screens: 'project/traceability/uiue-parse/screens.json', json: true }
 ```
 
 - 基准按屏 **nodeId** 比对（`name_report.json` 的 `baseline_by_id`；交付名会因同名屏合并，不再用作比对键）；`--screens` 只复核本轮导出范围。
@@ -157,9 +149,12 @@ yxspec_fault_record { traceRoot: 'project/traceability', stage: 'uiue-parse', no
 
 导出器只导每个元素**当前帧显示的状态**；变体集合里其它状态（`_s` 选中态 / `_p` 按下态 / `disabled` 等）若在设计稿里从未作为「本帧」出现，就没有图。MasterGo 里每个状态是集合（COMPONENT_SET，多在「切图」页）下一个独立组件节点，可直接导出：
 
-```bash
-node scripts/mg_export_variants.js --export project/traceability/uiue-parse/export --out project/inputs/parsed_ui_ue/variants --cdp 9334 --scale 2
-python3 scripts/variants_link.py --root project/inputs/parsed_ui_ue
+```
+uiue_export_variants { export: 'project/traceability/uiue-parse/export', out: 'project/inputs/parsed_ui_ue/variants', cdp: '9334', scale: 2 }
+```
+
+```
+uiue_variants_link { root: 'project/inputs/parsed_ui_ue' }
 ```
 
 - 产物 `parsed_ui_ue/variants/<集合>/<状态>.png` + `variants/variants.json`；`variants_link.py` 把路径写回各屏 manifest 的 `variant.images`，设计稿引用但集合里没有对应节点的取值记在 `variant.images_missing`（设计侧补，如复制组件后没改名）。

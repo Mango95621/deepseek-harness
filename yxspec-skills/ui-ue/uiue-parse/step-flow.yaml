@@ -1,3 +1,0 @@
-# step-flow.yaml (runtime anchor)
-# 注入器 inject.py 已内嵌该拓扑的本体（STEPS 表），此文件仅为 gatecheck-toolchain.py
-# stage_dir() 上溯定位 skill 根的锚点（teamai 拍平分发时未随包，运行时补建）。

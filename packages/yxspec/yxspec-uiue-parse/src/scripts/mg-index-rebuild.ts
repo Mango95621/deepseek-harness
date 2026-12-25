@@ -91,6 +91,18 @@ function comparePair(left: readonly [string, string], right: readonly [string, s
   return compareText(left[0], right[0]) || compareText(left[1], right[1])
 }
 
+/** Return an array field, treating absent or non-array values as empty. */
+function arrayOf(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+/** Split on the first separator only, matching Python's `str.split(sep, 1)`. */
+function splitOnce(value: string, separator: string): string[] {
+  const index = value.indexOf(separator)
+  if (index < 0) return [value]
+  return [value.slice(0, index), value.slice(index + separator.length)]
+}
+
 /** Load name_map entries keyed by deliverable. */
 function loadNameMap(path: string): Map<string, Record<string, unknown>> {
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'))
@@ -146,7 +158,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
 
     // Step 2: remove empty domain directories.
     const removed: string[] = []
-    for (const sub of ['ui', 'ue', '澄清']) {
+    for (const sub of ['ui', 'ue']) {
       const base = join(root, sub)
       if (!isDirectory(base)) continue
       for (const dom of readdirSync(base).sort()) {
@@ -161,38 +173,94 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
 
     // Step 3: scan the actual artifact layout.
     const screens: [string, string][] = []
+    const stray: string[] = []
     for (const dom of readdirSync(join(root, 'ui')).sort()) {
       const domainDir = join(root, 'ui', dom)
       if (!isDirectory(domainDir)) continue
+      if (dom.startsWith('_')) {
+        stray.push(`ui/${dom}`)
+        continue
+      }
       for (const deliv of readdirSync(domainDir).sort()) {
         if (isDirectory(join(domainDir, deliv))) screens.push([dom, deliv])
       }
     }
+    if (stray.length > 0) {
+      log(`   ⚠ 契约禁止的目录（源脚本遗留，未计屏）：${pyListRepr(stray)}`)
+    }
+
+    // Component slice frames and isomorphic aliases come from optional traceability manifests.
+    const trace = join(root, '..', '..', 'traceability', 'uiue-parse')
+    const loadTrace = (fileName: string): Record<string, unknown> => {
+      try {
+        const parsed: unknown = JSON.parse(readFileSync(join(trace, fileName), 'utf8'))
+        return isRecord(parsed) ? parsed : {}
+      } catch (error) {
+        // Missing or malformed traceability manifests mean no registration.
+        void error
+        return {}
+      }
+    }
+    const fragHost = new Map<string, [string, string]>()
+    for (const raw of arrayOf(loadTrace('ue-fragments.json').fragments)) {
+      if (!isRecord(raw)) continue
+      if (!raw.host) continue
+      const screenParts = splitOnce(String(raw.screen ?? ''), '/')
+      const hostParts = splitOnce(String(raw.host), '/')
+      fragHost.set(JSON.stringify(screenParts), [hostParts[0] ?? '', hostParts[1] ?? ''])
+    }
+    const aliasOf = new Map<string, [string, string]>()
+    for (const raw of arrayOf(loadTrace('ue-aliases.json').aliases)) {
+      if (!isRecord(raw)) continue
+      const canonicalParts = splitOnce(String(raw.canonical ?? ''), '/')
+      const canonical: [string, string] = [canonicalParts[0] ?? '', canonicalParts[1] ?? '']
+      for (const member of arrayOf(raw.members)) {
+        aliasOf.set(JSON.stringify(splitOnce(String(member), '/')), canonical)
+      }
+    }
+
+    const ueScreens = screens.filter(screen => !fragHost.has(JSON.stringify(screen)))
     const byDomain = new Map<string, number>()
     for (const [dom] of screens) {
       byDomain.set(dom, (byDomain.get(dom) ?? 0) + 1)
     }
     const nameMap = new Map<string, Record<string, unknown>>()
-    const nameMapPath = join(dirname(root), 'extracted', 'uiue', 'name_map.json')
-    if (isFile(nameMapPath)) {
-      for (const [key, value] of loadNameMap(nameMapPath)) nameMap.set(key, value)
+    for (const candidate of [
+      join(trace, 'corpus', '_meta', 'name_map.json'),
+      join(dirname(root), 'extracted', 'uiue', 'name_map.json'),
+    ]) {
+      if (!isFile(candidate)) continue
+      for (const [key, value] of loadNameMap(candidate)) {
+        if (!nameMap.has(key)) nameMap.set(key, value)
+      }
+      break
     }
-    log(`[index] 实况：${screens.length} 屏 / ${byDomain.size} 域 ${pyCounterRepr(byDomain)}`)
+    const pubUe = isFile(join(root, 'ue', '_公共', '状态栏.md'))
+    log(`[index] 实况：${screens.length} 帧（UE ${ueScreens.length} 份，组件切片帧 ${fragHost.size}，同构别名 ${aliasOf.size}）/ ${byDomain.size} 域 ${pyCounterRepr(byDomain)}`)
 
     const sortedScreens = [...screens].sort(comparePair)
 
     // Step 4: regenerate 总览.md.
     const overview: string[] = [
-      `# UIUE 分屏总览（${screens.length} 屏 · ${byDomain.size} 域）`,
+      `# UIUE 分屏总览（${screens.length} 帧 · UE ${ueScreens.length} 份 · ${byDomain.size} 域）`,
       '> 结构识别：`qa_` 容器(域) / `qb_` 单屏 / `qt_` 元素（前缀驱动）；命名 = `<域NN>-<屏NN><名>`，**名取 `qb_` 层名、号取本屏紧邻备注**（无备注则按域内出现序）。**无 `ui/_common/`**（共用元素机制已取消）。',
+    ]
+    if (pubUe) {
+      overview.push('> 公共件：[状态栏](./ue/_公共/状态栏.md)（逐屏 ue §二 只折叠一行）。')
+    }
+    if (fragHost.size > 0) {
+      overview.push(`> 组件切片帧（0 元素，${fragHost.size} 个）不单独出 ue，并入宿主屏 ue §二「叠加部件」。`)
+    }
+    overview.push(
       '',
       '## 域总表',
       '',
-      '| 域 | 屏数 | UI | UE |',
-      '| --- | --- | --- | --- |',
-    ]
+      '| 域 | 帧数 | UE 份数 | UI | UE |',
+      '| --- | --- | --- | --- | --- |',
+    )
     for (const dom of [...byDomain.keys()].sort()) {
-      overview.push(`| ${dom} | ${byDomain.get(dom) ?? 0} | [ui](./ui/${dom}) | [ue](./ue/${dom}) |`)
+      const ueCount = ueScreens.filter(([screenDomain]) => screenDomain === dom).length
+      overview.push(`| ${dom} | ${byDomain.get(dom) ?? 0} | ${ueCount} | [ui](./ui/${dom}) | [ue](./ue/${dom}) |`)
     }
     overview.push(
       '',
@@ -207,33 +275,31 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       if (entry && entry.anno) {
         note = String(entry.anno).replaceAll('|', '/')
       }
-      overview.push(`| ${deliv} | ${dom} | [UI](./ui/${dom}/${deliv}/${deliv}.md) | [UE](./ue/${dom}/${deliv}.md) | ${note} |`)
+      let ueCell = `[UE](./ue/${dom}/${deliv}.md)`
+      const host = fragHost.get(JSON.stringify([dom, deliv]))
+      if (host !== undefined) {
+        ueCell = `部件→[${host[1]}](./ue/${host[0]}/${host[1]}.md)`
+        note = `组件切片（0 元素），并入宿主屏 ue §二；${note}`.replace(/；+$/, '')
+      } else {
+        const canonical = aliasOf.get(JSON.stringify([dom, deliv]))
+        if (canonical !== undefined) {
+          note = `${note ? `${note}；` : ''}同构→[${canonical[1]}](./ue/${canonical[0]}/${canonical[1]}.md)`
+        }
+      }
+      overview.push(`| ${deliv} | ${dom} | [UI](./ui/${dom}/${deliv}/${deliv}.md) | ${ueCell} | ${note} |`)
     }
     overview.push('')
     if (apply) writeFileSync(join(root, '总览.md'), `${overview.join('\n')}\n`, 'utf8')
     log(`[index] 总览.md 重生成（${screens.length} 行）`)
 
-    // Step 5: regenerate 澄清清单.md.
-    const clarifications: string[] = [
-      '# UIUE 澄清清单 · 索引（每屏一份澄清在 澄清/<域>/<屏>-澄清.md）',
-      `> 共 ${screens.length} 屏。回填逐屏销账。`,
-      '',
-    ]
-    const missing: string[] = []
-    for (const [dom, deliv] of sortedScreens) {
-      const rel = `./澄清/${dom}/${deliv}-澄清.md`
-      if (!isFile(join(root, '澄清', dom, `${deliv}-澄清.md`))) missing.push(deliv)
-      clarifications.push(`- [${deliv}](${rel})`)
-    }
-    clarifications.push('')
-    if (apply) writeFileSync(join(root, '澄清清单.md'), `${clarifications.join('\n')}\n`, 'utf8')
-    log(`[index] 澄清清单.md 重生成（${screens.length} 条，缺澄清 ${missing.length}：${pyListRepr(missing.slice(0, 5))}）`)
-
-    // Step 6: update the README domain/screen counts.
+    // Step 5: update the README domain/screen counts.
     const readmePath = join(root, 'README.md')
     if (isFile(readmePath)) {
       const original = readFileSync(readmePath, 'utf8')
-      const updated = original.replace(/- \d+ 域 \/ \d+ 屏/, () => `- ${byDomain.size} 域 / ${screens.length} 屏`)
+      const updated = original.replace(
+        /- \d+ 域 \/ \d+ (?:屏|帧)[^\n]*/,
+        () => `- ${byDomain.size} 域 / ${screens.length} 帧（UE ${ueScreens.length} 份；组件切片帧 ${fragHost.size}，同构别名 ${aliasOf.size}）`,
+      )
       if (updated !== original && apply) writeFileSync(readmePath, updated, 'utf8')
       log(`[index] README 计数${updated !== original ? '已更新' : '无需改'}`)
     }

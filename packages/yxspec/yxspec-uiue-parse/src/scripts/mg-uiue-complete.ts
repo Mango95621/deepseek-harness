@@ -10,6 +10,9 @@ import type { ScriptContext, ScriptResult } from './types.ts'
 
 const DEFAULT_ROOT = 'project/inputs/parsed_ui_ue'
 const DEFAULT_STATE = 'project/inputs/extracted/uiue/.uiue_state.json'
+const DEFAULT_FRAGMENTS = 'project/traceability/uiue-parse/ue-fragments.json'
+const UE_SECTIONS = ['## 一、界面分区', '## 二、可见元素', '## 三、显示条件', '## 四、用户操作', '## 五、界面跳转'] as const
+const UE_LEGACY = ['## 七、溯源', '## 八、元素动态与状态说明', '## 待确认'] as const
 const STATE_SCHEMA = 'uiue-complete-state/v1'
 
 const PLACEHOLDER_HARD = ['🟨', '待填', '【待补充】', '＜待补充＞', '（待补充）'] as const
@@ -22,12 +25,6 @@ const FONT_KEYS = ['fontSize', 'fontWeight', 'color', 'fontFamily', 'lineHeight'
 const FONT_SOURCE_MARKERS = ['fontResolvedFrom', 'fontDerived', 'fontDerivedNote', 'fontNote', 'bitmapGlyph'] as const
 
 const UEP_RE = /UE_P[\p{L}\p{N}_-]+/u
-const HARD_CLARIFY_RE = /^[\s>　]*答：\s*$|\[D\?|⏳/
-const STATUS_CLARIFY_RE = /^[\s>　]*状态：\s*(.*)$/
-const ANSWERED_RE = /^answered\b/
-const OPEN_RE = /^open\b/
-const EVIDENCE_RE = /依据：\s*\S/
-const OWNER_RE = /负责人：\s*\S/
 
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
@@ -42,24 +39,19 @@ interface DocRef {
   name: string
 }
 
-interface ClarifyRef {
-  dom: string
-  name: string
-  path: string
-}
-
 interface CheckResult {
   ok: boolean
   detail: string[]
 }
 
 /** Model-facing description. */
-export const description = 'Run the uiue-parse completeness gate over ui, ue, and clarification artifacts and write the uiue state card.'
+export const description = 'Run the uiue-parse completeness gate over ui and ue artifacts and write the uiue state card.'
 
 /** Parameters mirroring the original CLI flags. */
 export const parameters = {
   root: { type: 'string', description: 'Path to the parsed_ui_ue root, defaulting to project/inputs/parsed_ui_ue.' },
   stateOut: { type: 'string', description: 'Path to write the uiue state card, defaulting to project/inputs/extracted/uiue/.uiue_state.json.' },
+  fragments: { type: 'string', description: 'Path to ue-fragments.json listing component slice frames, defaulting to project/traceability/uiue-parse/ue-fragments.json.' },
   dryRun: { type: 'boolean', description: 'Validate without writing the state card.' },
 } as const satisfies ParameterSchemaSpec
 
@@ -181,6 +173,16 @@ function pairKey(dom: string, name: string): string {
   return `${dom}\u0000${name}`
 }
 
+function splitOnce(value: string, separator: string): string[] {
+  const index = value.indexOf(separator)
+  if (index < 0) return [value]
+  return [value.slice(0, index), value.slice(index + separator.length)]
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function sortedRefs(refs: Iterable<DocRef>): DocRef[] {
   return [...refs].sort((left, right) => compareStr(left.dom, right.dom) || compareStr(left.name, right.name))
 }
@@ -194,7 +196,8 @@ function scanUiUe(root: string): { ueDocs: Map<string, DocRef>; uiDirs: Map<stri
   if (isDir(ueRoot)) {
     for (const dom of listDirSorted(ueRoot)) {
       const domainPath = path.join(ueRoot, dom)
-      if (!isDir(domainPath)) continue
+      // Directories starting with `_` hold shared assets, not domains.
+      if (!isDir(domainPath) || dom.startsWith('_')) continue
       for (const file of listDirSorted(domainPath)) {
         if (file.endsWith('.md') && !file.startsWith('_')) {
           const name = file.slice(0, -3)
@@ -219,41 +222,80 @@ function scanUiUe(root: string): { ueDocs: Map<string, DocRef>; uiDirs: Map<stri
   return { ueDocs, uiDirs }
 }
 
-function scanClarify(root: string): ClarifyRef[] {
-  const files: ClarifyRef[] = []
-  const clarifyRoot = path.join(root, '澄清')
-  if (!isDir(clarifyRoot)) return files
-  for (const dom of listDirSorted(clarifyRoot)) {
-    const domainPath = path.join(clarifyRoot, dom)
-    if (!isDir(domainPath)) continue
-    for (const file of listDirSorted(domainPath)) {
-      if (file.endsWith('-澄清.md')) {
-        files.push({ dom, name: file.slice(0, -'-澄清.md'.length), path: path.join(domainPath, file) })
-      }
-    }
+function loadFragments(fragmentsPath: string): Map<string, [string, string]> {
+  const out = new Map<string, [string, string]>()
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(readFileSync(fragmentsPath, 'utf8'))
+  } catch (error) {
+    // Missing or malformed fragment registry means no registration.
+    void error
+    return out
   }
-  return files
+  for (const raw of asArray(asObject(parsed).fragments)) {
+    const item = asObject(raw)
+    if (!item.screen || !item.host) continue
+    const screenParts = splitOnce(pyStr(item.screen), '/')
+    const hostParts = splitOnce(pyStr(item.host), '/')
+    out.set(JSON.stringify(screenParts), [hostParts[0] ?? '', hostParts[1] ?? ''])
+  }
+  return out
 }
 
 function checkExistence(
   ueDocs: Map<string, DocRef>,
   uiDirs: Map<string, DocRef>,
-  clarify: ClarifyRef[],
+  fragments: Map<string, [string, string]>,
 ): CheckResult {
   const issues: string[] = []
   for (const ref of sortedRefs(ueDocs.values())) {
     if (!uiDirs.has(pairKey(ref.dom, ref.name))) {
       issues.push(`ue/${ref.dom}/${ref.name}.md 无对应 ui/${ref.dom}/${ref.name}/`)
     }
-  }
-  for (const ref of sortedRefs(uiDirs.values())) {
-    if (!ueDocs.has(pairKey(ref.dom, ref.name))) {
-      issues.push(`ui/${ref.dom}/${ref.name}/ 无对应 ue/${ref.dom}/${ref.name}.md`)
+    if (fragments.has(JSON.stringify([ref.dom, ref.name]))) {
+      issues.push(`ue/${ref.dom}/${ref.name}.md 是已登记组件切片帧，不应单独出 ue（应并入宿主）`)
     }
   }
-  for (const ref of clarify) {
-    if (!ueDocs.has(pairKey(ref.dom, ref.name))) {
-      issues.push(`澄清/${ref.dom}/${ref.name}-澄清.md 无对应 ue/${ref.dom}/${ref.name}.md`)
+  for (const ref of sortedRefs(uiDirs.values())) {
+    if (ueDocs.has(pairKey(ref.dom, ref.name))) continue
+    const host = fragments.get(JSON.stringify([ref.dom, ref.name]))
+    if (host === undefined) {
+      issues.push(`ui/${ref.dom}/${ref.name}/ 无对应 ue/${ref.dom}/${ref.name}.md（且未登记为组件切片帧）`)
+    } else if (!ueDocs.has(pairKey(host[0], host[1]))) {
+      issues.push(`组件切片帧 ui/${ref.dom}/${ref.name}/ 的宿主 ue/${host[0]}/${host[1]}.md 不存在`)
+    }
+  }
+  return { ok: issues.length === 0, detail: issues }
+}
+
+function checkUeStructure(root: string, ueDocs: Map<string, DocRef>): CheckResult {
+  const issues: string[] = []
+  for (const ref of sortedRefs(ueDocs.values())) {
+    const filePath = path.join(root, 'ue', ref.dom, `${ref.name}.md`)
+    const text = readText(filePath)
+    const relativePath = `ue/${ref.dom}/${ref.name}.md`
+    for (const legacy of UE_LEGACY) {
+      if (new RegExp(`^${escapeRegExp(legacy)}\\s*$`, 'm').test(text)) {
+        issues.push(`${relativePath} 残留旧结构「${legacy}」`)
+      }
+    }
+    const match = /\*\*同构主屏\*\*：\[[^\]]+\]\(([^)]+)\)/.exec(text)
+    if (match) {
+      const target = match[1] ?? ''
+      if (!isFile(path.normalize(path.join(path.dirname(filePath), target)))) {
+        issues.push(`${relativePath} 同构主屏链接目标不存在：${target}`)
+      }
+      if (!text.includes('## 本屏差异')) {
+        issues.push(`${relativePath} 别名文档缺「## 本屏差异」`)
+      }
+      continue
+    }
+    const positions = UE_SECTIONS.map(section => text.indexOf(section))
+    const missing = UE_SECTIONS.filter((_section, index) => (positions[index] ?? -1) < 0)
+    if (missing.length > 0) {
+      issues.push(`${relativePath} 缺节 ${missing.map(section => section.slice(3)).join('、')}`)
+    } else if (positions.some((position, index) => index > 0 && position < (positions[index - 1] ?? 0))) {
+      issues.push(`${relativePath} 章节顺序错乱`)
     }
   }
   return { ok: issues.length === 0, detail: issues }
@@ -336,35 +378,6 @@ function checkUepUnique(root: string, ueDocs: Map<string, DocRef>): CheckResult 
   duplicates.sort((left, right) => compareStr(left[0], right[0]))
   const issues = duplicates.map(([id, labels]) => `UE_P id ${id} 不唯一：${labels.join(' / ')}`)
   return { ok: issues.length === 0, detail: issues }
-}
-
-function checkClarifyClosed(clarify: ClarifyRef[]): { ok: boolean; blocking: string[]; registered: string[] } {
-  const blocking: string[] = []
-  const registered: string[] = []
-  for (const ref of clarify) {
-    const relativePath = path.relative(path.dirname(path.dirname(ref.path)), ref.path)
-    const lines = splitLines(readText(ref.path))
-    for (let index = 0; index < lines.length; index += 1) {
-      const line = lines[index] ?? ''
-      const stripped = line.trim()
-      if (HARD_CLARIFY_RE.test(line)) {
-        blocking.push(`${relativePath} L${index + 1}: ${stripped.slice(0, 70)}`)
-        continue
-      }
-      const match = STATUS_CLARIFY_RE.exec(line)
-      if (!match) continue
-      const status = (match[1] ?? '').trim()
-      if (ANSWERED_RE.test(status)) continue
-      const hasEvidence = EVIDENCE_RE.test(status)
-      const hasOwner = OWNER_RE.test(status)
-      if (OPEN_RE.test(status) && hasEvidence && hasOwner) {
-        registered.push(`${relativePath} L${index + 1}: ${stripped.slice(0, 110)}`)
-      } else {
-        blocking.push(`${relativePath} L${index + 1}: ${stripped.slice(0, 70)}`)
-      }
-    }
-  }
-  return { ok: blocking.length === 0, blocking, registered }
 }
 
 function checkEmptyFiles(root: string): CheckResult {
@@ -452,26 +465,27 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   try {
     const rootArg = args.root ?? DEFAULT_ROOT
     const stateArg = args.stateOut ?? DEFAULT_STATE
+    const fragmentsArg = args.fragments ?? DEFAULT_FRAGMENTS
     const rootPath = path.resolve(ctx.cwd, rootArg)
 
     const { ueDocs, uiDirs } = scanUiUe(rootPath)
-    const clarify = scanClarify(rootPath)
+    const fragments = loadFragments(path.resolve(ctx.cwd, fragmentsArg))
 
-    const existence = checkExistence(ueDocs, uiDirs, clarify)
+    const existence = checkExistence(ueDocs, uiDirs, fragments)
+    const ueStructure = checkUeStructure(rootPath, ueDocs)
     const placeholders = checkPlaceholders(rootPath, ueDocs, uiDirs)
     const ironRule = checkIronRule(rootPath, ueDocs)
     const uep = checkUepUnique(rootPath, ueDocs)
-    const clarifyClosed = checkClarifyClosed(clarify)
     const emptyFiles = checkEmptyFiles(rootPath)
     const noCommon = checkNoCommonDir(rootPath)
     const textFont = checkTextFontComplete(rootPath)
 
     const checks = {
-      existence_ui_ue_clarify_dual: existence,
+      existence_ui_ue_dual: existence,
+      ue_structure: ueStructure,
       placeholder_residue: { ok: placeholders.ok, detail: placeholders.detail },
       dynamic_detail_ironrule: ironRule,
       uep_id_unique: uep,
-      clarify_closed: { ok: clarifyClosed.ok, detail: clarifyClosed.blocking },
       empty_files: emptyFiles,
       no_common_dir: noCommon,
       text_font_complete: textFont,
@@ -490,13 +504,11 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       totals: {
         ue_docs: ueDocs.size,
         ui_dirs: uiDirs.size,
-        clarify_files: clarify.length,
+        fragments: fragments.size,
         domains,
       },
       checks,
       authorities_manual_pending: ['② 引用（flows/屏旁备注跳转）', '③ 需求（PRD/SW-SRS 界面类覆盖）'],
-      open_items: clarifyClosed.blocking.slice(0, 30),
-      registered_open_items: clarifyClosed.registered,
       warnings: warnings.slice(0, 30),
     }
 
@@ -510,7 +522,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     }
 
     lines.push(
-      `[mg_uiue_complete] uiue_complete = ${complete ? 'true' : 'false'}  （ue ${ueDocs.size} / ui ${uiDirs.size} / 澄清 ${clarify.length}）`,
+      `[mg_uiue_complete] uiue_complete = ${complete ? 'true' : 'false'}  （ue ${ueDocs.size} / ui ${uiDirs.size}（含组件切片帧 ${fragments.size}））`,
     )
     for (const [key, check] of Object.entries(checks)) {
       const suffix = check.detail.length > 0 ? ` ×${check.detail.length}` : ''
@@ -521,14 +533,6 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     }
     for (const warning of warnings.slice(0, 5)) {
       lines.push(`  WARN ${warning}`)
-    }
-    if (clarifyClosed.registered.length > 0) {
-      lines.push(
-        `  OPEN(已登记，不阻断) clarify_registered_open ×${clarifyClosed.registered.length}  —— 已登记 依据+负责人 的开放项，清单见状态卡 registered_open_items`,
-      )
-      for (const detail of clarifyClosed.registered.slice(0, 5)) {
-        lines.push(`        ${detail}`)
-      }
     }
 
     return { exitCode: complete ? 0 : 1, output: lines.join('\n'), data: state }

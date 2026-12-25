@@ -119,6 +119,11 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0')
 }
 
+/** Clean a domain label into a filesystem-safe directory name. */
+function cleanLabel(value: unknown): string {
+  return pyStrOrEmpty(value).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim()
+}
+
 /** Remove a leading qb_ or wb_ screen prefix. */
 function stripQb(value: unknown): string {
   const text = pyStr(value)
@@ -234,49 +239,19 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
 
     const treeParsed: unknown = JSON.parse(readFileSync(resolve(ctx.cwd, args.tree), 'utf8'))
     const nameMapParsed: unknown = JSON.parse(readFileSync(resolve(ctx.cwd, args.nameMap), 'utf8'))
+    if (!isRecord(treeParsed)) throw new Error('Invalid prefix_tree file')
     if (!isRecord(nameMapParsed)) throw new Error('Invalid name_map file')
 
-    let annotations: Rec[] = []
-    let domains: Rec[] = []
-    if (isRecord(treeParsed)) {
-      annotations = recordsField(treeParsed.annotations)
-      domains = recordsField(treeParsed.domains)
-    } else if (Array.isArray(treeParsed)) {
-      annotations = recordsField(treeParsed)
-      domains = []
-    }
-    let lookupDomains: Rec[] = isRecord(treeParsed) ? domains : []
+    const annotations = recordsField(treeParsed.annotations)
+    const domains = recordsField(treeParsed.domains)
 
     const nameMapScreens = recordsField(nameMapParsed.screens)
-    if (domains.length === 0) {
-      const grouped = new Map<string, Rec[]>()
-      for (const row of nameMapScreens) {
-        const rawLabel = Object.hasOwn(row, 'domain_label') ? row.domain_label : ''
-        const label = typeof rawLabel === 'string' ? rawLabel : pyStr(rawLabel)
-        const group = grouped.get(label)
-        if (group) group.push(row)
-        else grouped.set(label, [row])
-      }
-      const rebuilt: Rec[] = []
-      for (const [label, group] of grouped) {
-        rebuilt.push({
-          name: `qa_${label}`,
-          nodeId: null,
-          screens: group.map(row => ({
-            name: Object.hasOwn(row, 'screen_name') ? row.screen_name : '',
-            nodeId: row.screen_nodeId === undefined ? null : row.screen_nodeId,
-          })),
-        })
-      }
-      domains = rebuilt
-      if (!isRecord(treeParsed)) lookupDomains = domains
-    }
 
     const domainLabel = new Map<unknown, string>()
     for (const domain of domains) {
       const rawName = Object.hasOwn(domain, 'name') ? domain.name : ''
       const nameText = pyStr(rawName)
-      const label = nameText.startsWith('qa_') ? nameText.slice(3) : nameText
+      const label = cleanLabel(nameText.startsWith('qa_') ? nameText.slice(3) : nameText)
       domainLabel.set(normalizeNodeId(domain.nodeId), label)
     }
 
@@ -323,7 +298,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     for (const [domainNode, label] of orderedDomains) {
       const rows = perDomain.get(domainNode) ?? []
       if (rows.length === 0) continue
-      const domainDef = lookupDomains.find(domain => normalizeNodeId(domain.nodeId) === domainNode)
+      const domainDef = domains.find(domain => normalizeNodeId(domain.nodeId) === domainNode)
       const screens = domainDef ? recordsField(domainDef.screens) : []
       const domainName = domainDef && Object.hasOwn(domainDef, 'name') ? pyStr(domainDef.name) : ''
 
@@ -334,7 +309,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         '> 来源：MasterGo 大仓**直接下一层**的非 `qt_` TEXT（备注文本框）。',
         '> 用途：**跳转关系**供各小仓 UE `§六 界面跳转` 引用；**场景/口径**为本大仓通用说明。',
         '> ⚠ **原文照录，未做语义编造**：`【NN-NN】` 屏引用已解析为当前小仓名；',
-        '> 流程分支（`是`/`否`/`等待超过10s后` 之类属哪条边）需 AI/澄清判定。',
+        '> 流程分支（`是`/`否`/`等待超过10s后` 之类属哪条边）需 AI 判定，不确定处原位〔待确认〕。',
         '',
         '## 一、本大仓小仓',
         '',
@@ -391,7 +366,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         '## 三、跳转流程（由**几何布局**推导：列＝场景/分支，列内两屏之间夹着的备注＝该步条件）',
         '',
         '> 「源屏→目标屏」由几何**确定**（可信）；备注属「跳转条件」还是「元素说明」属语义，',
-        '> **照录原文，不编造**，需 AI/澄清判定。以下各条已同步写入**源屏 UE 的 §六 界面跳转**。',
+        '> **照录原文，不编造**，需 AI 判定（不确定处原位〔待确认〕）。以下各条已同步写入**源屏 UE 的 §六 界面跳转**。',
         '',
       )
       if (flow.length > 0) {

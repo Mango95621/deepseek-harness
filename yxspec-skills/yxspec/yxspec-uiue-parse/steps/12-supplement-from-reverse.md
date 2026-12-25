@@ -21,12 +21,13 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'uiue-parse', nod
 
 **红线机检（硬门）**：
 
-```bash
-python3 project/traceability/mounts/scripts/supplement-reverse-check.py --parsed project/inputs/parsed_ui_ue --reverse project/design/uiue-reverse --name-map project/traceability/uiue-parse/corpus/_meta/name_map.json --json
+```
+uiue_supplement_reverse_check { parsed: 'project/inputs/parsed_ui_ue', reverse: 'project/design/uiue-reverse', nameMap: 'project/traceability/uiue-parse/corpus/_meta/name_map.json', json: true }
 ```
 
 - 校验①：本轮**改动过**的 ue 文档所对应的屏，必须都在 parsed_ui_ue 屏集内——越界 rc=2 停步并回滚越界文件。
 - 校验②：输出补充统计（触及屏数/补充条数/证据行数），由收口写进 `总览.md` 各屏补充条数。
 
 **post** —— 总览补充计数已写、ledger 已记、红线机检 rc=0。
+```
 ```

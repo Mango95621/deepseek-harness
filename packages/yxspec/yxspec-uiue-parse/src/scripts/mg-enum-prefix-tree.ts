@@ -43,6 +43,11 @@ const PAGE_ENUM = `function pageEnum(fileId) {
   const isScr = n => String(n.name || '').startsWith(PFX.SCREEN) || TOL_SCREEN.test(n.name || '');
   const isElm = n => String(n.name || '').startsWith(PFX.ELEM) || TOL_ELEM.test(n.name || '');
   const anyPfx = n => isDom(n) || isScr(n) || isElm(n);
+  // ★ 隐藏图层一律不拉（2026-10-28）：与 mg_exportapi.js 的 isHid 同口径（自身或任一祖先 isVisible===false → 整棵子树跳过；
+  //   屏本身/祖先隐藏 → 整屏跳过）。两处元素集合必须一致，否则 A3↔A4 元素清单等价性回归会挂。
+  //   ⚠ 字段是 isVisible（MasterGo 插件 API 的 visible 恒为 undefined）。
+  const isHid = n => { try { return n.isVisible === false; } catch (e) { return false; } };
+  const hiddenAnc = n => { for (let p = n, i = 0; p && i < 200; p = p.parent, i++) { if (isHid(p)) return true; } return false; };
 
   // ★ 弹窗背景参考（方案 2，2026-10-27）：弹窗屏里常放一个整页背景实例，设计稿把它也命名为 \`qb_<页名>\`。
   //   判据（三条同时成立才算）：① \`qb_\` 命名的 INSTANCE ② 整页尺寸（宽≥900 且 高≥500）
@@ -127,7 +132,7 @@ const PAGE_ENUM = `function pageEnum(fileId) {
   function collectRemarks(host, hostLevel, hostName) {
     for (const c of (host.children || [])) {
       if (String(c.type) !== 'TEXT') continue;
-      if (asElm(c)) continue;
+      if (asElm(c) || isHid(c)) continue;
       const a = absOf(c);
       out.annotations.push({
         hostLevel: hostLevel, host: hostName, hostNodeId: host.id,
@@ -167,6 +172,7 @@ const PAGE_ENUM = `function pageEnum(fileId) {
     (function w(n, d) {
       if (d > 60) return;
       for (const c of (n.children || [])) {
+        if (isHid(c)) continue;                          // 隐藏节点整棵子树不拉
         if (asElm(c)) {
           const b = boxOf(c);
           const e = elExtra(c, { name: elName(c), nodeId: c.id, type: c.type, x: b.x, y: b.y, w: b.w, h: b.h });  // nodeId = node.id 原样
@@ -223,8 +229,10 @@ const PAGE_ENUM = `function pageEnum(fileId) {
     for (const w of wrappers) {
       const inner = cands.filter(qb => qb !== w && !isWrapper(qb) &&
         (function under(a, b) { let p = a.parent; for (let i = 0; i < 60 && p; i++) { if (p === b) return true; p = p.parent; } return false; })(qb, w));
+      const wHid = hiddenAnc(w);
       for (const c of (w.children || [])) {
         if (!asElm(c)) continue;
+        if (wHid || isHid(c)) continue;                  // 隐藏的外壳直挂元素不并入
         // 并入：外壳只有/优先一个真屏则给它；多个则按几何中心最近的
         let tgt = inner[0];
         if (inner.length > 1) {
@@ -240,6 +248,7 @@ const PAGE_ENUM = `function pageEnum(fileId) {
       }
     }
     for (const s of screens) {
+      if (hiddenAnc(s)) continue;                        // 屏自身/祖先隐藏 → 整屏不拉（与 mg_exportapi.js 同口径）
       const sb = boxOf(s);
       const els = collectElements(s);
       // 外壳直接挂的 qt_ 元素并入真屏（见上「拿真屏当小仓」）

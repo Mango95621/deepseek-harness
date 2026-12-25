@@ -49,7 +49,7 @@ const REPORT_DESCRIPTION: Record<ProblemKey, string> = {
   redundant: '产物有、树无（多收）',
   info: '类型/坐标/尺寸/文本不符',
   file: '切片文件对不上（缺文件/孤儿/TEXT 带图）',
-  font: 'TEXT 字体字段缺失（非硬错，属待澄清）',
+  font: 'TEXT 字体字段缺失（非硬错，属待确认）',
   artifacts: '整屏缺失 / 缺效果图 / 空 manifest',
   invisible_expected: '设计稿隐藏变体（无切片，合理，仅计数）',
   tolerated: '容错前缀元素（kmqt_/wb_ 等设计侧笔误，另计）',

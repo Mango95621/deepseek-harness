@@ -20,10 +20,8 @@ echo "gate: 输入就绪（4 项）"
 
 **策略：ui-rebuild（A6 落 ui 语料 + A7 骨架，脚本）** —— 一条命令从导出根建出语料树；**先过覆盖铁律闸**。
 
-```bash
-python3 project/traceability/mounts/scripts/corpus-ui-rebuild.py --export project/traceability/uiue-parse/export --anno project/traceability/uiue-parse/anno_map.json \
-  --names project/traceability/uiue-parse/full_frames.json --out project/inputs/parsed_ui_ue \
-  --name-map project/traceability/uiue-parse/corpus/_meta/name_map.json --tree project/traceability/uiue-parse/corpus/prefix_tree.json --json
+```
+uiue_corpus_rebuild { export: 'project/traceability/uiue-parse/export', anno: 'project/traceability/uiue-parse/anno_map.json', names: 'project/traceability/uiue-parse/full_frames.json', out: 'project/inputs/parsed_ui_ue', nameMap: 'project/traceability/uiue-parse/corpus/_meta/name_map.json', tree: 'project/traceability/uiue-parse/corpus/prefix_tree.json', json: true }
 ```
 
 - **命名唯一来源 = 定名步 `name_map.json`**：大仓目录 `qa_<名>`、小仓 `<域NN>-<屏NN>qb_<名>`、标识 `UE_P<域NN>_<屏NN>`，与契约 §一·A 及下游（LVGL 页表 `design_dir`、SWE.1 链接）一致；本步直出终名，build-index 步通常无需再改名。

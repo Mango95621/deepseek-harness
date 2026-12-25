@@ -74,6 +74,7 @@ const PAGE_PROBE = `function pageProbe(onlyIds, cap) {
   let screens = [];
   (function walk(n, d) {
     if (d > 80) return;
+    try { if (n.isVisible === false) return; } catch (e) {}   // 隐藏的屏/分组整棵不拉（含其下的屏）
     if (isQb(n)) screens.push(n);
     for (const c of (n.children || [])) walk(c, d + 1);
   })(mg.document, 0);
@@ -86,6 +87,9 @@ const PAGE_PROBE = `function pageProbe(onlyIds, cap) {
     (function walk(n, d) {
       if (d > 60 || els.length >= cap) return;
       for (const c of (n.children || [])) {
+        // ★ 隐藏图层一律不拉（2026-10-28）：与 mg_exportapi.js 同口径（isVisible；visible 恒为 undefined），现场复验也不得把隐藏元素当真值
+        let hid = false; try { hid = c.isVisible === false; } catch (e) {}
+        if (hid) continue;
         if (isQt(c)) {
           const ca = absOf(c);
           const w0 = c.width || 0, h0 = c.height || 0;

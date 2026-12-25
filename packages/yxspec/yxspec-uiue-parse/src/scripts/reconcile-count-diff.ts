@@ -5,7 +5,7 @@
  * @module @deepseek-ai/dsh-yxspec-uiue-parse/src/scripts/reconcile-count-diff
  */
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import type { InferArgs, ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { ScriptContext, ScriptResult } from './types.ts'
@@ -15,6 +15,11 @@ import { run as runRecheck } from './mg-recheck.ts'
 const EXIT_OK = 0
 const EXIT_INPUT = 2
 const EXIT_BLOCK = 3
+
+/** Python-style repr for a list of strings. */
+function pyListRepr(values: readonly string[]): string {
+  return `[${values.map(value => `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`).join(', ')}]`
+}
 
 /** Current local timestamp in `YYYY-MM-DD HH:mm:ss`. */
 function now(): string {
@@ -89,6 +94,14 @@ export const parameters = {
     required: true,
     description: 'Gap-ratio threshold above which a screen is classified as a heavy gap (source value: 0.5).',
   },
+  screens: {
+    type: 'string',
+    description: 'Path to screens.json restricting the check to the listed screens; defaults to every screen in the prefix tree.',
+  },
+  waiver: {
+    type: 'string',
+    description: 'Path to export-waiver.json listing approved export failures/timeouts.',
+  },
   json: {
     type: 'boolean',
     description: 'Return the JSON payload instead of the human-readable summary line.',
@@ -122,22 +135,25 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     return { exitCode: EXIT_INPUT, output: lines.join('\n') }
   }
   const baselineRaw = isRecord(rep.baseline) ? rep.baseline : {}
+  const baselineById = isRecord(rep.baseline_by_id) ? rep.baseline_by_id : {}
+  let scope: Set<string> | undefined
+  if (args.screens) {
+    const screensDocument = loadJson(resolve(ctx.cwd, args.screens))
+    const screenItems = isRecord(screensDocument) && Array.isArray(screensDocument.screens)
+      ? screensDocument.screens
+      : []
+    scope = new Set(screenItems.map((item) => {
+      if (!isRecord(item)) return ''
+      return String(item.id ?? '')
+    }))
+  }
+  const baselineFor = (sid: string, deliverable: string): unknown => {
+    if (Object.hasOwn(baselineById, sid)) return baselineById[sid]
+    return baselineRaw[deliverable]
+  }
 
   const idOf: Record<string, string> = {}
-  const nmPath = join(dirname(reportPath), '_meta', 'name_map.json')
-  if (existsSync(nmPath)) {
-    const nm = loadJson(nmPath)
-    if (isRecord(nm) && Array.isArray(nm.screens)) {
-      for (const raw of nm.screens) {
-        if (!isRecord(raw)) continue
-        const sid = raw.screen_nodeId
-        if (typeof sid === 'string' && sid.length > 0) {
-          idOf[sid] = String(raw.deliverable ?? raw.screen_name ?? '')
-        }
-      }
-    }
-  }
-  if (Object.keys(idOf).length === 0 && isRecord(tree) && Array.isArray(tree.domains)) {
+  if (isRecord(tree) && Array.isArray(tree.domains)) {
     for (const rawDomain of tree.domains) {
       if (!isRecord(rawDomain) || !Array.isArray(rawDomain.screens)) continue
       for (const rawScreen of rawDomain.screens) {
@@ -153,6 +169,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   let totalBase = 0
   let totalExp = 0
   for (const sid of Object.keys(idOf).sort()) {
+    if (scope !== undefined && !scope.has(sid)) continue
     const deliverable = idOf[sid] ?? ''
     const safe = sid.replace(/:/g, '_')
     const edir = join(exportDir, safe)
@@ -166,7 +183,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       rows.push({
         screen: deliverable,
         safe_id: safe,
-        baseline: baselineRaw[deliverable],
+        baseline: baselineFor(sid, deliverable) ?? null,
         exported: null,
         diff: null,
         verdict: 'missing_dir',
@@ -175,7 +192,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       continue
     }
     const n = elemCount(join(edir, 'elements.json'))
-    const b: unknown = baselineRaw[deliverable]
+    const b: unknown = baselineFor(sid, deliverable)
     const baseI = typeof b === 'number' ? Math.trunc(b) : undefined
     if (n === undefined) {
       rows.push({
@@ -212,8 +229,10 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     })
   }
 
-  const cc = await runCheckcomplete({ src: args.export }, ctx)
-  const rc = await runRecheck({ src: args.export }, ctx)
+  const waiverArg = args.waiver ? args.waiver : undefined
+  const gateArgs = waiverArg !== undefined ? { src: args.export, waiver: waiverArg } : { src: args.export }
+  const cc = await runCheckcomplete(gateArgs, ctx)
+  const rc = await runRecheck(gateArgs, ctx)
   const ccOut = cc.output.trim().slice(-400)
   const rcOut = rc.output.trim().slice(-400)
   const ok = diffScreens.length === 0 && cc.exitCode === 0 && rc.exitCode === 0
@@ -236,7 +255,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     diff_screens: diffScreens,
     needs_confirm: heavy.map(d => ({
       screen: d,
-      reason: `gap_ratio>${String(args.gapRatio)}（isUnit 折叠过重，逐屏待确认）`,
+      reason: `gap_ratio>${Number.isInteger(args.gapRatio) ? `${args.gapRatio}.0` : String(args.gapRatio)}（isUnit 折叠过重，逐屏待确认）`,
     })),
     rows,
     checked_at: now(),
@@ -263,8 +282,8 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       + `导出元素 ${totalExp} / checkcomplete rc=${cc.exitCode} / recheck rc=${rc.exitCode}`)
   }
   if (!ok) {
-    const heavyNote = heavy.length > 0 ? `；缺口>阈值需逐屏确认：${JSON.stringify(heavy.slice(0, 5))}` : ''
-    lines.push(`[reconcile] 硬拦：差集屏 ${JSON.stringify(diffScreens.slice(0, 5))}（共 ${diffScreens.length}）`
+    const heavyNote = heavy.length > 0 ? `；缺口>阈值需逐屏确认：${pyListRepr(heavy.slice(0, 5))}` : ''
+    lines.push(`[reconcile] 硬拦：差集屏 ${pyListRepr(diffScreens.slice(0, 5))}（共 ${diffScreens.length}）`
       + `${heavyNote}——重跑导出修复，或按源口径登记 UF/out_of_scope 并留证据，禁静默放行`)
     return { exitCode: EXIT_BLOCK, output: lines.join('\n'), data: payload }
   }

@@ -9,7 +9,7 @@ import type { InferArgs, ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { ScriptContext, ScriptResult } from './types.ts'
 
 const PROGRAM = 'mg_checkcomplete.py'
-const USAGE = `usage: ${PROGRAM} [-h] --src SRC [--mcp MCP]`
+const USAGE = `usage: ${PROGRAM} [-h] --src SRC [--mcp MCP] [--waiver WAIVER]`
 
 type JsonObject = Record<string, unknown>
 
@@ -27,6 +27,7 @@ export const description = 'Validate element completeness for every screen again
 export const parameters = {
   src: { type: 'string', required: true, description: 'Path to the screens directory to validate.' },
   mcp: { type: 'string', description: 'Path to the mg-pull directory for cross-checking the MCP element tree.' },
+  waiver: { type: 'string', description: 'Path to export-waiver.json listing approved export failure/timeout elements.' },
 } as const satisfies ParameterSchemaSpec
 
 /** Validated arguments of the check-complete operation. */
@@ -76,6 +77,113 @@ function orNumber(value: unknown, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback
 }
 
+function isFile(target: string): boolean {
+  try {
+    return statSync(target).isFile()
+  } catch (error) {
+    // Missing paths are not files.
+    void error
+    return false
+  }
+}
+
+/**
+ * Extract the screen id from a screen directory path, matching Python basename.
+ * @param screenDir - screen directory path.
+ * @returns trailing path segment without separators.
+ */
+export function safeIdOf(screenDir: string): string {
+  const trimmed = screenDir.replace(/[\\/]+$/, '')
+  const slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  return slash >= 0 ? trimmed.slice(slash + 1) : trimmed
+}
+
+/**
+ * Build the lookup key for a `(screenId, element)` waiver pair.
+ * @param screenId - screen id or safe id.
+ * @param element - element name or hero file name.
+ * @returns stable key shared by waiver loading and lookups.
+ */
+export function waiverKey(screenId: unknown, element: unknown): string {
+  return JSON.stringify([screenId ?? null, element ?? null])
+}
+
+/**
+ * Load the approved waiver list into `(screenId, element)` keys.
+ * @param waiverPath - path to export-waiver.json, or undefined.
+ * @returns keys for every listed item; empty when the file is absent or unreadable.
+ */
+export function loadWaived(waiverPath: string | undefined): Set<string> {
+  if (!waiverPath || !existsSync(waiverPath)) return new Set()
+  try {
+    const parsed = JSON.parse(readFileSync(waiverPath, 'utf8'))
+    const items = asArray(asObject(parsed).items).map(asObject)
+    return new Set(items.map(item => waiverKey(item.screenId, item.element)))
+  } catch (error) {
+    // A malformed waiver file is treated as no waivers, matching the Python ValueError guard.
+    void error
+    return new Set()
+  }
+}
+
+/**
+ * Load offscreen-kind waivers that carry a reason.
+ * @param waiverPath - path to export-waiver.json, or undefined.
+ * @returns keys for every offscreen waiver with a reason.
+ */
+export function loadWaivedOffscreen(waiverPath: string | undefined): Set<string> {
+  if (!waiverPath || !existsSync(waiverPath)) return new Set()
+  try {
+    const parsed = JSON.parse(readFileSync(waiverPath, 'utf8'))
+    const items = asArray(asObject(parsed).items).map(asObject)
+    return new Set(
+      items
+        .filter(item => item.kind === 'offscreen' && Boolean(item.reason))
+        .map(item => waiverKey(item.screenId, item.element)),
+    )
+  } catch (error) {
+    // A malformed waiver file is treated as no waivers, matching the Python ValueError guard.
+    void error
+    return new Set()
+  }
+}
+
+/**
+ * Reconcile element counts against the export identity.
+ * @param screenDir - screen directory containing elements.json.
+ * @param waived - keys of approved export failures/timeouts and missing hero images.
+ * @returns element count, PNG count, and gap descriptions.
+ */
+export function screenGaps(screenDir: string, waived: ReadonlySet<string> = new Set()): { n: number; pngs: number; gaps: string[] } {
+  const data = asObject(JSON.parse(readFileSync(path.join(screenDir, 'elements.json'), 'utf8')))
+  const elements = asArray(data.elements).map(asObject)
+  const n = elements.length
+  const imageDir = path.join(screenDir, '图片')
+  const pngs = isDir(imageDir) ? readdirSync(imageDir).filter(name => name.endsWith('.png')).length : 0
+  const nText = elements.filter(element => element.type === 'TEXT').length
+  const invisible = asArray(data.invisible)
+  const failed = asArray(data.exportFailed)
+  const timedOut = asArray(data.exportTimeout)
+  const safe = safeIdOf(screenDir)
+  const unwaived = [...failed, ...timedOut]
+    .map(asObject)
+    .filter(element => !waived.has(waiverKey(safe, element.name)))
+    .map(element => element.name)
+  const gaps: string[] = []
+  const expected = n - nText - invisible.length - failed.length - timedOut.length
+  if (pngs !== expected) {
+    gaps.push(`切片账不平：元素 ${n} − TEXT ${nText} − 隐藏 ${invisible.length} − 失败 ${failed.length} − 超时 ${timedOut.length} = ${expected} ≠ 图片 ${pngs}`)
+  }
+  if (unwaived.length > 0) {
+    gaps.push(`导出失败/超时且无豁免登记 ${unwaived.length}: ${pyRepr(unwaived.slice(0, 4))}`)
+  }
+  if (!isFile(path.join(screenDir, '效果图.png')) && !waived.has(waiverKey(safe, '效果图.png'))) {
+    const why = data.heroFailed
+    gaps.push(`缺 效果图.png${why ? `（导出报错：${pyStr(why).slice(0, 50)}）` : ''}，无豁免登记`)
+  }
+  return { n, pngs, gaps }
+}
+
 function isDir(target: string): boolean {
   try {
     return statSync(target).isDirectory()
@@ -117,26 +225,22 @@ function mcpSections(frameDir: string): JsonObject[] {
   return nonEmptyArray(chosen) ? chosen.map(asObject) : []
 }
 
-function checkScreen(screenDir: string): { problems: string[]; count: number } {
+function checkScreen(screenDir: string, waived: ReadonlySet<string> = new Set()): { problems: string[]; count: number } {
   const problems: string[] = []
   const elementsPath = path.join(screenDir, 'elements.json')
   if (!existsSync(elementsPath)) {
     return { problems: ['缺 elements.json'], count: -1 }
   }
   const top = asObject(JSON.parse(readFileSync(elementsPath, 'utf8')))
-  const elements = asArray(top.elements).map(asObject)
-  const count = elements.filter(element => element.file).length
-  const qtCount = top.qtCount
-  if (count === 0 && (qtCount === null || qtCount === undefined || Number(qtCount) > 0)) {
-    problems.push('空屏：0 元素')
+  const elements = asArray(top.elements)
+  // Component slice frames with no qt_ nodes legitimately export 0 elements.
+  if (elements.length === 0 && orNumber(top.qtCount, 0) > 0) {
+    problems.push('空屏：树内有元素但导出 0 元素')
   }
+  const { n, gaps } = screenGaps(screenDir, waived)
+  problems.push(...gaps)
 
   const imageDir = path.join(screenDir, '图片')
-  const pngCount = isDir(imageDir) ? readdirSync(imageDir).filter(name => name.endsWith('.png')).length : 0
-  if (count !== pngCount) {
-    problems.push(`元素 ${count} ≠ 图片 ${pngCount}`)
-  }
-
   const markdownCandidates = readdirSync(screenDir).filter(name => name.endsWith('.md') && !name.includes('图标'))
   const markdownName = markdownCandidates[0]
   if (markdownName !== undefined) {
@@ -148,7 +252,7 @@ function checkScreen(screenDir: string): { problems: string[]; count: number } {
     }
   }
 
-  return { problems, count }
+  return { problems, count: n }
 }
 
 function checkMcp(screenDir: string, frameDir: string): string[] {
@@ -200,6 +304,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   const lines: string[] = []
   try {
     const srcPath = path.resolve(ctx.cwd, args.src)
+    const waived = loadWaived(args.waiver === undefined ? undefined : path.resolve(ctx.cwd, args.waiver))
     const framesBySafe = new Map<string, string>()
     const mcpArg = args.mcp
     if (mcpArg) {
@@ -218,7 +323,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     const findings: Array<{ screen: string; problems: string[] }> = []
     walkTree(srcPath, (dir, files) => {
       if (!files.includes('elements.json')) return
-      const screen = checkScreen(dir)
+      const screen = checkScreen(dir, waived)
       const problems = [...screen.problems]
       if (mcpArg && framesBySafe.size > 0) {
         const safe = path.basename(dir)
@@ -234,7 +339,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     })
 
     if (bad > 0) {
-      lines.push(`[mg_checkcomplete] 违规 ${bad} 屏（不允许空屏/缺失/元素丢失）`)
+      lines.push(`[mg_checkcomplete] 违规 ${bad} 屏（不允许空屏/缺失/元素丢失；豁免须登记）`)
       return { exitCode: 1, output: lines.join('\n'), data: { violations: bad, findings } }
     }
     lines.push('[mg_checkcomplete] 全部通过：元素完整，无空屏/缺失/元素丢失')

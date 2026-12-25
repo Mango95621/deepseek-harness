@@ -36,6 +36,17 @@ function truthy(value: unknown): boolean {
   return true
 }
 
+/** Python-style repr for scalar values used in failure messages. */
+function pyRepr(value: unknown): string {
+  if (value === undefined || value === null) return 'None'
+  if (value === true) return 'True'
+  if (value === false) return 'False'
+  if (typeof value === 'string') {
+    return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
+  }
+  return String(value)
+}
+
 /** Model-facing description of the completion gate operation. */
 export const description = 'Run the UIUE verification report and the completion gate, write the '
   + 'uiue state card, and read it back to decide whether the round is complete.'
@@ -129,7 +140,10 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   const complete = truthy(card.uiue_complete) && truthy(card.checks)
   const checks: Record<string, unknown> = isRecord(card.checks) ? card.checks : {}
   const passed = new Set<unknown>([true, 'pass', 'ok', 'green'])
-  const failed = Object.keys(checks).filter(key => !passed.has(checks[key]))
+  const failed = Object.keys(checks).filter((key) => {
+    const value = checks[key]
+    return !(value === true || (isRecord(value) && passed.has(value.ok)))
+  })
 
   let rc = completeRun.exitCode === 0 && complete ? EXIT_OK : EXIT_INCOMPLETE
   if (completeRun.exitCode !== 0 && completeRun.exitCode !== 1 && Object.keys(card).length === 0) {
@@ -154,13 +168,12 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   if (args.json === true) {
     lines.push(JSON.stringify(payload, null, 1))
   } else {
-    lines.push(`[complete] uiue_complete=${String(complete)} / checks=${Object.keys(checks).length} / `
+    lines.push(`[complete] uiue_complete=${complete ? 'True' : 'False'} / checks=${Object.keys(checks).length} / `
       + `verify rc=${verify.exitCode} / complete rc=${completeRun.exitCode}`)
   }
   if (rc !== EXIT_OK) {
-    const cardValue = card.uiue_complete === undefined ? 'undefined' : String(card.uiue_complete)
-    lines.push(`[complete] 本轮未完成：uiue_complete=${cardValue}，未过项 `
-      + `${failed.length > 0 ? JSON.stringify(failed) : '见状态卡 checks'}`
+    lines.push(`[complete] 本轮未完成：uiue_complete=${pyRepr(card.uiue_complete)}，未过项 `
+      + `${failed.length > 0 ? `[${failed.map(pyRepr).join(', ')}]` : '见状态卡 checks'}`
       + '——补齐后整轮重跑，禁止部分放行、禁止手写状态卡')
   }
   return { exitCode: rc, output: lines.join('\n'), data: payload }

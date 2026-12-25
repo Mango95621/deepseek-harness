@@ -58,11 +58,9 @@ Each tool mirrors one script from the UIUE parse skill and returns `{ exitCode, 
 | `uiue_rename_apply` | Apply the delivery-name migration plan |
 | `uiue_verify_live` | Capture the live-truth snapshot from MasterGo over CDP |
 | `uiue_fix_coords` | Write the answered coordinates back into the corpus |
-| `uiue_apply_font` | Write the answered font fields back into the corpus |
 | `uiue_fix_residue` | Rebuild residue and fix screen-level leftovers |
 | `uiue_doc_normalize` | Normalize the generated UI/UE documents |
 | `uiue_doc_sync` | Check six-way consistency and write the write-back report |
-| `uiue_list_deferred` | Write the deferred clarification list |
 | `uiue_verify_ui` | Reconcile the corpus against the enumerated tree |
 | `uiue_final_audit` | Audit the corpus against the live-truth snapshot |
 | `uiue_complete` | Check the completion gates and write `.uiue_state.json` |
@@ -72,6 +70,23 @@ Each tool mirrors one script from the UIUE parse skill and returns `{ exitCode, 
 | `uiue_check_complete` | Check exported element completeness |
 | `uiue_recheck` | Recheck out-of-bounds elements and missing slices |
 | `uiue_topo_check` | Read-only topology probe behind `uiue_topo_qa` |
+| `uiue_cdp_browser` | Check or drive the MasterGo browser over CDP |
+| `uiue_credential_pat_link` | Acquire credentials from a MasterGo file link and PAT |
+| `uiue_font_note_backfill` | Backfill font notes into the corpus |
+| `uiue_gatecheck_toolchain` | Run the UIUE parse toolchain gate checks |
+| `uiue_export_variants` | Export variant frames over CDP |
+| `uiue_purge_hidden` | Purge hidden items from the parsed corpus |
+| `uiue_migrate_zh_dirs` | Migrate Chinese board directory names |
+| `uiue_note_join` | Join screen annotations into delivery metadata |
+| `uiue_parsed_supplement` | Apply parsed-corpus supplements |
+| `uiue_supplement_reverse_check` | Check supplement coverage against reverse design |
+| `uiue_supplement_apply` | Apply supplement updates to the corpus |
+| `uiue_ue_coverage_report` | Generate the UE coverage report |
+| `uiue_ue_slim_migrate` | Migrate UE documents to the slim structure |
+| `uiue_ue_variant_asset_coverage` | Report variant asset coverage for UE documents |
+| `uiue_ue_wave_accept` | Accept a UE wave migration |
+| `uiue_vnext_build` | Build the vNext UE skeleton |
+| `uiue_variants_link` | Link variant assets into the corpus |
 
 -----
 
@@ -107,7 +122,7 @@ The operations that talk to MasterGo share one Chrome DevTools Protocol connecti
 - [YXSpec subsystem](../../../docs/subsystems/yxspec.md) — the stage model these tools' skill belongs to.
 - [Step driver](../yxspec-step/README.md) — the tools that advance a gated flow and every other guarded YXSpec tool.
 - [Tools subsystem](../../../docs/subsystems/tools.md) — the registration and execution pipeline these tools travel through.
-- [UIUE parse skill](../../../yxspec-skills/ui-ue/uiue-parse/SKILL.md) — the skill cells that invoke these tools.
+- [UIUE parse skill](../../../yxspec-skills/yxspec/yxspec-uiue-parse/SKILL.md) — the skill cells that invoke these tools.
 
 -----
 

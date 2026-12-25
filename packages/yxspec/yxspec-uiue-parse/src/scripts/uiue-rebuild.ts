@@ -3,7 +3,7 @@
  * @module @deepseek-ai/dsh-yxspec-uiue-parse/src/scripts/uiue-rebuild
  */
 
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, normalize, resolve } from 'node:path'
 import type { InferArgs, ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
 import type { ScriptContext, ScriptResult } from './types.ts'
@@ -13,6 +13,7 @@ interface ScreenRecord {
   deliverable: string
   domain: string
   screenCode: string
+  uepDom?: string
   orig: unknown
   anno: string
   dup?: boolean
@@ -41,7 +42,7 @@ interface SharedInfo {
 }
 
 /** Model-facing description of the UIUE rebuild operation. */
-export const description = 'Rebuild the UIUE double-document tree from an export using remark-based naming and shared-element deduplication.'
+export const description = 'Rebuild the UIUE double-document tree from an export using name_map-based naming and optional legacy shared-element deduplication.'
 
 /** Operation parameters mirroring the original CLI flags. */
 export const parameters = {
@@ -68,6 +69,14 @@ export const parameters = {
   scriptsDir: {
     type: 'string',
     description: 'Directory containing the original helper scripts; kept for CLI compatibility.',
+  },
+  nameMap: {
+    type: 'string',
+    description: 'Path of the naming-step name_map.json used as the sole naming source when provided.',
+  },
+  legacyCommon: {
+    type: 'boolean',
+    description: 'Enable the legacy shared-element deduplication into ui/_common/.',
   },
 } as const satisfies ParameterSchemaSpec
 
@@ -145,6 +154,14 @@ function orEmpty(value: unknown): string {
   return value ? pyText(value) : ''
 }
 
+/** Python truthiness for JSON values. */
+function pyTruthy(value: unknown): boolean {
+  if (value === null || value === undefined || value === false || value === 0 || value === '') return false
+  if (Array.isArray(value)) return value.length > 0
+  if (typeof value === 'object') return Object.keys(value).length > 0
+  return true
+}
+
 /** Return a regex capture group, defaulting to an empty string when unmatched. */
 function group(match: RegExpExecArray, index: number): string {
   return match[index] ?? ''
@@ -192,15 +209,23 @@ function clean(value: unknown): string {
   return source.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim()
 }
 
-/** Format a number rounded to one decimal like Python's f"{round(value, 1)}". */
-function roundOne(value: number): string {
-  const scaled = value * 10
-  const floor = Math.floor(scaled)
-  const diff = scaled - floor
-  let rounded: number
-  if (Math.abs(diff - 0.5) < 1e-9) rounded = floor % 2 === 0 ? floor : floor + 1
-  else rounded = Math.round(scaled)
-  return (rounded / 10).toFixed(1)
+/** Copy one flat directory of files, creating the destination when absent. */
+function copyFlatDir(src: string, dst: string): void {
+  mkdirSync(dst, { recursive: true })
+  for (const name of readdirSync(src)) {
+    const source = join(src, name)
+    if (isFile(source)) copyFileSync(source, join(dst, name))
+  }
+}
+
+/** Remove a directory tree, reporting incomplete cleanup like the original helper. */
+function removeTree(target: string, lines: string[]): void {
+  if (!isDirectory(target)) return
+  try {
+    rmSync(target, { recursive: true, force: true })
+  } catch (error) {
+    lines.push(`[rebuild] 清理 ${target} 未完全成功：${error instanceof Error ? error.message : String(error)}`)
+  }
 }
 
 /** Render a CLI out path like Python's pathlib.Path string representation. */
@@ -254,7 +279,7 @@ function genScreenDoc(
     const y = pick(element, 'y', 0)
     const w = pick(element, 'w', 0)
     const h = pick(element, 'h', 0)
-    manifestElements.push({
+    const entry: Record<string, unknown> = {
       name,
       type,
       x,
@@ -264,13 +289,59 @@ function genScreenDoc(
       z: Math.trunc(Number(pick(element, 'idx', 0))) + 1,
       nodeId: pick(element, 'nodeId', ''),
       file,
-    })
-    rows.push(`| ${pyText(name)} | ${pyText(type)} | \`图片/${pyText(file)}\` | (${pyText(x)},${pyText(y)}) | ${pyText(w)}x${pyText(h)} |  |`)
+    }
+    if (pyTruthy(pick(element, 'variant', undefined))) entry.variant = pick(element, 'variant', undefined)
+    const elementText = pick(element, 'text', undefined)
+    if (elementText !== null && elementText !== undefined && elementText !== '') entry.text = elementText
+    if (pyTruthy(pick(element, 'font', undefined))) entry.font = pick(element, 'font', undefined)
+    for (const key of ['bgRef', 'offscreen', 'srcName'] as const) {
+      const flag = pick(element, key, undefined)
+      if (pyTruthy(flag)) entry[key] = flag
+    }
+    manifestElements.push(entry)
+    const note = pyTruthy(pick(element, 'bgRef', undefined))
+      ? '背景参考（弹窗叠在该页面上；还原时不画，仅对照效果图）'
+      : (pyTruthy(pick(element, 'offscreen', undefined)) ? '屏外内容（滚动列表后续项/分页，设计本意）' : '')
+    rows.push(`| ${pyText(name)} | ${pyText(type)} | \`图片/${pyText(file)}\` | (${pyText(x)},${pyText(y)}) | ${pyText(w)}x${pyText(h)} | ${note} |`)
   }
   const markdown = `# 【${deliv}】\n\n> 元素图片由 MasterGo API 真实导出；坐标/尺寸 = 文档真实节点；共 ${elements.length} 元素单元\n\n| 名称 | 类型 | 图片 | 坐标 | 尺寸 | 说明 |\n| --- | --- | --- | --- | --- | --- |\n${rows.join('\n')}\n`
   writeFileSync(join(screenDir, `${deliv}.md`), markdown, 'utf8')
   writeFileSync(join(screenDir, 'manifest.json'), JSON.stringify(manifest, null, 1), 'utf8')
   return manifest
+}
+
+/** Build screen records from the naming-step name_map.json, the active naming source. */
+function screensFromNameMap(
+  nameMap: Record<string, unknown>,
+  anno: readonly Record<string, unknown>[],
+  exportRoot: string,
+): ScreenRecord[] {
+  const annoById = new Map<string, Record<string, unknown>>()
+  for (const item of anno) annoById.set(pyText(pick(item, 'screenId', '')), item)
+  const out: ScreenRecord[] = []
+  for (const raw of arrayOf(nameMap.screens)) {
+    const screen = asRecord(raw)
+    const sid = pick(screen, 'screen_nodeId', '')
+    const safeId = pyText(sid).replaceAll(':', '_')
+    if (!isDirectory(join(exportRoot, safeId))) continue
+    const domainCode = pick(screen, 'domain_code', '')
+    const screenCode = pick(screen, 'screen_code', '')
+    const screenName = pick(screen, 'screen_name', '')
+    const deliverable = clean(`${pyText(domainCode)}-${pyText(screenCode)}${pyText(screenName)}`)
+    const annoEntry = annoById.get(pyText(sid)) ?? {}
+    const annoText = orEmpty(pick(annoEntry, 'annoText', '')) || orEmpty(pick(screen, 'anno', ''))
+    out.push({
+      safeId,
+      deliverable,
+      domain: clean(pick(screen, 'domain_name', '')),
+      uepDom: pyText(domainCode),
+      screenCode: pyText(screenCode),
+      orig: screenName,
+      anno: annoText,
+      fallback: pick(screen, 'screen_code_src', undefined) !== 'screen-annotation',
+    })
+  }
+  return out
 }
 
 /**
@@ -290,7 +361,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       exitCode: 2,
       output: [
         'usage: uiue_rebuild.py [-h] --export EXPORT --anno ANNO --names NAMES --out',
-        '                       OUT [--scripts-dir SCRIPTS_DIR]',
+        '                       OUT [--scripts-dir SCRIPTS_DIR] [--name-map NAME_MAP] [--legacy-common]',
         `uiue_rebuild.py: error: the following arguments are required: ${missing.join(', ')}`,
       ].join('\n'),
     }
@@ -299,17 +370,10 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   try {
     const exportRoot = resolve(ctx.cwd, args.export)
     const out = resolve(ctx.cwd, args.out)
+    const legacyCommon = args.legacyCommon === true
     mkdirSync(out, { recursive: true })
     for (const sub of ['ui', 'ue']) {
-      const target = join(out, sub)
-      if (existsSync(target)) {
-        try {
-          rmSync(target, { recursive: true, force: true })
-        } catch (error) {
-          // Match shutil.rmtree(ignore_errors=True): locked entries remain and surface later.
-          void error
-        }
-      }
+      removeTree(join(out, sub), lines)
     }
 
     const annoRaw = loadJson(resolve(ctx.cwd, args.anno))
@@ -319,21 +383,26 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     }
     readFrameNames(resolve(ctx.cwd, args.names))
 
-    // 1) NN-NN naming from annotations.
+    // 1) Naming: name_map is authoritative when given; otherwise use legacy remark/board derivation.
     const pat = /^【(\d{1,2})-(\d{1,2})】\s*(.+)/
     const screens: ScreenRecord[] = []
     const unmapped: UnmappedRecord[] = []
     const seenNames = new Set<string>()
-    for (const screen of anno) {
+    const nameMapArg = args.nameMap ?? ''
+    if (nameMapArg) {
+      const nameMapRaw = asRecord(loadJson(resolve(ctx.cwd, nameMapArg)))
+      screens.push(...screensFromNameMap(nameMapRaw, anno, exportRoot))
+    }
+    for (const screen of (nameMapArg ? [] : anno)) {
       const safeId = pyText(pick(screen, 'screenId', '')).replaceAll(':', '_')
       if (!isDirectory(join(exportRoot, safeId))) continue
       const annoText = pyText(pick(screen, 'annoText', ''))
       const orig = pick(screen, 'screenName', '')
       const match = pat.exec(annoText)
       if (match !== null) {
-        const dn = group(match, 1).padStart(2, '0')
+        const dn = clean(pick(screen, 'board', ''))
         const sn = group(match, 2).padStart(2, '0')
-        const nm = clean(group(match, 3).trim())
+        const nm = clean(`${group(match, 2).trim()}${group(match, 3).trim()}`)
         let dl = `${dn}-${sn}${nm}`
         if (seenNames.has(dl)) {
           let n = 2
@@ -361,9 +430,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         pyText(pick(screen, 'screenId', '')).replaceAll(':', '_') === item.safeId
       ))
       const board = source ? pick(source, 'board', '') : ''
-      const index = boardOrder.indexOf(board)
-      const boardIndex = index >= 0 ? index : boardOrder.length
-      const domain = String(boardIndex).padStart(2, '0')
+      const domain = clean(board)
       const existing = screens.filter(screen => screen.domain === domain)
       const screenCode = String(existing.length).padStart(2, '0')
       const deliverable = `${domain}-${screenCode}${clean(item.orig)}`
@@ -392,7 +459,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       mkdirSync(screenDir, { recursive: true })
       screenDirs.set(dl, screenDir)
       const srcImages = join(src, '图片')
-      if (isDirectory(srcImages)) cpSync(srcImages, join(screenDir, '图片'), { recursive: true })
+      if (isDirectory(srcImages)) copyFlatDir(srcImages, join(screenDir, '图片'))
       const srcPreview = join(src, '效果图.png')
       if (isFile(srcPreview)) copyFileSync(srcPreview, join(screenDir, '效果图.png'))
       const imageDir = join(screenDir, '图片')
@@ -427,12 +494,15 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       allManifests.set(dl, manifest)
     }
 
-    // 3) Conservative shared-element deduplication into ui/_common.
+    // 3) Legacy shared-element deduplication into ui/_common (disabled by default).
+    if (!legacyCommon) {
+      removeTree(join(out, 'ui', '_common'), lines)
+    }
     const commonDir = join(out, 'ui', '_common', 'elements')
-    mkdirSync(commonDir, { recursive: true })
+    if (legacyCommon) mkdirSync(commonDir, { recursive: true })
     const elemMap = new Map<string, CommonEntry>()
     const componentPattern = /^(icon_|Telltale_|ic_|btn_|img_)/i
-    for (const [deliv, manifest] of allManifests) {
+    for (const [deliv, manifest] of (legacyCommon ? allManifests : new Map<string, Record<string, unknown>>())) {
       for (const raw of arrayOf(manifest.elements)) {
         if (!isRecord(raw)) continue
         const nm = pick(raw, 'name', '')
@@ -485,7 +555,9 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       sharedCount += 1
       inventory.push(`| ${pyText(nm)} | ${pyText(ty)} | ${pyText(w)}x${pyText(h)} | ${pngName} | ${uniqueScreens.size} | \`ui/_common/elements/${uid}/${pngName}\` |\n`)
     }
-    writeFileSync(join(out, 'ui', '_common', '共用元素清单.md'), `${inventory.join('\n')}\n`, 'utf8')
+    if (legacyCommon) {
+      writeFileSync(join(out, 'ui', '_common', '共用元素清单.md'), `${inventory.join('\n')}\n`, 'utf8')
+    }
 
     for (const [deliv, manifest] of allManifests) {
       const screenDir = screenDirs.get(deliv)
@@ -519,7 +591,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       }
     }
 
-    // 4) UE per-screen skeleton and clarification files.
+    // 4) UE per-screen skeleton.
     const uepSeen = new Map<string, number>()
     for (const screen of screens) {
       const key = JSON.stringify([screen.domain, screen.screenCode])
@@ -527,146 +599,41 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       uepSeen.set(key, k)
       screen.uepSeq = k === 1 ? screen.screenCode : `${screen.screenCode}_${k}`
     }
-    const valuePattern = /\d|%|km|KW|Trip|ODO|续航|电量|里程|车速|温度|电压|电流/i
-    const iconPattern = /^(icon_|Telltale_|ic_|btn_|img_)/i
-    const decorPattern = /^(bg|背景|蒙版|遮罩|路径|矩形|椭圆|描边|装饰)/i
-    const staticPattern = /^(km|%|KW|Trip|ODO|P|挡|单位|标题)$/i
     for (const screen of screens) {
       const dn = screen.domain
       const dl = screen.deliverable
       const uepSeq = screen.uepSeq ?? screen.screenCode
+      const uepDom = screen.uepDom ?? dn
       const ueDir = join(out, 'ue', dn)
       mkdirSync(ueDir, { recursive: true })
       const manifest = allManifests.get(dl) ?? {}
       const elements = arrayOf(manifest.elements)
-      const screenRel = `../../ui/${dn}/${dl}/${dl}.md`
+      const uiDir = `../../ui/${dn}/${dl}`
       const ueLines: string[] = [`# ${dl}\n`]
-      ueLines.push(`> **关联 UI**：[${dl}](${screenRel})　**总览**：[总览](../../总览.md)<br>\n`)
-      ueLines.push(`> 标识：\`UE_P${dn}_${uepSeq}\` · page：\`${dl}\` · 域：\`${dn}\`\n`)
-      ueLines.push(`> 屏幕 1024×600。本屏 ${elements.length} 元素单元。\n`)
+      ueLines.push(`> **关联 UI**：[${dl}](${uiDir}/${dl}.md) · [效果图](${uiDir}/效果图.png)　**总览**：[总览](../../总览.md)\n`)
+      ueLines.push(`> 标识：\`UE_P${uepDom}_${uepSeq}\` · 域：\`${uepDom}\` · 本屏 ${elements.length} 元素单元\n`)
       ueLines.push('<一句话界面说明> 🟨\n\n')
-      ueLines.push('## 一、界面分区\n\n| 分区 | 代表元素 | 坐标 | 尺寸 | 内容 | 语义/动态性 🟨 |\n| --- | --- | --- | --- | --- | --- |\n| （待填） | | | | | |\n\n')
-      ueLines.push('## 二、可见元素\n\n| 元素id | 名称 | 类型 | 坐标 | 尺寸 | 图片/资源 | 语义/动态性 🟨 |\n| --- | --- | --- | --- | --- | --- | --- |\n')
-      for (let i = 1; i <= elements.length; i += 1) {
-        const raw = elements[i - 1]
+      ueLines.push('## 一、界面分区\n\n| 分区 | 包含元素 | 作用 🟨 |\n| --- | --- | --- |\n| （待填） | | |\n\n')
+      const elementRows = elements.map((raw) => {
         const element = isRecord(raw) ? raw : {}
-        const eid = `UE_P${dn}_${uepSeq}_e${String(i).padStart(3, '0')}`
-        const img = pick(element, 'file', '')
-        const sharedFlag = element.shared ? ' 🔗共用' : ''
-        ueLines.push(`| \`${eid}\` | ${pyText(pick(element, 'name', ''))}${sharedFlag} | ${pyText(pick(element, 'type', ''))} | (${pyText(pick(element, 'x', 0))},${pyText(pick(element, 'y', 0))}) | ${pyText(pick(element, 'w', 0))}x${pyText(pick(element, 'h', 0))} | ${pyText(img)} |  |\n`)
-      }
+        return `| ${pyText(pick(element, 'name', ''))} |  |\n`
+      }).join('')
+      ueLines.push('## 二、可见元素\n\n### 2.1 （按功能组分组） 🟨\n\n| 元素 | 语义与显示规则 🟨 |\n| --- | --- |\n' + elementRows)
       ueLines.push('\n## 三、显示条件 🟨\n\n| 元素/状态 | 条件 | 来源 |\n| --- | --- | --- |\n\n')
-      ueLines.push('## 四、用户操作 🟨\n\n| 前置 | 操作 | 结果 |\n| --- | --- | --- |\n\n')
-      ueLines.push('## 五、界面形态 🟨\n\n## 六、界面跳转 🟨\n\n| 去向 | 条件 |\n| --- | --- |\n\n')
-      ueLines.push('## 七、溯源\n\n- MasterGo 真实导出\n\n')
-      ueLines.push('## 八、元素动态与状态说明 🟨\n\n### 8.1 动态一览\n\n| 元素 | 类型 | 条件 | 动作 |\n| --- | --- | --- | --- |\n\n### 8.2 状态与场景\n\n### 8.3 待确认\n\n')
-      ueLines.push('## 待确认 🟨\n\n| # | 对象 | 缺什么 | 给谁 |\n| --- | --- | --- | --- |\n')
+      ueLines.push('## 四、用户操作 🟨\n\n| 前置 | 操作 | 结果 |\n| --- | --- | --- |\n\n'
+        + '### 事件（非用户主动触发）\n\n| 事件 | 触发源 | 本屏响应 | 依据 |\n| --- | --- | --- | --- |\n\n')
+      ueLines.push('## 五、界面跳转 🟨\n\n| 去向 | 条件 |\n| --- | --- |\n\n')
       writeFileSync(join(ueDir, `${dl}.md`), `${ueLines.join('\n')}\n`, 'utf8')
-
-      const decor: string[] = []
-      const state: [string, string][] = []
-      const valued: [string, string][] = []
-      const undefinedElements: [string, string][] = []
-      for (const raw of elements) {
-        const element = isRecord(raw) ? raw : {}
-        const nm = orEmpty(pick(element, 'name', '')).trim()
-        const ty = orEmpty(pick(element, 'type', ''))
-        if (!nm || decorPattern.test(nm) || ['RECTANGLE', 'ELLIPSE', 'PEN', 'BACKGROUND'].includes(ty)) {
-          if (nm) decor.push(nm)
-          continue
-        }
-        if (ty === 'INSTANCE' || iconPattern.test(nm)) {
-          state.push([nm, ty])
-        } else if (ty === 'TEXT') {
-          if (valuePattern.test(nm)) valued.push([nm, ty])
-          else if (staticPattern.test(nm)) decor.push(nm)
-          else undefinedElements.push([nm, ty])
-        } else {
-          undefinedElements.push([nm, ty])
-        }
-      }
-      const q: string[] = [
-        `# ${dl} · 澄清清单`,
-        '',
-        `> 屏：\`${dl}\` ｜ 域：\`${dn}\` ｜ 标识：\`UE_P${dn}_${uepSeq}\``,
-        `> 关联：UE→\`../../ue/${dn}/${dl}.md\` · UI→\`../../ui/${dn}/${dl}/${dl}.md\` · 效果图→\`../../ui/${dn}/${dl}/效果图.png\``,
-        '> 屏型：规范屏（A7 按实际改：重复帧 · alias→主屏 / 非交付 out_of_scope）',
-        '> 用法：A 为待工业设计/需求回填开放项（维度 D1–D15，模板与方法见 `references/uiue-clarify-template.md（本包内，LD-037）`）；答毕写回 ue 正文并销账。',
-        '',
-        '## A. 本屏开放项',
-        '',
-        '> 屏级待答项。条目语法 `**Y<n>｜[D<d> · X<x>｜负责人]** **<标题>**：<问题正文>`；`[D? · X?]` 为占位，A7 按模板 §四 维度登记表填实际维度号（新维度先登记再扩号）。答毕写回 ue 正文并销账（open → answered）。',
-        '',
-      ]
-      let openNumber = 0
-      const openItem = (head: string, body: string): void => {
-        openNumber += 1
-        q.push(`**Y${openNumber}｜[D? · X?｜工业设计＋需求]** **${head}**：${body}`)
-        q.push('　　答：')
-        q.push('　　> 状态：⏳ 待工业设计/需求回填 ｜ 依据：')
-        q.push('')
-      }
-      if (screen.fallback) {
-        openItem('命名待确认', `现交付名 \`${dl}\`（原始帧名 \`${pyText(screen.orig)}\`/备注 \`${pyText(screen.anno)}\`）→ 请给 域号-屏号-屏名`)
-      }
-      const sourceScreen = anno.find(item => (
-        pyText(pick(item, 'screenId', '')).replaceAll(':', '_') === screen.safeId
-      ))
-      const nodeCountRaw = sourceScreen ? pick(sourceScreen, 'nodeCount', 0) : 0
-      const nodeCount = Number(nodeCountRaw)
-      if (nodeCount > elements.length && elements.length > 0 && elements.length < nodeCount * 0.5) {
-        openItem(
-          'isUnit 折叠确认',
-          `MCP 元素树 ${pyText(nodeCountRaw)} 节点 vs 导出 ${elements.length}（${roundOne(elements.length / nodeCount * 100)}%）→ 折叠是否过重，哪些真缺？`,
-        )
-      }
-      q.push(
-        '## B. 进入与流转澄清', '',
-        '**B1｜进入本屏（含开机/挡位/状态/按键触发、自动进入）？** 确认正文已述，缺口请补。',
-        '　　答：', '',
-        '**B2｜离开去向与返回（含自动跳转/超时/结束）？** 确认正文已述，缺口请补。',
-        '　　答：', '',
-        '**B3｜与其它屏/浮层同现时的顺序与打断优先级（若适用）？**',
-        '　　答：', '',
-      )
-      q.push(
-        '## C. 元素澄清（按 ue 正文「二、可见元素」语义单元逐条；可直接回填该表行）', '',
-        '> 表行锚（ue §二 2.x 分组标题）由 A7 按正文补全；图不逐条贴链，经页头 UI 链接 / ue 表行点开。', '',
-      )
-      if (decor.length > 0) {
-        q.push(`> 静态装饰已归并 ${decor.length} 片（归并一行，无需逐片回答）：${decor.slice(0, 5).join(', ')}${decor.length > 5 ? '…' : ''}`)
-        q.push('')
-      }
-      let cellNumber = 0
-      const cellItem = (nm: string, ty: string, ask: string): void => {
-        cellNumber += 1
-        q.push(`**C${cellNumber}｜「${nm}」（${ty}）**：${ask}`)
-        q.push('　　答：')
-        q.push('　　> 状态：⏳ 待工业设计/需求回填 ｜ 依据：')
-        q.push('')
-      }
-      for (const [nm, ty] of state) {
-        cellItem(nm, ty, '图标点亮/显隐条件与对应整车状态或信号？正文已述则确认，未述请补。')
-      }
-      for (const [nm, ty] of valued) {
-        cellItem(nm, ty, '数值：含义/单位/数据源/异常显示？正文已述则确认，未述请补。')
-      }
-      for (const [nm, ty] of undefinedElements) {
-        cellItem(nm, ty, '语义：静态 or 动态？正文已述则确认，未述请补。')
-      }
-      const clarifyDir = join(out, '澄清', dn)
-      mkdirSync(clarifyDir, { recursive: true })
-      writeFileSync(
-        join(clarifyDir, `${dl}-澄清.md`),
-        `${q.join('\n').replace(/\n{3,}/g, '\n\n')}\n`,
-        'utf8',
-      )
     }
 
     // 5) Overview document.
-    const domainsSorted = [...new Set(screens.map(screen => screen.domain))].sort(compareText)
+    const domainsSorted = [...new Set(screens.map(screen => screen.domain))].sort((left, right) => {
+      const leftIndex = boardOrder.indexOf(left)
+      const rightIndex = boardOrder.indexOf(right)
+      return (leftIndex >= 0 ? leftIndex : 999) - (rightIndex >= 0 ? rightIndex : 999)
+    })
     const overview: string[] = [`# UIUE 分屏总览（${screens.length} 屏 · ${domainsSorted.length} 域）\n`]
-    overview.push('> 命名规则：`域NN-屏NN+屏名`（来自 MasterGo 备注 `【NN-NN】屏名`）；共用元素在 `ui/_common/`。\n\n')
+    overview.push('> 命名规则：`<中文大仓>-<屏NN><屏名>`（域目录 = MasterGo 画板名 = qa_ 中文大仓；屏号来自备注 `【NN-NN】`）；共用元素在 `ui/_common/`。\n\n')
     overview.push('## 域总表\n\n| 域 | 屏数 | UI | UE |\n| --- | --- | --- | --- |\n')
     for (const dn of domainsSorted) {
       const count = screens.filter(screen => screen.domain === dn).length
@@ -680,18 +647,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     }
     writeFileSync(join(out, '总览.md'), `${overview.join('')}\n`, 'utf8')
 
-    // 6) Clarification index.
-    const index: string[] = [
-      '# UIUE 澄清清单 · 索引（每屏一份澄清在 澄清/<域>/<屏>-澄清.md）\n',
-      `> 共 ${screens.length} 屏；共用元素 ${sharedCount} 组 → \`ui/_common/\`。回填逐屏销账。\n\n`,
-    ]
-    for (const screen of sortedScreens) {
-      const tag = screen.fallback ? ' ⚠命名待确认' : ''
-      index.push(`- [${screen.deliverable}${tag}](./澄清/${screen.domain}/${screen.deliverable}-澄清.md)\n`)
-    }
-    writeFileSync(join(out, '澄清清单.md'), index.join(''), 'utf8')
-
-    // 7) README.
+    // 6) README.
     writeFileSync(
       join(out, 'README.md'),
       '# UIUE 分屏双文档\n\n'
@@ -699,7 +655,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       + '- 命名: 域NN-屏NN+屏名（来自 MasterGo 备注）\n'
       + `- 共用元素: ui/_common/elements/（${sharedCount} 组去重）\n`
       + '- ui/ = 视觉/坐标/资源；ue/ = 界面事实\n'
-      + '- 澄清清单 = 待工业设计部/需求回填项\n',
+      + '- 未定事实在 ue 正文原位以〔待确认〕标记\n',
       'utf8',
     )
 

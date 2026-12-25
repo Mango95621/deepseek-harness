@@ -11,9 +11,8 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'uiue-parse', nod
 
 **策略：qa-one-to-one（A3.6 拓扑自检 + 搬迁，脚本）** —— 一趟只读探针 + 清单派生；写操作单独授权。
 
-```bash
-python3 project/traceability/mounts/scripts/topology-qa-one-to-one.py --topology project/traceability/uiue-parse/topology.json --moves project/traceability/uiue-parse/moves.json \
-  --cdp-port 9334 --json
+```
+uiue_topo_qa { topology: 'project/traceability/uiue-parse/topology.json', moves: 'project/traceability/uiue-parse/moves.json', cdpPort: 9334, json: true }
 ```
 
 五项检查（源 §8 表；`rc=0` = 探针成功，结论随 JSON 报告，**不阻断**下游）：
@@ -30,9 +29,9 @@ python3 project/traceability/mounts/scripts/topology-qa-one-to-one.py --topology
 
 **执行搬迁（可选，需两道人工前置）**：
 
-```bash
-node project/traceability/mounts/scripts/mg_topo_fix.js --moves project/traceability/uiue-parse/moves.json --cdp 9334            # dry-run 核对（默认）
-node project/traceability/mounts/scripts/mg_topo_fix.js --moves project/traceability/uiue-parse/moves.json --cdp 9334 --apply     # 真执行
+```
+uiue_topo_fix { moves: 'project/traceability/uiue-parse/moves.json', cdp: '9334' }
+uiue_topo_fix { moves: 'project/traceability/uiue-parse/moves.json', cdp: '9334', apply: true }
 ```
 
 ① **先向用户展示 dry-run 结论并取得明确授权**（改的是设计稿结构，不可逆性由设计侧承担）；② **插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下 `appendChild` 抛 `Cannot update node property in a read-only file or mode`，**去掉 URL 的 `devMode=true` 无效**；让用户关掉 DevMode 面板并运行有编辑权限的插件后重试。改父后脚本内置回算 x/y 并回读校验 Δ=0（不做就会在画布上跳位）。`--apply` 任一失败 → rc=3 停步报告，**不半途批量重试**。

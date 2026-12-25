@@ -11,22 +11,19 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'uiue-parse', nod
 
 **策略：toolchain（A1 环境/工具链门禁，脚本）** —— 一趟确定性探针逐项裁决五项；任一硬项不过即停步。只探查不修复：缺 Node / CDP 未开 / 未登录 / 缺脚本一律只报告缺什么与怎么处置，本步不安装、不启动浏览器、不删历史产物。
 
-```bash
-python3 project/traceability/mounts/scripts/gatecheck-toolchain.py --work-root project/traceability/uiue-parse \
-  --product-root project/inputs/parsed_ui_ue --state-dir project/inputs/extracted/uiue \
-  --node-min-major 18 --cdp-port 9334 \
-  --snapshot project/traceability/uiue-parse/gate.json --inventory project/traceability/mounts/assets/gatecheck-toolchain/toolchain-inventory.json --json
+```
+uiue_gatecheck_toolchain { workRoot: 'project/traceability/uiue-parse', productRoot: 'project/inputs/parsed_ui_ue', stateDir: 'project/inputs/extracted/uiue', nodeMinMajor: 18, cdpPort: 9334, snapshot: 'project/traceability/uiue-parse/gate.json', inventory: 'project/traceability/mounts/assets/gatecheck-toolchain/toolchain-inventory.json', json: true }
 ```
 
 五项判定（`rc=0` = 硬项全过；`rc=2` 缺件 / `rc=3` CDP 不可达或非 /file/ 页 / `rc=4` 版本或可写性不合）：
 
 | # | 判据 | 级别 | 不过的处置 |
 |---|---|---|---|
-| ① | 本包现役脚本齐全（清单 = `project/traceability/mounts/assets/gatecheck-toolchain/toolchain-inventory.json` 的 `expect_scripts`） | 硬 | 停步列出缺失路径——渲染产物缺件/装机不完整，重渲染后再跑 |
+| ① | 本包宿主工具齐全（`@deepseek-ai/dsh-yxspec-uiue-parse` 的 `uiue_*` 工具在会话可用；原脚本已改为该插件的宿主工具，不再随 stage 落盘） | 硬 | 停步报告缺失工具名——插件未装载/构建不完整，补齐插件后再跑 |
 | ② | `project/inputs/parsed_ui_ue` 与 `project/traceability/uiue-parse` 可创建可写 | 硬 | 停步报告不可写路径（权限/只读盘/被占用） |
 | ③ | `node -v` 可得且主版本 ≥ `18` | 硬 | 停步报告实测版本；源口径 Node ≥18（`mg_verify_live.js` 依赖 Node ≥22 的全局 WebSocket，仅复验步用） |
 | ④ | CDP `9334` 的 `/json/list` 可读，且存在 `type=page` 且 URL 命中 `/\/file\//` 的页面 | 硬 | 停步：未开 CDP / 未打开文件页 / 多标签未选中文件页 |
-| ④处置 | CDP 不可达或未就绪时二选一：**MasterGo 桌面客户端**（天然已登录）—— PowerShell `Stop-Process -Name MasterGo -Force -EA SilentlyContinue; Start-Process '<MasterGo.exe 路径>' -ArgumentList '--remote-debugging-port=9334'`（首次启动常丢参数，需关掉再启一次），打开示例项目设计稿；或**浏览器** —— `python3 project/traceability/mounts/scripts/cdp_browser.py --port 9334 --file-id <fileId>`（独立用户目录，首次登录一次）。两种来源都行，**导出时窗口必须在前台可见**（hidden 时渲染停摆、导出必挂；`mg_exportapi.js` 自动 bringToFront 并做导出探针，探针失败 rc=6 立即中止） |
+| ④处置 | CDP 不可达或未就绪时二选一：**MasterGo 桌面客户端**（天然已登录）—— PowerShell `Stop-Process -Name MasterGo -Force -EA SilentlyContinue; Start-Process '<MasterGo.exe 路径>' -ArgumentList '--remote-debugging-port=9334'`（首次启动常丢参数，需关掉再启一次），打开示例项目设计稿；或**浏览器** —— `uiue_cdp_browser { port: '9334', fileId: '<fileId>' }`（独立用户目录，首次登录一次）。两种来源都行，**导出时窗口必须在前台可见**（hidden 时渲染停摆、导出必挂；`mg_exportapi.js` 自动 bringToFront 并做导出探针，探针失败 rc=6 立即中止） |
 | ⑤ | 工作区无历史产物残留（探针清单 = inventory 的 `legacy_probes`，命中即残留） | 硬 | 停步列出命中路径（源 §0.4 硬禁止：历史/旧产物不得混入本轮，也不得冒充本轮产出） |
 
 **故障处置（源 §5 本步归属行）**：`mg` 全局未定义 → 未登录 / CDP 未打开 `/file/` 页 → 扫码登录；多标签必须选 `/\/file\//.test(url)` 的页面，否则 `mg` 未定义。

@@ -6,10 +6,11 @@
 import { existsSync, readdirSync, readFileSync, statSync, type Dirent } from 'node:fs'
 import path from 'node:path'
 import type { InferArgs, ParameterSchemaSpec } from '@deepseek-ai/dsh-tools'
+import { loadWaived, loadWaivedOffscreen, safeIdOf, screenGaps, waiverKey } from './mg-checkcomplete.ts'
 import type { ScriptContext, ScriptResult } from './types.ts'
 
 const PROGRAM = 'mg_recheck.py'
-const USAGE = `usage: ${PROGRAM} [-h] --src SRC [--mcp MCP] [--real-base REAL_BASE]`
+const USAGE = `usage: ${PROGRAM} [-h] --src SRC [--mcp MCP] [--real-base REAL_BASE] [--waiver WAIVER]`
 
 type JsonObject = Record<string, unknown>
 
@@ -28,6 +29,7 @@ export const parameters = {
   src: { type: 'string', required: true, description: 'Path to the screens directory to recheck.' },
   mcp: { type: 'string', description: 'Path to the mg-pull directory for cross-checking the MCP element tree.' },
   realBase: { type: 'string', description: 'Path to the reference real-render root.' },
+  waiver: { type: 'string', description: 'Path to export-waiver.json listing approved export failures/timeouts and intentional offscreen elements.' },
 } as const satisfies ParameterSchemaSpec
 
 /** Validated arguments of the recheck operation. */
@@ -100,7 +102,12 @@ function overlaps(left: Box, right: Box): boolean {
   return !(left.x + left.w <= right.x || right.x + right.w <= left.x || left.y + left.h <= right.y || right.y + right.h <= left.y)
 }
 
-function recheckScreen(screenDir: string, frameDir: string | undefined): { problems: string[]; count: number } {
+function recheckScreen(
+  screenDir: string,
+  frameDir: string | undefined,
+  waived: ReadonlySet<string> = new Set(),
+  waivedOff: ReadonlySet<string> = new Set(),
+): { problems: string[]; count: number } {
   const problems: string[] = []
   const elementsPath = path.join(screenDir, 'elements.json')
   if (!existsSync(elementsPath)) {
@@ -108,16 +115,18 @@ function recheckScreen(screenDir: string, frameDir: string | undefined): { probl
   }
   const top = asObject(JSON.parse(readFileSync(elementsPath, 'utf8')))
   const elements = asArray(top.elements).map(asObject)
-  const count = elements.filter(element => element.file).length
-  const qtCount = top.qtCount
-  if (count === 0 && (qtCount === null || qtCount === undefined || Number(qtCount) > 0)) {
-    problems.push('空屏：0 元素')
+  const count = elements.length
+  if (count === 0 && orNumber(top.qtCount, 0) > 0) {
+    problems.push('空屏：树内有元素但导出 0 元素')
   }
 
+  const safe = safeIdOf(screenDir)
   const outOfBounds = elements.filter((element) => {
     const x = Number(element.x)
     const y = Number(element.y)
-    return x < -1 || y < -1 || x >= 1024 || y >= 600
+    if (!(x < -1 || y < -1 || x >= 1024 || y >= 600)) return false
+    // Intentional offscreen content is allowed only when exported with offscreen=true and waived.
+    return !(element.offscreen && waivedOff.has(waiverKey(safe, element.name)))
   })
   if (outOfBounds.length > 0) {
     const tuples = outOfBounds.slice(0, 4).map((element) => {
@@ -127,11 +136,8 @@ function recheckScreen(screenDir: string, frameDir: string | undefined): { probl
     problems.push(`屏外多余 ${outOfBounds.length}: [${tuples.join(', ')}]`)
   }
 
-  const imageDir = path.join(screenDir, '图片')
-  const pngCount = isDir(imageDir) ? readdirSync(imageDir).filter(name => name.endsWith('.png')).length : 0
-  if (count !== pngCount) {
-    problems.push(`元素 ${count} ≠ 图片 ${pngCount}`)
-  }
+  const { gaps } = screenGaps(screenDir, waived)
+  problems.push(...gaps)
 
   let mcpUncovered = 0
   if (frameDir) {
@@ -164,6 +170,7 @@ function recheckScreen(screenDir: string, frameDir: string | undefined): { probl
     }
   }
 
+  const imageDir = path.join(screenDir, '图片')
   const markdownCandidates = readdirSync(screenDir).filter(name => name.endsWith('.md') && !name.includes('图标'))
   const markdownName = markdownCandidates[0]
   if (markdownName !== undefined) {
@@ -195,6 +202,9 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   const lines: string[] = []
   try {
     const srcPath = path.resolve(ctx.cwd, args.src)
+    const waiverPath = args.waiver === undefined ? undefined : path.resolve(ctx.cwd, args.waiver)
+    const waived = loadWaived(waiverPath)
+    const waivedOff = loadWaivedOffscreen(waiverPath)
     const framesBySafe = new Map<string, string>()
     if (args.mcp) {
       const framesRoot = path.join(path.resolve(ctx.cwd, args.mcp), 'frames')
@@ -210,7 +220,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     lines.push('=== uiue 元素复检报告 ===')
     walkTree(srcPath, (dir, files) => {
       if (!files.includes('elements.json')) return
-      const screen = recheckScreen(dir, framesBySafe.get(path.basename(dir)))
+      const screen = recheckScreen(dir, framesBySafe.get(path.basename(dir)), waived, waivedOff)
       total += Math.max(screen.count, 0)
       if (screen.problems.length > 0) {
         bad += 1

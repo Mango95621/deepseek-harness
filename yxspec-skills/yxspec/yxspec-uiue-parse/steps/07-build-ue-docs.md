@@ -22,8 +22,8 @@ echo "gate: 输入就绪（4 项）"
 
 ### ① 分类（确定性，派发前必跑）
 
-```bash
-python3 project/traceability/mounts/scripts/ue_slim_migrate.py --classify-only
+```
+uiue_ue_slim_migrate { classifyOnly: true }
 ```
 
 产出 `project/traceability/uiue-parse/ue-fragments.json`（组件切片帧 → 宿主屏 / 判定方式 / 屏外连续组）与 `ue-aliases.json`（同构组：主屏 + 别名成员）。规则：
@@ -57,9 +57,8 @@ python3 project/traceability/mounts/scripts/ue_slim_migrate.py --classify-only
 
 ### ③ 大仓级文档（按需）
 
-```bash
-python3 project/traceability/mounts/scripts/mg_domain_doc.py --tree project/traceability/uiue-parse/anno_map.json --name-map project/traceability/uiue-parse/corpus/_meta/name_map.json \
-  --root project/inputs/parsed_ui_ue --apply
+```
+uiue_domain_doc { tree: 'project/traceability/uiue-parse/anno_map.json', nameMap: 'project/traceability/uiue-parse/corpus/_meta/name_map.json', root: 'project/inputs/parsed_ui_ue', apply: true }
 ```
 
 - **原文照录**；`【NN-NN】` 按 `name_map.anno` 解析为当前大仓内小仓名（映射按大仓限定）；流程分支保持原文；MasterGo 没写的不写。
@@ -71,15 +70,15 @@ python3 project/traceability/mounts/scripts/mg_domain_doc.py --tree project/trac
 1. 汇总状态栏问题去重写入 `ue/_公共/状态栏.md`「未决项」节；公共件显示规则按各屏写法与设计注收敛。
 2. 跑 UE 机检，`rc=0` 才算本步完成：
 
-```bash
-python3 project/traceability/mounts/scripts/ue_wave_accept.py
+```
+uiue_ue_wave_accept {}
 ```
 
-   覆盖报告（缺口只在这里，不进 UE 正文）：`python3 project/traceability/mounts/scripts/ue_coverage_report.py` → `project/traceability/uiue-parse/ue-coverage.md`。
+   覆盖报告（缺口只在这里，不进 UE 正文）：`uiue_ue_coverage_report {}` → `project/traceability/uiue-parse/ue-coverage.md`。
    检查：五节齐全 / 别名口径、页头 UE_P 与元素数、manifest 元素名全覆盖、设计注原文留存、无骨架占位、动态铁律、UI 链有效、无旧结构残留（ASCII 图 / 元素 id 列 / 溯源节 / 待确认章 / 残留澄清链接）。
 3. 去重：同一事实不在两屏重复承载（同构屏走别名）；越界写入（ui/ue 互串）零容忍。失败屏重派或上报——**不静默吞掉**。
 
-> 存量产物从旧「八节」结构迁移：`python3 project/traceability/mounts/scripts/ue_slim_migrate.py`（dry-run，报告与预览落 `project/traceability/uiue-parse/ue-slim/`）→ 确认后 `--apply`。已是新结构时脚本拒绝重跑。
+> 存量产物从旧「八节」结构迁移：`uiue_ue_slim_migrate {}`（dry-run，报告与预览落 `project/traceability/uiue-parse/ue-slim/`）→ 确认后 `--apply`。已是新结构时脚本拒绝重跑。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

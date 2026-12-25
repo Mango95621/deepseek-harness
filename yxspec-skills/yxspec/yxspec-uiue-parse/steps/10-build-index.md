@@ -22,8 +22,8 @@ echo "gate: 输入就绪（2 项）"
 
 **① 建索引（每轮必做，覆盖写）**：
 
-```bash
-python3 project/traceability/mounts/scripts/mg_index_rebuild.py --root project/inputs/parsed_ui_ue --apply
+```
+uiue_index_rebuild { root: 'project/inputs/parsed_ui_ue', apply: true }
 ```
 
 - 按实况重生成 `project/inputs/parsed_ui_ue/总览.md`（大仓总表 + 逐屏 `交付名 | 大仓 | UI | UE` 双向行）与 `project/inputs/parsed_ui_ue/README.md` 计数，顺带修「目录改了、内层 md 没改」与搬空后的空域目录。
@@ -31,9 +31,9 @@ python3 project/traceability/mounts/scripts/mg_index_rebuild.py --root project/i
 
 **② 改名（仅当交付名变更时；两步走，先 dry-run）**：
 
-```bash
-python3 project/traceability/mounts/scripts/mg_rename_apply.py --root project/inputs/parsed_ui_ue --plan <搬迁清单.json>            # dry-run 核对
-python3 project/traceability/mounts/scripts/mg_rename_apply.py --root project/inputs/parsed_ui_ue --plan <搬迁清单.json> --apply     # 执行
+```
+uiue_rename_apply { root: 'project/inputs/parsed_ui_ue', plan: '<搬迁清单.json>' }
+uiue_rename_apply { root: 'project/inputs/parsed_ui_ue', plan: '<搬迁清单.json>', apply: true }
 ```
 
 - **只改名、不重生成内容**：UE 正文（含〔待确认：<冲突>〕标记）原样保留（源 V4.4.5 明文）；两阶段占位符防前缀冲突、词边界替换、失败重试与跳过都在脚本内。
@@ -43,9 +43,9 @@ python3 project/traceability/mounts/scripts/mg_rename_apply.py --root project/in
 
 **③ 文档机械整理与同步审计（每轮必做，收编自原 resolve-clarify 步）**：
 
-```bash
-python3 project/traceability/mounts/scripts/mg_doc_normalize.py --root project/inputs/parsed_ui_ue --apply
-python3 project/traceability/mounts/scripts/mg_doc_sync.py --root project/inputs/parsed_ui_ue
+```
+uiue_doc_normalize { root: 'project/inputs/parsed_ui_ue', apply: true }
+uiue_doc_sync { root: 'project/inputs/parsed_ui_ue' }
 ```
 
 - `mg_doc_normalize` 归一 ue/ui 文档表格与链接形态；`mg_doc_sync` 做五方对齐审计（ui md / ue md / manifest / 总览 / README），rc 非 0 即停步修复，**不静默**。

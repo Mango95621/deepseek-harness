@@ -464,13 +464,9 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     walkTree(path.join(rootPath, 'ue'), (_dir, files) => {
       ueDocumentCount += files.filter(name => name.endsWith('.md')).length
     })
-    let clarifyDocumentCount = 0
-    walkTree(path.join(rootPath, '澄清'), (_dir, files) => {
-      clarifyDocumentCount += files.filter(name => name.endsWith('.md')).length
-    })
     const liveElementTotal = liveScreens.reduce((sum, screen) => sum + asArray(screen.elements).length, 0)
 
-    lines.push(`[结构] 现场屏 ${liveScreens.length} / name_map 屏 ${nameMapScreens.length} / ui 目录 ${uiDirCount} / ue ${ueDocumentCount} / 澄清 ${clarifyDocumentCount}`)
+    lines.push(`[结构] 现场屏 ${liveScreens.length} / name_map 屏 ${nameMapScreens.length} / ui 目录 ${uiDirCount} / ue ${ueDocumentCount}`)
     lines.push(`[结构] 现场元素 ${liveElementTotal}`)
     lines.push('')
     lines.push('【审计结果】')
@@ -513,7 +509,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       const report: string[] = [
         '# UIUE 产物最终审计报告（对 MasterGo 现场真值）',
         '',
-        `- 现场屏 **${liveScreens.length}** / name_map 屏 **${nameMapScreens.length}** / ui 目录 **${uiDirCount}** / ue **${ueDocumentCount}** / 澄清 **${clarifyDocumentCount}**`,
+        `- 现场屏 **${liveScreens.length}** / name_map 屏 **${nameMapScreens.length}** / ui 目录 **${uiDirCount}** / ue **${ueDocumentCount}**`,
         `- **硬问题合计 ${totalProblems}**`,
         '',
         '| 类别 | 条数 | 说明 |',
@@ -547,7 +543,6 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         observations: Object.fromEntries(observations),
         ui_dirs: uiDirCount,
         ue_docs: ueDocumentCount,
-        clarify_docs: clarifyDocumentCount,
       },
     }
   } catch (error) {

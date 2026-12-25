@@ -58,11 +58,9 @@ kind: "package-reference"
 | `uiue_rename_apply` | 执行交付名搬迁清单 |
 | `uiue_verify_live` | 经 CDP 采集 MasterGo 现场真值快照 |
 | `uiue_fix_coords` | 把已答坐标写回语料 |
-| `uiue_apply_font` | 把已答字体字段写回语料 |
 | `uiue_fix_residue` | 重建残留并修复屏级遗留 |
 | `uiue_doc_normalize` | 规范化生成的 UI/UE 文档 |
 | `uiue_doc_sync` | 复验六方一致并写出回填报告 |
-| `uiue_list_deferred` | 写出待确认澄清清单 |
 | `uiue_verify_ui` | 把语料与本轮枚举树做差集复验 |
 | `uiue_final_audit` | 用现场真值快照对语料做终审 |
 | `uiue_complete` | 校验完成门禁并写出 `.uiue_state.json` |
@@ -72,6 +70,23 @@ kind: "package-reference"
 | `uiue_check_complete` | 校验导出元素完整性 |
 | `uiue_recheck` | 复检屏外多余元素与缺失切片 |
 | `uiue_topo_check` | `uiue_topo_qa` 背后的只读拓扑探针 |
+| `uiue_cdp_browser` | 通过 CDP 检查或驱动 MasterGo 浏览器 |
+| `uiue_credential_pat_link` | 从 MasterGo 文件链接与 PAT 获取凭证 |
+| `uiue_font_note_backfill` | 把字体备注回填到语料 |
+| `uiue_gatecheck_toolchain` | 运行 UIUE 解析工具链门禁检查 |
+| `uiue_export_variants` | 通过 CDP 导出变体帧 |
+| `uiue_purge_hidden` | 从解析语料中清除隐藏项 |
+| `uiue_migrate_zh_dirs` | 迁移中文大仓目录名 |
+| `uiue_note_join` | 把屏旁备注汇入交付元数据 |
+| `uiue_parsed_supplement` | 应用解析语料补充 |
+| `uiue_supplement_reverse_check` | 对照逆向设计检查补充覆盖 |
+| `uiue_supplement_apply` | 把补充更新应用到语料 |
+| `uiue_ue_coverage_report` | 生成 UE 覆盖报告 |
+| `uiue_ue_slim_migrate` | 把 UE 文档迁移到精简结构 |
+| `uiue_ue_variant_asset_coverage` | 报告 UE 文档的变体资产覆盖 |
+| `uiue_ue_wave_accept` | 接受一轮 UE 波次迁移 |
+| `uiue_vnext_build` | 构建 vNext UE 骨架 |
+| `uiue_variants_link` | 把变体资产链接进语料 |
 
 -----
 
@@ -107,7 +122,7 @@ kind: "package-reference"
 - [YXSpec 子系统](../../../docs/subsystems/yxspec.zh.md) — 这些工具所属 skill 所处的阶段模型。
 - [步骤驱动](../yxspec-step/README.zh.md) — 推进受控流程的工具及其他受守卫的 YXSpec 工具。
 - [Tools 子系统](../../../docs/subsystems/tools.zh.md) — 这些工具经过的注册与执行管线。
-- [UIUE 解析 skill](../../../yxspec-skills/ui-ue/uiue-parse/SKILL.md) — 调用这些工具的 skill 步骤单元。
+- [UIUE 解析 skill](../../../yxspec-skills/yxspec/yxspec-uiue-parse/SKILL.md) — 调用这些工具的 skill 步骤单元。
 
 -----
 
