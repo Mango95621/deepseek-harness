@@ -3,7 +3,7 @@
 # 参照：《PC验证全量代码复现SOP移植手册》§3.1（4 项必改）+ §四 步骤 1（"可考虑写成脚本"）
 #
 # 用途：新建 yxspec 项目 / 迁项目时，运行本脚本生成 project/params.yaml 的 4 项必改字段。
-#       不要修改 yxspec 共享工具链（tools/pc-verify/*.py）——本脚本只动 project/params.yaml。
+#       不要修改 yxspec 共享工具链（宿主工具 `yxspec_sqt_pc_*`）——本脚本只动 project/params.yaml。
 #
 # 用法:
 #   bash tools/pc-verify/init_pc_verify.sh <project> [root_anchor]
@@ -99,7 +99,7 @@ pc_sim:
 $PLATFORM_DIR_LINE
   search_dirs:                                   # CMakeLists file(GLOB_RECURSE APP_SRC ...) 扫描范围
 $SEARCH_DIRS
-  exe_name: ${PROJECT}_sim                       # add_executable 第一参数；pc_run.py --exe 同步
+  exe_name: ${PROJECT}_sim                       # add_executable 第一参数；`yxspec_sqt_pc_run` 的 exe 同步
   target:                                        # 平台 → make/cmake 目标；按当前 OS 取一项
     win: win
     linux: test
@@ -148,7 +148,7 @@ pc_pos_gate:                                     # U 位置门禁（复用 ui-au
     enabled: false                               # true → MISSING/不可修 SHIFTED 升格 fix loop
 
 pc_env:
-  # PC Twins 拉取清单（pc_env_manager.py setup/revert 消费；新项目必改！）
+  # PC Twins 拉取清单（宿主工具 `yxspec_swe_pc_env_manager` setup/revert 消费；新项目必改！）
   # 按本项目 PC twins 实际布局声明（path 相对被测项目根，/ 结尾=目录）。
   # platform: win|linux|all；kind: pull=普通拉取物 / patch=业务补丁（还原=恢复主干）。
   pull_specs:
@@ -272,7 +272,7 @@ pc_visual_pitfalls:
 
 # guide §A.7 — 验收层级判定（项目验收要求是 cache-only 还是 cache+视觉等价）
 acceptance_profile: cache_only                  # cache_only | cache_plus_pixel
-# guide §3.3 — 引用说明：本 yaml 是项目级配置唯一可变入口；tools/pc-verify/*.py 任何一行代码都不允许改。
+# guide §3.3 — 引用说明：本 yaml 是项目级配置唯一可变入口；yxspec 共享宿主工具不允许改。
 EOF
 
 echo "[init_pc_verify] $YAML_PATH 已生成（项目 $PROJECT，root_anchor=$ROOT_ANCHOR）"
@@ -301,7 +301,7 @@ mkdir -p "project/tasks/coding-verify-pc"
 if [ ! -e "$KW_DST" ]; then
     cat > "$KW_DST" <<'KWEOF'
 # g1_keywords.txt — <project> 项目 G1 启动关键词
-# 工具: pc_log_search.py --keywords-file <本文件>
+# 工具: yxspec_sqt_pc_log_search --keywords-file <本文件>
 # 规则 (yxspec verify-plan-worker Step 4.5):
 #   - 行内 # 注释无效, 必须独占整行
 #   - primary (pass 必命中) 触发: [xxx] / *.c / 含空格非  开头
@@ -350,7 +350,7 @@ mkdir -p "$SCENES_DST"
 if [ -z "$(ls -A $SCENES_DST 2>/dev/null)" ]; then
     cat > "$SCENES_DST/_TEMPLATE.yaml" <<'SCNEOF'
 # scenes/_TEMPLATE.yaml — 新场景 yaml 模板
-# 工具: pc_run.py --scenes <scenes_dir>
+# 工具: yxspec_sqt_pc_run --scenes <scenes_dir>
 scene_id: FUN-XXXX
 name: "<场景名>"
 source_case: case_xxx
@@ -394,7 +394,7 @@ fi
 
 echo ""
 echo "[init_pc_verify] 接下来（按依赖顺序）："
-echo "  0. 校验骨架：python tools/pc-verify/check_params_compat.py --project-root ."
+echo "  0. 校验骨架：yxspec_sqt_check_params_compat { projectRoot: '.' }"
 echo "  1. 编辑 $YAML_PATH：4 必改字段（search_dirs/exe_name/target/root_anchor）"
 echo "     + pc_env.pull_specs（按本项目 PC twins 布局逐行改写，勿吃 legacy 回退）"
 echo "  2. sim 侧契约：按 yxspec/.claude/skills/pc-verify/references/sim-contract.md 实现"
@@ -406,5 +406,5 @@ echo "  6. G2/G3 用例集 + $SCENES_DST 场景 yaml；func_suites.*.enabled 置
 echo "  7. V 组：idt_spec 重写 → 首跑建基线走「绿灯自冻结」SOP（pc-verify SKILL §6）"
 echo "  8. 布局：确认 sim 工程目录存在（$( [ -n "$PLATFORM_DIR" ] && echo "方案A：$PLATFORM_DIR/" || echo "旧布局：$ROOT_ANCHOR/sim/" )）"
 echo "  9. 把 sim 构建脚本的 exe 名、LVGL 路径、search_dirs 对齐 yaml"
-echo " 10. 迁移自检：python tools/pc-verify/pc_migrate_check.py --project-root ."
+echo " 10. 迁移自检：yxspec_sqt_pc_migrate_check { projectRoot: '.' }"
 exit 0

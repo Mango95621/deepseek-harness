@@ -3,7 +3,7 @@
 > **生成时间**：{generated_at}
 > **spec_id**：{spec_id}
 > **待澄清条目**：{item_count} 条（占本页绑定条目 {clarify_ratio}）
-> **投递通道**：本文件按 `yxspec-clarify` 的 `clq_io.py` 通道投递到 `project/inputs/clarify/`，
+> **投递通道**：本文件按 `yxspec-clarify` 的澄清通道投递到 `project/inputs/clarify/`，
 > 复用既有澄清流程；**不另造澄清机制**。
 
 ---
