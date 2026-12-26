@@ -1,5 +1,5 @@
 
-> **本步原则**：**零引用原则（LD-014）**：target 的 SKILL.md / prompts 中禁止出现旧世界载体字面——`.claude/*` 路径、旧 slash 命名（`/yxspec:<name>`）、「旧入口作为 baseline」类迁移过程表述；下游尚未迁移的流程用**能力描述**，已完成 skill 化的流程括号附**实指 skill 名**；旧入口信息只活在审计档案里。target 不列 `SKILL_DIR`/`FRAMEWORK_ROOT`/`PROJECT_ROOT` 等安装布局缓存表，也不依赖审计记录。工作区绑定 = **单仓基线、宿主 cwd 即仓根**（package root 永不参与 workspace 推导）——旧 resolve_workspace.py 复制规则按映射总表删除；宿主显式调用由引擎 frontmatter 承载——旧 agents/openai.yaml 生成规则删除。resource 路径一律 package-relative；脚本用自身 realpath，不把当前安装路径写进业务逻辑。
+> **本步原则**：**零引用原则（LD-014）**：target 的 SKILL.md / prompts 中禁止出现旧世界载体字面——`.claude/*` 路径、旧 slash 命名（`/yxspec:<name>`）、「旧入口作为 baseline」类迁移过程表述；下游尚未迁移的流程用**能力描述**，已完成 skill 化的流程括号附**实指 skill 名**；旧入口信息只活在审计档案里。target 不列 `SKILL_DIR`/`FRAMEWORK_ROOT`/`PROJECT_ROOT` 等安装布局缓存表，也不依赖审计记录。工作区绑定 = **单仓基线、宿主 cwd 即仓根**（package root 永不参与 workspace 推导）——旧 workspace resolver 复制规则按映射总表删除；宿主显式调用由引擎 frontmatter 承载——旧 agents/openai.yaml 生成规则删除。resource 路径一律 package-relative；脚本用自身 realpath，不把当前安装路径写进业务逻辑。
 
 ## 会话台账（Step级）
 
@@ -25,8 +25,8 @@ echo "gate: 输入就绪（1 项）"
 target 的路径规则（照做，别自创）：
 
 - `prompts/`、`scripts/`、`templates/` 等随包资源按**宿主实际加载的 package 位置**相对解析；脚本用自身 realpath，**不把安装路径写进业务逻辑**。
-- **工作区绑定 = 单仓基线，宿主 cwd 即仓根**——不产出 workspace resolver、不写 marker 探测（旧 `resolve_workspace.py` 规则按映射总表删除）；package root 永远不参与 workspace 推导。
-- source 有 worker dispatch 且 prompt 正文含机械可替换锚点时：把随包 `render_prompt.py`（见 resource-migrate 步 assets）复制为 target `scripts/render_prompt.py`，派发前按 controller SKILL.md 声明的锚点映射表机械渲染并落盘 `project/traceability/spawn/dispatch/<role>-<worker-id>.md`（**LD-027 盲派发**：per-worker 唯一文件名；controller 不读渲染产物全文，只消费 stderr 诊断行；worker 首个动作 Read + 核对 `prompt_sha256`）。`prompts/` 正文保持 byte-faithful。
+- **工作区绑定 = 单仓基线，宿主 cwd 即仓根**——不产出 workspace resolver、不写 marker 探测（旧 workspace resolver 规则按映射总表删除）；package root 永远不参与 workspace 推导。
+- source 有 worker dispatch 且 prompt 正文含机械可替换锚点时：派发前用宿主工具 `yxspec_render_prompt { prompt: '<prompts/ 模板路径>', map: ['<ANCHOR=VALUE>', ...], require: ['<必含锚点>'] }` 按 controller SKILL.md 声明的锚点映射表机械渲染并落盘 `project/traceability/spawn/dispatch/<role>-<worker-id>.md`（**LD-027 盲派发**：per-worker 唯一文件名；controller 不读渲染产物全文，只消费诊断行；worker 首个动作 Read + 核对 `prompt_sha256`）。`prompts/` 正文保持 byte-faithful。
 - 派发用的 workspace / prompt / script / shared 路径一律用**绝对路径**；零候选或多候选必须**阻塞并报 reason code**（不猜、不降级静默）。
 - target **不列** `SKILL_DIR`、`FRAMEWORK_ROOT`、`PROJECT_ROOT` 等安装布局缓存表，**不依赖**审计记录（`.agents/migration-records/`、`flow-contract.json`、manifest、ledger 一概不引用）。
 - **零引用原则**：target 正文不得出现 `.claude/*`、旧 slash 命名、「旧入口作为 baseline」类表述；下游未迁移流程写**能力描述**，已 skill 化流程括号附**实指 skill 名**。

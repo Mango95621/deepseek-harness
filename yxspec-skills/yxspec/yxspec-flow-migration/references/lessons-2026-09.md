@@ -11,7 +11,7 @@
 
 ## 2. 占位符替换只走脚本单通道，AI 不参与字面替换
 
-- **机械替换与 AI 改写不得双轨并存**：同一槽位两处替换源互踩曾产出 `init-brief-init-w02-w02` 双重残留。裁决：字面替换只走 `scripts/render_prompt.py` 单通道（两段式哨兵：最长锚点优先摘出、值填入后不再扫描），AI 不做任何字面替换；渲染后由脚本对必含锚点做存在性把关。
+- **机械替换与 AI 改写不得双轨并存**：同一槽位两处替换源互踩曾产出 `init-brief-init-w02-w02` 双重残留。裁决：字面替换只走宿主 `yxspec_render_prompt` 单通道（两段式哨兵：最长锚点优先摘出、值填入后不再扫描），AI 不做任何字面替换；渲染后由该工具对必含锚点做存在性把关。
 
 ## 3. 裸值锚点先摘出、run_parameters 完整路径直接填入
 
@@ -19,7 +19,7 @@
 
 ## 4. 产物文件名小写 slug / 字段值大写 的边界先在渲染层钉死
 
-- `scan_init.py` 以 `.lower()` 产出产物文件名（`bucket_ambiguity_init-w01.json`），字段值 `bucket_id`/`local_id` 保留大写（`INIT-W01-001`）。Windows 大小写不敏感但 Linux 敏感：写盘与校验一律用小写 slug；先 grep 证伪再落笔命名断言。
+- init 扫描阶段以 `.lower()` 产出产物文件名（`bucket_ambiguity_init-w01.json`），字段值 `bucket_id`/`local_id` 保留大写（`INIT-W01-001`）。Windows 大小写不敏感但 Linux 敏感：写盘与校验一律用小写 slug；先 grep 证伪再落笔命名断言。
 
 ## 5. Git Bash 下 jq/管道取值先剥 CR 再比较
 

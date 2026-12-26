@@ -1,7 +1,7 @@
 # SQT-DR 缺陷反馈本节点权威（三字段规范值 + 路由判定序 + 上游反馈联动）
 
 > 【本节点唯一权威 · 收编自旧仓 yxspec:sqt-defect-feedback 命令「缺陷分类字段规范值 / 路由判定序 / 上游反馈联动」三节】
-> 机器实现 = generate-dr 策略 cell `assets/ops/generate_sqt_dr.py` 的 `classify_route_rule()` / `route()`（9 条规则零改动收编）。
+> 机器实现 = 宿主工具 `yxspec_sqt_generate_sqt_dr` 的 `classify_route_rule()` / `route()`（9 条规则零改动收编）。
 > 当 def-ctx 预计算值与本判定序冲突时，以 route_rule_id 命中结果为准，def-ctx 原值保留在 routing_reason 中备查。
 > 状态机与 ci 状态取值域权威**不在此文件**——vendor 引用 `steps/commands/test/sqt-defect-feedback/steps/lifecycle/strategies/lifecycle/event-apply/references/rules/sqt-constants.md` §0.22 / §0.23，禁止内联重述。
 

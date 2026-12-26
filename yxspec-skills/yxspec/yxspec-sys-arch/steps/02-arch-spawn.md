@@ -22,32 +22,18 @@ echo "gate: 输入就绪（2 项）"
 
 **① 派发前判态（先于一切派发；断点续跑 = 节点幂等）**：
 
-```bash
-python3 project/traceability/mounts/scripts/arch-worker-single-worker.py --mode status \
-  --spec-config project/config/yxspec.json \
-  --arch-doc-dir project/specs/sys \
-  --retry-limit 3 \
-  --attempt <ATTEMPT> --json
+```
+yxspec_product_arch_worker_single_worker { mode: 'status', specConfig: 'project/config/yxspec.json', archDocDir: 'project/specs/sys', retryLimit: 3, attempt: <ATTEMPT>, json: true }
 ```
 
 - rc=0（产物已在且评级 GREEN/YELLOW）→ **本步自跳**（断点续跑：`sys-arch-{spec_id}.md` 已冻结存在则不重派），直接 `--next` 进 arch-verify
-- rc=3（无产物/评级待生成）→ 取 `--mode payload` 组装后进 ②
+- rc=3（无产物/评级待生成）→ 取 `mode: 'payload'` 组装后进 ②
 - rc=1（RED）→ 按重派通道 ④ 处理；rc=4（escalated/重派超限）→ 停步，输出人工介入点（fault 台账已记，不得 `--next`）
 
-**② 备料（派发前一条 bash 取齐 payload，零派发回合）**：
+**② 备料（派发前调用宿主工具取齐 payload，零派发回合）**：
 
-```bash
-python3 project/traceability/mounts/scripts/arch-worker-single-worker.py --mode payload \
-  --spec-config project/config/yxspec.json \
-  --brief project/inputs/extracted/sys/sys-arch-brief.md \
-  --sys-req-dir project/specs/sys \
-  --clq-dir project/inputs/clarify/clq_sys \
-  --binding project/inputs/extracted/sys/sys-baseline-binding.md \
-  --baselines-dir project/inputs/baselines \
-  --arch-template project/traceability/mounts/templates/sys-arch.md.tpl \
-  --aq-rules project/traceability/mounts/rules/SYS-AQ-rules.yaml \
-  --anchor-dir project/config/anchor-templates --anchor-dir project/traceability/mounts/templates \n  --anchor-prefix "" \
-  --attempt <ATTEMPT> [--retry-fix "<上轮 RED 项清单>"] --json
+```
+yxspec_product_arch_worker_single_worker { mode: 'payload', specConfig: 'project/config/yxspec.json', brief: 'project/inputs/extracted/sys/sys-arch-brief.md', sysReqDir: 'project/specs/sys', clqDir: 'project/inputs/clarify/clq_sys', binding: 'project/inputs/extracted/sys/sys-baseline-binding.md', baselinesDir: 'project/inputs/baselines', archTemplate: 'project/traceability/mounts/templates/sys-arch.md.tpl', aqRules: 'project/traceability/mounts/rules/SYS-AQ-rules.yaml', anchorDir: ['project/config/anchor-templates', 'project/traceability/mounts/templates'], anchorPrefix: '', attempt: <ATTEMPT>, retryFix: '<上轮 RED 项清单，仅 RED 回退轮传>', json: true }
 ```
 
 rc=2（硬输入缺失）→ 停步上报，不得带病派发。输出的 `payload.run_parameters` 即派发绑定参。
@@ -80,7 +66,7 @@ output_contract:
 
 派发消息发出后一条 bash 写留痕 `project/traceability/invocations/sys-arch-worker/sys-arch-worker-attempt<ATTEMPT>.json`（agent/attempt/status/输入输出）。
 
-**④ 回收判定（Worker 返回后，读产物附录质量门报告）**——重跑 ① `--mode status`（`--attempt` 递增）：
+**④ 回收判定（Worker 返回后，读产物附录质量门报告）**——重跑 ① `mode: 'status'`（`attempt` 递增）：
 
 - `GREEN` / `YELLOW` → 本步完成（YELLOW 的警告清单随步携带交 arch-verify 汇总）
 - `RED` → **回退修复（设计内跳转）**：组装 `retry_fix_context = 上轮 RED 项清单` 后设计内跳转 `arch-spawn`（同参重派，attempt+1，≤ 3 轮）

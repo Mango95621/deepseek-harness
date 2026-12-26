@@ -1,5 +1,5 @@
 
-> **本步原则**：覆盖率门控由 run.py 确定性裁决（对照 tr-metrics 计数与 PRD 准则计数），AI 禁改计数、禁在门控不过时自报通过；阈值权威 §0.19（D1 量化覆盖率 ≥90% / IF cmd_id 完备性 =100%（完备性基线 = 协议合法 cmd_id 总数而非 PRD 接口需求条数，计数口径 §0.26））；任一不达标（FUNC/NFR 覆盖率<90% 或有准则未拆解；IF cmd_id 完备性<100% 或缺协议引用）→ 对应类别阶段状态强制 blocked，列出缺口清单。阶段状态词汇域 §0.24：completed / completed_with_warnings（D8 WARN）/ blocked。
+> **本步原则**：覆盖率门控由宿主工具确定性裁决（对照 tr-metrics 计数与 PRD 准则计数），AI 禁改计数、禁在门控不过时自报通过；阈值权威 §0.19（D1 量化覆盖率 ≥90% / IF cmd_id 完备性 =100%（完备性基线 = 协议合法 cmd_id 总数而非 PRD 接口需求条数，计数口径 §0.26））；任一不达标（FUNC/NFR 覆盖率<90% 或有准则未拆解；IF cmd_id 完备性<100% 或缺协议引用）→ 对应类别阶段状态强制 blocked，列出缺口清单。阶段状态词汇域 §0.24：completed / completed_with_warnings（D8 WARN）/ blocked。
 
 ## 会话台账（Step级）
 
@@ -18,15 +18,24 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：gate-rc（覆盖率量化门控，确定性脚本）** —— 读 `project/inputs/extracted/sqt-tr-analysis/tr-metrics.json`（quality-diag 同源计数）与 `project/inputs/extracted/sqt-tr-analysis/gate-status.json`（PRD 准则计数）对账阈值，rc 语义即门控结论；AI 禁改计数、禁在门控不过时自报通过。
+**策略：gate-rc（覆盖率量化门控，确定性宿主工具）** —— 读 `project/inputs/extracted/sqt-tr-analysis/tr-metrics.json`（quality-diag 同源计数）与 `project/inputs/extracted/sqt-tr-analysis/gate-status.json`（PRD 准则计数）对账阈值，rc 语义即门控结论；AI 禁改计数、禁在门控不过时自报通过。
 
-```bash
-python3 project/traceability/mounts/scripts/gate.py --metrics project/inputs/extracted/sqt-tr-analysis/tr-metrics.json --gate-status project/inputs/extracted/sqt-tr-analysis/gate-status.json \
-  --category <FUNC|NFR|IF|ALL> --tr-dir project/specs/sqt-tr \
-  --func-glob "project/specs/sqt-tr/sqt-tr-func-*.md" --nfr-glob "project/specs/sqt-tr/sqt-tr-nfr-*.md" --if-glob "project/specs/sqt-tr/sqt-tr-if-*.md" \
-  --coverage-min 0.9 --completeness-min 1.0 \
-  --sem-rate-min 0.95 --nfr-subsections-required 8 \
-  --out project/inputs/extracted/sqt-tr-analysis/coverage-gate.json --json
+```
+yxspec_sqt_sqt_tr_analysis_gate {
+  metrics: 'project/inputs/extracted/sqt-tr-analysis/tr-metrics.json',
+  gateStatus: 'project/inputs/extracted/sqt-tr-analysis/gate-status.json',
+  category: '<FUNC|NFR|IF|ALL>',
+  trDir: 'project/specs/sqt-tr',
+  funcGlob: 'project/specs/sqt-tr/sqt-tr-func-*.md',
+  nfrGlob: 'project/specs/sqt-tr/sqt-tr-nfr-*.md',
+  ifGlob: 'project/specs/sqt-tr/sqt-tr-if-*.md',
+  coverageMin: 0.9,
+  completenessMin: 1.0,
+  semRateMin: 0.95,
+  nfrSubsectionsRequired: 8,
+  out: 'project/inputs/extracted/sqt-tr-analysis/coverage-gate.json',
+  json: true,
+}
 ```
 
 门控项（阈值判定语义权威 `project/traceability/mounts/rules/sqt-constants.md` §0.19；阶段状态词汇域 §0.24）：
@@ -42,7 +51,7 @@ python3 project/traceability/mounts/scripts/gate.py --metrics project/inputs/ext
 
 **WARN 项（不阻塞，源未列为门控）**：③ 五要素语义完整率（逐文件扫取最小值；未登记即提示回填）与 ⑥ D2/D3 指标线（BVA·异常·无效值·状态转换 ≥10% / 超时·重试 ≥5%，阈值与源质量诊断表及模板 §7.1 门控阈值列逐字同源，口径一致故内联为脚本常量）——均只入 `warnings`，阶段状态最高 `completed_with_warnings`。
 
-**复述结论**：向用户复述 `--json` 门控表——各门控项实测值 vs 阈值 + PASS/WARN/FAIL + 缺口清单；rc=1 停步按上表处置（不得 `--next`），全部达标（或仅 WARN）→ `--next` 进 cr-finalize。D6/D8 项目级结论已在 rollup-d6-d8 步回写 §7，本步只读不判。
+**复述结论**：向用户复述 JSON 门控表——各门控项实测值 vs 阈值 + PASS/WARN/FAIL + 缺口清单；rc=1 停步按上表处置（不得 `--next`），全部达标（或仅 WARN）→ `--next` 进 cr-finalize。D6/D8 项目级结论已在 rollup-d6-d8 步回写 §7，本步只读不判。
 
 > 幂等：门控是纯读判定，重跑安全；`--review` 模式（只诊断不重生成）同样走本步收口——`project/inputs/extracted/sqt-tr-analysis/tr-metrics.json` 即既有 TR 的计数。
 

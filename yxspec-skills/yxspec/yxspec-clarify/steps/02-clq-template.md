@@ -20,14 +20,13 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：gen（答题模板直出，LLM-free 默认）** —— 按桶渲染 `project/inputs/clarify/batches/clq-batch-<bucket>.md`（blocking 必答/important 次答/minor 选答三段，含 default 推荐值解析回写）+ `project/inputs/clarify/clq-index.md` 全局索引（总体统计/应答状态/按桶拆分/blocking 速览）。
 
-```bash
-python3 project/traceability/mounts/scripts/template-gen.py --clq project/inputs/clarify/clq_index.json --batch-dir project/inputs/clarify/batches \
-  --index-out project/inputs/clarify/clq-index.md --json
+```
+yxspec_product_template_gen { clq: 'project/inputs/clarify/clq_index.json', batchDir: 'project/inputs/clarify/batches', indexOut: 'project/inputs/clarify/clq-index.md', json: true }
 ```
 
 - **半停止分发物**：本步 post 通过即向用户展示——`clq-index.md` 路径、全部批次文件路径、blocking/important/minor 分布、Top 20 blocking 速览——然后**停等用户填写**（回收方式见批次模板尾部说明；重入 = 设计内跳转 `clq-import`（跳转机制见本命令执行流程段））。
-- **填写保护（数据安全）**：任一既有批次文件已含非空 `answer:` 行（用户已填）→ **不重写该批次文件**，仅刷新索引与 default 回写（`--json` 输出 `protected_batches` 计数）——幂等重入不覆盖用户填写。
-- **桶数不固定**：批次文件数 = clq_index.json 实际 bucket_id 数（上游 init 的 worker 桶数），`--json` 的 `batch_count`/`summary` 从产物实际值抄进台账。
+- **填写保护（数据安全）**：任一既有批次文件已含非空 `answer:` 行（用户已填）→ **不重写该批次文件**，仅刷新索引与 default 回写（工具 JSON 输出 `protected_batches` 计数）——幂等重入不覆盖用户填写。
+- **桶数不固定**：批次文件数 = clq_index.json 实际 bucket_id 数（上游 init 的 worker 桶数），工具 JSON 的 `batch_count`/`summary` 从产物实际值抄进台账。
 - **模板资产**：批次/索引版式在 `project/traceability/mounts/templates/clq-batch.md.tpl` / `project/traceability/mounts/templates/clq-index.md.tpl`（改版式改资产，不改流程）。
 - **LLM 润色需求**：默认直出不派 LLM；需要把开放式问题改写为选择题+默认推荐时，换绑 template 能力的 `polish` 实现（step.yaml `strategies: [template:polish]` 或 project/config/yxspec.json overrides），非本实现的运行时开关。
 

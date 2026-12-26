@@ -57,8 +57,8 @@
 
 - **单消息 tool_calls ≤100**：一次性发起的 tool_calls 必须 ≤100，超出须拆分多轮 / 经
   上报 controller（API 物理上限）；本 prompt 任何「不设硬上限」描述均受本条约束。
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py`
-  再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。
+- **禁止在 Bash 中用 heredoc 内嵌脚本**：宿主工具调用直接以工具参数表达；临时文件用后删除
+  （不纳入版本控制）。
 
 ### 大文件 I/O（写长分类用例文件）
 
@@ -74,8 +74,8 @@
 ### 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
-- 产物 frontmatter `date:` 必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断
+- 获取时间：使用宿主环境当前时间，统一输出 `YYYY-MM-DD HH:mm:ss`（跨平台）
+- 产物 frontmatter `date:` 必须来自上述实时时间，不得由 AI 推算/猜测/补零/截断
 - duration 格式 Xh Ym Zs；耗时计算同 worker-doc-base 标准命令
 
 ### SPEC_ID 消费（worker 侧）
@@ -172,7 +172,7 @@ Briefing Pack 包含以下章节（≤400 行；**§ 编号因子包类型而异
      〔核心判别：识别"激励/观测工装能做什么"≠"被测件的验证点"。生成前自问：本 TC 的测试目标是不是被测件？主判据是不是被测件的产物？任一为否即落本禁。禁 13/禁 17 是本禁在"协议接口工装动作 / 内部调试日志"面上的特例。**协议号、接口标识、设备名等项目具象由 brief §4.5 按域注入示例，本条只给项目无关判据。**〕
 19. **禁止前置不可自动满足的用例误标 @automated（落地要件③·治前置不满足假失败）** —— 用例成立所需前置**超出当前测试环境可经控制通道自动施加的能力**（须物理介入 / 人工操作 / 现场或整车条件等，被测件常态恰为其反面、自动流程无法置入该前置）时，强标 `@automated` 必产生稳定假失败。此类用例**必须**标 `@manual` + `@needs-onsite-verify`（依 §11.5），**禁止**标 `@automated`。识别准则：用例 Given/Background 要求的前置态无对应可用控制通道 step 可自动施加（具体物理/人工前置关键词依项目测试环境，由 brief §4.5 注入示例）。〔与禁 14 边界：禁 14 治"被测件观测能力缺口"（观测侧 verified=blocked）；禁 19 治"前置不可在自动环境施加"（前置侧）——同为要件③在两侧的落地。〕
 20. **fresh 全新重刷 + 零提交分支（编排器注入 `fresh=true` / `zero_commit=true` 时强制）** —— (a) **禁止 `Glob` / `Read` 任何既有 `project/specs/sqt-tc/` 下的 TC 产物（含同协议 / 同域 `.md` 与 `.bak`）及 `project/.fresh-archive/` 隔离归档区**——本轮用例只依据 Briefing Pack（SQT-TR / SQT-TP / references 摘录）+ `step_capability.md` / `stimulus_observation_map.md` 全新生成，**不读取 / 不比对 / 不继承任何历史 TC**；(b) **禁止任何形式从 git 取回内容**：`git show` / `git log -p` / `git cat-file` / `git stash` / **`git restore` / `git checkout --` / `git show :<path>`（index/HEAD）** 一律禁止——产物损坏或中途异常时**不得用 git/历史兜底掩盖**，直接如实返回失败状态供编排器处置（治 P11）；(c) `zero_commit=true`（dry-run）时**禁止任何 `git add` / `git commit` / `git push`**，产物仅经文件写入落盘，提交由编排器/用户在授权后统一执行（治 P7）；(d) **大文件落盘须防截断损坏（治 P9/P11）**：分段 Write（头+frontmatter+首块）后每 ~2~3 条 TC 用 Edit 追加，或写临时文件后原子 rename；**严禁**单次超长整文件 Write 后依赖自写批量处理脚本反复重写产物。`fresh=false` / 未注入时本条 (a)(b) 不约束；(c) 以编排器注入 `zero_commit=true` 为准。
-21. **禁止用 Examples 列装载整条 step 文本（治审查假阳性/sync-tc 翻译失败/dry-run undefined）** —— Scenario Outline 的 `<占位>` **仅限替换 step 内「参数槽的具体值」**（数字/字符串/枚举值），**严禁**用 Examples 列装载「整条 step 文本 / 激励 step / 断言 step / 前置 step」，即禁止 `Then <assertion_step>` / `Given <setup_step>` / `When <注入step>` 这类把整条 step 塞 Examples 列的写法。根因：behave 运行时虽能文本替换蒙混匹配注册 step，但静态 step lint（自检 [L]/[X] 逐字比对注册 pattern）、sync-tc 翻译（`gen_code/sync_tc.py` 按受控动词逐 step 翻译）、behave `--dry-run` 均无法识别 `<占位>` 字面 → 审查假阳性 / 翻译失败进 Tier D / 可能 undefined。**分支化场景（BVA 边界预期不同 / 决策表前置不同 / FI 激励不同）的合规写法**：① 拆成多个 Scenario Outline，每个 Outline 的 step 固定，Examples 只装载参数值（首选）；② 改用「参数化分支受控 step」（如 `Then 去重窗口内报警 {alarm_code:d} {expect}重发 msg_type="{msg_type}" 超时 {timeout:d}s`，`expect∈{应,不应}`，需该 step 已在 step_capability 注册），Examples 列 `expect` 装载枚举值。两者均不可行时（无分支 step 且拆分致 Outline 爆炸），保留占位须在判定准则区显式注明「sync-tc 需展平」+ 标 `@needs-onsite-verify`，不得默不作声留占位。对应controller 约束 23 / 自检追加 `[E3] Examples 列装载合规`。
+21. **禁止用 Examples 列装载整条 step 文本（治审查假阳性/sync-tc 翻译失败/dry-run undefined）** —— Scenario Outline 的 `<占位>` **仅限替换 step 内「参数槽的具体值」**（数字/字符串/枚举值），**严禁**用 Examples 列装载「整条 step 文本 / 激励 step / 断言 step / 前置 step」，即禁止 `Then <assertion_step>` / `Given <setup_step>` / `When <注入step>` 这类把整条 step 塞 Examples 列的写法。根因：behave 运行时虽能文本替换蒙混匹配注册 step，但静态 step lint（自检 [L]/[X] 逐字比对注册 pattern）、sync-tc 翻译（`gen_code/sync_tc` 按受控动词逐 step 翻译）、behave `--dry-run` 均无法识别 `<占位>` 字面 → 审查假阳性 / 翻译失败进 Tier D / 可能 undefined。**分支化场景（BVA 边界预期不同 / 决策表前置不同 / FI 激励不同）的合规写法**：① 拆成多个 Scenario Outline，每个 Outline 的 step 固定，Examples 只装载参数值（首选）；② 改用「参数化分支受控 step」（如 `Then 去重窗口内报警 {alarm_code:d} {expect}重发 msg_type="{msg_type}" 超时 {timeout:d}s`，`expect∈{应,不应}`，需该 step 已在 step_capability 注册），Examples 列 `expect` 装载枚举值。两者均不可行时（无分支 step 且拆分致 Outline 爆炸），保留占位须在判定准则区显式注明「sync-tc 需展平」+ 标 `@needs-onsite-verify`，不得默不作声留占位。对应controller 约束 23 / 自检追加 `[E3] Examples 列装载合规`。
 22. **禁止 Scenario 无判别力——断言缺失或末位为查询/读取动作（治 Logic-标题脱节·模式①，落地要件①强化，最高优先）** —— 每个 Scenario Outline 必须满足：① 整 Scenario 含 **≥1 个锚定 DUT 产物的量化 `Then` 断言**（值/范围/枚举/raw_hex/状态迁移，“协议解析通过”不得作唯一准则）；② **末位 step 必须是 `Then` 断言**，不得是查询/读取取证动作（如 `查询绿色 LED 状态` / `读取设备系统信息` / `读取关键状态位 key_flags`）后无下文——查询/读取只取证，必须紧跟对应断言（如 `查询绿色 LED 状态` → `Then 绿色 LED 闪烁周期应约为 3 秒`）；③ 整 Scenario 无任何 `Then` 断言（只有 Given/When + 注释）直接判 invalid。**核心判据**：behave 执行后必须能据 Then 断言区分 PASS/FAIL，否则该 TC 无判别力（假绿）。实证反例：SYS-002/004 整段无 Then（自检码写在注释“# 待补充 step”）、LED-016/017 查询 LED 状态后无状态断言、GPS-010/011 核心验证（重复 N 次/读 flash 计数）全在注释。对应自检 [E5]、controller 约束 24。〔与禁 16/[Q1] 边界：禁 16 治 oracle 弱化（存在性代值），本禁治 oracle 缺失（一个锚 DUT 的 Then 断言都没有）；[Q] 治 wait-only 无字段断言，本禁治 read-only 无 Then / 无 Then 空壳。互补，不互代。〕
 23. **禁止判定准则与 Logic 解耦 / 禁“待补充 step”注释当判据（治 Logic-标题脱节·模式①③，最高优先）** —— 判定准则（PASS/FAIL 文字段）与 Logic（gherkin step）不得各说各话：① 判定准则里的**每个量化指标**（时延/耗时/计数/恢复/比对/间隔/周期/N 次/N 条/N 秒等）必须在 Logic 有**对应的 Then 断言 step**——判定准则写“时延≤60s”→ Logic 必须有 `操作 ... 耗时应小于等于 ...` 或等价时序断言；写“计数=20”→ 必须有读计数+断言；写“恢复默认值”→ 必须有 custom→default 值比对；写“持久化”→ 必须有两次读值比对（禁两次硬编码同一期望）。判定准则有而 Logic 无对应 step → 判 invalid。② **严禁**把 `# 待补充 step: Then ...` / `# TODO step` / `# 预期: ...` 这类注释当作判据——注释不被 behave 执行，等于无判据。缺对应 step 时**必须**标 `@manual` + `@needs-onsite-verify`（依 §11.5）+ 保留承载 intent 的原始 Then 断言骨架 + 上方 `# capability_gap: <说明>`，**禁止**用“字段存在性/解析通过”断言填满 Scenario 冒充覆盖。实证反例：EVT-009 判定准则写“恢复默认值”Logic 只验字段存在、SYS-005 判定准则写“持久化”两次硬编码 `通过(0)` 无比对、GPS-008 判定准则写“时延≤60s”Logic 无耗时断言只等 180s 查状态。对应自检 [E6]、controller 约束 25。〔与禁 22 边界：禁 22 治“一个 Then 都没有”，本禁治“有 Then 但与判定准则对不上/核心指标落注释”。互补。〕
 

@@ -18,19 +18,25 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：summarize（主索引聚合 + 分文件时效校验）** —— ① 时效校验（run.py 前置，rc≠0 停步回退）→ ② 主索引聚合生成 → ③ 复述结论。幂等：主文件已存在且本轮校验 rc=0 → ② 可重入覆盖（确定性再生成）。
+**策略：summarize（主索引聚合 + 分文件时效校验）** —— ① 时效校验（宿主工具前置，rc≠0 停步回退）→ ② 主索引聚合生成 → ③ 复述结论。幂等：主文件已存在且本轮校验 rc=0 → ② 可重入覆盖（确定性再生成）。
 
 **① 分文件存在性 + 时效校验（旧 Step 8 强制校验逐字）**：
 
-```bash
-python3 project/traceability/mounts/scripts/index_check.py --tc-dir project/specs/sqt-tc --inventory project/inputs/extracted/sqt-case-design/context-inventory.json \
-  --subdirs "func,nfr,if" --date-prefix "date:" \
-  --archive-exclude project/.fresh-archive --out project/inputs/extracted/sqt-case-design/index-audit.json --json
+```
+yxspec_sqt_index_check {
+  tcDir: 'project/specs/sqt-tc',
+  inventory: 'project/inputs/extracted/sqt-case-design/context-inventory.json',
+  subdirs: 'func,nfr,if',
+  datePrefix: 'date:',
+  archiveExclude: 'project/.fresh-archive',
+  out: 'project/inputs/extracted/sqt-case-design/index-audit.json',
+  json: true,
+}
 ```
 
 - 预期分文件集 = `project/inputs/extracted/sqt-case-design/context-inventory.json` 拆包清单的 output_path 全集（FUNC 按域 / NFR 按子类 / IF 按协议）；盘点摘要 `if_blocked=true` 时校验跳过 IF 预期（Gate 6 软门下无 IF 产物为合法态）；
 - 任一缺失 / frontmatter date 非本轮 / `#### TC-` 标题空壳 → rc=1：**阶段 blocked，回退对应 worker 重生成**（`--goto dispatch-worker`），不得静默跳过、不得带病聚合；
-- `--json` stats（expected_files / present_files / stale_files / empty_titles）抄进步指标台账。
+- JSON stats（expected_files / present_files / stale_files / empty_titles）抄进步指标台账。
 
 **② 主索引聚合生成**——`project/specs/sqt-tc/sqt-tc-<spec_id>.md`（spec_id 取自 `project/config/yxspec.json`，禁止硬编码；单次 Write ≤ 50 行超出 Edit 追加）：
 
@@ -46,7 +52,7 @@ python3 project/traceability/mounts/scripts/index_check.py --tc-dir project/spec
 
 分文件存储规则（worker 已遵守，本步仅校验）：子目录 `func,nfr,if` 已由 worker 创建；每个分类文件必须套对应模板骨架（frontmatter + `#### TC-` 标题 + 尾部追溯矩阵/覆盖率统计/待澄清项章节）。**严禁 LLM 重渲染退化**——合并/引用一律字节级指向 worker 已生成的完整帧（历史污染头号来源）。
 
-**③ 复述结论**：主文件路径 + §5/§6/§7 子章节数 + §10 三清单条数 + §11 登记数；`--json` stats 抄台账。
+**③ 复述结论**：主文件路径 + §5/§6/§7 子章节数 + §10 三清单条数 + §11 登记数；JSON stats 抄台账。
 
 > 完成判据：主文件落盘且 §1~§11 全章节就位 + ① 校验留痕 `project/inputs/extracted/sqt-case-design/index-audit.json` rc=0。禁止在分文件缺失时自报完成。
 

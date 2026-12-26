@@ -20,19 +20,14 @@ echo "gate: 输入就绪（4 项）"
 
 **策略：scan（三类资产就绪盘点，只盘点不生成）** —— 旧子流程 A 的机械半：一次扫描产出人读报告 + 机读摘要，后续生成步只读其一。
 
-```bash
-python3 project/traceability/mounts/scripts/readiness-scan.py --workspace-root . \
-  --scope project/traceability/sqt-scaffold/scope.json --tp-dir project/specs/sqt-tp \
-  --raw-dir project/inputs/raw --protocols-dir project/specs/protocols \
-  --parsed-dir project/inputs/parsed --auto-test-root project/tests/auto_test \
-  --clarify-dir project/inputs/clarify \
-  --report project/inputs/sqt-scaffold/readiness-report.md --summary project/inputs/sqt-scaffold/readiness-summary.json
+```
+yxspec_sqt_readiness_scan { workspaceRoot: '.', scope: 'project/traceability/sqt-scaffold/scope.json', tpDir: 'project/specs/sqt-tp', rawDir: 'project/inputs/raw', protocolsDir: 'project/specs/protocols', parsedDir: 'project/inputs/parsed', autoTestRoot: 'project/tests/auto_test', clarifyDir: 'project/inputs/clarify', report: 'project/inputs/sqt-scaffold/readiness-report.md', summary: 'project/inputs/sqt-scaffold/readiness-summary.json' }
 ```
 
 覆盖四项（旧子流程 A 逐项）：① 三类资产存在性 + 规模 + 头部生成依据登记情况（已存在者进「再生成档位建议」）；② auto_test 工具链就位性；③ SOR 可达性（`raw/` 协议文档清单、`protocols/` 元数据、澄清目录；索引缺失则回退直接检索）；④ 报告落 `project/inputs/sqt-scaffold/readiness-report.md`。**本步不生成任何资产、不设停步**。
 
 - **幂等**：重跑只是重扫覆盖，无副作用；上游 SOR / 资产变更后重跑即刷新。
-- **复述结论（必做）**：把 `--json` 的 `asset_present_count`、`toolchain_ready` 与 `toolchain_pending`、`sor_source_count`、`warning_count` 逐条向用户复述——pending 与 warnings 不得静默。
+- **复述结论（必做）**：把工具返回 JSON 的 `asset_present_count`、`toolchain_ready` 与 `toolchain_pending`、`sor_source_count`、`warning_count` 逐条向用户复述——pending 与 warnings 不得静默。
 - **作用域**：`scope.asset == "inventory"` 时，盘点报告即本轮结论；**不要**进入后续生成步（由用户裁决）。
 - **补写档位建议（本步唯一人工判断动作）**：在报告 `## 5. 再生成档位建议` 节逐资产补写「①直接复用 / ②增量复核 / ③差分重生成 / ④全量重生成」的证据与推荐档位，供用户选档；档位裁决本身属下游生成步（DP-2），此处只给证据与推荐。
 
@@ -49,10 +44,10 @@ python3 project/traceability/mounts/scripts/readiness-scan.py --workspace-root .
 5. 头部登记上游真相源（部署代码定位 + commit + wiki 文档名/版本）。
 6. 用户提供不了任何部署定位 → **停步上报**（`blocked`），不得凭记忆编造能力清单。
 
-**校验收口（auto_test 就位时）**：
+**校验收口（auto_test 就位时）**：经 `sqt-script-gen` 宿主工具 `yxspec_sqt_diff_run` 委托 `gen_code.sync_api` 做三表比对：
 
-```bash
-cd project/tests/auto_test && python3 -m gen_code.sync_api
+```
+yxspec_sqt_diff_run { mode: 'diff', autoTestRoot: 'project/tests/auto_test', module: 'gen_code.sync_api', capApiDoc: 'project/specs/sqt-tp/peripheral_skill_capability_api.md', mcpClient: 'project/tests/auto_test/features/steps/mcp_client.py', genCodeEngine: 'project/tests/auto_test/gen_code/gen_code_engine.py', out: '<sync_api 差异留痕 JSON 路径>', json: true }
 ```
 
 报告三表差异 → 按差异补写五处登记（`MCP_PORT` / `SERVICE_MAP`+`API_PATH_MAP` / `SVC_PREFIX` / `mcp_ports`）→ 复跑至 0 不一致。工具链**未就位**时记 **pending 校验项**（在台账与产物内标注），不阻塞本步。三表/五处登记的代码改动发生在 auto_test 子模块内——按子模块提交纪律在子模块内独立提交（前缀 Added/Fixed），**不 bump 主仓子模块指针**。

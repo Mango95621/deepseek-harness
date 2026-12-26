@@ -31,7 +31,7 @@ product.yaml 为 spec_id 与产品指路配置单源），并同步落位锚点�
 | `product_scope.out_of_scope` | `product_scope.out_of_scope` | 同上 |
 | `anchor_template` | `overrides.product.anchor_template` | 路径段 `config/anchor-templates` 重写为 `product/anchor-templates`；裸文件名补 `project/` 前缀 |
 | `anchor_template_dir` | （复制源目录） | 缺省 `project/config/anchor-templates`，不写入产物 |
-| `clarify_partitions`（可选） | `clq_priority_rules` | 有源且 PyYAML 可用时整节迁入；否则留空桩+告警 |
+| `clarify_partitions`（可选） | `clq_priority_rules` | 有源时整节迁入（由 host 工具内置 YAML 序列化）；否则留空桩+告警 |
 | `residue_tokens`（可选） | `residue_tokens` | 无源出 `[]` 空桩 + TODO 注释 |
 
 其余键（`prd` / `hw` / `prd_pipeline_overrides` / `workspace_layout` / `product_scope` 内
@@ -45,12 +45,12 @@ yxspec.json，是否迁入 `overrides.product` 由用户人工评估（编译验
 
 - 自 cwd 上溯定位工作区根（含 `project/` 的目录）；
 - `project/config/yxspec.json` 必须存在且可解析，`spec_id` / `product_scope.product` 必填；
-- 包内模板 `templates/product-template.yaml` 与脚本 `scripts/yxspec_to_product.py` 存在。
+- 包内模板由 host 工具 `yxspec_product_yxspec_to_product` 内部解析（模板缺失时工具报错中止）。
 
 ### Step 2 · dry-run 预览
 
-```bash
-python3 .agents/skills/yxspec-product-migrate/scripts/yxspec_to_product.py --dry-run
+```
+yxspec_product_yxspec_to_product { dryRun: true }
 ```
 
 核对 summary：范围条数、anchor_template 换径结果、未迁移键清单、告警。**目标
@@ -58,13 +58,13 @@ product.yaml 已存在且内容将变化、或锚点模板将出现 OVERWRITE-DI
 
 ### Step 3 · 实跑
 
-```bash
-python3 .agents/skills/yxspec-product-migrate/scripts/yxspec_to_product.py --backup
+```
+yxspec_product_yxspec_to_product { backup: true }
 ```
 
-- `--backup`：覆盖已存在的 product.yaml 前备份为 `product.yaml.bak-<旧spec_id>`（首次迁移
+- `backup`：覆盖已存在的 product.yaml 前备份为 `product.yaml.bak-<旧spec_id>`（首次迁移
   建议携带；幂等重跑可不带）；
-- 可选 `--root` / `--config` / `--anchor-src` 覆盖默认路径。
+- 可选 `root` / `config` / `anchorSrc` 覆盖默认路径。
 
 ### Step 4 · 核对与报告（必做）
 
@@ -86,7 +86,7 @@ anchor-templates/*；`.bak-*` 备份不提交），提交信息 `Added:<中文�
 
 - **禁删禁改源**：project/config/yxspec.json 全程只读；
 - **重跑即覆盖**：本命令按 yxspec.json 重新生成 product.yaml，人工续维护的改动会被覆盖——
-  重跑前先 `--dry-run` 比对，需保留的手工键先登记并人工回灌；
+  重跑前先 `dryRun: true` 比对，需保留的手工键先登记并人工回灌；
 - **锚点覆盖须明示**：OVERWRITE-DIFF / EXTRA-KEPT 必须出现在向用户的报告里，禁止静默覆盖；
 - **身份键零臆造**：spec_id / product 缺失即中止，禁止占位续跑；
 - 产物 UTF-8、LF、小写连字符路径命名。

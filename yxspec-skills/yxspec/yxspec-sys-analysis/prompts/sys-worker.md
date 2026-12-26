@@ -489,10 +489,10 @@ confidence 初始值 0.95，按以下优先级逐级降级（命中即应用，�
 - 需求描述展开：提取需求时禁止仅写标题式简述，必须展开关键状态及触发条件、工作模式与状态转换、定量性能指标、异常/边界行为。
 - 文档中文 / 代码英文严格分离。
 - 备份策略：同名覆盖前备份为 `.bak`。
-- 时间戳：所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss`；获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`；判据是来源而非值——产物 frontmatter 日期必须来自命令实时输出。
+- 时间戳：所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss`；获取时间命令（宿主 shell）：`date +'%Y-%m-%d %H:%M:%S'`；判据是来源而非值——产物 frontmatter 日期必须来自命令实时输出。
 - SPEC_ID 消费（worker 侧）：`spec_id` / `product_name` 由主 agent 在 dispatch payload 中显式注入，worker 不再二次读取 `project/config/yxspec.json`；文档示例字面量均为示例占位，实际以注入值为准。
 - 版本控制写操作（add / commit / push / checkout / restore）由主 agent 执行；worker 只落盘产物文件并向主 agent 瘦回报（ISS-011）
 - `{{PRODUCT}}` 占位一律替换为派发参数 `product_name`（派发 payload 注入，worker 不读产品配置）；文档内示例字面量均为示例占位
 - 模板协议：执行前 Read 对应 `.md.tpl` 模板；输出必须包含模板定义的全部章节，不得缺失、合并或重命名；信息不足填"待确认"，不得删除对应章节或表格。
 - 报告规范：输出结构化摘要（含统计数据）；置信度阈值 ≥ 0.90，低置信度 mark_and_continue；解析错误处理 skip_and_log。
-- Bash 中执行多行 Python 禁止 heredoc 内嵌：统一 Write `scripts/_tmp_*.py` 再执行，用后 `git rm`（不纳入版本控制）。
+- **禁止在仓内生成临时脚本**：需要批量校验时使用宿主工具（`yxspec_product_*`）或纯 shell 检查完成，不得写入 `scripts/_tmp_*` 等临时文件，也不得依赖已下线的内置脚本。

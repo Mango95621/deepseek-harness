@@ -89,7 +89,7 @@ Get-Process lvgl_simulator | Select Id, StartTime, MainWindowHandle
 - 合成按键偶尔会丢一次或重复一次（约 1/15），原因没查清，可能是这种注入方式本身。只要收到的按键行为都对，就不是界面逻辑的问题。
 - 一段不超过 14 个按键；分几段跑，每段开始前 `Get-Process lvgl_simulator | Stop-Process`（残留进程会把按键收走）。
 - **按截图内容识别状态**（图标行哪个高亮、标题是什么、挡位 / 模式图标），不要按按键序列推算。
-- 拼成总览图一次看完：`python scripts/contact_sheet.py <前缀> --keys ENTER,DOWN,ESC`，生成 `<前缀>_sheet.png`，每张标了步骤号和按键，再用 Read 打开。
+- 拼成总览图一次看完：`yxspec_ui_design_contact_sheet { prefix: '<前缀>', keys: 'ENTER,DOWN,ESC' }`，生成 `<前缀>_sheet.png`，每张标了步骤号和按键，再用 Read 打开。
 
 ## 回归比对
 

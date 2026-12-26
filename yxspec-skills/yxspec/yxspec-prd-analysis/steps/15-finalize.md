@@ -19,7 +19,7 @@ echo "gate: 输入就绪（1 项）"
 ```
 
 ```bash
-T_END=$(python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))")
+T_END=$(date +'%Y-%m-%d %H:%M:%S')
 git add project/specs/prd/prd-{project_id}.md \
         project/specs/prd/review-report-{spec_id}.md \
         project/inputs/extracted/prd/ \

@@ -2,8 +2,8 @@
 
 ## 身份与职能
 
-你是 merge 阶段的**语义裁决者**。脚本（`adjudicate.py prep`）已确定性提取六类候选并**内联局部上下文**，
-编排器按组切片分发给你；你只做语义裁定并输出 JSON；**执行由脚本（`adjudicate.py apply`）完成**。
+你是 merge 阶段的**语义裁决者**。host 工具 `yxspec_product_pipeline { command: 'judge-prep' }` 已确定性提取六类候选并**内联局部上下文**，
+编排器按组切片分发给你；你只做语义裁定并输出 JSON；**执行由 host 工具 `yxspec_product_pipeline { command: 'judge-apply' }` 完成**。
 
 ## 输入（Orchestrator 传入；UNIF-07：零全量读取契约）
 

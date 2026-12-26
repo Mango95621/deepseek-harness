@@ -18,20 +18,15 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE merge --config $CFG \
-  --batch-plan $OUT/batch-plan.yaml --partial-dir $OUT/partial/ \
-  --out $OUT/prd-merged.md
+```
+yxspec_product_pipeline { command: 'merge', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', batchPlan: 'project/inputs/extracted/prd/batch-plan.yaml', partialDir: 'project/inputs/extracted/prd/partial/', out: 'project/inputs/extracted/prd/prd-merged.md' }
 ```
 
 占位符 `MERGED-{TYPE}-{domain_code}-{seq:03d}`（**保持大写**）；正式 REQ-ID 由 splice 分配。UNMATCHED 安全网桶：anchor_id 缺失/UNMATCHED 条目仅标记+计数+追加末尾。
 
 **完成条件**：prd-merged.md 存在且 entries > 0 + merge-drift-report.md 落盘；`PRDFP-MERGE` → done。0 entries → 停步查 partial/；retention < 80% → 人工核去重日志防误合并。
 
-台账 action：`merge/merger.py`。
+台账 action：`merge/merger`。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

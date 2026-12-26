@@ -11,12 +11,11 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'feedback', node:
 
 **策略：scoped-subagent（UF 验证执行档；默认档）** —— 读 UF → 状态门控（`status=fixed`）→ 按 `origin.stage` 与 `root_cause_layer` 选定验收路径 → 派发核定（或路径 A 直跑重跑命令）→ 拿到**真实证据**后由 record 槽落 `closed`/`verify_failed`。本策略不改状态。
 
-```bash
-python3 project/traceability/mounts/scripts/verify-close-scoped-subagent.py --uf <UF-ID> --feedback-dir project/feedback --repo-root <workspace 根> \
-  --dispatch-root project/traceability/dispatch [--validation-command "<重跑命令>"] --json
+```
+yxspec_product_verify_close_scoped_subagent { uf: '<UF-ID>', feedbackDir: 'project/feedback', repoRoot: '<workspace 根>', dispatchRoot: 'project/traceability/dispatch', validationCommand: '<重跑命令>', json: true }
 ```
 
-**rc 语义**：0=机械段完成或**半停**（`--json` 吐 `verify_path` + `prompt_file`/`prompt_sha256`，或 `halt:true` + `halt_reason`）；2=门控不过（UF 不存在 / `status≠fixed`）。
+**rc 语义**：0=机械段完成或**半停**（`json: true` 吐 `verify_path` + `prompt_file`/`prompt_sha256`，或 `halt:true` + `halt_reason`）；2=门控不过（UF 不存在 / `status≠fixed`）。
 
 **验收路径选择**（旧【verify 派发表】逐行迁入，`origin.stage` → 方式）：
 
@@ -56,29 +55,25 @@ python3 project/traceability/mounts/scripts/verify-close-scoped-subagent.py --uf
 
 **动作 1 · verify 记账**：
 
-```bash
-python3 project/traceability/mounts/scripts/feedback_ops.py record-verify <UF-ID> --feedback-dir project/feedback --repo-root <workspace 根> \
-  --result <pass|fail> \
-  --verified-by-command "<实际执行验收的命令，或 manual artifact-check>" \
-  --evidence "<真实证据：报告路径或核对结论>" [--evidence "<...>" ...] \
-  [--summary "<一句话验收摘要>"] --json
+```
+yxspec_product_feedback_ops { command: 'record-verify', feedbackId: '<UF-ID>', feedbackDir: 'project/feedback', repoRoot: '<workspace 根>', result: '<pass|fail>', verifiedByCommand: '<实际执行验收的命令，或 manual artifact-check>', evidence: ['<真实证据：报告路径或核对结论>'], summary: '<一句话验收摘要>', json: true }
 ```
 
 `pass → closed`；`fail → verify_failed`（verify_failed 后建议再次走 uf-fix 二次修复——**不自动重修**）。
 
 **动作 2 · close 显式关闭**（已验证通过或有正文明确关闭原因、不经重跑时用）：
 
-```bash
-python3 project/traceability/mounts/scripts/feedback_ops.py set-status <UF-ID> closed --feedback-dir project/feedback --repo-root <workspace 根> --summary "<关闭原因>" --json
+```
+yxspec_product_feedback_ops { command: 'set-status', feedbackId: '<UF-ID>', status: 'closed', feedbackDir: 'project/feedback', repoRoot: '<workspace 根>', summary: '<关闭原因>', json: true }
 ```
 
 仅 `fixed → closed`；`open→closed`、`verify_failed→closed` 一律 rc≠0 拒绝（问题不成立时的关闭也应先有验证记录说明原因）。
 
-**rc 语义（两动作通用）**：0=已流转（正文 §6 验证记录、§7 状态历史已追加，§9 NEXT-ACTION 已刷新：closed=已闭环无下一步 / verify_failed=提示二次修复；索引已重建）；1=**状态机非法转移**（如 `open→closed`、`verify_failed→closed`、`closed→*`）；2=`not found` 或缺 `--evidence`（pass 与 fail 均必须 ≥1 条证据）。
+**rc 语义（两动作通用）**：0=已流转（正文 §6 验证记录、§7 状态历史已追加，§9 NEXT-ACTION 已刷新：closed=已闭环无下一步 / verify_failed=提示二次修复；索引已重建）；1=**状态机非法转移**（如 `open→closed`、`verify_failed→closed`、`closed→*`）；2=`not found` 或缺 `evidence`（pass 与 fail 均必须 ≥1 条证据）。
 
 **证据前置判据**（人工核对后传参，脚本机械校验 rc=2 兜底）：`evidence` ≥1 且为**真实**重跑报告或**真实**产物核对结论；缺真实证据不得落 `closed`，判不准**半停保持 fixed**——不误流转、不臆断。
 
-**状态机（唯一权威，与 `feedback_ops.ALLOWED_TRANSITIONS` 同源）**：`open →(fix)→ fixed`；`fixed →(verify pass / close)→ closed`；`fixed →(verify fail)→ verify_failed`；`verify_failed →(fix)→ fixed`。**禁止状态** `draft`/`accepted`/`fixing`/`rejected`/`deferred`/`converted_to_change`——出现即为越界实现。
+**状态机（唯一权威，与 `yxspec_product_feedback_ops` 的 `ALLOWED_TRANSITIONS` 同源）**：`open →(fix)→ fixed`；`fixed →(verify pass / close)→ closed`；`fixed →(verify fail)→ verify_failed`；`verify_failed →(fix)→ fixed`。**禁止状态** `draft`/`accepted`/`fixing`/`rejected`/`deferred`/`converted_to_change`——出现即为越界实现。
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 

@@ -20,13 +20,8 @@ echo "gate: 输入就绪（2 项）"
 
 > **派发协议与反例黑名单唯一源**：`project/traceability/mounts/references/dispatch-protocol.md`（先读后派发）。
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE gen-worker-prompts --config $CFG --mode review \
-  --prd project/specs/prd/prd-{project_id}.md --merged $OUT/prd-merged.md \
-  --out $OUT/worker_prompts/worker_prompts_review.json
+```
+yxspec_product_pipeline { command: 'gen-worker-prompts', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', mode: 'review', prd: 'project/specs/prd/prd-{project_id}.md', merged: 'project/inputs/extracted/prd/prd-merged.md', out: 'project/inputs/extracted/prd/worker_prompts/worker_prompts_review.json' }
 ```
 
 1. **pre-review**（与 Generate 并行；角色 = `project/traceability/mounts/prompts/review-worker.md`）：基于 prd-merged.md 执行 RQ-2/3/4 → `pre-review-report-{spec_id}.md`

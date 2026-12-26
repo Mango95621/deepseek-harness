@@ -138,7 +138,7 @@ Read `rules/rq-rules.yaml（包内，绝对路径见派发 prompt 包资源表�
    - 在源文档全文中搜索该 value → 未找到 → finding {rq_id: RQ-8, severity: P0, verdict: HALLUCINATED-VALUE}
    - **V1.1 强制（禁止标 N/A）**：RQ-8b 不得因上下文不足标 N/A。若全量 PRD 上下文不足，
      按域切片分批执行（每批对子集条目的值回读对应源），全部批次的 finding 合并输出。
-     同时联动 verifier EQ-8/RQ-9b（确定性 AC 数值源回查，已下沉 verifier.py）——
+     同时联动 verifier EQ-8/RQ-9b（确定性 AC 数值源回查，已下沉 `yxspec_product_pipeline { command: 'verify' }`）——
      review RQ-8b 作为语义层兜底，与确定性闸门互为补充。
 
 3. **待定篡改检测（RQ-8c）**：
@@ -305,7 +305,7 @@ findings:
 - 需求描述展开：提取需求时禁止仅写标题式简述，必须展开关键状态及触发条件、工作模式与状态转换、定量性能指标、异常/边界行为。
 - 文档中文 / 代码英文严格分离。
 - 备份策略：同名覆盖前备份为 `.bak`。
-- 时间戳：所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss`；获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`；判据是来源而非值——产物 frontmatter 日期必须来自命令实时输出。
+- 时间戳：所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss`；获取时间命令（Git Bash）：`date +'%Y-%m-%d %H:%M:%S'`；判据是来源而非值——产物 frontmatter 日期必须来自命令实时输出。
 - SPEC_ID 消费（worker 侧）：`spec_id` 由主 agent（编排器）在 dispatch payload 中显式注入，worker 不再二次读取 `project/product/product.yaml`；文档示例字面量均为示例占位，实际以注入值为准。
 - 模板协议：执行前 Read 对应 `.md.tpl` 模板；输出必须包含模板定义的全部章节，不得缺失、合并或重命名；信息不足填"待确认"，不得删除对应章节或表格。
 - 报告规范：输出结构化摘要（含统计数据）；置信度阈值 ≥ 0.90，低置信度 mark_and_continue；解析错误处理 skip_and_log。

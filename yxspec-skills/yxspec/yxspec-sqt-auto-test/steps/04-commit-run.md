@@ -18,28 +18,34 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：scope-commit（范围提交 + 汇总收尾）** —— 提交是机械半（runner 裁决范围与消息），汇总块是零落盘输出（主 agent 复述 `--json` stats）。幂等：提交哈希已在 `project/inputs/extracted/sqt-auto-test/commit-status.json` 且 run_id 未变时本步自跳；产物无变更时 `git commit` 非零兜底为提示非失败。
+**策略：scope-commit（范围提交 + 汇总收尾）** —— 提交是机械半（宿主工具裁决范围与消息），汇总块是零落盘输出（主 agent 复述 JSON stats）。幂等：提交哈希已在 `project/inputs/extracted/sqt-auto-test/commit-status.json` 且 run_id 未变时本步自跳；产物无变更时 `git commit` 非零兜底为提示非失败。
 
 **⇨ scope 自跳**：读 `project/inputs/extracted/sqt-auto-test/run-scope.json` 的 `modes_active`；未含 `commit-run`（parallel/soak 模式——各自步内收口）→ 本步自跳（零产物零写入，直接 `--next`）。
 
 **① skip 判定**：
 
-```bash
-python3 project/traceability/mounts/scripts/commit.py --phase check \
-  --run-status project/inputs/extracted/sqt-auto-test/run-status.json --defect-status project/inputs/extracted/sqt-auto-test/defect-status.json \
-  --add-paths "project/tests/auto_test/logs/<RUN_ID>/,project/tests/defect-reports/" --msg-all-pass "Added: <选择器> 自动化测试 全部通过 (<TOTAL>/<TOTAL>) (<RUN_ID>)" \
-  --msg-with-fail "Added: <选择器> 自动化测试 <PASS>/<TOTAL> + <FAIL> 缺陷报告 (<RUN_ID>)" \
-  --no-commit "<本轮 --arg no_commit 值，未给传空>" --cwd . \
-  --out project/inputs/extracted/sqt-auto-test/commit-status.json --json
+```
+yxspec_sqt_commit {
+  phase: 'check',
+  runStatus: 'project/inputs/extracted/sqt-auto-test/run-status.json',
+  defectStatus: 'project/inputs/extracted/sqt-auto-test/defect-status.json',
+  commitStatus: 'project/inputs/extracted/sqt-auto-test/commit-status.json',
+  addPaths: 'project/tests/auto_test/logs/<RUN_ID>/,project/tests/defect-reports/',
+  msgAllPass: 'Added: <选择器> 自动化测试 全部通过 (<TOTAL>/<TOTAL>) (<RUN_ID>)',
+  msgWithFail: 'Added: <选择器> 自动化测试 <PASS>/<TOTAL> + <FAIL> 缺陷报告 (<RUN_ID>)',
+  noCommit: '<本轮 --arg no_commit 值，未给传空>',
+  cwd: '.',
+  json: true,
+}
 ```
 
 `--no-commit` 给定 → `skip=1`：跳过 ②，只记台账（设计内幂等分支，非失败）。
 
 > **`project/tests/defect-reports` 是声明式 io 引用（`check: false`）**：该批次目录由**下游命令 `/yxspec-defect-report`** 产出，本步**不判它存在**——首次运行 / 清场后目录缺失属常态，不停步（`git add` 该路径无变更亦已按 `add_note` 容忍）；汇总块的「缺陷报告」行照实显示 `defect-status.json` 记录的期望/实际批次。
 
-**② 范围提交**（skip=0；`--phase commit` 同参调用）：`git add --` 两条路径（`project/tests/auto_test/logs/<RUN_ID>/,project/tests/defect-reports/`，`<RUN_ID>` 占位由 runner 用 `project/inputs/extracted/sqt-auto-test/run-status.json` 的 run_id 展开）→ `git commit -m` 按旧文两式拼消息：全 PASS → `Added: <选择器> 自动化测试 全部通过 (<TOTAL>/<TOTAL>) (<RUN_ID>)`；有 FAIL → `Added: <选择器> 自动化测试 <PASS>/<TOTAL> + <FAIL> 缺陷报告 (<RUN_ID>)`；数字一律机械抄 run.json（**禁止手编计数**）；指定 device profile 时标题尾缀 ` (<profile>)`。**submodule 语义逐字保留**：`auto_test/` 是 submodule 且其 `logs/` 在子模块 `.gitignore` 内——主仓实际只提交 `defect-reports/` 与 submodule 指针（`git add` 对 logs 路径返回无变更属常态，登记 `add_note` 继续）。
+**② 范围提交**（skip=0；同参重调 `yxspec_sqt_commit`，仅改 `phase: 'commit'`）：`git add --` 两条路径（`project/tests/auto_test/logs/<RUN_ID>/,project/tests/defect-reports/`，`<RUN_ID>` 占位由宿主工具用 `project/inputs/extracted/sqt-auto-test/run-status.json` 的 run_id 展开）→ `git commit -m` 按旧文两式拼消息：全 PASS → `Added: <选择器> 自动化测试 全部通过 (<TOTAL>/<TOTAL>) (<RUN_ID>)`；有 FAIL → `Added: <选择器> 自动化测试 <PASS>/<TOTAL> + <FAIL> 缺陷报告 (<RUN_ID>)`；数字一律机械抄 run.json（**禁止手编计数**）；指定 device profile 时标题尾缀 ` (<profile>)`。**submodule 语义逐字保留**：`auto_test/` 是 submodule 且其 `logs/` 在子模块 `.gitignore` 内——主仓实际只提交 `defect-reports/` 与 submodule 指针（`git add` 对 logs 路径返回无变更属常态，登记 `add_note` 继续）。
 
-**③ 汇总块输出**（旧 Step 4 收编为收尾段，零落盘；`--phase summary` 核对三留痕齐备后）向用户复述模板块：
+**③ 汇总块输出**（旧 Step 4 收编为收尾段，零落盘；同参重调 `yxspec_sqt_commit`，仅改 `phase: 'summary'` 核对三留痕齐备后）向用户复述模板块：
 
 ```text
  =================================================================

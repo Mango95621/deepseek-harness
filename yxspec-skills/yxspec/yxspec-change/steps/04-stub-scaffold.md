@@ -20,22 +20,18 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：per-stage（stub 脚手架）** —— ① 逐阶段脚手架 → ② 就位校验。
 
-**① 脚手架**（确定性脚本；为 `project/inputs/extracted/change/impact.json` 里每个 specs-owning 受影响阶段建 `project/specs/{stage}/cr-{id}/cr-{id}-impact.md`）：
+**① 脚手架**（确定性宿主工具；为 `project/inputs/extracted/change/impact.json` 里每个 specs-owning 受影响阶段建 `project/specs/{stage}/cr-{id}/cr-{id}-impact.md`）：
 
-```bash
-python3 project/traceability/mounts/scripts/stub-per-stage.py --impact project/inputs/extracted/change/impact.json --specs-root project/specs \
-  --template project/traceability/mounts/templates/cr-stage-impact.md.tpl \
-  --stage-dirs "prd,sys,sw-srs,sw-arch,sqt-tr,sqt-tc,sqt-tp" --status pending --json
+```
+yxspec_product_stub_per_stage { impact: 'project/inputs/extracted/change/impact.json', specsRoot: 'project/specs', template: 'project/traceability/mounts/templates/cr-stage-impact.md.tpl', stageDirs: 'prd,sys,sw-srs,sw-arch,sqt-tr,sqt-tc,sqt-tp', status: 'pending', json: true }
 ```
 
-脚本行为：读 impact.json 的 `affected_stages[]`（全部须在 `prd,sys,sw-srs,sw-arch,sqt-tr,sqt-tc,sqt-tp` 白名单内，越界即 rc 停步）；逐阶段建父目录并按 `project/traceability/mounts/templates/cr-stage-impact.md.tpl` 填 stub（frontmatter `cr_id/stage/status/created_at/filled_at`，`status: pending`）；**已存在的 stub 跳过不覆盖**（下游回填成果不可被重跑冲掉）。非 specs 受影响（impact.json `section4_only`）不建 stub，仅计数回报——它们已由 cr-doc 记入 CR §4（决策 D5）。
+宿主工具行为：读 impact.json 的 `affected_stages[]`（全部须在 `prd,sys,sw-srs,sw-arch,sqt-tr,sqt-tc,sqt-tp` 白名单内，越界即 rc 停步）；逐阶段建父目录并按 `project/traceability/mounts/templates/cr-stage-impact.md.tpl` 填 stub（frontmatter `cr_id/stage/status/created_at/filled_at`，`status: pending`）；**已存在的 stub 跳过不覆盖**（下游回填成果不可被重跑冲掉）。非 specs 受影响（impact.json `section4_only`）不建 stub，仅计数回报——它们已由 cr-doc 记入 CR §4（决策 D5）。
 
-**② 就位校验**（同脚本 `--verify` 模式，本步完成判据，rc≠0 停步）：
+**② 就位校验**（同宿主工具 `verify: true` 模式，本步完成判据，rc≠0 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/stub-per-stage.py --impact project/inputs/extracted/change/impact.json --specs-root project/specs \
-  --template project/traceability/mounts/templates/cr-stage-impact.md.tpl \
-  --stage-dirs "prd,sys,sw-srs,sw-arch,sqt-tr,sqt-tc,sqt-tp" --status pending --verify --json
+```
+yxspec_product_stub_per_stage { impact: 'project/inputs/extracted/change/impact.json', specsRoot: 'project/specs', template: 'project/traceability/mounts/templates/cr-stage-impact.md.tpl', stageDirs: 'prd,sys,sw-srs,sw-arch,sqt-tr,sqt-tc,sqt-tp', status: 'pending', verify: true, json: true }
 ```
 
 校验口径：受影响阶段数 = stub 落盘数、每个 stub 存在且 frontmatter `status: pending`、`cr_id/stage` 与 impact 一致。

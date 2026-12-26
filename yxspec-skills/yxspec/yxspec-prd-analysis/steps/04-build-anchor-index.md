@@ -18,16 +18,13 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE build-anchor-index --config $CFG --out $OUT/anchor_index.json
+```
+yxspec_product_pipeline { command: 'build-anchor-index', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', out: 'project/inputs/extracted/prd/anchor_index.json' }
 ```
 
 6 大板块锚点模板索引 + form_factor 形态裁剪；条目主键 anchor_id（保持大写），FORM-EXCLUDED 条目打 `form_excluded=true` 保留。
 
-**完成条件**：`$OUT/anchor_index.json` 存在，total_anchors > 0；`PRDFP-FPINDEX` → done。后置门控加强：`python3 -c "import json;d=json.load(open('$OUT/anchor_index.json'));assert d['total_anchors']>0"`。
+**完成条件**：`$OUT/anchor_index.json` 存在，total_anchors > 0；`PRDFP-FPINDEX` → done。后置门控加强：复核 build-anchor-index 工具输出（或 `$OUT/anchor_index.json` 的 `total_anchors` 字段）> 0。
 
 台账 action：`anchor-index/build-anchor-index`。
 

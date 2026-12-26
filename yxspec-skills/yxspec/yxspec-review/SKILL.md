@@ -50,14 +50,14 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-review', stage: 'review', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
 4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-review', stage: 'review', goto: '<目标步名>' }`。
 
-**禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
+**禁止任意跳步/合并**：分发器一次只发一步（纯发纸，不判完成）；本步未完成不得发下一步（`next: true`），完成判定由 step 自己首尾自判。
 
 
 ## 步协议（每步收尾通用纪律）
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

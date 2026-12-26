@@ -21,7 +21,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'flow-migration',
 # 只读盘点（示例取数；结果写审计记录，绝不落 project/ 之外）
 ls -1 "<legacy-root>"
 grep -rn "Agent(\|subagent\|spawn" "<legacy-root>" --include=*.md --include=*.py | head -50
-python3 -c "import pathlib,sys;r=pathlib.Path(r'<legacy-root>');print(sum(1 for p in r.rglob('*') if p.is_file()))"
+find "<legacy-root>" -type f | wc -l
 ```
 
 - **blocker 优先于完整**：无法证明调用闭包、workspace 不唯一、来源不明 → 在记录里标 **blocker** 并继续盘点其余部分；**不许**用邻近文件推断、不许复制一份「临时正确」的实现、不许把缺失证据标成 verified。

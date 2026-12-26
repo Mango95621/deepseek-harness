@@ -28,7 +28,7 @@ MIGRATION_RECORD_DIR   REPO_ROOT/.agents/migration-records/<target-skill-name>/
 ├── SKILL.md
 ├── agents/openai.yaml        # required host invocation metadata (allow_implicit_invocation: false)
 ├── prompts/                  # controller-private faithful role bodies
-├── scripts/                  # flow-local scripts and optional resolver
+├── scripts/                  # flow-local runtime scripts (host-provided tools are not copied)
 ├── templates/                # flow-local runtime templates
 ├── rules/                    # flow-local runtime rules
 ├── references/               # flow-local runtime reference assets (conditional; see below)
@@ -48,12 +48,12 @@ MIGRATION_RECORD_DIR   REPO_ROOT/.agents/migration-records/<target-skill-name>/
 生成的 controller 不维护 `SKILL_DIR`、`FRAMEWORK_ROOT`、`PROJECT_ROOT` 这类安装路径表。
 
 - package-local `prompts/`、`scripts/`、`templates/` 和 `rules/` 按实际加载 package 的相对资源解析；脚本从自身 `realpath` 定位同包资源。
-- `workspace_root` 由 host 传入绝对路径，或由复制进 target 的 `resolve_workspace.py` 按 flow-specific markers 从进程位置向上唯一解析。
+- `workspace_root` 由 host 传入绝对路径；宿主未传入时按单仓基线取宿主 cwd 作为仓根，并按 flow-specific markers 校验唯一性。
 - package root 只能用于 package-local resource lookup，绝不能参与 workspace 搜索；不使用固定 `.parent[N]` 推导业务根。
 - workspace 零候选或多候选时停止并报告 `WORKSPACE_ROOT_NOT_FOUND` 或 `WORKSPACE_ROOT_AMBIGUOUS`；不得猜测。
 - 运行时 shared resources 只有在 controller 明确列为 delivery closure 后才能使用。
 
-resolver 模板见 [`../assets/resolve_workspace.py`](../assets/resolve_workspace.py)。复制到 target 的 `scripts/resolve_workspace.py`；它是只读 bootstrap，不读取审计目录、不写 state、不创建目录。
+workspace 绑定按单仓基线（宿主 cwd 即仓根）处理，不再随包复制 resolver 脚本；它是只读约定，不读取审计目录、不写 state、不创建目录。
 
 ## 4. Authority and execution contract
 
@@ -84,7 +84,7 @@ controller 仅承载 source 已证明的控制行为：阶段顺序、输入输�
 - fixed installation paths → package-relative resources + independent workspace binding；
 - harness-specific dispatch primitive → neutral payload and controller-owned state；
 - source execution constitution → slice inlining（`contracts/slices/` 生成期内联 + 内容三分 + `rules_inline` 登记，LD-015）；
-- source prompt 机械可替换锚点 → 随包渲染脚本派发（`script-rendered-prompt-dispatch`，LD-018 渲染三则：复制 assets/render_prompt.py 为 target scripts、锚点映射表进 controller、prompts/ 正文保持 faithful）；交付走 **spawn-file 盲派发**（LD-027 三次裁决 / LD-032① 取代 LD-018 的「controller 单次 Read + 注入 prompt_text」承载方式）：默认 `project/traceability/spawn/dispatch/<role>-<per-worker-id>.md` + `prompt_sha256`，worker 首个动作 Read+核对 hash（不符先重渲染比对，仍不符才 failed/prompt_hash_mismatch），**渲染产物全文不进 controller 上下文**（渲染/落盘/hash/派发全 shell 机械，controller 只消费 stderr 诊断行；禁止为派发或排查而 Read 全文），worker 瘦回报（状态词/计数/产物路径，产物落盘不回传）；仅渲染产物 ≲4KB 且并发=1 可退化 inline（`prompt_text`）。通道选择是 controller 自主机械判定，不是用户决策点；同 role 并发严禁共用同一路径（LD-032②）。禁止 ruflo 系（LD-028）。
+- source prompt 机械可替换锚点 → 宿主渲染工具派发（`script-rendered-prompt-dispatch`，LD-018 渲染三则：使用宿主 `yxspec_render_prompt`、锚点映射表进 controller、prompts/ 正文保持 faithful）；交付走 **spawn-file 盲派发**（LD-027 三次裁决 / LD-032① 取代 LD-018 的「controller 单次 Read + 注入 prompt_text」承载方式）：默认 `project/traceability/spawn/dispatch/<role>-<per-worker-id>.md` + `prompt_sha256`，worker 首个动作 Read+核对 hash（不符先重渲染比对，仍不符才 failed/prompt_hash_mismatch），**渲染产物全文不进 controller 上下文**（渲染/落盘/hash/派发全宿主工具 + shell 机械，controller 只消费诊断行；禁止为派发或排查而 Read 全文），worker 瘦回报（状态词/计数/产物路径，产物落盘不回传）；仅渲染产物 ≲4KB 且并发=1 可退化 inline（`prompt_text`）。通道选择是 controller 自主机械判定，不是用户决策点；同 role 并发严禁共用同一路径（LD-032②）。禁止 ruflo 系（LD-028）。
 
 不自动添加 preflight、capability gate、workflow confirmation、running-session choice、retry/phase/artifact/commit policy、prompt restrictions、model/capability tiers 或业务抽象。
 
@@ -115,13 +115,10 @@ controller 仅承载 source 已证明的控制行为：阶段顺序、输入输�
 - source 已有的阶段顺序、并发、retry、确认、stop、resume 和 commit timing；
 - audit directory 不存在时的 target smoke。
 
-**终审硬门（LD-008，不可跳过）**：静态与 fixture 验证完成后必须实跑随迁移器携带的 validator 并保留原始输出——
+**终审硬门（LD-008，不可跳过）**：静态与 fixture 验证完成后必须实跑宿主 validator 工具并保留原始输出——
 
-```bash
-python3 <本 skill 目录>/scripts/validate-migration-package.py <TARGET_SKILL_DIR> \
-  --contract <record-root>/flow-contract.json \
-  --legacy-command <旧入口路径> \
-  --record-root <record-root>
+```
+yxspec_product_validate_migration_package { skillDir: '<TARGET_SKILL_DIR>', contract: '<record-root>/flow-contract.json', legacyCommand: '<旧入口路径>', recordRoot: '<record-root>' }
 ```
 
 退出码必须为 0（输出 `RESULT: PASS`）。任何 FAIL 项先修 target 或审计记录再重跑；不得用「模型自检通过」替代终审，也不得在 FAIL 状态下宣布迁移完成；`static-validation.md` 必须记录本次退出码与 FAIL→修复→重跑过程。没有 validator 证据的 `STATIC_PORTED=complete` 无效。

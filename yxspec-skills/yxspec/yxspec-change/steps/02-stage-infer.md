@@ -20,25 +20,24 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：cascade（受影响阶段推导）** —— §C 源类别判定 → §D 级联扩展 → impact.json 落盘。
 
-**① 推导**（确定性脚本，规则全在 `project/traceability/mounts/rules/stage-map.json`，魔法值零内嵌）：
+**① 推导**（确定性宿主工具，规则全在 `project/traceability/mounts/rules/stage-map.json`，魔法值零内嵌）：
 
-```bash
-python3 project/traceability/mounts/scripts/infer-cascade.py --diff-report project/inputs/extracted/change/diff-report.json --raw-root project/inputs/raw \
-  --stage-map project/traceability/mounts/rules/stage-map.json --out project/inputs/extracted/change/impact.json --json
+```
+yxspec_product_infer_cascade { diffReport: 'project/inputs/extracted/change/diff-report.json', rawRoot: 'project/inputs/raw', stageMap: 'project/traceability/mounts/rules/stage-map.json', out: 'project/inputs/extracted/change/impact.json', json: true }
 ```
 
 判定口径：每个差异文件的**源类别**按 raw 基线命中路径与文件名关键词匹配（产品需求/法规/企业标准/开发协议/机制分析/仅编码），再由映射表取**入口阶段**与**级联链**。rc=0 通过；rc=1 = 有文件无法判源类别（issues 列名，人工归类后重跑）。
 
-**② 分支语义**（不立判定步，脚本按规则自动走）：
+**② 分支语义**（不立判定步，宿主工具按规则自动走）：
 
 | 分支 | 规则（§D 级联硬规则） |
 |------|----------------------|
 | prd 全链 | 入口 `prd` → 级联 sys/sw-srs/sw-arch/sqt-tr/sqt-tc，各 stub 标注 `触发原因=PRD变更级联` |
 | sw-srs 软件链 | 入口 `sw-srs`（协议类）→ 只级联 sw-arch/sqt-tr/sqt-tc，**不上溯** PRD/SYS |
 | 无 specs 入口 | 仅编码/缺陷（不含产品语义）→ 无 stub，仅记 CR §4 登记行（决策 D5：非 specs 阶段不建 stub） |
-| 企业标准 | 入口 `prd`/`sys` 视内容，由主 agent 按差异语义在 ② 后修正 impact.json（脚本给默认入口） |
+| 企业标准 | 入口 `prd`/`sys` 视内容，由主 agent 按差异语义在 ② 后修正 impact.json（宿主工具给默认入口） |
 
-**③ 语义复核**——脚本产出后主 agent 过一遍 impact.json：specs-owning 集是否覆盖全部差异语义、级联触发原因是否如实；受影响阶段 ≥ 3 且跨产品/软件链时按链路分组并行复核（旧 Dispatch 条件）——**同一批次发出全部链路的复核派发调用（或全部 `run_in_background: true` 后统一等待），禁止逐链路阻塞等待**；分片只回报「链路 + 阶段集 + 覆盖结论」，不写 impact.json、不改阶段状态，最终入档由主 agent 收口。确认后 impact.json 即为 cr-doc 与 stub-scaffold 的唯一推导单源（`affected_stages` 与 CR frontmatter、stub 位置同源）。
+**③ 语义复核**——宿主工具产出后主 agent 过一遍 impact.json：specs-owning 集是否覆盖全部差异语义、级联触发原因是否如实；受影响阶段 ≥ 3 且跨产品/软件链时按链路分组并行复核（旧 Dispatch 条件）——**同一批次发出全部链路的复核派发调用（或全部 `run_in_background: true` 后统一等待），禁止逐链路阻塞等待**；分片只回报「链路 + 阶段集 + 覆盖结论」，不写 impact.json、不改阶段状态，最终入档由主 agent 收口。确认后 impact.json 即为 cr-doc 与 stub-scaffold 的唯一推导单源（`affected_stages` 与 CR frontmatter、stub 位置同源）。
 
 > 幂等：impact.json 已存在且覆盖 diff-report 全部文件时本步自跳；重推导删 impact 后重跑。
 

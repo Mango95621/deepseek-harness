@@ -20,16 +20,15 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：batch（答题模板批量导入）** —— 扫 `project/inputs/clarify/batches/clq-batch-*.md` 的已填答案回填 `project/inputs/clarify/clq_index.json`（留空=接受 default / skip / deferred 三态，confidence/answered_by 同步记录），刷新 `project/inputs/clarify/clq-index.md` 应答状态。
 
-```bash
-python3 project/traceability/mounts/scripts/import-batch.py --clq project/inputs/clarify/clq_index.json --batch-dir project/inputs/clarify/batches \
-  --index-out project/inputs/clarify/clq-index.md --answered-by "${ANSWERED_BY:-unknown}" --json
+```
+yxspec_product_import_batch { clq: 'project/inputs/clarify/clq_index.json', batchDir: 'project/inputs/clarify/batches', indexOut: 'project/inputs/clarify/clq-index.md', answeredBy: '${ANSWERED_BY:-unknown}', json: true }
 ```
 
 - **半停止闸（rc=3）**：显式填写/跳过/推迟计数为零（与旧人工判定对齐——「至少一个模板含非空 answer 行」；留空触发的接受默认**不算**填写痕迹，否则刚生成的模板首轮即被空导入）→ rc=3 `batches_no_answers`——**这是设计内停步**：向用户复述分发物路径与 blocking 分布后结束本轮 run，等填写后 `--goto clq-import` 重入；不是故障，不得伪造空导入继续。
 - **柔性导入**：部分填写也导入已填部分（`remaining_blocking_open` 如实上报；blocking 未清不阻塞本步，收段日志会标 can_advance=false）。
 - **幂等**：重复导入同一批模板结果一致（同答案覆盖同值）；只刷新索引状态，不重写 batches/ 模板。
 - **解析容错**：`- **answer**: x` / `- **answer** : x` / `- **answer** x` 均识别；模板占位说明行不算填写。`errors[]` 非空（CLQ-ID 拼写错/被删）→ 对照 clq_index.json 人工修模板后重跑本步。
-- **台账**：`explicit_count`/`default_accepted_count`/`skipped_count`/`deferred_count`/`remaining_blocking_open` 从 `--json` 抄；answered_by 取环境变量 `ANSWERED_BY`（无则 unknown）。
+- **台账**：`explicit_count`/`default_accepted_count`/`skipped_count`/`deferred_count`/`remaining_blocking_open` 从工具 JSON 输出抄；answered_by 取环境变量 `ANSWERED_BY`（无则 unknown）。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

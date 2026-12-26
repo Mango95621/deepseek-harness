@@ -20,18 +20,14 @@ echo "gate: 输入就绪（1 项）"
 
 > **派发协议与反例黑名单唯一源**：`project/traceability/mounts/references/dispatch-protocol.md`（先读后派发）。
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-
+```
 # 1. 生成 domain-judge prompts（批量对 UNMATCHED/UNANCHORED；每批 ≤20 条 + 域白名单）
-python3 $PIPE gen-worker-prompts --config $CFG --mode domain-judge --partial-dir $OUT/partial/
+yxspec_product_pipeline { command: 'gen-worker-prompts', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', mode: 'domain-judge', partialDir: 'project/inputs/extracted/prd/partial/' }
 # 2. 滑窗 spawn domain-judge（judge_only=true；角色契约内联于生成 prompt（JUDGE_ROLE；源 agent 文件缺失重构）；
 #    done 判据 = domain_judge_results/domain_judge_{bid}.json 落盘；调度协议同派发协议）
 # 3. 归类：置信度 ≥ domain_judge.confidence_threshold（0.70）按判定域归类；低置信/无源信号 → 记录永久 OI 进 A.2
 # 4. 补提取计划（三重基准：①强命中未覆盖 ∪ ②golden-claims miss ∪ ③Strong 需求句未处置；supplement.bases 可开关）
-python3 $PIPE supplement-plan --config $CFG
+yxspec_product_pipeline { command: 'supplement-plan', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml' }
 # 5. 滑窗 spawn 补提取 worker（复用 extract 角色（project/traceability/mounts/prompts/extract-worker.md）；
 #    产出 partial-extract-supplement-{bid}.md + extract-file G5 自检过；
 #    命名 supplement- 前缀 verify-partials F1 豁免）→ 重 merge

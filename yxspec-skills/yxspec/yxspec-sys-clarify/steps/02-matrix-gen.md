@@ -1,5 +1,5 @@
 
-> **本步原则**：分发物落盘即停：Matrix 是给用户填的答题件不是终点——产物落盘并过机械复核后，向用户展示三阶段分工与 blocking 分布即结束本轮 run 停等作答（回收 = answer-import，禁止自行越过停等继续收段）；已回答 Matrix 在则生成幂等自跳（断点续传）。盲派发（LD-027）：本 agent 不得让渲染产物全文经过自身上下文——role prompt 由备料 run.py 机械渲染落盘并计 prompt_sha256，派发 payload 只给 prompt_file + prompt_sha256 + run_parameters + output_contract；worker 首个动作 Read 该文件核对 sha256（不符即 failed/prompt_hash_mismatch），核对通过后该文件即唯一 role 依据，禁为派发而 Read 渲染产物全文。worker 是 controller 的执行单元不是第二套编排：worker 不派 subagent、只写自己 output contract 的产物、终局瘦回报只带状态词 + 计数 + 产物路径 + 失败原因（产物全文落盘不回传），上下文不足以 NEEDS_CONTEXT 上报不猜测；workflow state / 阶段状态 / 人工决策 / attempt / retry / stop / commit authorization 独占归本 agent。并发话术落到工具调用粒度：本步单 worker 一条消息单 invoke 即全部派发；未来分片多 worker 必须同一批次发出全部窗口内派发（或 run_in_background 后统一等待），禁止逐个阻塞等待——单消息 tool_calls ≤100 为物理总控。worker 上游 CLQ 交叉引用防双源漂移（已被 clq_index 回答的主题不重复提问，只投影引用；该文件缺失属正常，跳过交叉引用不停步）；上游材料变更后下游产物标记 stale（重跑本步覆盖重出）。
+> **本步原则**：分发物落盘即停：Matrix 是给用户填的答题件不是终点——产物落盘并过机械复核后，向用户展示三阶段分工与 blocking 分布即结束本轮 run 停等作答（回收 = answer-import，禁止自行越过停等继续收段）；已回答 Matrix 在则生成幂等自跳（断点续传）。盲派发（LD-027）：本 agent 不得让渲染产物全文经过自身上下文——role prompt 由 `yxspec_product_matrix_three_phase` 的 `prepare` 阶段机械渲染落盘并计 prompt_sha256，派发 payload 只给 prompt_file + prompt_sha256 + run_parameters + output_contract；worker 首个动作 Read 该文件核对 sha256（不符即 failed/prompt_hash_mismatch），核对通过后该文件即唯一 role 依据，禁为派发而 Read 渲染产物全文。worker 是 controller 的执行单元不是第二套编排：worker 不派 subagent、只写自己 output contract 的产物、终局瘦回报只带状态词 + 计数 + 产物路径 + 失败原因（产物全文落盘不回传），上下文不足以 NEEDS_CONTEXT 上报不猜测；workflow state / 阶段状态 / 人工决策 / attempt / retry / stop / commit authorization 独占归本 agent。并发话术落到工具调用粒度：本步单 worker 一条消息单 invoke 即全部派发；未来分片多 worker 必须同一批次发出全部窗口内派发（或 run_in_background 后统一等待），禁止逐个阻塞等待——单消息 tool_calls ≤100 为物理总控。worker 上游 CLQ 交叉引用防双源漂移（已被 clq_index 回答的主题不重复提问，只投影引用；该文件缺失属正常，跳过交叉引用不停步）；上游材料变更后下游产物标记 stale（重跑本步覆盖重出）。
 
 ## 会话台账（Step级）
 
@@ -22,8 +22,8 @@ echo "gate: 输入就绪（2 项）"
 
 **阶段 A · 断点续传（机械判定，先于一切派发）**：
 
-```bash
-python3 project/traceability/mounts/scripts/matrix-three-phase.py --mode seq --matrix-dir project/inputs/clarify/clq_sys --json
+```
+yxspec_product_matrix_three_phase { mode: 'seq', matrixDir: 'project/inputs/clarify/clq_sys', json: true }
 ```
 
 - rc=3 `matrix_already_answered` → **本步自跳生成**（已存在 `-answered` Matrix，断点续传 = 节点幂等）：直接向用户报告既有 Matrix 路径后 `--goto answer-import` 进回收段。
@@ -32,18 +32,13 @@ python3 project/traceability/mounts/scripts/matrix-three-phase.py --mode seq --m
 
 **阶段 B · 备料渲染（盲派发 LD-027；渲染/落盘/计 hash 全 shell 机械，零派发回合）**：
 
-```bash
-python3 project/traceability/mounts/scripts/matrix-three-phase.py --mode prepare \
-  --prompt project/traceability/mounts/prompts/sys-clarify-worker.md \
-  --rules project/traceability/mounts/rules/sys-clarify-rules.yaml \
-  --matrix-seq <阶段 A 的 seq> \
-  --dispatch-root project/traceability/dispatch \
-  --json
+```
+yxspec_product_matrix_three_phase { mode: 'prepare', prompt: 'project/traceability/mounts/prompts/sys-clarify-worker.md', rules: 'project/traceability/mounts/rules/sys-clarify-rules.yaml', matrixSeq: '<阶段 A 的 seq>', dispatchRoot: 'project/traceability/dispatch', json: true }
 ```
 
-- 渲染器 = `project/traceability/mounts/scripts/matrix-three-phase.py` 同 cell 的 `scripts/ops/render_prompt.py`（确定性锚点替换，最长锚点优先 + 哨兵通道，填值后不二次替换）；锚点映射表：`templates/rules/clarify/sys-clarify-rules.yaml` → `project/traceability/mounts/rules/sys-clarify-rules.yaml` 绝对路径、`clq-sys-matrix-2026-001.md` → 本轮实际产物文件名；两锚点 `--require` 缺失即渲染失败（不得带残留派发）。
-- 输出：交付副本落 `project/traceability/dispatch/<sys-clarify-worker-{matrix_seq}.md>`，`--json` 回 `prompt_file`（绝对路径）/`prompt_sha256`（64 hex）/`prompt_bytes`/`replacements`/`channel`。
-- **controller 不得让渲染产物全文经过自身上下文**——本命令只消费 run.py 的诊断 JSON；**禁止为派发而 Read 渲染产物全文**，禁止「Read 模板 → 物化 → 再 Read」多趟循环；原件 `project/traceability/mounts/prompts/sys-clarify-worker.md` 保持 byte-faithful，渲染只作用于交付副本。
+- 渲染器 = `yxspec_product_matrix_three_phase` 的 `prepare` 阶段内置渲染（等价宿主工具 `yxspec_product_render_prompt`：确定性锚点替换，最长锚点优先 + 哨兵通道，填值后不二次替换）；锚点映射表：`templates/rules/clarify/sys-clarify-rules.yaml` → `project/traceability/mounts/rules/sys-clarify-rules.yaml` 绝对路径、`clq-sys-matrix-2026-001.md` → 本轮实际产物文件名；两锚点 `require` 缺失即渲染失败（不得带残留派发）。
+- 输出：交付副本落 `project/traceability/dispatch/<sys-clarify-worker-{matrix_seq}.md>`，工具 JSON 回 `prompt_file`（绝对路径）/`prompt_sha256`（64 hex）/`prompt_bytes`/`replacements`/`channel`。
+- **controller 不得让渲染产物全文经过自身上下文**——本命令只消费 `yxspec_product_matrix_three_phase` 的诊断 JSON；**禁止为派发而 Read 渲染产物全文**，禁止「Read 模板 → 物化 → 再 Read」多趟循环；原件 `project/traceability/mounts/prompts/sys-clarify-worker.md` 保持 byte-faithful，渲染只作用于交付副本。
 - 通道判定：`prompt_bytes ≤ 4KB 且并发=1` 才可 inline `prompt_text`；否则 **spawn-file**（本 role 正文 ≫ 阈值 → 常态 spawn-file）。通道选择是主 agent 自主技术决策，不是用户决策点——禁止向用户提问；**并发 >1 或注入体大（≳10KB/份）必须 spawn-file，禁止降级串行**。
 
 **阶段 C · 盲派发（main agent 动作，工具调用粒度）**——用宿主通用 subagent 原语派发 **1 个** matrix worker；payload 只带 `prompt_file` + `prompt_sha256` + 执行规则 + run_parameters + output_contract（**不含 role 正文**）：
@@ -78,8 +73,8 @@ rules_inline: [worker-doc-base, dispatch-protocol, orchestrator-gate]   # 切片
 
 **阶段 D · 回收与机械复核（worker 返回后；任一不满足按 Failure 处置，不得合成成功）**：
 
-```bash
-python3 project/traceability/mounts/scripts/matrix-three-phase.py --mode verify --matrix <matrix_file> --anchoring-gate 80 --json
+```
+yxspec_product_matrix_three_phase { mode: 'verify', matrix: '<matrix_file>', anchoringGate: 80, json: true }
 ```
 
 - 4 项自检（frontmatter 完整性 / `total_clq` 与 `^### CLQ-` 计数一致 / `phase_label` 全覆盖 / `deferred` 一致）逐项复核 worker 结论，不全 pass → 按失败项退回 worker 修正重写（`[MATRIX-SELFCHECK-FAIL]`）。
@@ -88,9 +83,9 @@ python3 project/traceability/mounts/scripts/matrix-three-phase.py --mode verify 
 
 **降级与审查标注**（worker 按规则表处置，verify 逐一核）：`[RULES-DEGRADED]`（规则缺失，按 prompt 内置表）/ `[BINDING-MISSING]`（Binding 缺失或信息不足，按需回退原始 DS）/ `[BOUNDARY-REVIEW]`（未命中 include/exclude，保守生成）/ `[LABEL-REVIEW]`（sub_type 无匹配，默认 `[SYS.2-P2]`）。`project/inputs/clarify/clq_sys/clq-sys-matrix-*-answered*.md` 已存在时阶段 A 即短路——**禁止重复生成同主题新矩阵**。
 
-**执行环境纪律（编排器侧）**：临时文件（渲染产物、probe 结果）一律落 `project/traceability/dispatch` 等 `project/` 内运行态路径，**禁止 `/tmp/*`**（Windows / Linux 均生效）；Bash 中执行多行 Python 禁止 heredoc 内嵌——写 `scripts/_tmp_*.py` 再执行并清理。上游变更后下游产物标记 stale（重跑本步覆盖重出）。
+**执行环境纪律（编排器侧）**：临时文件（渲染产物、probe 结果）一律落 `project/traceability/dispatch` 等 `project/` 内运行态路径，**禁止 `/tmp/*`**（Windows / Linux 均生效）；临时脚本统一用 Write 落盘后执行、用后清理，禁止 Bash heredoc 内嵌。上游变更后下游产物标记 stale（重跑本步覆盖重出）。
 
-**台账**：`seq`/`total_clq`/`coverage`/`anchoring_rate`/`self_check` 从三次 `--json` 抄。
+**台账**：`seq`/`total_clq`/`coverage`/`anchoring_rate`/`self_check` 从三次工具 JSON 输出抄。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

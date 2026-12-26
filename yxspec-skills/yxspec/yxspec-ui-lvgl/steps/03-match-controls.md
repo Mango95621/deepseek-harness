@@ -20,15 +20,24 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：evidence（三路证据匹配 + 分级，Q2 脚本）** —— 对每条触发源条目，在目标页 v1 对照表 / `dynamic-elements.json` / ui 树中找候选控件，按 `project/traceability/mounts/rules/binding-rules.md` §2 打分（语义匹配 `2` 分 / 坐标佐证 `1` 分 / 动态登记 `1` 分，相容表见 §3），分级后**回写** `project/specs/ui-lvgl/ui-trigger-map-<spec_id>.json`。
 
-```bash
-python3 project/traceability/mounts/scripts/match-evidence.py --spec-config project/config/yxspec.json \
-  --ui-dir project/specs/ui-lvgl --pages-dir project/specs/ui-lvgl/pages \
-  --parsed-ui-ue project/inputs/parsed_ui_ue --answers-dir project/inputs/clarify/ui_lvgl_bind \
-  --threshold auto_low --score-semantic 2 \
-  --score-coord 1 --score-dynamic 1 \
-  --auto-score 3 --auto-low-score 2 \
-  --coord-tolerance 4 --keep 5 \
-  --write --json
+```
+yxspec_ui_design_match_evidence {
+  specConfig: 'project/config/yxspec.json',
+  uiDir: 'project/specs/ui-lvgl',
+  pagesDir: 'project/specs/ui-lvgl/pages',
+  parsedUiUe: 'project/inputs/parsed_ui_ue',
+  answersDir: 'project/inputs/clarify/ui_lvgl_bind',
+  threshold: 'auto_low',
+  scoreSemantic: 2,
+  scoreCoord: 1,
+  scoreDynamic: 1,
+  autoScore: 3,
+  autoLowScore: 2,
+  coordTolerance: 4,
+  keep: 5,
+  write: true,
+  json: true,
+}
 ```
 
 **分级**（源 phase-2.1 逐字；首期阈值 = `auto_low`）：
@@ -39,11 +48,11 @@ python3 project/traceability/mounts/scripts/match-evidence.py --spec-config proj
 | = `2` | `auto_low` | 进入动态化，**列在报告中供抽查** |
 | ≤1 分 / **同分多候选** / 无候选 | `needs_clarify` | 出澄清卡（clarify 策略投递） |
 
-阈值收紧为 `auto` 时 `auto_low` 也升级为澄清（`--threshold auto`，由 `auto_low` 拨）。
+阈值收紧为 `auto` 时 `auto_low` 也升级为澄清（`threshold: 'auto'`，由 `auto_low` 拨）。
 
 **禁止**：无证据臆造绑定；一条触发源绑多个控件时必须**全部登记**（候选全留，不截成第一个）。`page_switch` / `ui_local` 不参与控件匹配（前者走页切换矩阵、后者走旁路登记）。
 
-**半停止回收（本步是两段式的回收端）**：`--answers-dir` 指向澄清卡目录——人工回填后重跑本步即回收，以人工指定为准（`match_grade=manual`）：
+**半停止回收（本步是两段式的回收端）**：`answersDir` 指向澄清卡目录——人工回填后重跑本步即回收，以人工指定为准（`match_grade=manual`）：
 
 | 卡片 `選:` 行 | 处置 |
 |---|---|
@@ -54,9 +63,9 @@ python3 project/traceability/mounts/scripts/match-evidence.py --spec-config proj
 
 未回填条目保持 `matched` 前的状态，**不进入动态化**（dynamic-apply 步只处理已定级条目）。
 
-**语义匹配派发（源 Dispatch 节）**：单页条目量 > `50` 时，语义匹配可由宿主通用 subagent 承载（run.py 的机械打分仍为唯一回写者；subagent 只产出候选证据，不改 status）。派发纪律**落到工具调用粒度**：同一批次发出全部窗口内 worker 调用（或逐个 `run_in_background` 后统一等待结果），**禁止逐桶阻塞等待**（逐桶等待 = 实际串行，总耗时=各桶之和）。
+**语义匹配派发（源 Dispatch 节）**：单页条目量 > `50` 时，语义匹配可由宿主通用 subagent 承载（`yxspec_ui_design_match_evidence` 的机械打分仍为唯一回写者；subagent 只产出候选证据，不改 status）。派发纪律**落到工具调用粒度**：同一批次发出全部窗口内 worker 调用（或逐个 `run_in_background` 后统一等待结果），**禁止逐桶阻塞等待**（逐桶等待 = 实际串行，总耗时=各桶之和）。
 
-> 幂等：`--write` 只更新被处理页的条目（其余原样保留），重跑同输入同结果；已回填条目按人工答案覆写。
+> 幂等：`write: true` 只更新被处理页的条目（其余原样保留），重跑同输入同结果；已回填条目按人工答案覆写。
 > 坐标证据路不可用时（ui 树缺失/不可解析）如实标注「该路不计分」，**不臆造坐标**；无候选/语义未命中 → `needs_clarify`（并提示可能缺切图注释或 ui 树）。
 
 **策略：card（澄清卡投递 + 半停止）** —— 把 `project/specs/ui-lvgl/ui-trigger-map-<spec_id>.json` 里**待澄清**条目（`match_grade` 空、或 `match_note` 含同分多候选/无候选、或阈值升级为澄清的 `auto_low`）按页渲染澄清卡，投递到 `project/inputs/clarify/ui_lvgl_bind/`。**不另造澄清机制**——通道是 `yxspec-clarify`（外部能力，本命令只投递不编排）。
@@ -80,7 +89,7 @@ python3 project/traceability/mounts/scripts/match-evidence.py --spec-config proj
 **② 半停止**：卡片落盘即本轮 run **到此为止**——向用户复述卡片路径与待澄清条数，提示：
 
 > 控件绑定澄清卡已投递（`project/inputs/clarify/ui_lvgl_bind/`）。请人工填写各卡 `選:` 行后，重跑本步回收答案
-> （`match-controls`：match 策略读 `--answers-dir project/inputs/clarify/ui_lvgl_bind` 以人工指定为准），
+> （`match-controls`：match 策略读 `answersDir: 'project/inputs/clarify/ui_lvgl_bind'` 以人工指定为准），
 > 再 `--next` 进入 dynamic-apply。**签名/裁决由人工填写，AI 禁填。**
 
 填写约定（源卡模板同口径）：`選:` 留空 = 接受卡上「推荐」；`選: <组件名>` = 绑定该控件；`選: none` = 确认不绑任何控件；`選: defer` = 推迟（下次仍出卡）。

@@ -693,7 +693,11 @@
       "@deepseek-ai/dsh-yxspec-skill-runtime": ["./packages/yxspec/yxspec-skill-runtime/src"],
       "@deepseek-ai/dsh-yxspec-step": ["./packages/yxspec/yxspec-step/src"],
       "@deepseek-ai/dsh-yxspec-swe-skills": ["./packages/yxspec/yxspec-swe-skills/src"],
+      "@deepseek-ai/dsh-yxspec-swe-skills": ["./packages/yxspec/yxspec-swe-skills/src"],
       "@deepseek-ai/dsh-yxspec-ui-skills": ["./packages/yxspec/yxspec-ui-skills/src"],
+      "@deepseek-ai/dsh-yxspec-product-skills": ["./packages/yxspec/yxspec-product-skills/src"],
+      "@deepseek-ai/dsh-yxspec-sqt-skills": ["./packages/yxspec/yxspec-sqt-skills/src"],
+      "@deepseek-ai/dsh-yxspec-ui-design-skills": ["./packages/yxspec/yxspec-ui-design-skills/src"],
       "@deepseek-ai/dsh-yxspec-uiue-parse": ["./packages/yxspec/yxspec-uiue-parse/src"]
       // END generated package aliases
     }

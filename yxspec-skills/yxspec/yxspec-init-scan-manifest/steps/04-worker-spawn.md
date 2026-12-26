@@ -31,13 +31,7 @@ echo "gate: 输入就绪（3 项）"
 - **命名约定**：产物文件名一律小写 slug（`bucket_ambiguity_<id 小写>.json`、`init-brief-<slug>.md`）；字段值 `bucket_id`/`local_id` 保留大写（`INIT-W01-001`）。Windows 大小写不敏感、Linux 敏感——写盘与校验一律用小写 slug。
 - **外部依赖（宿主能力，不随本仓交付）**：convert worker 按扩展名触发宿主的 `xlsx`/`docx`/`pdf`/`pptx` 转换能力（already-authoritative）；宿主不提供该能力时 convert 桶以 `failed / convert_skill_failed` 上报，**不静默强转**。
 
-```bash
-# 全量幂等：WORKER_LIST = 所有 worker 桶；已产出（bucket_ambiguity_{id}.json 存在）的桶跳过派发，
-# 保留原 AMB 号；若要强制重解析某桶，删除其 json 后重跑即可。
-# 宿主方言兜底：取数统一 python3（并非所有宿主装 jq）；Windows 管道输出可能带 \r，
-# 污染桶名会让 brief 生成报 bucket_not_found: INIT-W01\r —— 末尾一律 tr -d '\r'。
-WORKER_LIST=$(python3 -c "import json;print('\n'.join(b['bucket_id'] for b in json.load(open('project/inputs/bucket_plan.json',encoding='utf-8'))['buckets'] if not b.get('skip_worker')))" | tr -d '\r')
-```
+从 `project/inputs/bucket_plan.json` 读取 `buckets`，收集 `skip_worker != true` 的 `bucket_id` 列表（按 `bucket_id` 升序，记为 `WORKER_LIST`）：全量幂等，已产出（`bucket_ambiguity_{id}.json` 存在）的桶跳过派发、保留原 AMB 号；若要强制重解析某桶，删除其 json 后重跑即可。
 
 （以下 sliding-window 调度仅在 `WORKER_LIST` 非空时执行）
 
@@ -47,14 +41,9 @@ WORKER_LIST=$(python3 -c "import json;print('\n'.join(b['bucket_id'] for b in js
 2. 维护一个 in-flight 集合，最多 16 个并发 worker
 3. **阶段 A · 备料（当前窗口全部待派桶一次做完；本阶段零派发，不调任何 subagent）**：
    1. 幂等过滤：剔除 `project/inputs/extracted/init/bucket_ambiguity_<id 小写>.json` 已存在的桶
-   2. **批量生成 brief —— 一条 bash 循环跑完全窗口，禁止逐桶开回合**（worker 的输出 JSON 与 brief 同目录：bucket_ambiguity_{id}.json）：
-```bash
-      for B in $WORKER_LIST; do
-        L=${B,,}
-        [ -f "project/inputs/extracted/init/bucket_ambiguity_${L}.json" ] && continue
-        python3 project/traceability/mounts/scripts/dispatch-sliding-window.py --bucket-id "$B" --out project/inputs/extracted/init/init-brief-${L}.md \
-          --brief-tpl project/traceability/mounts/templates/init-brief.md.tpl --exclusions project/traceability/mounts/rules/ambiguity-exclusions.yaml
-      done
+   2. **批量生成 brief —— 对本窗口每个待派桶各调用一次 `yxspec_product_dispatch_sliding_window`，同一批次并发发出，禁止逐桶开回合**（`$B` = 桶 id，`$L` = 其小写 slug；worker 的输出 JSON 与 brief 同目录：bucket_ambiguity_{id}.json）：
+```
+      yxspec_product_dispatch_sliding_window { bucketId: '$B', out: 'project/inputs/extracted/init/init-brief-${L}.md', briefTpl: 'project/traceability/mounts/templates/init-brief.md.tpl', exclusions: 'project/traceability/mounts/rules/ambiguity-exclusions.yaml' }
       ```
    3. **role prompt 按 kind 去重读取，全窗口最多两份**（native|convert 各一）：读 `project/traceability/mounts/prompts/worker-<kind>.md` 全文，确认入参与输出契约。**无独立「组装」回合**——每桶派发 prompt 直接在阶段 B 的派发消息里现写
 4. **阶段 B · 派发（全部桶一条 assistant 消息、一次性发出）**：阶段 A 完成后的**下一条 assistant 消息**必须**同时包含窗口内每个待派桶各一个 Agent 调用**——一条消息 N 个 invoke，不是 N 条消息各 1 个 invoke。每个 invoke 的 prompt = 该桶 role prompt 全文 + 绑参（`bucket_id / bucket_brief / output_json / parsed_root / raw_root`；convert 桶追加 `source_file / output_md / output_json / convert_skill`）；prompt 是长文本、**全部在同一条消息里写完**，单条消息数千 token 属正常。形状示例（窗口 4 桶 → 同一条消息 4 个 invoke）：
@@ -71,62 +60,16 @@ WORKER_LIST=$(python3 -c "import json;print('\n'.join(b['bucket_id'] for b in js
    （宿主 subagent 原语支持后台模式时，各 invoke 用 `run_in_background` 后统一等待/轮询等价；invocations 留痕在派发消息发出后用一条 bash 批量写全桶）
 5. 每完成一个槽位释放，立刻补一个新桶进窗口（补桶同样先走阶段 A 备料、再阶段 B 成批发起）
 6. 每桶回收（worker 返回后）：
-   - 校验 `bucket_ambiguity_{id}.json` 存在 + `python3 -c "import json; json.load(open('project/inputs/extracted/init/bucket_ambiguity_' + '$bucket_id'.lower() + '.json', encoding='utf-8'))"` 合法
+   - 校验 `bucket_ambiguity_{id}.json` 存在 + 合法 JSON（读取该文件并确认可解析）
    - 失败 → retry 1 次（同 worker 同入参）；再失败 → `project/traceability/invocations/ambiguity-worker/<bucket_id>.json` 置 `status: failed`，异常记入本步 traceability（见 step 指标台账）
    - 成功 → 置 `status: done`
 
 每完成一个槽位可同时跑：
 - broadcast 进度（剩余桶数 / 已完成 / 槽位利用率）
 
-> **全桶到位自检（worker 派发收尾）** —— 全部桶派发结束后，自判**每个非 skip_worker 桶的 `bucket_ambiguity_<id>.json` 均已落盘**；**convert 桶另判其 `parsed/` 产物的 `table_fidelity.mismatched == 0`**（UF-20260911-001 机械前置条件：`.md` 是本阶段交付物、下游只消费 `.md`，表格错位会静默传导成错误需求；`mismatched` 是机读告警，存在即可拒绝消费。源文件确无表格时 `checked: 0` 且 `mismatched: []` 视为通过）。任一不满足 → 步未完成，停步补跑该桶（`echo` 列出缺桶/坏表桶），不得 `--next`。
-
-```bash
-python3 - <<'PY'
-import json, re, sys
-from pathlib import Path
-bp = json.loads(Path("project/inputs/bucket_plan.json").read_text(encoding="utf-8"))
-extracted = Path("project/inputs/extracted/init")
-parsed = Path("project/inputs/parsed")
-
-missing = [b["bucket_id"] for b in bp.get("buckets", [])
-           if not b.get("skip_worker")
-           and not (extracted / f"bucket_ambiguity_{b['bucket_id'].lower()}.json").exists()]
-if missing:
-    print(f"全桶自检失败，缺: {missing[:5]}")
-    sys.exit(1)
-
-def _frontmatter(p: Path) -> dict:
-    if not p.exists():
-        return {}
-    t = p.read_text(encoding="utf-8")
-    if not t.startswith("---"):
-        return {}
-    end = t.find("\n---", 3)
-    if end <= 0:
-        return {}
-    try:
-        import yaml
-        return yaml.safe_load(t[3:end]) or {}
-    except Exception:
-        return {}
-
-bad = []
-for b in bp.get("buckets", []):
-    if b.get("skip_worker") or b.get("kind") != "convert":
-        continue
-    for rel in b.get("files", []):
-        md = parsed / re.sub(r"\.(xlsx|xls|docx|doc|pdf|pptx|ppt)$", ".md", rel, flags=re.I)
-        tf = _frontmatter(md).get("table_fidelity")
-        if not isinstance(tf, dict):
-            bad.append(f"{b['bucket_id']}: {md.as_posix()} 缺 table_fidelity")
-        elif tf.get("mismatched"):
-            bad.append(f"{b['bucket_id']}: {md.as_posix()} table_fidelity.mismatched={tf['mismatched']}")
-if bad:
-    print("convert 表格保真自检失败: " + "; ".join(bad[:5]))
-    sys.exit(1)
-print("全桶自检通过：所有 worker 桶的 ambiguity JSON 已落盘，convert 桶表格保真全部通过")
-PY
-```
+> **全桶到位自检（worker 派发收尾）** —— 全部桶派发结束后，自判**每个非 skip_worker 桶的 `bucket_ambiguity_<id>.json` 均已落盘且为合法 JSON**；**convert 桶另判其 `parsed/` 产物的 `table_fidelity.mismatched == 0`**（UF-20260911-001 机械前置条件：`.md` 是本阶段交付物、下游只消费 `.md`，表格错位会静默传导成错误需求；`mismatched` 是机读告警，存在即可拒绝消费。源文件确无表格时 `checked: 0` 且 `mismatched: []` 视为通过）。任一不满足 → 步未完成，停步补跑该桶（列出缺桶/坏表桶），不得 `--next`。
+>
+> 自检做法：读取 `project/inputs/bucket_plan.json`，逐桶核对：① 非 `skip_worker` 桶的 `project/inputs/extracted/init/bucket_ambiguity_<id 小写>.json` 存在且合法，缺失即列失败；② `kind == "convert"` 的非 skip 桶，把 `files` 中每个 `.xlsx`/`.xls`/`.docx`/`.doc`/`.pdf`/`.pptx`/`.ppt` 路径映射为 `project/inputs/parsed/` 下同名 `.md`，读其 frontmatter 的 `table_fidelity`：非对象（缺失）或 `mismatched` 非空即列失败（记录桶 id、md 路径与 `mismatched`）。全部通过则输出「全桶自检通过：所有 worker 桶的 ambiguity JSON 已落盘，convert 桶表格保真全部通过」。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

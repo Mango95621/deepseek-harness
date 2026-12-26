@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-clarify'
 description: 'AMB 批量转 CLQ 答题模板 → 分发等填（半停止）→ 导入答案 → 写回 parsed/ 副本 → 澄清决策与日志，主 agent 一次一步派发。'
-principle: 'LLM-free：全部 AMB 由脚本确定性处理（条数以 amb_index.json/clq_index.json 实际值为准，不固定、不臆造）；分发段产物落盘即停等用户填写，回收段幂等重入；缺失输入、写盘失败或不可解析结果必须沿失败路径可见，同层冲突机械消解不了时停步上报（不确定即停），不得合成成功。'
+principle: 'LLM-free：全部 AMB 由宿主工具确定性处理（条数以 amb_index.json/clq_index.json 实际值为准，不固定、不臆造）；分发段产物落盘即停等用户填写，回收段幂等重入；缺失输入、写盘失败或不可解析结果必须沿失败路径可见，同层冲突机械消解不了时停步上报（不确定即停），不得合成成功。'
 inputs: '{"amb_index": "project/inputs/extracted/init/amb_index.json", "batches": "project/inputs/clarify/batches", "parsed": "project/inputs/parsed"}'
 outputs: '{"clq_index": "project/inputs/clarify/clq_index.json", "clq_index_md": "project/inputs/clarify/clq-index.md", "batches": "project/inputs/clarify/batches", "parsed": "project/inputs/parsed", "decisions": "project/inputs/clarify/answered-decisions.md", "clarify_log": "project/traceability/clarify/clarify-log.md"}'
 disable-model-invocation: true
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的 JSON（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

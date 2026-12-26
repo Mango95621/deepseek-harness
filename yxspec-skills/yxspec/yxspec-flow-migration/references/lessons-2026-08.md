@@ -32,20 +32,20 @@
 ## 3. 共享层双路径警示（子模块形态）
 
 - `.agents/scripts`（内容根）与 `.claude/scripts`（legacy 归档副本）**可能成对存在**；
-  修改共享脚本（如 scan_arch.py）时**两处都要看**（本次出现"两侧各 1 行同改但未提交"的悬置状态）。
+  修改共享工具（如 `yxspec_swe_scan_arch`）时**两处都要看**（本次出现"两侧各 1 行同改但未提交"的悬置状态）。
 - `.agents/skills` 有"canonical（子模块）+ 根副本（harness 加载源，gitignored）"双树：
   改完 canonical 必须同步根副本（robocopy /E），否则会话加载的是旧内容。
 
 ## 4. 验证与审计口径（每个迁移照此验收）
 
-- validator 参数名以当前 `--help` 为准；本迁移包当前使用 `--record-root`，指向 `<repo>/.agents/migration-records/<target-skill-name>/`；
+- validator 参数名以宿主工具 `yxspec_product_validate_migration_package` 的 schema 为准；`recordRoot` 指向 `<repo>/.agents/migration-records/<target-skill-name>/`；
 - 每命令审计八项：包形态 / validator PASS 语义关键点（参数、Step 序、人工确认点、退出码表、完成条件）/
   `.claude` 运行时残留=0 / 占位符无 `<...>` 残留 / 证据四件套 / 提交态 / 根副本同步；
 - worker prompt 首轮采用 **faithful clone**：仅移除前导 discovery frontmatter，正文、标题、状态词和示例原样保留。浓缩或增强属于用户另行批准的 refinement。
 
 ## 5. 项目基础设施与框架依赖的区分
 
-- `project/tests/**`（如 it-sandbox-prepare.sh、generate_it_report.py）、CMakeLists 等**项目资产**= 引用型，
+- `project/tests/**`（如 it-sandbox-prepare.sh、generate_it_report 等报告生成脚本）、CMakeLists 等**项目资产**= 引用型，
   迁移不复制不创建；缺失走 Gate 失败提示，不属于 A/B 分类。
 
 ## 6. 人工裁决点清单化

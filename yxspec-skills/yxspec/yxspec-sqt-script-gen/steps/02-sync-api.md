@@ -26,16 +26,22 @@ echo "gate: 输入就绪（2 项）"
 
 **② 三表机器比对**（确定性半，业务脚本执行）：
 
-```bash
-python3 project/traceability/mounts/scripts/diff_run.py --mode diff \
-  --auto-test-root project/tests/auto_test --module gen_code.sync_api \
-  --check-args="--check" --timeout 120 \
-  --cap-api-doc project/specs/sqt-tp/peripheral_skill_capability_api.md \
-  --mcp-client project/tests/auto_test/features/steps/mcp_client.py --gen-code-engine project/tests/auto_test/gen_code/gen_code_engine.py \
-  --out project/inputs/extracted/sqt-script-gen/sync_api_diff.json --json
+```
+yxspec_sqt_diff_run {
+  mode: 'diff',
+  autoTestRoot: 'project/tests/auto_test',
+  module: 'gen_code.sync_api',
+  checkArgs: '--check',
+  timeout: 120,
+  capApiDoc: 'project/specs/sqt-tp/peripheral_skill_capability_api.md',
+  mcpClient: 'project/tests/auto_test/features/steps/mcp_client.py',
+  genCodeEngine: 'project/tests/auto_test/gen_code/gen_code_engine.py',
+  out: 'project/inputs/extracted/sqt-script-gen/sync_api_diff.json',
+  json: true,
+}
 ```
 
-run.py 内部：先 `python3 -m gen_code.sync_api --check`（cwd=auto_test 子模块）判 rc（CI 模式：不一致 exit 1），再跑全量比对，捕获 stdout/stderr 与三类差异（**API_PATH_MAP 幽灵条目**——映射目标不在文档，须清理或补文档否则生成期被 `EndpointNotInCapabilityError` 拒绝；**文档覆盖缺口**——文档有但未映射，按需登记 `tool_name→action`；**SERVICE_MAP ↔ MCP_PORT 端口一致性**）落 `project/inputs/extracted/sqt-script-gen/sync_api_diff.json`，并同时登记两个补写目标文件的 `# hand-fixed` 段指纹基线（补写前，供 ⑤ 对账）。业务脚本缺失或 rc≠0 → 沿脚本 stdout/stderr 显式报告并停步，**不合成成功、禁止替代实现**。
+宿主工具内部：先在 auto_test 子模块内执行业务模块 `gen_code.sync_api --check` 判 rc（CI 模式：不一致 exit 1），再跑全量比对，捕获 stdout/stderr 与三类差异（**API_PATH_MAP 幽灵条目**——映射目标不在文档，须清理或补文档否则生成期被 `EndpointNotInCapabilityError` 拒绝；**文档覆盖缺口**——文档有但未映射，按需登记 `tool_name→action`；**SERVICE_MAP ↔ MCP_PORT 端口一致性**）落 `project/inputs/extracted/sqt-script-gen/sync_api_diff.json`，并同时登记两个补写目标文件的 `# hand-fixed` 段指纹基线（补写前，供 ⑤ 对账）。业务脚本缺失或 rc≠0 → 沿脚本 stdout/stderr 显式报告并停步，**不合成成功、禁止替代实现**。
 
 **③ 停等用户确认（交互确认停步语义）** —— 差异清单已落盘 `project/inputs/extracted/sqt-script-gen/sync_api_diff.json`，此刻**停步等待用户**：复述三类差异计数与条目，请用户确认补写方案。**未经用户确认禁止进入 ④**（不补写、不提交、不 `--next`）；用户拒绝变更 → 把差异清单留档后本步按"零补写"完成（提交段跳过）。
 
@@ -50,13 +56,17 @@ run.py 内部：先 `python3 -m gen_code.sync_api --check`（cwd=auto_test 子�
 
 **⑤ ast.parse 自检**（确定性裁决，rc≠0 停步修正）：
 
-```bash
-python3 project/traceability/mounts/scripts/diff_run.py --mode verify \
-  --mcp-client project/tests/auto_test/features/steps/mcp_client.py --gen-code-engine project/tests/auto_test/gen_code/gen_code_engine.py \
-  --out project/inputs/extracted/sqt-script-gen/sync_api_diff.json --json
+```
+yxspec_sqt_diff_run {
+  mode: 'verify',
+  mcpClient: 'project/tests/auto_test/features/steps/mcp_client.py',
+  genCodeEngine: 'project/tests/auto_test/gen_code/gen_code_engine.py',
+  out: 'project/inputs/extracted/sqt-script-gen/sync_api_diff.json',
+  json: true,
+}
 ```
 
-run.py 逐文件 `import ast; ast.parse(...)` 并把 `# hand-fixed` 段指纹与 ② 登记的基线对账（段 = 标记行 + 其后缩进更深的连续行，逐段 sha256），结果并入留痕 JSON（`verify` 段）。**段发生变化 → rc=1 停步**：跳过覆盖并告警，由人工决定（禁止带病提交）。
+宿主工具逐文件做语法解析校验，并把 `# hand-fixed` 段指纹与 ② 登记的基线对账（段 = 标记行 + 其后缩进更深的连续行，逐段 sha256），结果并入留痕 JSON（`verify` 段）。**段发生变化 → rc=1 停步**：跳过覆盖并告警，由人工决定（禁止带病提交）。
 
 **⑥ 子模块内独立提交**（⑤ rc=0 后）：在 auto_test 子模块内 `git add` 补写的两个文件 + `git commit -m "Fixed: <差异摘要（服务/端口/条目计数，取自留痕 JSON）>"`；**不 bump 主仓指针**（平时不动主仓 .gitmodules 指针）。用户拒绝变更或零差异 → 跳过提交只记台账。
 

@@ -20,10 +20,14 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：stub-refill（CR 变更档案收尾，探测 + 回填）** —— 常规（非 CR）重跑自跳；仅当存在 pending stub（本次为某 CR 的 SYS.5 增量重跑）时执行回填三件套。
 
-**① 探测**（确定性脚本，零产物场景自跳）：
+**① 探测**（确定性宿主工具，零产物场景自跳）：
 
-```bash
-python3 project/traceability/mounts/scripts/cr-stub-refill.py --specs-dir project/specs/sqt-tp --out project/inputs/extracted/sqt-strategy/cr-finalize-status.json --json
+```
+yxspec_sqt_sqt_strategy_cr_stub_refill {
+  specsDir: 'project/specs/sqt-tp',
+  out: 'project/inputs/extracted/sqt-strategy/cr-finalize-status.json',
+  json: true,
+}
 ```
 
 `pending_count=0` → 本步自跳完成（判定留痕已落 `project/inputs/extracted/sqt-strategy/cr-finalize-status.json`，post 可检）。`pending_count>0` → 逐 stub 执行 ②③④。
@@ -38,11 +42,14 @@ python3 project/traceability/mounts/scripts/cr-stub-refill.py --specs-dir projec
 
 **③ 主文档变更历史追加版本行**——在 `project/specs/sqt-tp/sqt-tp-*.md`（`project/specs/sqt-tp/sqt-tp-{spec_id}.md`）的「变更履历」表追加一行：版本号递增、变更描述列含 CR-ID + 摘要 + 指向 `cr-{id}/cr-{id}-impact.md` 的相对链接。
 
-**④ 刷新 CR 索引**（原型副本 `project/traceability/mounts/scripts/scan_changes.py`，主会话统一归位 core/scripts/ops 后改指规范本）：
+**④ 刷新 CR 索引**（共享宿主工具 `yxspec_sqt_scan_changes`）：
 
-```bash
-python3 project/traceability/mounts/scripts/scan_changes.py index \
-  --changes-dir project/changes --specs-dir project/specs
+```
+yxspec_sqt_scan_changes {
+  command: 'index',
+  changesDir: 'project/changes',
+  specsDir: 'project/specs',
+}
 ```
 
 **⑤ 台账**：pending_count / 回填 stub 数 / 变更历史追加行数抄进步指标台账；回填摘要（CR-ID 清单）记 `--summary`。

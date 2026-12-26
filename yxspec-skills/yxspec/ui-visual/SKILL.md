@@ -9,17 +9,15 @@ disable-model-invocation: true
 
 ## 用法
 
-```bash
+```
 # ① HTML 看稿台(静态总览)+ 预览图
-python3 scripts/board.py --mgdoc DIR/mgdoc.json --asset-map DIR/asset-map.json \
-    --families DIR/families.json --out DIR
+yxspec_ui_design_board { mgdoc: 'DIR/mgdoc.json', assetMap: 'DIR/asset-map.json', families: 'DIR/families.json', out: 'DIR' }
 
 # ② 交互模拟器(UE 切换逻辑验证,浏览器可点)
-python3 scripts/simulator.py --mgdoc DIR/mgdoc.json --families DIR/families.json --out DIR
+yxspec_ui_design_simulator { mgdoc: 'DIR/mgdoc.json', families: 'DIR/families.json', out: 'DIR' }
 
 # ③ EEZ Studio 工程(LVGL 9.0,每域一个 .eez-project,每状态一 Page)
-python3 scripts/eez_project.py --mgdoc DIR/mgdoc.json --asset-map DIR/asset-map.json \
-    --families DIR/families.json --out DIR/eez [--domain 收音机]
+yxspec_ui_design_eez_project { mgdoc: 'DIR/mgdoc.json', assetMap: 'DIR/asset-map.json', out: 'DIR/eez' }
 ```
 
 ## 产出

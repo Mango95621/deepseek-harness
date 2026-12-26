@@ -22,14 +22,21 @@ echo "gate: 输入就绪（4 项）"
 
 **① Gate 0~3 机械判定**（rc≠0 且非 IF 类阻塞 → 停步——issues 即停步原因，不得带病进入章节生成）：
 
-```bash
-python3 project/traceability/mounts/scripts/gate.py --mode gate \
-  --spec-config project/config/yxspec.json --prd-dir project/specs/prd \
-  --sys-dir project/specs/sys --parsed-dir project/inputs/parsed \
-  --protocols-glob "project/specs/protocols/*.json" \
-  --prd-globs "prd-*.md,PRD-*.md" --sys-arch-glob sys-arch-*.md \
-  --if-keywords "协议帧,cmd_id,字段编码,帧格式,CRC,报文周期" --naming project/traceability/mounts/scripts/yxspec_naming.py \
-  --out project/inputs/extracted/sqt-strategy/gate-status.json --json
+```
+yxspec_sqt_sqt_strategy_gate {
+  mode: 'gate',
+  specConfig: 'project/config/yxspec.json',
+  prdDir: 'project/specs/prd',
+  sysDir: 'project/specs/sys',
+  parsedDir: 'project/inputs/parsed',
+  protocolsGlob: 'project/specs/protocols/*.json',
+  prdGlobs: 'prd-*.md,PRD-*.md',
+  sysArchGlob: 'sys-arch-*.md',
+  ifKeywords: '协议帧,cmd_id,字段编码,帧格式,CRC,报文周期',
+  naming: 'yxspec_sqt_yxspec_naming',
+  out: 'project/inputs/extracted/sqt-strategy/gate-status.json',
+  json: true,
+}
 ```
 
 rc 语义：
@@ -42,21 +49,28 @@ rc 语义：
 
 四项 gate（旧 Gate 0~3 逐字口径）：
 
-- **Gate 0 spec_id**：只取自 `project/config/yxspec.json`，禁止硬编码字面量、禁止从文件名 glob 反推；配置缺失时先执行 `python3 project/traceability/mounts/scripts/yxspec_naming.py ensure-config`（vendor 副本，创建默认配置后仍以磁盘现值为准）；取到的值以 `{spec_id}` 绑定全流程产物命名与编号前缀。
+- **Gate 0 spec_id**：只取自 `project/config/yxspec.json`，禁止硬编码字面量、禁止从文件名 glob 反推；配置缺失时先执行 `yxspec_sqt_yxspec_naming { command: 'ensure-config' }`（创建默认配置后仍以磁盘现值为准）；取到的值以 `{spec_id}` 绑定全流程产物命名与编号前缀。
 - **Gate 1 PRD 存在**：`project/specs/prd` 下按 `prd-*.md,PRD-*.md` 双口径 `ls` 磁盘实际命中 ≥1（文件名大小写不敏感）；缺失 → rc=1 阻塞：「PRD 文档缺失，测试策略方案阶段阻塞，请先完成需求阶段产出 PRD」。
 - **Gate 2 SYS-ARCH（推荐）**：`sys-arch-*.md` 命中即登记路径；缺失 → rc=2 + 标注 `[WARNING: 无独立架构文档，被测对象/接口范围/环境架构基于 PRD 推导]`。
 - **Gate 3 IF 协议输入源**（本门为口径首定义，下游同口径对齐）：判定「存在 IF 需求」= PRD 含 `协议帧,cmd_id,字段编码,帧格式,CRC,报文周期` 之一。存在时按三优先级检查：① `project/specs/protocols/*.json` 协议元数据（设计期 cmd_id 全集·主输入源）；② `project/inputs/parsed` 客户原始协议文档解析结果（备用/降级源，生效时标 `[WARNING: 协议元数据缺失，降级 parsed 原始文档]`）；①②全缺 → rc=2 IF 类 blocked（不整令牌停）：「IF 接口测试缺少协议文档输入源：{协议类型列表}，请提供协议文档输入源后再执行」。不存在 IF 需求 → 跳过本检查。
 
 **② 输入盘点（PRD 三列三源 + SYS-ARCH + IF 基线，旧 Step 2 同轮收编）**：
 
-```bash
-python3 project/traceability/mounts/scripts/gate.py --mode scan \
-  --spec-config project/config/yxspec.json --prd-dir project/specs/prd \
-  --sys-dir project/specs/sys --parsed-dir project/inputs/parsed \
-  --protocols-glob "project/specs/protocols/*.json" \
-  --prd-globs "prd-*.md,PRD-*.md" --sys-arch-glob sys-arch-*.md \
-  --if-keywords "协议帧,cmd_id,字段编码,帧格式,CRC,报文周期" --naming project/traceability/mounts/scripts/yxspec_naming.py \
-  --out project/inputs/extracted/sqt-strategy/gate-status.json --json
+```
+yxspec_sqt_sqt_strategy_gate {
+  mode: 'scan',
+  specConfig: 'project/config/yxspec.json',
+  prdDir: 'project/specs/prd',
+  sysDir: 'project/specs/sys',
+  parsedDir: 'project/inputs/parsed',
+  protocolsGlob: 'project/specs/protocols/*.json',
+  prdGlobs: 'prd-*.md,PRD-*.md',
+  sysArchGlob: 'sys-arch-*.md',
+  ifKeywords: '协议帧,cmd_id,字段编码,帧格式,CRC,报文周期',
+  naming: 'yxspec_sqt_yxspec_naming',
+  out: 'project/inputs/extracted/sqt-strategy/gate-status.json',
+  json: true,
+}
 ```
 
 盘点内容（结构化摘要落 `project/inputs/extracted/sqt-strategy/gate-status.json`，供 tp-render 章节生成消费；语义提取仍由 tp-render 精读原文完成，本步只登记清单与计数）：
@@ -65,9 +79,9 @@ python3 project/traceability/mounts/scripts/gate.py --mode scan \
 - **SYS-ARCH**（若存在）：子系统分解表 / 硬件架构组件 / 系统接口设计 / 系统状态机各节命中行数。
 - **IF 基线**：协议源路径（skill 元数据或 parsed 原始文档）+ 协议合法 cmd_id 总数（§4.2/§11.2 预估基线分母来源，独立于 PRD/TR；**计数口径 = 只计已定义指令行，预留/管理帧/非 cmd_id 下行通道不计——口径权威 `project/traceability/mounts/rules/sqt-constants.md` §0.26**，精细计数在 tp-render §4.2 落表时完成，本步登记来源与口径节号）。
 
-**③ 复述结论**：向用户复述 `--json` stats——四项 gate 逐项结论（WARNING/IF blocked 要显式说）、PRD/SYS-ARCH/IF 源清单、`{spec_id}` 绑定值。rc=1 按上表停步；rc=2 带警告进 tp-render，警告文本随步携带不得静默。
+**③ 复述结论**：向用户复述 JSON stats——四项 gate 逐项结论（WARNING/IF blocked 要显式说）、PRD/SYS-ARCH/IF 源清单、`{spec_id}` 绑定值。rc=1 按上表停步；rc=2 带警告进 tp-render，警告文本随步携带不得静默。
 
-> 门禁纪律：四项判定全部沉在 run.py rc 语义里，不设独立「gate 步」之外的重复检查；判定留痕落 `project/inputs/extracted/sqt-strategy/gate-status.json`，post 门控可检。
+> 门禁纪律：四项判定全部沉在宿主工具 rc 语义里，不设独立「gate 步」之外的重复检查；判定留痕落 `project/inputs/extracted/sqt-strategy/gate-status.json`，post 门控可检。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

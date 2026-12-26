@@ -20,14 +20,23 @@ echo "gate: 输入就绪（4 项）"
 
 **策略：quant-gate（覆盖率量化门控）** —— 纯机械裁决（覆盖率是量化硬门不是自评）；幂等：补用例后重跑本步复检。
 
-```bash
-python3 project/traceability/mounts/scripts/coverage_gate.py --tc-dir project/specs/sqt-tc --tr-dir project/specs/sqt-tr \
-  --inventory project/inputs/extracted/sqt-case-design/context-inventory.json --index-report project/inputs/extracted/sqt-case-design/index-audit.json \
-  --tr-func-glob "sqt-tr-func-*.md" --tr-nfr-glob "sqt-tr-nfr-*.md" \
-  --tr-if-glob "sqt-tr-if-*.md" \
-  --tr-id-pattern "TR-(FUNC|NFR|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3}" --tc-id-pattern "TC-(FUNC|NFR|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3}" \
-  --verifies-field "需求追溯" --sr-prefix SR- \
-  --archive-exclude project/.fresh-archive --out project/inputs/extracted/sqt-case-design/coverage-report.json --json
+```
+yxspec_sqt_coverage_gate {
+  tcDir: 'project/specs/sqt-tc',
+  trDir: 'project/specs/sqt-tr',
+  inventory: 'project/inputs/extracted/sqt-case-design/context-inventory.json',
+  indexReport: 'project/inputs/extracted/sqt-case-design/index-audit.json',
+  trFuncGlob: 'sqt-tr-func-*.md',
+  trNfrGlob: 'sqt-tr-nfr-*.md',
+  trIfGlob: 'sqt-tr-if-*.md',
+  trIdPattern: 'TR-(FUNC|NFR|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3}',
+  tcIdPattern: 'TC-(FUNC|NFR|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3}',
+  verifiesField: '需求追溯',
+  srPrefix: 'SR-',
+  archiveExclude: 'project/.fresh-archive',
+  out: 'project/inputs/extracted/sqt-case-design/coverage-report.json',
+  json: true,
+}
 ```
 
 rc 语义（停步判据）：
@@ -48,7 +57,7 @@ rc 语义（停步判据）：
 | 4 | **防悬挂 verifies** | 每条 TC 的 verifies(TR-ID) 必须在 SQT-TR 中存在；命中 `SR-` 前缀或引用不存在的 TR → 不合规 | rc=1：blocked（禁退化用 SYS-REQ 生成简版 TC） |
 | 5 | **自动化率口径登记** | 分子 = @automated TC 数（含 @known-fail）；分母 = 全部 TC − @closed − @untested-by-design——口径权威 SQT-TP `11.5.4` 唯一公式 | 只登记不在此设阈：不达标时阶段状态 blocked（完成条件 14），禁止另算口径（如简单 ÷ 总数） |
 
-`--json` 计数（tr_total_testable / tr_covered / coverage_pct / func_tr_unmapped / orphans / dangling_verifies / auto_rate_numerator / auto_rate_denominator）抄进步指标台账；留痕落 `project/inputs/extracted/sqt-case-design/coverage-report.json`。
+JSON 计数（tr_total_testable / tr_covered / coverage_pct / func_tr_unmapped / orphans / dangling_verifies / auto_rate_numerator / auto_rate_denominator）抄进步指标台账；留痕落 `project/inputs/extracted/sqt-case-design/coverage-report.json`。
 
 **阶段状态取值（源完成条件 #17 落位）**：本步 rc 是阶段状态的唯一裁决口——rc=0 → `completed`；rc=2 → `completed_with_warnings`；rc=1 → `blocked`（自动化率 < 70% 或报文完整性门控未过或覆盖率缺口或防悬挂违规时必为 blocked）。阶段状态与任务级状态分属两套枚举，引用时注明层级；本命令不再写 task 文件（任务台账由 core ledger 三层遥测承载）。
 

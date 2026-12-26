@@ -20,18 +20,26 @@ echo "gate: 输入就绪（6 项）"
 
 **策略：nine-gates（phase-0 九项前置门禁，脚本）** —— 一条命令逐项裁决，硬项 rc=2 停步；逐项结论向用户复述并落门控快照。spec_id 由 `project/config/yxspec.json` 派生（禁文件名 glob 反推）。
 
-```bash
-python3 project/traceability/mounts/scripts/gatecheck-nine-gates.py --spec-config project/config/yxspec.json \
-  --srs-dir project/specs/sw-srs --review-dir project/specs/sw-srs \
-  --review-glob "review-swe_analysis-*.md" --review-verdict-ok "approved,conditional" \
-  --signal-binding project/config/signal-binding.json \
-  --signal-binding-schema "signal-binding/v1" \
-  --registry-dir project/specs/sw-arch \
-  --registry-status-ok "pass,pass_with_override,partial" \
-  --msg-ids project/source/app_src/include/msg_ids.h --pages-dir project/specs/ui-lvgl/pages \
-  --uiue-dir project/inputs/parsed_ui_ue --feedback-index project/feedback/feedback-index.json \
-  --clq-index project/inputs/clarify/clq_index.json --snapshot project/traceability/invocations/ui-lvgl/gate.json \
-  --upstream mastergo-to-lvgl --json
+```
+yxspec_ui_design_gatecheck_nine_gates {
+  specConfig: 'project/config/yxspec.json',
+  srsDir: 'project/specs/sw-srs',
+  reviewDir: 'project/specs/sw-srs',
+  reviewGlob: 'review-swe_analysis-*.md',
+  reviewVerdictOk: 'approved,conditional',
+  signalBinding: 'project/config/signal-binding.json',
+  signalBindingSchema: 'signal-binding/v1',
+  registryDir: 'project/specs/sw-arch',
+  registryStatusOk: 'pass,pass_with_override,partial',
+  msgIds: 'project/source/app_src/include/msg_ids.h',
+  pagesDir: 'project/specs/ui-lvgl/pages',
+  uiueDir: 'project/inputs/parsed_ui_ue',
+  feedbackIndex: 'project/feedback/feedback-index.json',
+  clqIndex: 'project/inputs/clarify/clq_index.json',
+  snapshot: 'project/traceability/invocations/ui-lvgl/gate.json',
+  upstream: 'mastergo-to-lvgl',
+  json: true,
+}
 ```
 
 九项判定表（源 phase-0 表逐字口径；`rc=0` = 硬项全过，WARN 项随 JSON 带入快照）：
@@ -56,11 +64,17 @@ python3 project/traceability/mounts/scripts/gatecheck-nine-gates.py --spec-confi
 
 **策略：stale-report（产物过期对账，脚本；报告级不阻断）** —— 上游任一源变更后本命令产物即失效；用 sha256 指纹做机械判定，避免「需求变了、表还是旧的」这类静默错位。
 
-```bash
-python3 project/traceability/mounts/scripts/freshness-stale-report.py --spec-config project/config/yxspec.json \
-  --srs-dir project/specs/sw-srs --signal-binding project/config/signal-binding.json \
-  --registry-dir project/specs/sw-arch --msg-ids project/source/app_src/include/msg_ids.h \
-  --ui-dir project/specs/ui-lvgl --snapshot project/traceability/invocations/ui-lvgl/freshness.json --json
+```
+yxspec_ui_design_freshness_stale_report {
+  specConfig: 'project/config/yxspec.json',
+  srsDir: 'project/specs/sw-srs',
+  signalBinding: 'project/config/signal-binding.json',
+  registryDir: 'project/specs/sw-arch',
+  msgIds: 'project/source/app_src/include/msg_ids.h',
+  uiDir: 'project/specs/ui-lvgl',
+  snapshot: 'project/traceability/invocations/ui-lvgl/freshness.json',
+  json: true,
+}
 ```
 
 对账关系（源 phase「编排器门控协议」+ rules/binding-rules.md）：

@@ -19,7 +19,7 @@ metadata:
 
 随包资源（`prompts/`、`scripts/`、`templates/`、`rules/`）均按 package-relative 位置解析，并由实际加载的 skill/package 跟随 symlink。脚本按自身 realpath 定位同包资源；不要用固定父目录层级或安装目录字符串推导业务 workspace。
 
-本轮 workspace 由宿主提供绝对 `workspace_root`；宿主未提供时，调用随包提供的 workspace resolver，并使用本 flow 已证明的 markers。resolver 返回唯一的绝对 `workspace_root` 与需要的业务目录；零候选或多候选时停止并报告 reason code。package root 不参与 workspace 推导。
+本轮 workspace 由宿主提供绝对 `workspace_root`；宿主未提供时按单仓基线取宿主 cwd 作为仓根，并使用本 flow 已证明的 markers 校验唯一性。零候选或多候选时停止并报告 reason code。package root 不参与 workspace 推导。
 
 运行时输入仅限本 package、业务 workspace 和本 controller 明确列出的 shared delivery closure。
 
@@ -71,7 +71,7 @@ source 执行宪法的规则按 LD-015 以**切片内联**方式进入 prompt/co
 
 渲染产物到 dispatch payload 的实例化遵循以下承载规则（盲派发，LD-027）。
 
-一是**盲派发（blind dispatch，LD-027）**：controller 不得让渲染产物全文经过自身上下文——渲染、落盘、计 hash、派发四步全部由 shell 机械完成（`render_prompt.py ... > project/traceability/spawn/dispatch/<role>-<id>.md` → `sha256sum` → 派发），controller 只消费 stderr 诊断 JSON（replacements 计数）；禁止为派发而 Read 渲染产物全文，也禁止「Read 模板 → 物化 → 再 Read」的多趟循环。worker 以 `prompt_file`+`prompt_sha256` 交付（首个动作 Read+核对 hash，不符即 failed/prompt_hash_mismatch），核对通过后文件即唯一 role 依据。渲染产物文件名必须含 per-worker 唯一 id（同 role 并发严禁共用同一路径，共用会因重渲染截断造成假 hash 失败）。controller 不得为排查 hash 失败而 Read 渲染产物全文，排查只用 stderr 诊断行与 `sha256sum` 输出比对。
+一是**盲派发（blind dispatch，LD-027）**：controller 不得让渲染产物全文经过自身上下文——渲染、落盘、计 hash、派发四步全部由宿主工具 + shell 机械完成（`yxspec_render_prompt { prompt: '<prompts/ 模板路径>', map: ['<ANCHOR=VALUE>', ...], require: ['<必含锚点>'] }` → 落盘 `project/traceability/spawn/dispatch/<role>-<id>.md` → `sha256sum` → 派发），controller 只消费诊断 JSON（replacements 计数）；禁止为派发而 Read 渲染产物全文，也禁止「Read 模板 → 物化 → 再 Read」的多趟循环。worker 以 `prompt_file`+`prompt_sha256` 交付（首个动作 Read+核对 hash，不符即 failed/prompt_hash_mismatch），核对通过后文件即唯一 role 依据。渲染产物文件名必须含 per-worker 唯一 id（同 role 并发严禁共用同一路径，共用会因重渲染截断造成假 hash 失败）。controller 不得为排查 hash 失败而 Read 渲染产物全文，排查只用 stderr 诊断行与 `sha256sum` 输出比对。
 
 二是**确定性机械渲染**：渲染由随包脚本按 controller 在本 SKILL.md 声明的锚点映射表完成——先按最长锚点优先摘出全部裸值锚点，再以本轮 `run_parameters` 的权威值填充完整路径，填值后不再对已填值二次替换，杜绝双重残留；`run_parameters` 为权威执行值，与 prompt 正文示例冲突时以 `run_parameters` 为准。渲染输入只有包内 prompt 常量与本轮参数，不含 attempt、时间戳或环境状态——同桶同参数的任何重派（retry、增量重派、门控重入）重渲染必须逐字节一致，retry 的语义差异只由 `retry_fix_context` 承载。替换不由 AI 凭语义改写；渲染后残留锚点计数非零即渲染失败，不带残留派发。
 
@@ -115,10 +115,10 @@ worker 只负责 source role 的输出和 source 规定的返回状态；control
 - 旧 agent 正文只复制到 `prompts/`，首轮仅移除 leading YAML discovery frontmatter；不要加新 frontmatter、限制、标题或状态词。
 - `model` 和 `tools` 是 source harness metadata，直接删除并写入审计 manifest；不翻译为模型名、推理档位、能力档位或工具 allowlist。
 - source 执行宪法的规则在生成时按受众从 `contracts/slices/` 内联进本模板对应章节；dispatch 只登记 `rules_inline`（slice_id+sha256）。target 运行时对切片库零感知；内联时剥离切片自身的 frontmatter。不要恢复旧的全局角色目录。
-- 只在 source 有 worker dispatch 且 prompt 正文含机械可替换锚点（示例 ID、文件名 slug、参数槽位）时，复制 [`../assets/render_prompt.py`](../assets/render_prompt.py) 到 target 的 `scripts/render_prompt.py`，并在 resources-manifest 以 kind=renderer 登记（byte-identical，reason 写明 migrator-authored carrier asset）；这份脚本不读取审计记录。渲染秩序、必含锚点与边界见 Dispatch 节「Prompt rendering」。
+- 只在 source 有 worker dispatch 且 prompt 正文含机械可替换锚点（示例 ID、文件名 slug、参数槽位）时，派发前使用宿主工具 `yxspec_render_prompt`；target flow 直接使用宿主提供的渲染能力，不再复制渲染脚本，也不在 resources-manifest 登记 carrier renderer。渲染秩序、必含锚点与边界见 Dispatch 节「Prompt rendering」。
 - source 产物命名带大小写或格式约定的（如产物文件名用小写 slug、字段值 ID 保留大写），按 source 事实填入 Preserved flow 的 Outputs 与 `output_contract`，并落成命令里的显式转换；这是如实搬运 source 行为，不作为通用规则新增。
 - 宿主 shell 经命令替换消费 jq 输出时按目标 shell 事实处理行尾（Git Bash 下 `jq -r` 输出带回车符，取值赋变量或喂循环一律先 `tr -d '\r'` 剥离），并在每个消费点逐一落实、不留单一遗漏点；这是宿主承载容错，不改变 source 判定语义。
-- 只在 source 有业务 workspace 时复制 [`../assets/resolve_workspace.py`](../assets/resolve_workspace.py) 到 target 的 `scripts/resolve_workspace.py`，并按 flow markers 调用；这份脚本不读取审计记录。
+- 只在 source 有业务 workspace 时按单仓基线处理：宿主 cwd 即仓根（或使用宿主传入的绝对 `workspace_root`），不再复制 workspace resolver 脚本，也不在 target `scripts/` 保留 resolver。
 - 单消费者 script/template/rule 物理复制进 target；真实的第二个独立 consumer 才能进入 shared closure。见 [`resource-ownership.md`](resource-ownership.md)。
 - 迁移记录、flow contract、prompt/script/resource manifest 和 ledger 只在审计目录生成。目标 controller 不引用它们；删掉审计目录后 target 仍必须可运行。
 - 迁移完成只输出 `manual_cleanup_candidates`，不自动删除 source command/agent/pipeline；不自动 commit 或 push。

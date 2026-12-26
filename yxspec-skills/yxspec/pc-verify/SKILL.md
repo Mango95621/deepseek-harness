@@ -19,9 +19,9 @@ PC 验证链同一契约**只允许在一处定义**，其余位置一律引用�
 |------|---------|---------|
 | 子流程语义 / 退出码表 / 判定逻辑 | **本 SKILL**（§1~§7） | 阶段 skill（plan/run/report）只写编排路由（进 fix loop / 停 / 报告），不重抄 RC 表 |
 | **sim 侧实现契约**（G2/G3 环境变量与输出、`[DUMP]` 埋点、注入 API、截图约定） | **`references/sim-contract.md`** | 新项目照该页实现 sim 即可接入全链 |
-| 脚本 CLI 参数面 | 各脚本 `--help` | SKILL 示例命令须与 `--help` 一致；改参数先改脚本 |
+| 宿主工具参数面 | 各 `yxspec_sqt_pc_*` 工具参数 schema | SKILL 示例调用须与参数 schema 一致 |
 | 项目路径 / 开关 / 阈值 / 验证范围 | `project/params.yaml`（`pc_sim.*` / `pc_env.pull_specs` / `pc_sim.verify_scope` 等） | SKILL 只写"读 params 哪个键"，不写具体值 |
-| 阶段产物门禁 / 批次目录 | `gate_coding_verify.py` + 编排命令 | 阶段 skill 前置产物段为软兜底描述 |
+| 阶段产物门禁 / 批次目录 | `yxspec_swe_gate_coding_verify` + 编排命令 | 阶段 skill 前置产物段为软兜底描述 |
 
 > 历史教训：`g2_smoke.json` vs `g2_result.json`、`trace_3way` 键位两处写法、`tools/pc-verify/SKILL.md` 过时镜像、
 > v1/v2 双编排入口并存——均为双源抄写漂移产物（2026-09-07 清理）。新增/修改子流程时先改本 SKILL，再同步阶段 skill 的编排引用。
@@ -31,23 +31,22 @@ PC 验证链同一契约**只允许在一处定义**，其余位置一律引用�
 ## 路径注入契约（本 SKILL 不定义脚本路径）
 
 - 本 SKILL **只写语义**（子流程 / 退出码 / 判定逻辑），**不定义任何脚本路径**。
-- 所有脚本调用统一经编排器（`swe-coding-verify-pc-v2`）注入的环境变量 **`${PCV_ROOT}`** 引用：
-  `python "${PCV_ROOT}/<script>.py" ...`；`PCV_ROOT` = 已安装 `pc-verify` 技能的 `scripts/` 目录（teamai 拍平分发后的唯一权威载体；编排器按 `.claude/skills/pc-verify/scripts` 或 `.agents/skills/pc-verify/scripts` 解析注入）。
-- **禁止**硬编码 `tools/pc-verify/` 相对路径或沿用 yxspec 仓根推导（脚本漂移会直接执行错版本）。
+- 所有子流程统一经 DSH 主机工具调用：`yxspec_sqt_pc_<name> { ... }`（工具名与参数面见子流程总表与各节示例）；不再使用注入的脚本目录。
+- **禁止**硬编码技能包内脚本路径或沿用 yxspec 仓根推导（双源漂移会执行错版本）。
 - 项目级差异（路径 / 开关 / 验收 profile）一律由 `project/params.yaml` 数据驱动，本 SKILL 不承载。
 
 ---
 
 ## 子流程总表
 
-| 子流程 | 用途 | 验证组 | 脚本 | Step |
+| 子流程 | 用途 | 验证组 | 宿主工具 | Step |
 |--------|------|--------|------|------|
-| `compile`   | PC 编译 | G0 | `pc_build_check.py` | 6 |
-| `run`       | 启动 + 启动日志 + 进程稳定 | G1 + S1 | `pc_log_search.py` + `pc_run.py` | 7a |
-| `pos_gate`  | UI 位置门禁·功能链前置硬门禁（渲染→检测→自动修复→收敛；U 不过 → G2/G3/V 整段 skipped） | U | `pc_pos_gate.py` | 7b |
-| `smoke`     | 驱动 SIM 自带 63 个冒烟用例 | G2 | `pc_smoke_run.py --mode smoke` | 7c |
-| `assert`    | 驱动 SIM 自带 67 个注入断言 | G3 | `pc_smoke_run.py --mode assert` | 7d |
-| `visual`    | 像素级断言（cache → 像素 → baseline） | V | `pc_visual_check.py` | 7e |
+| `compile`   | PC 编译 | G0 | `yxspec_sqt_pc_build_check` | 6 |
+| `run`       | 启动 + 启动日志 + 进程稳定 | G1 + S1 | `yxspec_sqt_pc_log_search` + `yxspec_sqt_pc_run` | 7a |
+| `pos_gate`  | UI 位置门禁·功能链前置硬门禁（渲染→检测→自动修复→收敛；U 不过 → G2/G3/V 整段 skipped） | U | `yxspec_sqt_pc_pos_gate` | 7b |
+| `smoke`     | 驱动 SIM 自带 63 个冒烟用例 | G2 | `yxspec_sqt_pc_smoke_run { mode: 'smoke' }` | 7c |
+| `assert`    | 驱动 SIM 自带 67 个注入断言 | G3 | `yxspec_sqt_pc_smoke_run { mode: 'assert' }` | 7d |
+| `visual`    | 像素级断言（cache → 像素 → baseline） | V | `yxspec_sqt_pc_visual_check` | 7e |
 
 子流程间依赖：
 
@@ -76,14 +75,11 @@ compile ──┬──→ run ──┬──→ pos_gate (U) ──┬──�
 
 ### 流程
 
-```bash
-python "${PCV_ROOT}/pc_build_check.py" \
-    --platform {platform} \
-    --project-root {project_root} \
-    --json \
-    > {output_dir}/build_result.json
-BUILD_RC=$?
 ```
+yxspec_sqt_pc_build_check { platform: '{platform}', projectRoot: '{project_root}', json: true }
+```
+
+工具返回 `{ exitCode, output, data }`；将 JSON 结果落 `{output_dir}/build_result.json`（`BUILD_RC` 取 `exitCode`）。
 
 ### 退出码
 
@@ -108,13 +104,8 @@ BUILD_RC=$?
 
 ### 2.1 启动进程
 
-```bash
-python "${PCV_ROOT}/pc_run.py" \
-    --exe {exe_path} \
-    --log-file {output_dir}/run.log \
-    --pid-file {pid_path} \
-    --timeout-start 15 \
-    --daemon
+```
+yxspec_sqt_pc_run { exe: '{exe_path}', logFile: '{output_dir}/run.log', pidFile: '{pid_path}', timeoutStart: 15, daemon: true }
 ```
 
 启动失败处理：
@@ -127,14 +118,11 @@ python "${PCV_ROOT}/pc_run.py" \
 G1 关键词由 plan 阶段（swe-coding-verify-pc-plan）直接落盘为 `g1_keywords.txt`
 （仅 `baseline_action ∈ {new, evolve}` 模块、去重）；run 阶段只消费：
 
-```bash
-python "${PCV_ROOT}/pc_log_search.py" \
-    --log-file {output_dir}/run.log \
-    --keywords-file {output_dir}/g1_keywords.txt \
-    --timeout 30 \
-    --json \
-    > {output_dir}/g1_result.json
 ```
+yxspec_sqt_pc_log_search { logFile: '{output_dir}/run.log', keywordsFile: '{output_dir}/g1_keywords.txt', timeout: 30, json: true }
+```
+
+将返回 JSON 落 `{output_dir}/g1_result.json`。
 
 判定：
 
@@ -149,7 +137,7 @@ python "${PCV_ROOT}/pc_log_search.py" \
 
 **前置**：G0/G1 必须全 ✅；任一 ❌ 跳过（`⏭️ skipped_precondition_failed`）。
 
-**S1 软词豁免**（`pc_run.py:_SOFT_KEYWORDS` + `_NEGATION_HINTS`）：
+**S1 软词豁免**（`yxspec_sqt_pc_run` 宿主工具内置软词表 + 否定词表）：
 - 软词 `FATAL/panic/corruption` 必须整词 + 否定上下文豁免
 - 业务日志"no fatal error" / "heap corruption check passed" / "no panic in queue" 不误杀
 
@@ -157,18 +145,14 @@ python "${PCV_ROOT}/pc_log_search.py" \
 
 | 参数 | 默认 | 环境变量 |
 |------|------|----------|
-| `--duration` | 120s | `VERIFY_S1_DURATION` |
-| `--check-interval` | 10s | `VERIFY_S1_CHECK_INTERVAL` |
+| `duration` | 120s | `VERIFY_S1_DURATION` |
+| `checkInterval` | 10s | `VERIFY_S1_CHECK_INTERVAL` |
 
-```bash
-python "${PCV_ROOT}/pc_run.py" \
-    --pid-file {pid_path} \
-    --log-file {output_dir}/run.log \
-    --monitor \
-    --duration ${VERIFY_S1_DURATION:-120} \
-    --check-interval ${VERIFY_S1_CHECK_INTERVAL:-10} \
-    > {output_dir}/s1_stability.json
 ```
+yxspec_sqt_pc_run { pidFile: '{pid_path}', logFile: '{output_dir}/run.log', monitor: true, duration: <VERIFY_S1_DURATION 或 120>, checkInterval: <VERIFY_S1_CHECK_INTERVAL 或 10> }
+```
+
+将返回 JSON 落 `{output_dir}/s1_stability.json`。
 
 判定：
 
@@ -179,8 +163,8 @@ python "${PCV_ROOT}/pc_run.py" \
 
 ### 2.4 停止进程
 
-```bash
-python "${PCV_ROOT}/pc_run.py" --pid-file {pid_path} --stop
+```
+yxspec_sqt_pc_run { pidFile: '{pid_path}', stop: true }
 ```
 
 ### 2.5 返回 G1+S1 结果
@@ -209,12 +193,8 @@ python "${PCV_ROOT}/pc_run.py" --pid-file {pid_path} --stop
 
 ### 流程
 
-```bash
-python "${PCV_ROOT}/pc_pos_gate.py" \
-    --project-root {project_root} \
-    --report-dir {output_dir}/pos_gate \
-    --json \
-    > {output_dir}/u_pos_gate.json
+```
+yxspec_sqt_pc_pos_gate { projectRoot: '{project_root}', reportDir: '{output_dir}/pos_gate', out: '{output_dir}/u_pos_gate.json', json: true }
 ```
 
 ### 门禁语义
@@ -226,10 +206,10 @@ python "${PCV_ROOT}/pc_pos_gate.py" \
 | 维度 | 说明 |
 |------|------|
 | 检测通道 | LVGL 对象树 `[DUMP]`（权威坐标）+ 像素兜底（`detect: lvgl\|pixel`） |
-| spec 来源 | **唯一真值 = parsed_ui_ue 双树**（生成器 `ui-autotune/ui_pos_spec_from_manifest.py --uiue-root <parsed_ui_ue> --screen-map <ui_pos_screen_map.json>`：坐标=manifest.json 机读值、期望文本=ue md、shared→optional）；`ui_pos_spec.py --positions-md` 为兼容旧轨（弃用前过渡）；DUMP 反向生成 spec 禁止（仅限校验用途）——纪律见 `references/sim-contract.md` §2.1 |
+| spec 来源 | **唯一真值 = parsed_ui_ue 双树**（ui-autotune manifest 生成器读取 `parsed_ui_ue` 与 `ui_pos_screen_map.json`：坐标=manifest.json 机读值、期望文本=ue md、shared→optional）；`yxspec_autotune_ui_pos_spec { positionsMd: '<UE_*.md>' }` 为兼容旧轨（弃用前过渡）；DUMP 反向生成 spec 禁止（仅限校验用途）——纪律见 `references/sim-contract.md` §2.1 |
 | 渲染配方 | 数据驱动 `pc_sim/scripts/ui_autotune_screens.yaml`（每屏 env + steps 序列） |
 | 修复 | fixmap 驱动改码（macro/align）→ 重编译 → 重检测收敛 |
-| 收敛判定 | `ui_pos_diff.py`：SHIFTED=0 且非 optional MISSING=0 |
+| 收敛判定 | `yxspec_autotune_ui_pos_diff`：SHIFTED=0 且非 optional MISSING=0 |
 | 升格 | MISSING / 修不掉的 SHIFTED → `escalation.failure_types` → coding-fix-loop |
 
 ### 退出码
@@ -259,16 +239,12 @@ python "${PCV_ROOT}/pc_pos_gate.py" \
 
 - `project_root`
 - `mode`: 固定 `smoke`
-- 可选 `--exe` / `--timeout` / `--log-file`
+- 可选 `exe` / `timeout` / `logFile`
 
 ### 流程
 
-```bash
-python "${PCV_ROOT}/pc_smoke_run.py" \
-    --mode smoke \
-    --project-root {project_root} \
-    --json \
-    > {output_dir}/g2_result.json
+```
+yxspec_sqt_pc_smoke_run { mode: 'smoke', projectRoot: '{project_root}', out: '{output_dir}/g2_result.json', json: true }
 ```
 
 底层机制：
@@ -280,7 +256,7 @@ python "${PCV_ROOT}/pc_smoke_run.py" \
 | 断言手段 | cache 值 + LVGL 对象树文本 + 出站抓包（**不是 G1 那种日志关键词**） |
 | 收口 | **退出码 = 失败用例数**（sim 侧输出契约见 `references/sim-contract.md` §1） |
 
-### 退出码（pc_smoke_run.py 对编排器暴露的 RC）
+### 退出码（yxspec_sqt_pc_smoke_run 对编排器暴露的 RC）
 
 | RC | 语义 | 动作 |
 |----|------|------|
@@ -291,7 +267,7 @@ python "${PCV_ROOT}/pc_smoke_run.py" \
 
 ### 三者取严判定
 
-```python
+```text
 exit_says_fail = rc != 0      # sim 退出码 = 失败数
 log_says_fail = failed > 0    # 日志汇总行解析失败数
 no_cases = total == 0          # 防空集（最危险的空集恒真漏检）
@@ -303,7 +279,7 @@ ok = not (exit_says_fail or log_says_fail or no_cases or fatal)
 
 ### 已知风险
 
-> **JSON 行通道（已落地）**：`pc_smoke_run.py` 解析为**双通道**——SIM 追加输出 JSON 行时走结构化解析；
+> **JSON 行通道（已落地）**：`yxspec_sqt_pc_smoke_run` 解析为**双通道**——SIM 追加输出 JSON 行时走结构化解析；
 > SIM 未升级时自动回退 regex 兜底历史二进制。JSON 行 / 人类可读行的具体格式契约唯一汇总源见
 > `references/sim-contract.md` §1.3/§1.4。
 >
@@ -317,12 +293,8 @@ ok = not (exit_says_fail or log_says_fail or no_cases or fatal)
 
 ### 流程
 
-```bash
-python "${PCV_ROOT}/pc_smoke_run.py" \
-    --mode assert \
-    --project-root {project_root} \
-    --json \
-    > {output_dir}/g3_result.json
+```
+yxspec_sqt_pc_smoke_run { mode: 'assert', projectRoot: '{project_root}', out: '{output_dir}/g3_result.json', json: true }
 ```
 
 ### 与 G2 的区别
@@ -334,7 +306,7 @@ python "${PCV_ROOT}/pc_smoke_run.py" \
 | 断言类型 | 业务断言 | 6 类断言表达式（sim-contract §1.5） |
 | 用例来源 | SIM 内部 case_swr_* | `inject_assert.txt` 文本驱动（路径 = params `func_suites.assert.spec_file`） |
 
-两者**互斥**（不同环境变量），但共享同一脚本（`--mode` 切换）。
+两者**互斥**（不同环境变量），但共享同一宿主工具（`mode` 切换）。
 
 ### 退出码（同 G2）
 
@@ -351,14 +323,8 @@ python "${PCV_ROOT}/pc_smoke_run.py" \
 
 ### 流程
 
-```bash
-python "${PCV_ROOT}/pc_visual_check.py" \
-    --spec {spec_files} \
-    --snapshot-dir {snapshot_dir} \
-    --baseline-dir {baseline_dir} \
-    --baseline-strategy frozen \
-    --themes default theme_1 theme_2 \
-    --out {output_dir}/v_visual.json
+```
+yxspec_sqt_pc_visual_check { spec: '{spec_files}', snapshotDir: '{snapshot_dir}', baselineDir: '{baseline_dir}', baselineStrategy: 'frozen', themes: ['default', 'theme_1', 'theme_2'], out: '{output_dir}/v_visual.json' }
 ```
 
 ### 退出码
@@ -378,7 +344,7 @@ python "${PCV_ROOT}/pc_visual_check.py" \
 
 ### **🔒 baseline sha-lock（硬校验）**
 
-`params.yaml:pc_visual_pitfalls.baseline_manifest.sha_locked=true` **不再只是声明**。`pc_visual_check.py` 在比对前：
+`params.yaml:pc_visual_pitfalls.baseline_manifest.sha_locked=true` **不再只是声明**。`yxspec_sqt_pc_visual_check` 在比对前：
 
 1. 计算 `baseline_dir/baseline_manifest.json` 自身的 sha256
 2. 与 `params.yaml:pc_visual_pitfalls.baseline_manifest.lock_sha` 比对
@@ -387,11 +353,8 @@ python "${PCV_ROOT}/pc_visual_check.py" \
 **唯一允许的 baseline 更新路径**：
 
 ```bash
-# 1. 改 baseline 后更新 manifest 的 sha
-python "${PCV_ROOT}/pc_visual_check.py" \
-    --refresh-manifest-sha \
-    --baseline-dir project/visual/baseline/ \
-    > project/visual/baseline/baseline_manifest.json.new
+# 1. 改 baseline 后刷新 manifest 的 sha sidecar（宿主工具写 <manifest>.sha；spec 必填、baselineManifest 指向 manifest 文件）
+yxspec_sqt_pc_visual_check { spec: '<idt_spec YAML>', baselineManifest: 'project/visual/baseline/baseline_manifest.json', refreshManifestSha: true }
 
 # 2. PR + review 走 git diff → merge 后才进生产 CI
 git add project/visual/baseline/
@@ -408,7 +371,7 @@ manifest 锁定对象，**日常判定不 diff 基线整图**。因此建基线�
 1. 首跑功能链全绿（G0/G1/S1/U/G2/G3 全 passed）→ 该轮 sim 快照视为可信渲染；
 2. 快照原样落位基线目录（保持 `<exe>__<scene>__<n>.ppm` 命名与主题目录结构）：
    `cp -r <snapshot_dir>/<theme>/ project/visual/baseline/<theme>/`；
-3. `--refresh-manifest-sha` 生成 sha-lock（脚本自动，无人工成本）；
+3. `refreshManifestSha: true` 生成 sha-lock sidecar（工具自动，无人工成本）；
 4. 重跑 V → 全 PASS，基线冻结完成；从第二次运行起 V 才做回归检测（"和上次比变没变"）。
 
 **初始正确性不由 V 负责**：画得对不对由 U specs（位置）+ idt_spec 内联色值 +
@@ -451,23 +414,25 @@ G3 `pixel:x:y:R:G:B` 抽样断言覆盖，写多少覆盖多少；首冻版本�
 
 ## 工具文件清单（scripts/）
 
-> **🚨 权威性声明（teamai 分发版）**：本技能包 `scripts/` 目录（即 `PCV_ROOT`，经 teamai-demo 分发）是**唯一权威载体**。`<yxspec 仓根>/tools/pc-verify/` 为框架仓源（维护入版处），运行时一律经 `PCV_ROOT` 引用已安装脚本，禁止直接调 yxspec 仓内路径（双源漂移会执行错版本）。新增/修改脚本先改框架仓 `tools/pc-verify/`，再经本技能包重新导出分发。
+> **🚨 权威性声明**：PC 验证子流程的确定性实现由 DSH 主机工具（`yxspec_sqt_pc_*`）唯一承载；本 SKILL 只写语义与调用示例，禁止直接执行技能目录内脚本或沿用 yxspec 仓根推导（双源漂移会执行错版本）。
 
-| 脚本 | 版本 | 职责 |
+| 宿主工具 | 版本 | 职责 |
 |------|------|------|
-| `pc_build_check.py` | - | PC 编译（make win / make test，gcc 错误解析） |
-| `pc_run.py` | - | 进程启动（daemon）/ 监控（monitor）/ 停止 + crash 关键字 + 软词豁免 |
-| `pc_log_search.py` | - | 日志关键词搜索（增量 / 超时 / crash 检测） |
-| `pc_pos_gate.py` | - | 冒烟前 UI 位置门禁（U）：逐屏跑 ui_pos_loop.sh 收敛 + 结果聚合 |
-| `pc_smoke_run.py` | - | 驱动 SIM smoke (G2) / inject-assert (G3) 用例集 |
-| `pc_visual_check.py` | v2.0.0 | 像素断言 + baseline sha-lock + flash 周期 + OCR |
-| `pc_snapshot_run.py` | - | V 快照产制入口（scenes×themes 批跑产图归档；run skill 步骤 3d-0 消费） |
-| `pc_assert_audit.py` | - | 用例断言强度静态审计（识别零断言假通过） |
-| `crash_signature.py` / `spec_loader.py` | - | 共享库：crash 判定同源 / idt_spec 同源解析 |
-| `init_pc_verify.sh` | - | 新项目 params.yaml 初始化（4 必改 + 目录结构 + 六组骨架段） |
-| `pc_migrate_check.py` | - | 新项目迁移/接入自检（params schema + 六组前置物存在性，输出缺项清单） |
-| `check_params_compat.py` | - | params.yaml 硬 schema 校验（V3 兼容 + 超集扩展） |
-| `_smoke_test.sh` | - | 工具链自检（8 步：--help 面 + schema + sha-lock 正反向） |
+| `yxspec_sqt_pc_build_check` | - | PC 编译（make win / make test，gcc 错误解析） |
+| `yxspec_sqt_pc_run` | - | 进程启动（daemon）/ 监控（monitor）/ 停止 + crash 关键字 + 软词豁免 |
+| `yxspec_sqt_pc_log_search` | - | 日志关键词搜索（增量 / 超时 / crash 检测） |
+| `yxspec_sqt_pc_pos_gate` | - | 冒烟前 UI 位置门禁（U）：逐屏跑 ui_pos_loop.sh 收敛 + 结果聚合 |
+| `yxspec_sqt_pc_smoke_run` | - | 驱动 SIM smoke (G2) / inject-assert (G3) 用例集 |
+| `yxspec_sqt_pc_visual_check` | v2.0.0 | 像素断言 + baseline sha-lock + flash 周期 + OCR |
+| `yxspec_sqt_pc_snapshot_run` | - | V 快照产制入口（scenes×themes 批跑产图归档；run skill 步骤 3d-0 消费） |
+| `yxspec_sqt_pc_gate_tour` | - | 单窗连续标注巡览（tour） |
+| `yxspec_sqt_pc_gate_visualize` | - | 窗口化 UI 位置检测可视化 |
+| `yxspec_sqt_pc_req_trace` | - | 需求 ↔ 场景 ↔ 像素追溯表 |
+| `yxspec_sqt_pc_visual_diff` | - | PPM 比对 / 采样 / 检查 / 帧抽取 |
+| `yxspec_sqt_pc_migrate_check` | - | 新项目迁移/接入自检（params schema + 六组前置物存在性，输出缺项清单） |
+| `yxspec_sqt_check_params_compat` | - | params.yaml 硬 schema 校验（V3 兼容 + 超集扩展） |
+| 宿主工具内部共享 | - | `pc_assert_audit` 用例断言强度静态审计（`yxspec_sqt_pc_smoke_run` 内部调用，识别零断言假通过） |
+| 宿主工具内部共享 | - | `crash_signature` / `spec_loader`：crash 判定同源 / idt_spec 同源解析（各 `yxspec_sqt_pc_*` 工具内部复用，无独立注册工具） |
 
 ---
 
@@ -475,7 +440,7 @@ G3 `pixel:x:y:R:G:B` 抽样断言覆盖，写多少覆盖多少；首冻版本�
 
 ### Step 6（compile）— **不变**
 
-调用路径 `scripts/pc_build_check.py` 不变；超集替换不破坏现有调用。
+调用工具 `yxspec_sqt_pc_build_check` 不变；超集替换不破坏现有调用。
 
 ### Step 7（run）— **拆为 7a/7b/7c/7d/7e**
 
@@ -514,7 +479,7 @@ G3 `pixel:x:y:R:G:B` 抽样断言覆盖，写多少覆盖多少；首冻版本�
 | 项目验收层级 | 工具链 | `project/params.yaml` | 验收 |
 |---|---|---|---|
 | **"cache 对就行"**（数据错了为主）| G0 + G1 + S1 + 462 断言全绿 | `pc_visual.enabled: false` + `acceptance_profile: cache_only` | cache 链路全绿即可 |
-| **"必须视觉等价"**（OTA 后真机发现 UI 白屏过）| cache 链路 + `pc_visual_check.py` | `pc_visual.enabled: true` + `acceptance_profile: cache_plus_pixel` | cache 链路全绿 + 像素断言全绿 + 主题×状态笛卡尔积全绿 + 真机交叉验证 |
+| **"必须视觉等价"**（OTA 后真机发现 UI 白屏过）| cache 链路 + `yxspec_sqt_pc_visual_check` | `pc_visual.enabled: true` + `acceptance_profile: cache_plus_pixel` | cache 链路全绿 + 像素断言全绿 + 主题×状态笛卡尔积全绿 + 真机交叉验证 |
 
 > **判断依据**（guide §A.7）：项目历史"OTA 后真机 UI 白屏过" → §A 必做；"cache 数据错了为主" → cache 链路足够。
 
@@ -522,14 +487,7 @@ G3 `pixel:x:y:R:G:B` 抽样断言覆盖，写多少覆盖多少；首冻版本�
 
 ## 项目初始化
 
-新建/迁 yxspec 项目时，运行：
-
-```bash
-bash tools/pc-verify/init_pc_verify.sh <project> [root_anchor]
-# 例：bash tools/pc-verify/init_pc_verify.sh <project>
-```
-
-自动生成 `project/params.yaml`（含 4 项必改 + `pc_sim.*` + `pc_visual.*` + `pc_platform.*` + `pc_visual_pitfalls.*` 全字段），并创建 `project/{visual/baseline,visual/snap,visual/specs,changes,inputs/parsed,cmd_id_map}` 目录结构。
+新建/迁 yxspec 项目时，按 `project/params.yaml` 模板初始化（含 4 项必改 + `pc_sim.*` + `pc_visual.*` + `pc_platform.*` + `pc_visual_pitfalls.*` 全字段），并创建 `project/{visual/baseline,visual/snap,visual/specs,changes,inputs/parsed,cmd_id_map}` 目录结构；初始化由编排器/人工按 params 模板落地。
 
 ---
 
@@ -539,10 +497,10 @@ bash tools/pc-verify/init_pc_verify.sh <project> [root_anchor]
 |----|------|------|---------------------|
 | G0 | 编译通过 | N/A | 编译产物存在即通过 |
 | G1 | 启动/初始化（仅 `baseline_action ∈ {new, evolve}` 模块） | 30s | VP 计划 G1 关键词 |
-| U  | UI 位置门禁（冒烟前：每屏渲染→检测→自动修复→收敛） | 每屏 timeout_s（默认 600s） | `pc_pos_gate.py` verdict + `[DUMP]` LVGL 对象树 / `deviations.json` |
+| U  | UI 位置门禁（冒烟前：每屏渲染→检测→自动修复→收敛） | 每屏 timeout_s（默认 600s） | `yxspec_sqt_pc_pos_gate` verdict + `[DUMP]` LVGL 对象树 / `deviations.json` |
 | G2 | 冒烟功能用例（CAN/BLE/BT/MMI/SWR/联动） | 用例集自退（默认上限 600s） | `SIM_SMOKE` 退出码 + `[SMOKE]` 逐用例行 |
 | G3 | 注入断言用例（cache:N=V / speed / battery / top / pixel） | 默认 600s | `SIM_INJECT_ASSERT` 退出码 + `sim/inject_assert.txt` |
-| V  | 像素断言（bbox + flash + OCR + baseline sha-lock） | spec 条目数 × 帧采样 | `pc_visual_check.py` verdict + baseline `.sha` sidecar |
+| V  | 像素断言（bbox + flash + OCR + baseline sha-lock） | spec 条目数 × 帧采样 | `yxspec_sqt_pc_visual_check` verdict + baseline `.sha` sidecar |
 | S1 | 进程级看门狗 | 120s（`VERIFY_S1_DURATION` 可覆盖） | `os.kill(pid, 0)` 进程存活 |
 
 ---
@@ -550,8 +508,8 @@ bash tools/pc-verify/init_pc_verify.sh <project> [root_anchor]
 ## 强制约束
 
 - ✅ **禁止并行维护两套 pc-verify**：本 skill 是 V3 默认版的严格超集，必须**覆盖**而非并存。
-- ✅ **禁止修改 tools/pc-verify/*.py 内业务逻辑**：所有项目特异性由 `project/params.yaml` 驱动；脚本改动需走 review + 自动审查协议。
-- ✅ **禁止对 pc_run.py 加 --parallel**：并行调用导致 cache 状态串扰（跨场景假失败），参见 params.yaml §3.3 + §五 坑 #5。
+- ✅ **禁止修改宿主工具（`yxspec_sqt_pc_*`）内业务逻辑**：所有项目特异性由 `project/params.yaml` 驱动；工具改动需走 review + 自动审查协议。
+- ✅ **禁止对 `yxspec_sqt_pc_run` 加并行调用**：并行调用导致 cache 状态串扰（跨场景假失败），参见 params.yaml §3.3 + §五 坑 #5。
 - ✅ **禁止用真机截图当 PC 基线**（坑 #30）：真机色温/伽马/字体抗锯齿策略与 PC 不同，必须冻结策略。
 - ✅ **需求驱动的根因修复，禁止假通过**（2026-09-07 嵌入）：六组任一 FAIL 进修复前，先按
   PRD/需求规格（`project/inputs/baselines/`）> 协议契约（`project/specs/protocols/`）>

@@ -1,5 +1,5 @@
 
-> **本步原则**：独立复核口径与 Worker 自检同源（同一份 SYS-AQ 规则）但确定性可重跑；四态判定沉 run.py rc：GREEN/YELLOW 放行收口，RED 按失败项 --goto arch-spawn 回退重派（≤3 轮，与 Worker 自检轮合计计数），escalated 停步输出人工介入点。git 收口归 master 命令级收口，本步不提交。
+> **本步原则**：独立复核口径与 Worker 自检同源（同一份 SYS-AQ 规则）但确定性可重跑；四态判定沉策略宿主工具 rc：GREEN/YELLOW 放行收口，RED 按失败项 --goto arch-spawn 回退重派（≤3 轮，与 Worker 自检轮合计计数），escalated 停步输出人工介入点。git 收口归 master 命令级收口，本步不提交。
 
 ## 会话台账（Step级）
 
@@ -22,23 +22,13 @@ echo "gate: 输入就绪（2 项）"
 
 **① 独立复核（rc≠0 按 ② 处置）**：
 
-```bash
-python3 project/traceability/mounts/scripts/quality-gate-four-state.py --mode verify \
-  --spec-config project/config/yxspec.json \
-  --arch-doc-dir project/specs/sys \
-  --aq-rules project/traceability/mounts/rules/SYS-AQ-rules.yaml \
-  --binding project/inputs/extracted/sys/sys-baseline-binding.md \
-  --sys-req-dir project/specs/sys \
-  --clq-dir project/inputs/clarify/clq_sys \
-  --out project/specs/sys/sys-arch-qa-{spec_id}.md \
-  --red-block-max 0 \
-  --yellow-warn-max 3 \
-  --attempt <ATTEMPT> --retry-limit 3 --json
+```
+yxspec_product_quality_gate_four_state { mode: 'verify', specConfig: 'project/config/yxspec.json', archDocDir: 'project/specs/sys', aqRules: 'project/traceability/mounts/rules/SYS-AQ-rules.yaml', binding: 'project/inputs/extracted/sys/sys-baseline-binding.md', sysReqDir: 'project/specs/sys', clqDir: 'project/inputs/clarify/clq_sys', out: 'project/specs/sys/sys-arch-qa-{spec_id}.md', redBlockMax: 0, yellowWarnMax: 3, attempt: <ATTEMPT>, retryLimit: 3, json: true }
 ```
 
-（`SPEC_ID` 从 `project/config/yxspec.json` 取得；`--attempt` 从 arch-spawn 的派发轮次承接，RED 回退轮合计计数。）
+（`SPEC_ID` 从 `project/config/yxspec.json` 取得；`attempt` 从 arch-spawn 的派发轮次承接，RED 回退轮合计计数。）
 
-**② 四态判定与处置**（`--json` 的 `stats.independent` + `stats.worker_rating` 抄步指标台账）：
+**② 四态判定与处置**（宿主工具 JSON 输出的 `stats.independent` + `stats.worker_rating` 抄步指标台账）：
 
 | rc | 判定 | 处置 |
 |---|---|---|

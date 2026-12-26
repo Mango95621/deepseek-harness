@@ -1,5 +1,5 @@
 
-> **本步原则**：$CFG 是派生产物，由 gen-config 独占写入（P2-2）；改配置 = 改来源后重跑 --write；--check 恒不写盘。
+> **本步原则**：$CFG 是派生产物，由 gen-config 独占写入（P2-2）；改配置 = 改来源后重跑 `write: true`；`check: true` 恒不写盘。
 
 ## 会话台账（Step级）
 
@@ -18,21 +18,19 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE gen-config --check --json     # rc=0 一致 / rc=1 漂移 / rc=2 阻断
+```
+yxspec_product_pipeline { command: 'gen-config', check: true, json: true }     # rc=0 一致 / rc=1 漂移 / rc=2 阻断
 ```
 
-- rc=0 → 直接进下一步；rc=1 → `python3 $PIPE gen-config --write` 后复核 rc=0，记 `PRDFP-CONFIG`
-- rc=2 → 按 .errors 分类：**必填键缺失**（product_type 空须填真值，不得留空——空值会被 `resolve_product_type()` 抛错拦截）；**配置缺失但有运行历史** → 从版本库取回原文件，确已放弃旧标定才 `--accept-defaults`；**派生契约变更**（DERIVED_KEYS 改动）→ 删旧 `BASELINE SNAPSHOT` 块后重跑 `--write`
-- 降级 `--no-strict` 仅降**内容级**阻断；**配置整份缺失不降级**（放行只会让 gate 抛 FileNotFoundError）
+- rc=0 → 直接进下一步；rc=1 → `yxspec_product_pipeline { command: 'gen-config', write: true }` 后复核 rc=0，记 `PRDFP-CONFIG`
+- rc=2 → 按 .errors 分类：**必填键缺失**（product_type 空须填真值，不得留空——空值会被 `resolve_product_type()` 抛错拦截）；**配置缺失但有运行历史** → 从版本库取回原文件，确已放弃旧标定才 `acceptDefaults: true`；**派生契约变更**（DERIVED_KEYS 改动）→ 删旧 `BASELINE SNAPSHOT` 块后重跑 `write: true`
+- 降级 `noStrict: true` 仅降**内容级**阻断；**配置整份缺失不降级**（放行只会让 gate 抛 FileNotFoundError）
 
-**三源合成**：框架基线 `project/traceability/mounts/scripts/config.base.yaml` ⊕ `yxspec.json`（仅 spec_id/naming_version/product_scope）⊕ 约定探测（anchor-overlay 存在即启用）⊕ 项目覆盖层（生成文件内人工键被吸收保留）。包内资源默认值以 `@pkg/` token 透传，加载期由 `config.resolve_path` 解析为包内绝对路径（**生成文件无机器绝对路径，可入库**）。
+**三源合成**：框架基线 `config.base.yaml`（包内资源，由 host 工具解析）⊕ `yxspec.json`（仅 spec_id/naming_version/product_scope）⊕ 约定探测（anchor-overlay 存在即启用）⊕ 项目覆盖层（生成文件内人工键被吸收保留）。包内资源默认值以 `@pkg/` token 透传，加载期由 host 工具解析为包内绝对路径（**生成文件无机器绝对路径，可入库**）。
 
-**完成条件**：`$CFG` 存在且 `gen-config --check` rc=0；`PRDFP-CONFIG` → done。
+**完成条件**：`$CFG` 存在且 `yxspec_product_pipeline { command: 'gen-config', check: true }` rc=0；`PRDFP-CONFIG` → done。
 
-台账 action：`config-gen/gen-config --check/--write`。
+台账 action：`config-gen/gen-config check/write`。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

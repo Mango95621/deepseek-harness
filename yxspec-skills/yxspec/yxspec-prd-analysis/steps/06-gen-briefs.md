@@ -18,11 +18,8 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE gen-briefs --config $CFG --batch-plan $OUT/batch-plan.yaml
+```
+yxspec_product_pipeline { command: 'gen-briefs', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', batchPlan: 'project/inputs/extracted/prd/batch-plan.yaml' }
 ```
 
 **完成条件**：`$OUT/briefs/brief-batch-NN.md` 数量 = batch 数；`PRDFP-BRIEF` → done。后置门控加强：brief 数与 batch-plan batches 数一致。

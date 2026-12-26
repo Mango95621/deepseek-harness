@@ -20,16 +20,16 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：gen（澄清日志生成）** —— 从 `project/inputs/clarify/clq_index.json` 现算状态生成 `project/traceability/clarify/clarify-log.md`：会话状态表（总数/显式回答/接受默认/跳过/推迟/open/blocking 未处理/**可继续推进**）+ 阻塞项汇总（未处理 ID 列表前 50）+ 全量明细（按 CLQ-ID 升序，含答案/回答人/置信度）。
 
-```bash
-python3 project/traceability/mounts/scripts/log-gen.py --clq project/inputs/clarify/clq_index.json --out project/traceability/clarify/clarify-log.md --json
+```
+yxspec_product_log_gen { clq: 'project/inputs/clarify/clq_index.json', out: 'project/traceability/clarify/clarify-log.md', json: true }
 ```
 
 - **柔性推进判定**：blocking 全部非 open（answered/skipped/deferred 均可）→ `can_advance=true`；否则 false（建议补答 blocking 或接受默认后重入 clq-import 再收段）。
 - **路由不进产物**：「建议下一步」由命令编排图派生（advise 策略渲染），日志只写事实（can_advance 布尔）。
-- **项目名**：`--project-name` 缺省时读 `project/config/yxspec.json` 的 `product_scope.product`（再缺省=（未指定）——不硬编码产品名）。
+- **项目名**：`projectName` 缺省时读 `project/config/yxspec.json` 的 `product_scope.product`（再缺省=（未指定）——不硬编码产品名）。
 - **幂等**：固定路径整文件覆盖（状态变化即最新）；旧版按日期多文件的行为退役（多轮历史看台账 trace）。
 - **落点**：`project/traceability/clarify/`——上游 source 把澄清日志归 traceability（阶段收尾记录），运行态三分区把台账根定为 `project/traceability/<stage>/`；文件名去日期化（固定 `clarify-log.md`）以保幂等，历次轮次看 `master.md`/`metrics.jsonl`。
-- **台账**：`summary`（total/explicit_answered/default_accepted/skipped/deferred/remaining_blocking_open/can_advance）从 `--json` 抄。
+- **台账**：`summary`（total/explicit_answered/default_accepted/skipped/deferred/remaining_blocking_open/can_advance）从工具 JSON 输出抄。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

@@ -22,50 +22,31 @@ echo "gate: 输入就绪（2 项）"
 
 **① 上游门禁（先于一切备料；rc=1 停步——issues 即停步原因，不得带病派发）**：
 
-```bash
-python3 project/traceability/mounts/scripts/brief-consolidated.py --mode gate \
-  --spec-config project/config/yxspec.json \
-  --sys-req-dir project/specs/sys \
-  --clq-dir project/inputs/clarify/clq_sys \
-  --binding project/inputs/extracted/sys/sys-baseline-binding.md \
-  --review-glob "project/specs/sys/*review-sys-analysis-*.md" --review-glob "project/specs/sys/*review-sys_analysis-*.md"
+```
+yxspec_product_brief_consolidated { mode: 'gate', specConfig: 'project/config/yxspec.json', sysReqDir: 'project/specs/sys', clqDir: 'project/inputs/clarify/clq_sys', binding: 'project/inputs/extracted/sys/sys-baseline-binding.md', reviewGlob: ['project/specs/sys/*review-sys-analysis-*.md', 'project/specs/sys/*review-sys_analysis-*.md'] }
 ```
 
 - rc=0（PASS）→ 继续 ②；rc=2（binding 缺失 **或 CLQ 矩阵缺席降级**，WARNING）→ 记录警告继续（advisory：binding 缺失 Worker 回退 baselines/；CLQ 缺席 = 按无 SYS 澄清作业，Worker 凭 sys-req/锚点模板继续并标 [CLQ-MISSING]，决策类章节降级 [TBD-HUMAN-REVIEW]）；rc=1 → 停步上报（fault 台账已记，不得 `--next`）
-- 注：旧 `scan_sys.py gate`（stdlib 逻辑收编于本 run.py；**该脚本与 sys-analysis 共用、主会话统一归位**）——路径存在性由本步前置门控块先行拦截，本段补齐 verdict/CLQ 内容级判定
+- 注：旧 gate 逻辑（stdlib 逻辑收编于宿主工具 `yxspec_product_brief_consolidated` 的 gate 模式；**该工具与 sys-analysis 共用**）——路径存在性由本步前置门控块先行拦截，本段补齐 verdict/CLQ 内容级判定
 
 **② Binding 时效性（advisory，不阻塞）**：
 
-```bash
-python3 project/traceability/mounts/scripts/brief-consolidated.py --mode binding \
-  --spec-config project/config/yxspec.json \
-  --binding project/inputs/extracted/sys/sys-baseline-binding.md \
-  --parsed-index project/inputs/parsed/sys/index.yaml
+```
+yxspec_product_brief_consolidated { mode: 'binding', specConfig: 'project/config/yxspec.json', binding: 'project/inputs/extracted/sys/sys-baseline-binding.md', parsedIndex: 'project/inputs/parsed/sys/index.yaml' }
 ```
 
 rc=1（parsed/sys/index.yaml 比 binding 新）→ 警告文本随步携带，最终并入 briefing pack `binding_warning` 字段（Worker 侧标 `[BINDING-MISSING]`/过期警告同语义）。
 
 **③ briefing pack 生成（本步产物）**：
 
-```bash
-python3 project/traceability/mounts/scripts/brief-consolidated.py --mode brief \
-  --spec-config project/config/yxspec.json \
-  --sys-req-dir project/specs/sys \
-  --clq-dir project/inputs/clarify/clq_sys \
-  --baselines-dir project/inputs/baselines \
-  --binding project/inputs/extracted/sys/sys-baseline-binding.md \
-  --arch-template project/traceability/mounts/templates/sys-arch.md.tpl \
-  --aq-rules project/traceability/mounts/rules/SYS-AQ-rules.yaml \
-  --anchor-dir project/config/anchor-templates --anchor-dir project/traceability/mounts/templates \n  --anchor-prefix "" \
-  --parsed-index project/inputs/parsed/sys/index.yaml \
-  --out project/inputs/extracted/sys/sys-arch-brief.md \
-  --review-glob "project/specs/sys/*review-sys-analysis-*.md" --review-glob "project/specs/sys/*review-sys_analysis-*.md" --json
+```
+yxspec_product_brief_consolidated { mode: 'brief', specConfig: 'project/config/yxspec.json', sysReqDir: 'project/specs/sys', clqDir: 'project/inputs/clarify/clq_sys', baselinesDir: 'project/inputs/baselines', binding: 'project/inputs/extracted/sys/sys-baseline-binding.md', archTemplate: 'project/traceability/mounts/templates/sys-arch.md.tpl', aqRules: 'project/traceability/mounts/rules/SYS-AQ-rules.yaml', anchorDir: ['project/config/anchor-templates', 'project/traceability/mounts/templates'], anchorPrefix: '', parsedIndex: 'project/inputs/parsed/sys/index.yaml', out: 'project/inputs/extracted/sys/sys-arch-brief.md', reviewGlob: ['project/specs/sys/*review-sys-analysis-*.md', 'project/specs/sys/*review-sys_analysis-*.md'], json: true }
 ```
 
 - rc=1（硬输入缺失：sys-req / 锚点模板）→ 停步上报；rc=2 → 带警告继续（binding 缺失 或 CLQ 矩阵缺席降级）
 - **CLQ 矩阵缺席（探测型可选）**：`clq_sys/clq-sys-matrix-*.md` 不存在时不停步——brief 如实记 `clq_matrix: missing`（④ 概览照实展示"缺席，[CLQ-MISSING] 降级"），Worker 凭 sys-req/锚点模板作业，CLQ 决策类章节降级 [TBD-HUMAN-REVIEW] 并留痕 [CLQ-MISSING]（对齐 SYS.2「矩阵缺席=无 SYS 澄清，跳过」先例）
 - **baselines 缺席（探测型可选）**：`baselines_dir` 目录不存在时不停步——brief 如实记 `baseline_count: 0`（④ 概览照实展示"0 个参考文档"），Worker 无基线参考可回退时凭 sys-req/CLQ/锚点模板作业并留痕，[BINDING-MISSING] 同语义降级
-- `--json` stats（spec_id / sr_total / sr_types / clq_items_total / clq_items_answered / binding / anchor_template / baseline_count）供 ④ 展示与步指标台账抄录
+- 宿主工具 JSON 输出的 stats（spec_id / sr_total / sr_types / clq_items_total / clq_items_answered / binding / anchor_template / baseline_count）供 ④ 展示与步指标台账抄录
 
 **④ ⏸ 输入概览确认（本步完成前置，旧 user-confirm 并入）**——向用户复述 briefing pack 概览（数据从 ③ JSON stats 抄，禁止臆造）：
 

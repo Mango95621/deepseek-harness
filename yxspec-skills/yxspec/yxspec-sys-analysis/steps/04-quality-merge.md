@@ -18,13 +18,12 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：cross-phase（跨 Phase 质量串联，确定性脚本）** —— 聚合 Phase 1 worker 质量报告与 Phase 2 finalizer A.3 质量门，机械判定四态并落盘汇总 `project/inputs/extracted/sys/quality-summary.md`。
+**策略：cross-phase（跨 Phase 质量串联，确定性宿主工具）** —— 聚合 Phase 1 worker 质量报告与 Phase 2 finalizer A.3 质量门，机械判定四态并落盘汇总 `project/inputs/extracted/sys/quality-summary.md`。
 
-**① 汇总判定**（确定性脚本；rc 语义 = 停步判据，机械可判，不写 prose）：
+**① 汇总判定**（确定性宿主工具；rc 语义 = 停步判据，机械可判，不写 prose）：
 
-```bash
-python3 project/traceability/mounts/scripts/quality-cross-phase.py --extract-dir project/inputs/extracted/sys --specs-dir project/specs/sys \
-  --out project/inputs/extracted/sys/quality-summary.md --red-fallback-limit 3 --json
+```
+yxspec_product_quality_cross_phase { extractDir: 'project/inputs/extracted/sys', specsDir: 'project/specs/sys', out: 'project/inputs/extracted/sys/quality-summary.md', redFallbackLimit: 3, json: true }
 ```
 
 - `rc=0`（GREEN / YELLOW）→ 本步完成：YELLOW 的警告项随完成摘要向上报告（记录但不阻塞）
@@ -33,7 +32,7 @@ python3 project/traceability/mounts/scripts/quality-cross-phase.py --extract-dir
   回退修复轮数 ≤ 3，超限按 escalated 停步
 - `rc=1`（escalated / 报告缺失不可解析）→ **停步**，输出人工介入点汇总（`project/inputs/extracted/sys/quality-summary.md` 问题清单；fault 台账已记，不得 `--next`）
 
-**② 台账**：`--json` 的 worker_batches 计数（总数/failed 数）、gate_rating、fallbacks 计数抄进步指标台账。
+**② 台账**：宿主工具 JSON 输出的 worker_batches 计数（总数/failed 数）、gate_rating、fallbacks 计数抄进步指标台账。
 
 > 完成判据：`project/inputs/extracted/sys/quality-summary.md` 落盘且 verdict ∈ {GREEN, YELLOW}（或 RED 回退轮数 ≤ 3 后复判转 GREEN/YELLOW）。质量门规则定义源 = `project/traceability/mounts/rules/SYS-quality-gate-rules.yaml`（G1~G17，仅供人工对照报告读数，判定由 ① 的 rc 承载）。
 

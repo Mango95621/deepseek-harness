@@ -11,7 +11,7 @@ metadata:
 
 # SQT 链前置测试基础设施脚手架命令
 
-> **定位**：编排薄壳 + 模板驱动生成。把就绪盘点/能力手册/step 骨架/协议对发现/映射派生全部下放给各 step cell（路径与阈值住 cell config、模板与规则住 cell assets，运行件随 cell 自包含），自身只负责流程契约（顺序/产物/门控/停步语义/人工决策点处置）。上游真相源跨出本项目：capability-api 吃部署机服务代码 + 部署 wiki（用户会话内提供定位），step-capability 吃 auto_test 跨项目载体，field-mapping 吃协议 SOR + 澄清记录——三者的定位缺失一律降级登记 pending/[待确认]，不阻塞主线、不臆造内容。
+> **定位**：编排薄壳 + 模板驱动生成。把就绪盘点/能力手册/step 骨架/协议对发现/映射派生全部下放给各 step cell（路径与阈值住 cell config、模板与规则住 cell assets，运行件由宿主工具承载），自身只负责流程契约（顺序/产物/门控/停步语义/人工决策点处置）。上游真相源跨出本项目：capability-api 吃部署机服务代码 + 部署 wiki（用户会话内提供定位），step-capability 吃 auto_test 跨项目载体，field-mapping 吃协议 SOR + 澄清记录——三者的定位缺失一律降级登记 pending/[待确认]，不阻塞主线、不臆造内容。
 
 ## 会话台账（命令级）
 
@@ -45,19 +45,19 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 **执行流程（driver 循环，主 agent 盲执行）**
 
 1. **启动**：`yxspec_skill_inject { skill: 'yxspec-sqt-scaffold', stage: 'sqt-scaffold', reset: true }` → 返回 **Step 0** 正文。
-   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需先找脚本）。
+   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需先找脚本/工具）。
 2. **执行**：只读当前一步正文（每步详情在该步 SKILL 内，本 driver 不展开）；首判输入就绪 → 跑本步逻辑 → 末判产物落盘，未落盘停步重做。
 3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-sqt-scaffold', stage: 'sqt-scaffold', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
 4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-sqt-scaffold', stage: 'sqt-scaffold', goto: '<目标步名>' }`。
 
-**禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
+**禁止任意跳步/合并**：工具一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
 
 
 ## 步协议（每步收尾通用纪律）
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

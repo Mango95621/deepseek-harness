@@ -54,7 +54,7 @@ L1 关键词粗筛（优先消费编排器预跑的确定性 hit-map）
 - [ ] **product_scope 已加载**：Read `project/config/yxspec.json`，获取 `product_scope` 的 in/out_of_scope（识别边界）。
       ⚠ 禁用域不在此处：UF-20260921-002 起由 `prd-pipeline-config.yaml` 的 `domain_filter.exclude` 承载（原 `product_scope.disabled_anchor_domains` 中间层已删）
 - [ ] `output_dir` 目录存在（不存在则创建）
-- [ ] **anchor_index.json 存在**（`{extracted_dir}/anchor_index.json`，build-anchor-index 产物；缺失 → 显式返回失败，交编排器先跑 `pipeline.py build-anchor-index`）
+- [ ] **anchor_index.json 存在**（`{extracted_dir}/anchor_index.json`，build-anchor-index 产物；缺失 → 显式返回失败，交编排器先跑 `yxspec_product_pipeline { command: 'build-anchor-index' }`）
 
 ## 5. 执行步骤总览
 
@@ -71,7 +71,7 @@ L1 关键词粗筛（优先消费编排器预跑的确定性 hit-map）
 | Step 9  | 条目结构化 + 键名受控                             | 确定性         |
 | Step 10 | 跨文件合成占位                                    | 契约           |
 | Step 11 | EQ / WQ 质量规则执行                              | 规则           |
-| Step 12 | G5 确定性自检（Write 后强制）                     | 脚本           |
+| Step 12 | G5 确定性自检（Write 后强制）                     | host 工具      |
 | Step 13 | 同批次锚点去重                                    | 确定性         |
 | Step 14 | 输出 partial-extract 文件                         | 格式契约       |
 
@@ -277,8 +277,8 @@ CONFIDENCE: <0~1>
 
 ### Step 5: 缺口与救回的职责边界（无动作，仅边界说明）
 
-- **本文件锚点级对账** = G5 C-G5-7（`pipeline.py extract-file`：brief §S2.2 hit-map 中本文件强命中锚点，须有条目或结构化 skip，逐锚点核销）
-- **全局锚点级对账** = 编排器 `pipeline.py supplement-plan`（强命中未覆盖 ∪ golden-claims miss → 补提取计划，covered_by 声明全局核验）
+- **本文件锚点级对账** = G5 C-G5-7（`yxspec_product_pipeline { command: 'extract-file' }`：brief §S2.2 hit-map 中本文件强命中锚点，须有条目或结构化 skip，逐锚点核销）
+- **全局锚点级对账** = 编排器 `yxspec_product_pipeline { command: 'supplement-plan' }`（强命中未覆盖 ∪ golden-claims miss → 补提取计划，covered_by 声明全局核验）
 - **UNMATCHED 语义救回/归类** = merge 后 domain-judge（`yxspec-prd-anchor-worker` judge_only 模式，白名单 = 锚点索引类别全集）
 - worker **不做**全局锚点回溯、**不做**批内全量索引语义兜底——L2 后仍 UNMATCHED 的条目直接进 Step 8 正式捕获
 
@@ -472,9 +472,8 @@ Read `rules/eq-rules.yaml（包内，绝对路径见派发 prompt 包资源表�
 
 Write `partial-extract-{batch}.md` 后**必须**执行（一行调用）：
 
-```bash
-python3 <包根>/scripts/pipeline.py（绝对路径见派发 prompt 包资源表） extract-file \
-  --config project/inputs/clarify/prd/prd-pipeline-config.yaml --partial <partial文件> --json
+```
+yxspec_product_pipeline { command: 'extract-file', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', partial: '<partial文件>', json: true }
 ```
 
 | 校验                  | 判定                                                                                                                            | 失败处置                                                                      |

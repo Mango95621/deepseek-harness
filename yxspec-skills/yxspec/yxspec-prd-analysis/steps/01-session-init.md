@@ -21,7 +21,7 @@ echo "gate: 输入就绪（1 项）"
 创建 `project/tasks/task_prd.md`（若已存在沿用，补缺行）：
 
 ```bash
-T_START=$(python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))")
+T_START=$(date +'%Y-%m-%d %H:%M:%S')
 ```
 
 任务 ID 前缀 `PRDFP-`，18 行 = SESSION / CONFIG / GATE / FPINDEX / BATCH / CONFIRM / BRIEF / EXTRACT（+D{N}）/ ANCHOR / MERGE / JUDGE / PREGATE / GENERATE（+D{N}）/ REVIEW / VERIFY / FINAL；每行含 id/name/type/module/action/verify/done/started_at/finished_at/duration 字段规范（CLAUDE.md 任务字段规范唯一口径）。

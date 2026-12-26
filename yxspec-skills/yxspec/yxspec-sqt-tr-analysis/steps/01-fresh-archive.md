@@ -20,17 +20,25 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：archive（--fresh 先破后立条件归档）** —— 判定主体是主 agent：本轮用户是否显式请求了 fresh 全新重刷，以及本轮 scope（`--domain=<fd>` / `--top=FUNC|NFR|IF` / `--all`，缺省 = --all）。**无 fresh 请求 → 本步自跳**（零产物零写入，幂等，直接 `--next`）；有 fresh 请求 → 按下面 Step A 执行，Step B 红线随后续全流程生效。
 
-**Step A — 先破·隔离归档**（一条 bash 备料 + 一条 run.py，零生成动作）：
+**Step A — 先破·隔离归档**（一条 bash 备料 + 一次宿主工具调用，零生成动作）：
 
 > **scope 必须精确**：`--all` 用 `sqt-tr-func-*.md,sqt-tr-nfr-*.md,sqt-tr-if-*.md`；`--top=FUNC`/`NFR`/`IF` 分别用 `sqt-tr-func-*.md` / `sqt-tr-nfr-*.md` / `sqt-tr-if-*.md`；`--domain=<fd>` 用 `sqt-tr-func-{fd}-*.md`（`{fd}` 替换为本轮域短码，如 `sqt-tr-func-daq-*.md`）。**禁止恒传 `whitelist_all`**——否则 `--top=NFR` 会把 FUNC/IF 文件一并归档，违背「scope 外不动」。
 
 ```bash
 RUN_ID="fresh-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "project/.fresh-archive/$RUN_ID"
-python3 project/traceability/mounts/scripts/guard.py --specs-tr-dir project/specs/sqt-tr \
-  --archive-root project/.fresh-archive --run-id "$RUN_ID" \
-  --patterns "sqt-tr-func-*.md,sqt-tr-nfr-*.md,sqt-tr-if-*.md" --protected-dirs "project/specs/prd,project/inputs,project/specs/protocols,steps" \
-  --gitignore .gitignore --json
+```
+
+```
+yxspec_sqt_sqt_tr_analysis_guard {
+  specsTrDir: 'project/specs/sqt-tr',
+  archiveRoot: 'project/.fresh-archive',
+  runId: '$RUN_ID',
+  patterns: 'sqt-tr-func-*.md,sqt-tr-nfr-*.md,sqt-tr-if-*.md',
+  protectedDirs: 'project/specs/prd,project/inputs,project/specs/protocols,steps',
+  gitignore: '.gitignore',
+  json: true,
+}
 ```
 
 guard 做三件事（rc≠0 停步）：

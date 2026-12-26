@@ -1,5 +1,5 @@
 
-> **本步原则**：tag 由用户打、本命令只消费（Gate 5 已验证存在）——禁止代打 tag、禁止 --force 覆盖同名快照（ASPICE 可追溯：旧快照永不改动）。steps 必须整包冻结（behave 全局注册表强耦合无法按域抽取），feature 只冻结指定的（默认仅 IF）；快照物理隔离于 sync_tc 写入范围（不碰同步管线）；本步永远挂链尾，mode 非 release-freeze 时自跳。冻结/审计全部走业务 tools 脚本，禁止替代实现。
+> **本步原则**：tag 由用户打、本命令只消费（Gate 5 已验证存在）——禁止代打 tag、禁止 `force` 覆盖同名快照（ASPICE 可追溯：旧快照永不改动）。steps 必须整包冻结（behave 全局注册表强耦合无法按域抽取），feature 只冻结指定的（默认仅 IF）；快照物理隔离于 sync_tc 写入范围（不碰同步管线）；本步永远挂链尾，mode 非 release-freeze 时自跳。冻结/审计全部经宿主工具调用业务 tools 脚本，禁止替代实现。
 
 ## 会话台账（Step级）
 
@@ -24,38 +24,53 @@ echo "gate: 输入就绪（1 项）"
 
 **① 漂移审计**（推荐段，判断是否值得重冻；rc≠0 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/freeze_run.py --phase drift \
-  --auto-test-root project/tests/auto_test --drift-module tools.check_released_drift \
-  --drift-args="--all" --timeout 600 \
-  --out project/inputs/extracted/sqt-script-gen/release_freeze_status.json --json
+```
+yxspec_sqt_freeze_run {
+  phase: 'drift',
+  autoTestRoot: 'project/tests/auto_test',
+  driftModule: 'tools.check_released_drift',
+  driftArgs: '--all',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-script-gen/release_freeze_status.json',
+  json: true,
+}
 ```
 
 产出 `_temp/released_drift_<tag>.md`（子模块内）：FROZEN-DRIFT 多 = 源已大改，值得冻新版。
 
 **② 冻结**（rc≠0 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/freeze_run.py --phase freeze \
-  --auto-test-root project/tests/auto_test --freeze-module tools.freeze_release \
-  --tag <tag，取自 gate_status.run_parameters> \
-  --feature "<--feature 透传，逗号分隔；缺省用业务脚本默认 if/fc_if_integration.feature>" \
-  --from-run "<--from-run 透传（可选，附绿色 run 证据）>" \
-  --timeout 600 --out project/inputs/extracted/sqt-script-gen/release_freeze_status.json --json
+```
+yxspec_sqt_freeze_run {
+  phase: 'freeze',
+  autoTestRoot: 'project/tests/auto_test',
+  freezeModule: 'tools.freeze_release',
+  tag: '<tag，取自 gate_status.run_parameters>',
+  feature: '<--feature 透传，逗号分隔；缺省用业务脚本默认 if/fc_if_integration.feature>',
+  fromRun: '<--from-run 透传（可选，附绿色 run 证据）>',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-script-gen/release_freeze_status.json',
+  json: true,
+}
 ```
 
-业务脚本内部完成：拷贝指定 feature（默认只冻 `if/fc_if_integration.feature`）+ **整包 `features/steps/*.py`**（steps 强耦合 behave 全局注册表，无法按域抽取）到 `project/tests/auto_test/released/<tag>/`、写 `MANIFEST.yaml`（sha256 + frozen_hash 证据链）、auto_test 子模块内自动提交。**禁止 `--force` 覆盖同名快照**（解冻 = 重打新 tag 再冻新快照，旧快照永不改动）。
+业务脚本内部完成：拷贝指定 feature（默认只冻 `if/fc_if_integration.feature`）+ **整包 `features/steps/*.py`**（steps 强耦合 behave 全局注册表，无法按域抽取）到 `project/tests/auto_test/released/<tag>/`、写 `MANIFEST.yaml`（sha256 + frozen_hash 证据链）、auto_test 子模块内自动提交。**禁止 `force` 覆盖同名快照**（解冻 = 重打新 tag 再冻新快照，旧快照永不改动）。
 
 **③ 冻结版自包含自检**（[E1] 硬门，rc≠0 停步——冻结版不可回归 = 冻结失败）：
 
-```bash
-python3 project/traceability/mounts/scripts/freeze_run.py --phase dryrun \
-  --released-dir project/tests/auto_test/released --tag <tag> \
-  --behave-cmd "behave" --timeout 600 \
-  --out project/inputs/extracted/sqt-script-gen/release_freeze_status.json --json
+```
+yxspec_sqt_freeze_run {
+  phase: 'dryrun',
+  releasedDir: 'project/tests/auto_test/released',
+  tag: '<tag>',
+  behaveCmd: 'behave',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-script-gen/release_freeze_status.json',
+  json: true,
+}
 ```
 
-run.py 在 `project/tests/auto_test/released/<tag>/` 内跑 `behave --dry-run`，期望 undefined 计数 = 0。
+宿主工具在 `project/tests/auto_test/released/<tag>/` 内跑 `behave --dry-run`，期望 undefined 计数 = 0。
 
 **④ 可选冻结版回归**（需设备在线，主 agent 判定；用户未要求 → 跳过）：`(cd project/tests/auto_test/released/<tag> && ./run_test.sh --released=<tag> --device=<profile>)`。
 

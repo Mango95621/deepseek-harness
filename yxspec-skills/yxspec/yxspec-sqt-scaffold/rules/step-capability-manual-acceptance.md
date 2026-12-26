@@ -12,6 +12,6 @@
 
 ## 机器半（不在本流程内，仅提示）
 
-AI 半收口后由人工/编排器执行 `/yxspec-sqt-script-gen --mode=sync-capability`（或裸脚本
-`python3 -m gen_code.extract_catalogue` → `render_step_capability --dry` → `render_step_capability`）渲染 AUTOGEN 区段。
+AI 半收口后由人工/编排器执行 `/yxspec-sqt-script-gen --mode=sync-capability`（或宿主工具
+`yxspec_sqt_cap_run` 按 `phase: 'extract'` → `'dry'` → `'write'` 依次调用）渲染 AUTOGEN 区段。
 本流程**不自动链入**（该流程 user-only），只给建议文本。

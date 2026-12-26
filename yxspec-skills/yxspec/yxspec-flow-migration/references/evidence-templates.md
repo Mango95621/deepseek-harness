@@ -134,11 +134,11 @@ Fixture: <path and source hash>
 | resource ownership and delivery closure |  | PASS/FAIL |
 | prompt faithful clone manifest |  | PASS/FAIL |
 | package/symlink resource binding |  | PASS/FAIL |
-| workspace resolver (explicit/ancestor/ambiguous) |  | PASS/FAIL |
+| workspace binding (explicit/ancestor/ambiguous) |  | PASS/FAIL |
 | focused tests |  | N passed |
 | self-check |  | PASS/FAIL |
 | diff check |  | PASS/FAIL |
-| **validator final gate (mandatory)** | `validate-migration-package.py <target> --contract <record-root>/flow-contract.json --legacy-command <old-command> --record-root <record-root>` → rc=<exit code> | PASS(rc=0)/FAIL |
+| **validator final gate (mandatory)** | `yxspec_product_validate_migration_package { skillDir: '<target>', contract: '<record-root>/flow-contract.json', legacyCommand: '<old-command>', recordRoot: '<record-root>' }` → rc=<exit code> | PASS(rc=0)/FAIL |
 
 ## Genericity
 

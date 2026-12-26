@@ -18,15 +18,21 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：frame-check（报文完整性确定性门控）** —— 纯机械裁决（LLM 自检对「自己臆造的省略号报文」是盲区，兜底必须是确定性脚本）；幂等复检：修复后重跑本步直至无 P0 block。
+**策略：frame-check（报文完整性确定性门控）** —— 纯机械裁决（LLM 自检对「自己臆造的省略号报文」是盲区，兜底必须是确定性宿主工具）；幂等复检：修复后重跑本步直至无 P0 block。
 
-```bash
-python3 project/traceability/mounts/scripts/frame_check.py --tc-dir project/specs/sqt-tc \
-  --invocations-root project/traceability/invocations/sqt-case-worker \
-  --s1-patterns "...,…,XX,<待填>,<AI_FILL>,待填" --s2-hex-re "^([0-9A-Fa-f]{2}[ ]?)+$" \
-  --hex-min-len 4 --gherkin-fence gherkin \
-  --max-items 100 --archive-exclude project/.fresh-archive \
-  --out project/inputs/extracted/sqt-case-design/msg-integrity-report.json --json
+```
+yxspec_sqt_frame_check {
+  tcDir: 'project/specs/sqt-tc',
+  invocationsRoot: 'project/traceability/invocations/sqt-case-worker',
+  s1Patterns: '...,…,XX,<待填>,<AI_FILL>,待填',
+  s2HexRe: '^([0-9A-Fa-f]{2}[ ]?)+$',
+  hexMinLen: 4,
+  gherkinFence: 'gherkin',
+  maxItems: 100,
+  archiveExclude: 'project/.fresh-archive',
+  out: 'project/inputs/extracted/sqt-case-design/msg-integrity-report.json',
+  json: true,
+}
 ```
 
 门控判定（rc 语义 = 停步判据）：
@@ -42,11 +48,11 @@ check 三层判定：
 |---|---|---|
 | **S1 无省略号/占位符** | gherkin step 双引号参数 + Examples 单元格命中 `...,…,XX,<待填>,<AI_FILL>,待填` 任一形态 | **P0 block** |
 | **S2 hex 帧格式合法** | 疑似协议帧（hex 串长度 ≥ `4`）必须匹配 `^([0-9A-Fa-f]{2}[ ]?)+$`（偶数位、合法字符） | **P0 block** |
-| S3~S5 帧尾/数据域/cmd_id 近似体检 | 校验位存在性 / 终止符 / cmd_id 位置（近似启发） | warn（仅 `--strict` 才计入门控） |
+| S3~S5 帧尾/数据域/cmd_id 近似体检 | 校验位存在性 / 终止符 / cmd_id 位置（近似启发） | warn（仅 `strict: true` 才计入门控） |
 
 扫描范围（旧 dry-run 注记 P10 逐字）：**只扫 gherkin 块内 step 双引号参数与 Examples 单元格中的协议报文/字面值**，禁全文本 naive 扫描——产品协议字面量模板（如广播名 `TL GPSXXXXXX_######`、`0x0XXX` 掩码说明、型号占位）不属占位符残留；命中须人工复核语境再判 block，避免误报（语境复核结论记 fault 台账）。扫描对象 = `project/specs/sqt-tc` 主库分文件（排除 `project/.fresh-archive` 与 worktree 目录），worker 中间产物留痕一并扫以定位源头。模板规则 22 的 ❌ 反例帧不得出现在产物中——下游只允许字节级搬运完整帧。
 
-`--json` 计数（files_scanned / s1_violations / s2_violations / warnings / p0_block）抄进步指标台账；留痕落 `project/inputs/extracted/sqt-case-design/msg-integrity-report.json`（含每条违规 path:line 与命中文本截断）。
+JSON 计数（files_scanned / s1_violations / s2_violations / warnings / p0_block）抄进步指标台账；留痕落 `project/inputs/extracted/sqt-case-design/msg-integrity-report.json`（含每条违规 path:line 与命中文本截断）。
 
 > 完成判据：`project/inputs/extracted/sqt-case-design/msg-integrity-report.json` status=pass。禁止在 P0 block 未清零时自报完成（不制造假成功）。
 

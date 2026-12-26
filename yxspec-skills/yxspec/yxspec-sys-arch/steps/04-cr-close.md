@@ -20,10 +20,10 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：stub-refill（SYS.3 CR 变更档案收尾，探测 + 回填）** —— 常规（非 CR）重跑自跳；仅当存在 pending stub（本次为某 CR 的 SYS.3 增量重跑；sys 目录链尾，SYS.2 + SYS.3 均完成）时执行回填三件套。
 
-**① 探测**（确定性脚本，零 pending 场景自跳）：
+**① 探测**（确定性宿主工具，零 pending 场景自跳）：
 
-```bash
-python3 project/traceability/mounts/scripts/impact-stub-refill.py --specs-dir project/specs/sys --out project/inputs/extracted/sys/cr-close-status.json --json
+```
+yxspec_product_sys_arch_impact_stub_refill { specsDir: 'project/specs/sys', out: 'project/inputs/extracted/sys/cr-close-status.json', json: true }
 ```
 
 `pending_count=0` → 本步自跳完成（判定留痕已落 `project/inputs/extracted/sys/cr-close-status.json`，post 可检）。`pending_count>0` → 逐 stub 执行 ②③④。
@@ -40,9 +40,8 @@ python3 project/traceability/mounts/scripts/impact-stub-refill.py --specs-dir pr
 
 **④ 刷新 CR 索引**：
 
-```bash
-python3 project/traceability/mounts/scripts/scan_changes.py index \
-  --changes-dir project/changes --specs-dir project/specs/sys
+```
+yxspec_product_scan_changes { command: 'index', changesDir: 'project/changes', specsDir: 'project/specs/sys' }
 ```
 
 **⑤ 台账**：pending_count / 回填 stub 数 / 变更历史追加行数抄进步指标台账；回填摘要（CR-ID 清单）记 `--summary`。

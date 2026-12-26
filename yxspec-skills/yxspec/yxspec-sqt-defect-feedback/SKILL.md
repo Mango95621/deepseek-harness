@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-sqt-defect-feedback'
 description: 'SUP.8 缺陷反馈闭环：门控/缺陷批次机械生成 SQT-DR（默认单批次与批量分域索引）/AI 审核与受控补充/缺陷生命周期状态机推进，主 agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。生成与裁决严格分层——分类/路由/渲染/KPI/状态机全部走收编的两个确定性脚本（generate_sqt_dr.py / sqt_defect_lifecycle.py，路径在各策略 config，缺失即停），禁止 AI 替代实现、禁止手工拼装 SQT-DR 全文；AI 只在 ai-review 步做受控补充（§4 判定理由 / §8.2~§8.5 说明 / ASIL [AI_MANUAL]），禁改表头、章节顺序、ID、状态、受控枚举、KPI 名称、Fix Group 编号，补充后必须重跑 validate 失败即 blocked。close 是 release 级负责人动作（verified→closed 须关闭确认证据，负责人确认后 ci 进入 enforced）；deferred 状态禁用（延期以路由字段 blocked_by=deferred_decision 表达）。三模式互斥分流：单轮调用只激活一个模式，非本轮模式的步按参数 absent 幂等自跳。本命令只产 SQT-DR 与状态推进，不直接修复代码、不直接执行回归；上游反馈只产候选（SQT-DR §8.1），不落盘 UF-*.md（UF 文件与索引归 feedback 命令）。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 exitCode 为唯一完成依据。生成与裁决严格分层——分类/路由/渲染/KPI/状态机全部走收编的两个确定性宿主工具（yxspec_sqt_generate_sqt_dr / yxspec_sqt_sqt_defect_lifecycle，缺失即停），禁止 AI 替代实现、禁止手工拼装 SQT-DR 全文；AI 只在 ai-review 步做受控补充（§4 判定理由 / §8.2~§8.5 说明 / ASIL [AI_MANUAL]），禁改表头、章节顺序、ID、状态、受控枚举、KPI 名称、Fix Group 编号，补充后必须重跑 validate 失败即 blocked。close 是 release 级负责人动作（verified→closed 须关闭确认证据，负责人确认后 ci 进入 enforced）；deferred 状态禁用（延期以路由字段 blocked_by=deferred_decision 表达）。三模式互斥分流：单轮调用只激活一个模式，非本轮模式的步按参数 absent 幂等自跳。本命令只产 SQT-DR 与状态推进，不直接修复代码、不直接执行回归；上游反馈只产候选（SQT-DR §8.1），不落盘 UF-*.md（UF 文件与索引归 feedback 命令）。'
 inputs: '{"spec_config": "project/config/yxspec.json", "defect_reports": "project/tests/defect-reports", "tc_dir": "project/specs/sqt-tc", "tp_dir": "project/specs/sqt-tp", "sys_dir": "project/specs/sys", "feedback_index": "project/feedback/feedback-index.json", "sqt_dr_dir": "project/specs/sqt-dr"}'
 outputs: '{"gate_status": "project/inputs/extracted/sqt-defect-feedback/gate-status.json", "dr_dir": "project/specs/sqt-dr", "review_status": "project/inputs/extracted/sqt-defect-feedback/ai-review-status.json", "lifecycle_status": "project/inputs/extracted/sqt-defect-feedback/lifecycle-status.json"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # SUP.8 缺陷反馈闭环编排命令（SQT 链收口）
 
-> **定位**：编排薄壳。把 Gate 0~3 门控/缺陷批次消费与 SQT-DR 生成（路由判定序 9 条 + fix-group 聚合 + 分域索引）/AI 受控补充与复检/生命周期状态机推进全部下放各 step cell（双脚本与模板随 cell 自包含，fcntl→跨平台锁、yaml→fm_yaml 两处 stdlib 改造；三字段中文规范值与路由判定序权威收编 dr-authority.md（ai-review 步 review/supplement cell references/rules/）；状态机权威 vendor 引用 sqt-strategy §0.22/§0.23），自身只负责流程契约 + 模式分流 + 一次一步派发。追溯链：defect-reports/{imei}_{ts}/def-ctx.json + def-*/report.md → sqt-dr-{spec_id}-{fd}.md（§5 追溯矩阵 → §6 ci 回归计划 → §8 闭环命令，下游 review sqt_defect_feedback 阶段审查 + app-coding 修复闭环 + feedback 上游候选）。
+> **定位**：编排薄壳。把 Gate 0~3 门控/缺陷批次消费与 SQT-DR 生成（路由判定序 9 条 + fix-group 聚合 + 分域索引）/AI 受控补充与复检/生命周期状态机推进全部下放各 step cell（确定性操作由宿主工具承载、模板随 cell 挂载；三字段中文规范值与路由判定序权威收编 dr-authority.md（ai-review 步 review/supplement cell references/rules/）；状态机权威 vendor 引用 sqt-strategy §0.22/§0.23），自身只负责流程契约 + 模式分流 + 一次一步派发。追溯链：defect-reports/{imei}_{ts}/def-ctx.json + def-*/report.md → sqt-dr-{spec_id}-{fd}.md（§5 追溯矩阵 → §6 ci 回归计划 → §8 闭环命令，下游 review sqt_defect_feedback 阶段审查 + app-coding 修复闭环 + feedback 上游候选）。
 
 ## 会话台账（命令级）
 
@@ -45,19 +45,19 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 **执行流程（driver 循环，主 agent 盲执行）**
 
 1. **启动**：`yxspec_skill_inject { skill: 'yxspec-sqt-defect-feedback', stage: 'sqt-defect-feedback', reset: true }` → 返回 **Step 0** 正文。
-   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需先找脚本）。
+   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需先找脚本/工具）。
 2. **执行**：只读当前一步正文（每步详情在该步 SKILL 内，本 driver 不展开）；首判输入就绪 → 跑本步逻辑 → 末判产物落盘，未落盘停步重做。
 3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-sqt-defect-feedback', stage: 'sqt-defect-feedback', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
 4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-sqt-defect-feedback', stage: 'sqt-defect-feedback', goto: '<目标步名>' }`。
 
-**禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
+**禁止任意跳步/合并**：工具一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
 
 
 ## 步协议（每步收尾通用纪律）
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

@@ -1,6 +1,6 @@
 # Worked example: `prd-analysis` command to controller skill
 
-> Refreshed to the as-migrated target shape (2026-09-09). **示例随实迁形态更新，事实以 target 包为准** — where this example and the live `yxspec-prd-analysis` package diverge, the package wins.
+> Refreshed to the as-migrated target shape (2026-09-09). **示例随实迁形态更新，事实以 target 包为准** — where this example and the live `yxspec-prd-analysis` package diverge, the package wins. 载体件现由宿主工具承载：target flow 直接使用宿主提供的工具，不再复制或执行脚本文件。
 
 This is an embedded example of the migration pattern. It is not a dependency on the original project and it is not a rule for unrelated flows. Use it to see the expected level of explicitness, then replace every PRD-specific fact with facts from the flow being migrated.
 
@@ -39,29 +39,17 @@ yxspec/.agents/skills/yxspec-prd-analysis/
 │   ├── MQ-rules.yaml
 │   ├── RQ-rules.yaml
 │   └── ambiguity-dictionary.yaml
-├── scripts/
-│   ├── prd_config.py
-│   ├── prd_coverage.py
-│   ├── prd_lease.py
-│   ├── prd_parser.py
-│   ├── prd_retry.py
-│   ├── prd_signoff.py
-│   ├── prd_state.py
-│   ├── prd_verify.py
-│   ├── prd_watchdog.py
-│   ├── render_prompt.py
-│   └── resolve_workspace.py
 └── templates/
     ├── escalation-report.md.tpl
     └── prd.md.tpl
 ```
 
-Seven subdirectories, each with one job:
+Subdirectories and host-provided tools, each with one job:
 
 - `contracts/slices/` — the LD-015 generation-time rule slices inlined into this controller and its prompts; dispatch registers them via `rules_inline` (slice_id + sha256) for provenance only. The runtime has no awareness of the slice library.
 - `references/` — `dispatch-appendix.md`, the fixed rule block copied verbatim and appended to every worker dispatch (no anchors, no attempt/timestamp dependency, so any re-dispatch is byte-identical).
 - `rules/prd/` and `templates/` — worker-read resources, remapped to package-absolute paths by the controller's anchor table before dispatch.
-- `scripts/` — the flow-local script closure: 11 files, being the ported flow-local scripts plus the two migrator-authored carrier assets `resolve_workspace.py` and `render_prompt.py`.
+- 宿主工具（target flow 直接使用，不占 target package 的 `scripts/` 物理复制闭包）—— `yxspec_product_prd_config`、`yxspec_product_prd_coverage`、`yxspec_product_prd_lease`、`yxspec_product_prd_retry`、`yxspec_product_prd_signoff`、`yxspec_product_prd_state`、`yxspec_product_prd_watchdog`、`yxspec_product_ut_report` 与 `yxspec_render_prompt`；workspace 绑定按单仓基线（宿主 cwd 即仓根）。
 - `prompts/`, `agents/`, `SKILL.md` — the six controller-private role prompts, host policy, and the controller itself.
 
 The six old role files become six controller-private prompt templates. Remove only their leading YAML discovery frontmatter; keep each remaining body exactly, including its original headings and return vocabulary. Controller payload carries new runtime context without rewriting the role text.
@@ -88,9 +76,9 @@ The target controller preserves these observed properties:
 
 ## 4. Script migration
 
-Trace consumer flows before placing the script closure. In this example the closure is the 11 files listed in §2 — the ported flow-local scripts plus the two migrator-authored carrier assets (`resolve_workspace.py`, `render_prompt.py`) — and they remain under the target `scripts/` directory because PRD analysis is their only verified consumer. A script moves to the repository shared root only after a second live flow with the same behavior contract is proven. The initial canonical copy is hash-identical; later changes are limited to path binding, dispatch, envelope wiring, and harness-neutral metadata, with a reason and new hash.
+Trace consumer flows before placing the script closure. 本示例的载体件已转为宿主工具（`yxspec_product_prd_config`、`yxspec_product_prd_coverage`、`yxspec_product_prd_lease`、`yxspec_product_prd_retry`、`yxspec_product_prd_signoff`、`yxspec_product_prd_state`、`yxspec_product_prd_watchdog`、`yxspec_product_ut_report` 与 `yxspec_render_prompt`）：target flow 直接使用宿主提供的能力，不再把旧载体脚本复制进 target 的 `scripts/`；workspace 绑定按单仓基线（宿主 cwd 即仓根），不携带 workspace resolver。其余单消费者 script/template/rule 仍按 flow-local 规则归属；真实第二个独立 consumer 出现前不抽 shared core，初始 canonical copy 保持 hash 一致，后续变更限于 path binding、dispatch、envelope wiring 与 harness-neutral metadata，并记录 reason 与新 hash。
 
-The legacy pipeline remains available as a user-only fallback/baseline and is removed from the target controller's normal route. A script that supplies a gate, sidecar, or deterministic artifact is part of the controller contract even when no worker calls it directly.
+The legacy pipeline remains available as a user-only fallback/baseline and is removed from the target controller's normal route. A host tool that supplies a gate, sidecar, or deterministic artifact is part of the controller contract even when no worker calls it directly.
 
 ## 5. State and evidence
 

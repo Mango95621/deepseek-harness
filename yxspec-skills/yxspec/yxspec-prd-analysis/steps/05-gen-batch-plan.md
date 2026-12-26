@@ -18,11 +18,8 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE gen-batch-plan --config $CFG --out $OUT/batch-plan.yaml
+```
+yxspec_product_pipeline { command: 'gen-batch-plan', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', out: 'project/inputs/extracted/prd/batch-plan.yaml' }
 ```
 
 展示分片摘要（N 文件 / M batch / ~K 预估需求，六类分布）后**自动继续**，不阻塞等输入。0 batches → 停步查 parsed/。调分片参数改 `$CFG` `extract.max_lines_per_batch`（默认 1500，换模型 MUST 重跑校准回归）。

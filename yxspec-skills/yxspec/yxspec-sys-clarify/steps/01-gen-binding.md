@@ -15,15 +15,15 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'sys-clarify', no
 2. 读取核心文档，提取**五大类**：**硬件参数**（UART/GPIO/ADC/电源/Flash/RAM）、**协议索引**（协议名称/版本/消息类型/关键参数）、**SW 基线摘要**（分层/模块数/关键接口）、**HW 拓扑摘要**（供电树/外设列表）、**已知缺失**（哪些文档不存在及 severity）。
 3. 写入 Binding，文件头部标注 `version` + `generated_at`。
 
-```bash
-python3 project/traceability/mounts/scripts/binding-consolidate.py --binding project/inputs/extracted/sys/sys-baseline-binding.md --json
+```
+yxspec_product_binding_consolidate { binding: 'project/inputs/extracted/sys/sys-baseline-binding.md', json: true }
 ```
 
 - **产物 frontmatter 基线**（五大分类骨架，AI 填充实例值；与旧文方案 C.5.2 同构）：
 
 ```yaml
 generated_by: "gen-binding"
-generated_at: "<python3 -c 实时输出，禁推算>"
+generated_at: "<实时时间输出（YYYY-MM-DD HH:mm:ss），禁推算>"
 version: "1.1"
 sources:
   - "project/inputs/baselines/<子目录>/<文档名>.md"   # 基线材料全缺时为空列表 []
@@ -34,7 +34,7 @@ hw_topology: {…}   # 分类 4：HW 拓扑摘要（power_tree/main_chip）
 known_gaps:  […]   # 分类 5：已知缺失（domain/item/severity）
 ```
 
-- **时间戳判据是来源而非值**：`generated_at` 必须来自 `python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"` 实时输出，不得推算/补零/截断。
+- **时间戳判据是来源而非值**：`generated_at` 必须来自 `date +'%Y-%m-%d %H:%M:%S'` 的实时输出，不得推算/补零/截断。
 - **核验 rc 语义**：rc=0 头部 version + generated_at 齐备；rc=2 文件缺失；rc=3 `binding_header_incomplete`（缺 version 或 generated_at）——按缺失项补写头部后重跑本步。
 - **幂等**：Binding 已存在且头部齐备 → 本步自跳（产物在则不重提取）；重生成属上游材料变更后的 stale 重建，整文件覆盖。
 - **sys 基线材料缺失（IN-CLQ-02 ⚠️）**：非阻塞——`parsed_sys`/`raw_sys` 缺席时台账记缺失事实后继续，五大类如实填 `unknown`、`known_gaps` 登记（`domain: sys_baseline`、severity 按下游影响定级）、`sources` 为空列表，matrix-gen 侧按 [BINDING-MISSING] 降级同链处理，不停步。

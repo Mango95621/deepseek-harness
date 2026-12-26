@@ -30,7 +30,7 @@ echo "gate: 输入就绪（1 项）"
 
 - **按真实运行时消费者定性**，不按文档自称的「镜像/双通道」关系——文档级冗余不构成运行时消费证据。
 - 每个资源**只登记一个归属**，不能留下两个可写 canonical 副本；规则、模板和脚本同样遵循此判断。
-- 随包载体件（`project/traceability/mounts/assets/resources-classify/x` 下的 `prd_*.py` / `ut_report.py` / `render_prompt.py`）按「目标 flow 是否需要」复制进 target；`render_prompt.py` 的落地路径与派发用法由 controller-gen 步的路径规则声明（LD-018/LD-027）。
+- 载体件已转为宿主工具，target flow 直接使用宿主提供的能力，不再复制或执行脚本文件：`yxspec_product_prd_config`、`yxspec_product_prd_coverage`、`yxspec_product_prd_lease`、`yxspec_product_prd_retry`、`yxspec_product_prd_signoff`、`yxspec_product_prd_state`、`yxspec_product_prd_watchdog`、`yxspec_product_ut_report` 与 `yxspec_render_prompt`。这些宿主工具不占用 target 的 `scripts/` 物理复制闭包；`yxspec_render_prompt` 的派发用法由 controller-gen 步的路径规则声明（LD-018/LD-027）。其余归属/保全/溯源规则不变。
 
 **执行宪法（LD-015）：不做全文建库。** 宪法已解散，其规则以 `contracts/slices` 切片库为**生成期**事实源：按切片 frontmatter 的受众（worker / orchestrator / 双方）选取相关切片 → **内容三分修订**（删死路径条款、剥离编排器条款出 worker 片、纯纪律归并）→ **内联**进 target 的 `prompts/` 或 SKILL.md。内联时**必须剥离切片自身的 frontmatter**（其 `dropped` 字段含 `.claude/*` 与旧 slash 字面，随正文内联即违反 LD-014），并清除切片正文中残留的切片间交叉引用（如「见 xx 片」）——**target 正文不得出现切片名**。dispatch payload 以 `rules_inline: [{slice_id, sha256}]` 登记所注入切片（正文已内联，不再传全文）。宪法曾存在于 `.agents/agents/` 等 discovery 目录的事实**必须如实登记**——不得记录为 "none observed"。切片库运行时零感知：target **不得引用** `contracts/slices` 任何路径。若把切片原件复制进 target 作溯源参考，副本必须与内联同规（剥 frontmatter、清 LD-014 字面），运行时零读取、仅人工参考。
 

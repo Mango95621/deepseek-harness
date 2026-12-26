@@ -22,7 +22,7 @@ convert_skill      : xlsx | docx | pdf | pptx        # 由扩展名映射
 4. **必须落 `.md` + `.json` 双产物**；`.md` 含完整可读内容，`.json` 是结构化版。
 5. **转换失败不强转**：返回 `status: failed / reason: convert_skill_failed: <detail>`，不写半成品。
 6. **歧义识别只在转换产物 `.md` 上做**，不再读原 binary。
-7. **ambiguity JSON schema 与 native worker 完全一致**；字符串值禁止 ASCII 双引号（用中文 `“…”` 或转义 `\"`）；**用 `json.dump` 写文件**（如 `python3 -c "import json;json.dump(<数据对象>,open('<ambiguity_out>','w',encoding='utf-8'),ensure_ascii=False,indent=2)"`），**禁止手拼 JSON 文本**；写后读回 `ambiguity_out` 自校首尾。
+7. **ambiguity JSON schema 与 native worker 完全一致**；字符串值禁止 ASCII 双引号（用中文 `“…”` 或转义 `\"`）；**用宿主文件写入工具（如 `Write`）整体写入合法 JSON 文件**（UTF-8、保持中文不转义、2 空格缩进），**禁止手拼 JSON 文本**；写后读回 `ambiguity_out` 自校首尾。
 8. **总步骤预算** ≤ 12（转换 + 读转换产物 + 写三份输出 + 自校 + 预留 1 次）。
 9. **表格单元格级保真（强制）**：凡源文件含表格，`.md` 中每张表的**表头列数、每行列数、逐格文本**必须与同源 `.json` 的 `tables[]` **逐格一致**（文本归一化后比较）。不一致 → 该表判 `failed`，**优先以 `.json` 的 `tables[]` 重渲染该表**；无法重渲则在产物中显式标注该表不可用。**禁止静默交付错位表**——`.md` 是本阶段交付物、下游只消费 `.md`，错位表会把错误需求静默传导到全链（本项目 UF-20260911-001 实证：表 B.11 控制命令定义描述列整体上移 3 行 → 命令码偏移 +3 的错误需求；而同源 `tables[55]` 是**正确的**）。自检与处置见下节。
 
@@ -143,8 +143,8 @@ status: ok
 
 ### 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写临时脚本再执行（heredoc 与 f-string / 中文 / 引号嵌套混合易触发 shell 转义冲突）。
-- 写 JSON 一律 `json.dump`（见铁律 7），禁止手拼括号/引号。
+- **Bash 中执行多行脚本禁止 heredoc 内嵌**：统一用 Write 写临时脚本再执行（heredoc 与 f-string / 中文 / 引号嵌套混合易触发 shell 转义冲突）。
+- 写 JSON 一律用宿主文件写入工具（见铁律 7），禁止手拼括号/引号。
 
 ### 大文件 I/O（内联片 ref-bigfile-io，init 适用部分）
 

@@ -20,10 +20,8 @@ echo "gate: 输入就绪（3 项）"
 
 **策略：gen（parse-summary 生成）** —— 按 `project/inputs/manifest.json` / `project/inputs/extracted/init/amb_index.json` / `project/inputs/bucket_plan.json` 拼装 `project/inputs/parse-summary.md`（文件映射表 + 桶并发 + 统计 + 歧义项 + 建议下一步）。
 
-```bash
-python3 project/traceability/mounts/scripts/summary-gen.py --manifest project/inputs/manifest.json --amb project/inputs/extracted/init/amb_index.json \
-  --bucket-plan project/inputs/bucket_plan.json --out project/inputs/parse-summary.md \
-  --json
+```
+yxspec_product_init_summary_gen { manifest: 'project/inputs/manifest.json', amb: 'project/inputs/extracted/init/amb_index.json', bucketPlan: 'project/inputs/bucket_plan.json', out: 'project/inputs/parse-summary.md', json: true }
 ```
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：

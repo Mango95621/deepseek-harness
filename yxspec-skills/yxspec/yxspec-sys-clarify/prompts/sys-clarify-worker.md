@@ -18,7 +18,7 @@
    > 渲染期已替换为本包规则文件的绝对路径；「输入」段与输出 frontmatter `rules_file` 处的同一字面
    > 位置同此，**均不在运行期按字面路径读取**。
 2. Read `project/inputs/extracted/sys/sys-baseline-binding.md` — 参考材料 consolidated summary
-   - 读取以下分类（**生产端契约五类**，与 `binding-consolidate.py` 头部核验清单一致）：
+   - 读取以下分类（**生产端契约五类**，与 `yxspec_product_binding_consolidate` 头部核验清单一致）：
      `hardware` / `protocols` / `sw_baseline`（含 `arch`）/ `hw_topology` / `known_gaps`
    - 以下分类为**按需回退型**：Binding 有则读；Binding 无则按第 3 条回退原始文件；
      源材料亦缺 → 该维度空转并按下条登记，不得静默产出 0 条：
@@ -75,7 +75,7 @@
   `NEEDS_CONTEXT` 上报，不猜测；终局回报只带状态词 + 统计计数 + 产物路径 + 失败原因，产物全文落盘不回传。
 - **单消息 tool_calls ≤100**：一次性发起的 tool_calls 必须 ≤100，超出须拆分多轮 / 经
   上报 controller（API 物理上限）；本 prompt 任何「不设硬上限」描述均受本条约束。
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后删除（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **执行方式**：优先使用宿主工具；如确需临时脚本，统一用 Write 落盘后执行、用后删除（不纳入版本控制），禁止 Bash heredoc 内嵌（heredoc 与引号 / 中文 / yaml 嵌套混合易触发 shell 转义冲突）。
 
 ### 备份策略
 
@@ -84,10 +84,10 @@
 ### 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间命令（跨平台）：`date +'%Y-%m-%d %H:%M:%S'`
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断；模板中 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即指此
 - **两种形态的分工**：产物 frontmatter 直接写本节字面格式 `YYYY-MM-DD HH:mm:ss`；`{{DATETIME:...}}` 是 `.md.tpl` 模板中的占位符形态——本 worker 无 `.md.tpl`，**不产出该占位符**
-- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：起止实时时间戳相减，按 `Xh Ym Zs` 四舍五入到秒后输出（省略为零的高位）。
 
 ### 模板协议
 
@@ -281,20 +281,19 @@ Step 1 检测到的每个空白项，从 `sys-clarify-rules.yaml` §1 `phase_bou
 
 ### Step 5: 产出自检（新增）
 
-Matrix 写入完成后，**4 项自检交由确定性脚本机械裁决**，不在本 prompt 内重复实现
-（避免 prompt 与脚本两套实现漂移）：
+Matrix 写入完成后，**4 项自检交由确定性宿主工具机械裁决**，不在本 prompt 内重复实现
+（避免 prompt 与工具两套实现漂移）：
 
-```bash
+```
 # 锚定率门取 <clarify_rules> §5 value_source_anchoring.gate.pass 的百分数；
 # 规则不可用时用 80 并标 [RULES-DEGRADED]
-python3 scripts/matrix-three-phase.py --mode verify \
-  --matrix "<matrix_out 实际路径>" --anchoring-gate <§5 gate 百分数> --json
+yxspec_product_matrix_three_phase { mode: 'verify', matrix: '<matrix_out 实际路径>', anchoringGate: <§5 gate 百分数>, json: true }
 ```
 
-4 项自检的**语义要求**（机械裁决取脚本输出 `checks.<name>.pass`；下表「脚本字段」列为**当前脚本的
-JSON 键名，仅供对表**，判据以「检查项」语义为准，键名随脚本演进可能变化）：
+4 项自检的**语义要求**（机械裁决取宿主工具输出 `checks.<name>.pass`；下表「工具字段」列为**当前工具的
+JSON 键名，仅供对表**，判据以「检查项」语义为准，键名随工具演进可能变化）：
 
-| # | 检查项 | 脚本字段 | 判据 |
+| # | 检查项 | 工具字段 | 判据 |
 |---|--------|---------|------|
 | 1 | frontmatter 完整性 | `frontmatter_complete` | `matrix_id` / `generated_at` / `source_prd` / `binding_file` / `total_clq` / `summary` / `deferred` 七项齐备 |
 | 2 | CLQ 计数一致 | `clq_count_match` | frontmatter `total_clq` 声明值 == 正文 `^### CLQ-` 实际计数 |
@@ -304,9 +303,9 @@ JSON 键名，仅供对表**，判据以「检查项」语义为准，键名随�
 **判定与收尾**：
 
 - 4 项全 pass 且 `anchoring_rate` 不低于 §5 `gate` → 自检通过，进入分发停等；
-- 任一项 fail（脚本 rc=3）→ 标记 `[MATRIX-SELFCHECK-FAIL]`，按脚本 `hint` 修正后重新 Write；
-- 锚定率低于 §5 `gate`（脚本 rc=4）→ 标记 `[BATCH-ALERT]`，**阻塞 Matrix 发布**，按 `value_source` 明细补锚后重出；
-- **脚本输出与本表语义要求不一致时以本表为准**，并在终局回报中显式记 `[SELFCHECK-DISCREPANCY]` 及差异项，
+- 任一项 fail（工具 rc=3）→ 标记 `[MATRIX-SELFCHECK-FAIL]`，按工具 `hint` 修正后重新 Write；
+- 锚定率低于 §5 `gate`（工具 rc=4）→ 标记 `[BATCH-ALERT]`，**阻塞 Matrix 发布**，按 `value_source` 明细补锚后重出；
+- **工具输出与本表语义要求不一致时以本表为准**，并在终局回报中显式记 `[SELFCHECK-DISCREPANCY]` 及差异项，
   不得静默放过。
 
 ## 输出

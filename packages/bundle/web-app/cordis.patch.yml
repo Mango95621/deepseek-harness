@@ -277,6 +277,24 @@
       name: '@deepseek-ai/dsh-yxspec-swe-skills'
       disabled: true
 
+    # YXSpec product-skill tools. Disabled on the host plane; presets enable them
+    # for sessions in a YXSpec project.
+    - id: yxspec-product-skills
+      name: '@deepseek-ai/dsh-yxspec-product-skills'
+      disabled: true
+
+    # YXSpec SQT-skill tools. Disabled on the host plane; presets enable them
+    # for sessions in a YXSpec project.
+    - id: yxspec-sqt-skills
+      name: '@deepseek-ai/dsh-yxspec-sqt-skills'
+      disabled: true
+
+    # YXSpec UI-design-skill tools. Disabled on the host plane; presets enable
+    # them for sessions in a YXSpec project.
+    - id: yxspec-ui-design-skills
+      name: '@deepseek-ai/dsh-yxspec-ui-design-skills'
+      disabled: true
+
     # Ordinary provider for the parsed Web flags. Its plugin-level injection
     # waits for cmdlineArgs; no launcher metadata or special row kind is needed.
     - id: web-startup
@@ -760,6 +778,15 @@
   disabled: true
 
 - id: yxspec-swe-skills
+  disabled: true
+
+- id: yxspec-product-skills
+  disabled: true
+
+- id: yxspec-sqt-skills
+  disabled: true
+
+- id: yxspec-ui-design-skills
   disabled: true
 
 # The preset selection registry. The shipped preset declarations follow as

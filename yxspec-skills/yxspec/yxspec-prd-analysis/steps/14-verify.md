@@ -18,16 +18,12 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE verify --config $CFG \
-  --prd project/specs/prd/prd-{project_id}.md --merged $OUT/prd-merged.md
+```
+yxspec_product_pipeline { command: 'verify', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', prd: 'project/specs/prd/prd-{project_id}.md', merged: 'project/inputs/extracted/prd/prd-merged.md' }
 # 定版前三层：
-python3 $PIPE sign-off --config $CFG --prd project/specs/prd/prd-{project_id}.md
-python3 $PIPE recall-check --config $CFG --prd project/specs/prd/prd-{project_id}.md
-python3 $PIPE diff --config $CFG --baseline <上次定版快照>   # MISSING/VALUE-SHIFT>0 须人工确认回填 A.4
+yxspec_product_pipeline { command: 'sign-off', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', prd: 'project/specs/prd/prd-{project_id}.md' }
+yxspec_product_pipeline { command: 'recall-check', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', prd: 'project/specs/prd/prd-{project_id}.md' }
+yxspec_product_pipeline { command: 'diff', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', baseline: '<上次定版快照>' }   # MISSING/VALUE-SHIFT>0 须人工确认回填 A.4
 ```
 
 verify 自动落盘三通道总账（`skips/{bid}.json` + `clq/{bid}.json`，供 RQ-11 人工复核）+ GQ 层 source_recall 门（`source_recall_strong` 硬指标 0.85 缺省 / `source_recall_fail=true` 后转 issue 阻断）+ A.6 附录锚点映射（键 {req_id, anchor_id, type_code, domain, params}）。

@@ -22,17 +22,11 @@ echo "gate: 输入就绪（3 项）"
 
 **① 扫描 + 报告骨架（D1/D3 机械半；幂等：SOR 未变且报告在 → 复用，含已填裁决区，不覆盖）**：
 
-```bash
-python3 project/traceability/mounts/scripts/pairing-scaffold.py --workspace-root . \
-  --scope project/traceability/sqt-scaffold/scope.json \
-  --protocols-dir project/specs/protocols --raw-dir project/inputs/raw \
-  --parsed-dir project/inputs/parsed --clarify-dir project/inputs/clarify \
-  --knowledge-index project/knowledge/index.md \
-  --ledger project/specs/sqt-tp/field-mapping-pairs.md --out project/inputs/extracted/field-mapping/field-mapping-pairs.md \
-  [--rescan]
+```
+yxspec_sqt_pairing_scaffold { workspaceRoot: '.', scope: 'project/traceability/sqt-scaffold/scope.json', protocolsDir: 'project/specs/protocols', rawDir: 'project/inputs/raw', parsedDir: 'project/inputs/parsed', clarifyDir: 'project/inputs/clarify', knowledgeIndex: 'project/knowledge/index.md', ledger: 'project/specs/sqt-tp/field-mapping-pairs.md', out: 'project/inputs/extracted/field-mapping/field-mapping-pairs.md' }
 ```
 
-- `--rescan` 仅在用户明确要求强制重扫时加（默认复用；旧 `--rescan` 语义逐字保留）。
+- `rescan: true` 仅在用户明确要求强制重扫时加（默认复用；`rescan` 语义逐字保留）。
 - **rc 语义**：`0` 报告就绪；`2` D1 零候选（Gate 3）→ 报告仍落盘作为判定依据，**停步上报「扫描范围 + 侧别判定依据」**。
 
 **② 侧别与配对信号判定（D2 语义半，agent 补写报告 §1/§2/§3）** —— 扫描范围按优先序：`protocols/*.json` 结构化元数据 → `raw/` 协议文档（先读 `project/knowledge/index.md` 定位候选源行，索引缺失回退直接检索）→ `parsed/` 解析结果（降级源）→ `clarify/` 澄清记录（裁决源）。判据权威 = `project/traceability/mounts/rules/pairing-signals.md`：
@@ -47,7 +41,7 @@ python3 project/traceability/mounts/scripts/pairing-scaffold.py --workspace-root
 
 **③ DP-1 配对裁决（阻塞式人工决策点）** —— 呈现发现报告（证据 + 置信度 + 推荐）后**停止等待**用户逐对批准/否决/修改；**不得依据置信度自动放行任何对**。裁决结果（逐对 approved/rejected + 裁决人 + 时间）回写报告 §4 确认区，并把对 ID / 结论 / 依据 / 裁决人 / 时间登记进本步台账 `decision` 字段。
 
-**④ 首轮裁决完成后升格台账** —— 用 `git mv project/inputs/extracted/field-mapping/field-mapping-pairs.md project/specs/sqt-tp/field-mapping-pairs.md` 升格为**长期台账**（项目内映射对集合 + 生命周期的登记载体；后续 `--mapping=<pair-id>` 与 `--rescan` 均以台账为基准）。
+**④ 首轮裁决完成后升格台账** —— 用 `git mv project/inputs/extracted/field-mapping/field-mapping-pairs.md project/specs/sqt-tp/field-mapping-pairs.md` 升格为**长期台账**（项目内映射对集合 + 生命周期的登记载体；后续 `mapping: '<pair-id>'` 与 `rescan: true` 均以台账为基准）。
 
 **⑤ 裁决留痕（本步 post 判据）** —— 报告被 `git mv` 搬走后初稿路径即不存在，故本步完成以**裁决留痕**为准：把 DP-1 结论写入 `project/traceability/sqt-scaffold/mapping-discovery.json`：
 

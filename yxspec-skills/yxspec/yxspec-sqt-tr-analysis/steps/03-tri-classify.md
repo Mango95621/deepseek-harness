@@ -32,7 +32,7 @@ done
 [ -e project/specs/sqt-tp/pseudo-requirements.md ] || echo "gate: pseudo-requirements.md 缺席 → 伪需求清单来源自跳（零阻塞）"
 ```
 
-**策略：tri-branch（三分法归类 + TR 拆解三分支生成，LLM 拆解生成半）** —— 章节内容由主 agent（LLM）按模板与 §0 常量权威生成，量化门控由下游 quality-diag/coverage-gate 的 run.py 确定性裁决。幂等：`--review` 模式（对已有 TR 只诊断不重生成）时本步自跳——路由类别 glob 已有产物即直接 `--next` 进 quality-diag；--fresh 归档后产物不在工作区，自然重走生成。
+**策略：tri-branch（三分法归类 + TR 拆解三分支生成，LLM 拆解生成半）** —— 章节内容由主 agent（LLM）按模板与 §0 常量权威生成，量化门控由下游 quality-diag/coverage-gate 的宿主工具确定性裁决。幂等：`--review` 模式（对已有 TR 只诊断不重生成）时本步自跳——路由类别 glob 已有产物即直接 `--next` 进 quality-diag；--fresh 归档后产物不在工作区，自然重走生成。
 
 **备料（Read 唯一权威，缺任一停步——不凭记忆生成结构）**：
 

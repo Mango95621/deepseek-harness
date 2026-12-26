@@ -18,16 +18,13 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE pre-gate --config $CFG          # rc=1 时按 pre-gate-report.json 打回修复
+```
+yxspec_product_pipeline { command: 'pre-gate', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml' }          # rc=1 时按 pre-gate-report.json 打回修复
 ```
 
-检查项：source_loop 全量回环（**含 AC 数值 token**——acceptance_criteria 与 `_ac_contract.must_cover` 的值+单位回环；豁免 param=`ac` 宽 / `ac::<token>` 窄）+ RQ-8 自创 param + GQ-8 必填缺失。AI 修复轮不可用时 `--no-strict` 只报告不阻断。
+检查项：source_loop 全量回环（**含 AC 数值 token**——acceptance_criteria 与 `_ac_contract.must_cover` 的值+单位回环；豁免 param=`ac` 宽 / `ac::<token>` 窄）+ RQ-8 自创 param + GQ-8 必填缺失。AI 修复轮不可用时 `noStrict: true` 只报告不阻断。
 
-**完成条件**：rc=0（或 `--no-strict` 显式降级记录）；`PRDFP-PREGATE` → done。
+**完成条件**：rc=0（或 `noStrict: true` 显式降级记录）；`PRDFP-PREGATE` → done。
 
 台账 action：`pre-gate/source_loop-AC+RQ-8+GQ-8`。
 

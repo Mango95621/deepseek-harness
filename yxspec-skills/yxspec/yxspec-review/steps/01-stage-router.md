@@ -20,9 +20,8 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：matrix（15-stage 审查矩阵路由）** —— stage 合法性与门控全部由权威映射表 `project/traceability/mounts/assets/stage-router-matrix/stage_matrix.json` 判定（AI 禁改表、禁在正文记忆 stage 清单）：
 
-```bash
-python3 project/traceability/mounts/scripts/stage-router-matrix.py --stage "${REVIEW_STAGE:?}" --workspace . \
-  --matrix project/traceability/mounts/assets/stage-router-matrix/stage_matrix.json --spec-id "$(python3 -c "import json;print(json.load(open('project/config/yxspec.json',encoding='utf-8'))['spec_id'])")" --json
+```
+yxspec_product_stage_router_matrix { stage: '<REVIEW_STAGE>', workspace: '.', matrix: 'project/traceability/mounts/assets/stage-router-matrix/stage_matrix.json', specId: '<project/config/yxspec.json 的 spec_id>', json: true }
 ```
 
 - **rc=0** → 门控全过；`stats.report_dir`/`stats.report_stem`/`stats.mechanical_gates` 供后续步消费（报告落点与门禁清单只从 JSON 抄，不手拼路径）。
@@ -30,7 +29,7 @@ python3 project/traceability/mounts/scripts/stage-router-matrix.py --stage "${RE
 - **rc=2** → `issues[]` 逐条复述阻塞原因（产物缺失/检查单缺失/模块化 INDEX 缺失）后停步；检查单缺失即阻塞（禁臆造检查单补齐门控）。
 - **per_module stage**（`stats.per_module=true`：swe_coding_plan / swe_coding）→ 后续步走模块化累加语义（artifact-load 的模块选择 + item-review 的单模块审查 + 累加报告）。
 - **机械门禁清单**（`stats.mechanical_gates`）：swe_arch 四项 SCAN（layout-check / arch-if-consistency-check / shared-types-validate / mapping-validate）、swe_coding_plan 两项（GATE-PLAN-VALIDATE / GATE-PLAN-LINT）、swe_coding 四项（GATE-TASKS-STATUS / GATE-TBD-SCAN / GATE-ORPHAN / GATE-BASELINE-DIFF）——**重跑而非信任生成期结果**（阶段内手改/局部重跑可绕过生成闸门，审查时复跑兜住）；任一 fail 记为该 stage/模块 Major 偏离并定位到具体规则/产物，不进入逐项判定。
-- **模块化审查补充收编件**：`project/traceability/mounts/scripts/` 下 scan_arch.py（swe_arch 四门禁；**swe-arch 家族共用件——本副本为原型，主会话统一归位**）、probe_module_state.py（模块现状探针，D0 模块发现辅助）。
+- **模块化审查补充收编件（宿主工具）**：`yxspec_swe_scan_arch`（swe_arch 四门禁；**swe-arch 家族共用件——宿主统一提供**）、`yxspec_swe_probe_module_state`（模块现状探针，D0 模块发现辅助）。
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 

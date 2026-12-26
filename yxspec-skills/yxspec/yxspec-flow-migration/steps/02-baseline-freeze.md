@@ -18,16 +18,16 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**策略：hash-freeze（冻结基线）** —— 在**任何 target 写入之前**冻结旧世界基线，落 `project/inputs/migration-records/<target>/source-baseline.json`。hash 一律用 `project/traceability/mounts/scripts/hash_baseline.py` 产出（LF-normalized 是 canonical 登记形；`--raw` 只给必须逐字节比较的件）——**不要手算、不要猜 raw 还是 normalized**。
+**策略：hash-freeze（冻结基线）** —— 在**任何 target 写入之前**冻结旧世界基线，落 `project/inputs/migration-records/<target>/source-baseline.json`。hash 一律用宿主工具 `yxspec_product_hash_baseline` 产出（LF-normalized 是 canonical 登记形；`raw: true` 只给必须逐字节比较的件）——**不要手算、不要猜 raw 还是 normalized**。
 
 ```bash
 # ① revision + 工作树状态（旧世界只读；-C 不改 cwd、不写任何东西）
 git -C "<legacy-root>" rev-parse HEAD
 git -C "<legacy-root>" status --porcelain          # 非空 = dirty source，必须显式登记
-# ② 每个 source 文件 hash（key=basename；LF-normalized；--raw 仅用于必须逐字节比较的件）
-python3 project/traceability/mounts/scripts/hash_baseline.py <file1> <file2> ... > project/inputs/migration-records/<target>/hashes.json
+# ② 每个 source 文件 hash（key=basename；LF-normalized；raw: true 仅用于必须逐字节比较的件）
+yxspec_product_hash_baseline { files: ['<file1>', '<file2>'], raw: false }   # 结果写入 project/inputs/migration-records/<target>/hashes.json
 # ③ revision 本仓可达性（不可达 → blocker，不许重基线化静默消除）
-git cat-file -t "$(python3 -c "import json;print(json.load(open(r'project/inputs/migration-records/<target>/source-baseline.json'))['revision'])")"
+git cat-file -t "<source-baseline.json 的 revision 字段>"
 ```
 
 把 ①②③ 的结果组装成 `source-baseline.json`：`revision` / `worktree_status` / `dirty_files[]` / `files_sha256{basename: hash}` / `eol_mode` / `revision_reachable`。

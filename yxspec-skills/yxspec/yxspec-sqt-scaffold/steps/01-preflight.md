@@ -20,19 +20,11 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：resolve（前置件/门控 + 作用域）** —— 旧 Gate 0~3 与参数契约的机械判定全在本 cell 的 rc 语义里；判定结论落 `project/traceability/sqt-scaffold/scope.json`，下游各步只读该件，不重复判定。
 
-```bash
-python3 project/traceability/mounts/scripts/scope-resolve.py --workspace-root . \
-  --asset <inventory|capability-api|step-capability|field-mapping|all> \
-  --mapping "<指定映射对 ID，如 MP-01；不指定留空>" [--rescan] \
-  --config project/config/yxspec.json --raw-dir project/inputs/raw \
-  --parsed-dir project/inputs/parsed --protocols-dir project/specs/protocols \
-  --tp-dir project/specs/sqt-tp --auto-test-root project/tests/auto_test \
-  --extracted-dir project/inputs/extracted --runtime-dir project/traceability/sqt-scaffold \
-  --knowledge-index project/knowledge/index.md \
-  --out project/traceability/sqt-scaffold/scope.json
+```
+yxspec_sqt_scope_resolve { workspaceRoot: '.', asset: '<inventory|capability-api|step-capability|field-mapping|all>', mapping: '<指定映射对 ID，如 MP-01；不指定留空>', config: 'project/config/yxspec.json', rawDir: 'project/inputs/raw', parsedDir: 'project/inputs/parsed', protocolsDir: 'project/specs/protocols', tpDir: 'project/specs/sqt-tp', autoTestRoot: 'project/tests/auto_test', extractedDir: 'project/inputs/extracted', runtimeDir: 'project/traceability/sqt-scaffold', knowledgeIndex: 'project/knowledge/index.md', out: 'project/traceability/sqt-scaffold/scope.json' }
 ```
 
-- `--asset` / `--mapping` / `--rescan` 取自**用户的本次调用指令**；用户未指定时按 `all` 填 `--asset`、`--mapping` 留空；`--rescan` 仅在用户明确要求强制重扫时**加上该开关**（不加即默认复用）。
+- `asset` / `mapping` / `rescan` 取自**用户的本次调用指令**；用户未指定时按 `all` 填 `asset`、`mapping` 留空；`rescan: true` 仅在用户明确要求强制重扫时**加上该开关**（不加即默认复用）。
 - **rc 语义**：`0` 放行；`2` 硬阻塞 → 停步上报，不得 `--next`。
 
 | 门 | 判定 | 缺失处置 |
@@ -41,7 +33,7 @@ python3 project/traceability/mounts/scripts/scope-resolve.py --workspace-root . 
 | Gate 1 | `project/tests/auto_test` 存在且其下 `gen_code/render_step_capability.py`、`gen_code/sync_api.py` 两个关键脚本就位 | **降级继续**：capability-api 的 `sync_api` 校验记 pending；step-capability 记 WARNING（骨架生成不依赖工具链，机器半本就延后） |
 | 前哨 | `raw_dir` / `protocols_dir` / `parsed_dir` 可达性 | 只进 `warnings`；`raw_dir` 缺失会使 field-mapping 零候选（Gate 3 在生成步判定） |
 
-**复述结论（必做）**：把 `--json` 的 `spec_id`、`toolchain.ready` 与 `toolchain.missing_scripts`（pending 项）、`warnings` 逐条向用户复述——警告文本不得静默。`asset=inventory` 时同时说明：盘点报告即结论，后续生成步由用户裁决是否继续。
+**复述结论（必做）**：把工具返回 JSON 的 `spec_id`、`toolchain.ready` 与 `toolchain.missing_scripts`（pending 项）、`warnings` 逐条向用户复述——警告文本不得静默。`asset=inventory` 时同时说明：盘点报告即结论，后续生成步由用户裁决是否继续。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

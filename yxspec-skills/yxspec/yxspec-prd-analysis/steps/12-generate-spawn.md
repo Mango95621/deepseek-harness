@@ -20,24 +20,16 @@ echo "gate: 输入就绪（2 项）"
 
 > **派发协议与反例黑名单唯一源**：`project/traceability/mounts/references/dispatch-protocol.md`（先读后派发）。
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-
+```
 # 8a 生成 prompts
-python3 $PIPE gen-worker-prompts --config $CFG --mode generate \
-  --batch-plan $OUT/batch-plan.yaml --merged $OUT/prd-merged.md \
-  --out $OUT/worker_prompts/worker_prompts_generate.json
+yxspec_product_pipeline { command: 'gen-worker-prompts', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', mode: 'generate', batchPlan: 'project/inputs/extracted/prd/batch-plan.yaml', merged: 'project/inputs/extracted/prd/prd-merged.md', out: 'project/inputs/extracted/prd/worker_prompts/worker_prompts_generate.json' }
 # 8b 滑窗 spawn generate（角色 = project/traceability/mounts/prompts/generate-worker.md；
 #    scripted=1 个 gen-block-N / legacy=4 个 gen-block-{A,B,C,D}；Block ≤ concurrency 自然一轮；
 #    done 判据 = partial-prd-block-*.md 落盘 + 8c 校验过；worker 只渲染叙事段，
-#    §3.2/§4~§8 表格由 splice 用 render_blocks 渲染）→ 确定性拼接：
-python3 $PIPE splice-prd --config $CFG --partial-dir $OUT/partial/ \
-  --out project/specs/prd/prd-{project_id}.md
+#    §3.2/§4~§8 表格由 splice 工具确定性渲染）→ 确定性拼接：
+yxspec_product_pipeline { command: 'splice-prd', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', partialDir: 'project/inputs/extracted/prd/partial/', out: 'project/specs/prd/prd-{project_id}.md' }
 # 8c Block 产出独立验证
-python3 $PIPE verify-partials --mode generate --partial-dir $OUT/partial/ \
-  --worker-reports $OUT/worker_prompts/generate_results.json
+yxspec_product_pipeline { command: 'verify-partials', mode: 'generate', partialDir: 'project/inputs/extracted/prd/partial/', workerReports: 'project/inputs/extracted/prd/worker_prompts/generate_results.json' }
 ```
 
 splice 内含 N22/23/24 后处理；产出 `prd-{project_id}.md` + `.sha256`（N1 新鲜度锚点）。

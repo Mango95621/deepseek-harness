@@ -31,33 +31,16 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**策略：scan（manifest 扫描）** —— 递归扫 `project/inputs/raw`，为每个文件算 SHA-256，写 `project/inputs/manifest.json`（含 kind 归类）。A1：`project/config/yxspec.json` 的 `init_file_kinds{native,convert,attachment}` 可选键按**追加**语义扩展三分类（`--product-config` 传入；配置文件缺失/无该键 = 用框架默认集）。
+**策略：scan（manifest 扫描）** —— 递归扫 `project/inputs/raw`，为每个文件算 SHA-256，写 `project/inputs/manifest.json`（含 kind 归类）。A1：`project/config/yxspec.json` 的 `init_file_kinds{native,convert,attachment}` 可选键按**追加**语义扩展三分类（`productConfig` 传入；配置文件缺失/无该键 = 用框架默认集）。
 
-```bash
-python3 project/traceability/mounts/scripts/manifest-scan.py --raw project/inputs/raw --out project/inputs/manifest.json \
-  --product-config project/config/yxspec.json --json
+```
+yxspec_product_init_scan_manifest_manifest_scan { raw: 'project/inputs/raw', out: 'project/inputs/manifest.json', productConfig: 'project/config/yxspec.json', json: true }
 ```
 
 - **幂等**：重复执行只是重扫，不产生副作用；raw/ 有变更需重解析时，删除对应下游产物（`project/inputs/extracted/init/bucket_ambiguity_*.json`）后重跑即可。
 - **空扫描即失败**：raw/ 缺失或扫描得 0 个支持文件 → run 以 rc≠0 结束（`no_supported_files`），停步。
-- **扫完统计**：run 的 `--json` 输出含 `entry_count` 与各类 kind 计数，直接向用户复述确认范围（复核：`python3 -c "import json;m=json.load(open('project/inputs/manifest.json',encoding='utf-8'));print(m.get('entry_count'),m.get('kinds'))"`）。
-- **SI-27 提示级预检（非阻塞，随本步做）**：下游 PRD 阶段依赖锚点模板；建区时若未同步，问题会延迟两个阶段才暴露（`resolve-anchor-template` rc=1）。本步扫完顺带提示一次、**不改变本步 rc、不阻塞流程**：
-
-```bash
-  python3 -c "
-  import sys, json
-  from pathlib import Path
-  cfg = Path('project/config/yxspec.json')
-  if not cfg.exists():
-      sys.exit(0)
-  d = json.loads(cfg.read_text(encoding='utf-8')) or {}
-  ov = (d.get('overrides') or {}).get('product') or {}
-  at = str(ov.get('anchor_template') or d.get('anchor_template') or '').strip()
-  if not at or not Path(at).exists():
-      print('[HINT] 锚点模板未随建区同步：请在 project/config/yxspec.json 顶层 '
-            'anchor_template 指向锚点模板文件（PRD Phase 0 依赖，模板住 project/config/anchor-templates/）')
-  "
-  ```
+- **扫完统计**：工具返回的 JSON 输出含 `entry_count` 与各类 kind 计数，直接向用户复述确认范围（复核：读取 `project/inputs/manifest.json` 的 `entry_count` 与 `kinds` 字段）。
+- **SI-27 提示级预检（非阻塞，随本步做）**：下游 PRD 阶段依赖锚点模板；建区时若未同步，问题会延迟两个阶段才暴露（`resolve-anchor-template` rc=1）。本步扫完顺带检查一次、**不改变本步 rc、不阻塞流程**：读取 `project/config/yxspec.json`（文件不存在则跳过），若 `overrides.product.anchor_template` 或顶层 `anchor_template` 为空或指向不存在的文件，向用户提示 `[HINT] 锚点模板未随建区同步：请在 project/config/yxspec.json 顶层 anchor_template 指向锚点模板文件（PRD Phase 0 依赖，模板住 project/config/anchor-templates/）`。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 
@@ -87,7 +70,7 @@ yxspec_fault_record { traceRoot: 'project/traceability', stage: 'init', node: 's
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步工具返回的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

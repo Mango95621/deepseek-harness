@@ -1,4 +1,4 @@
-# 量设计稿、摆文字（label_fit）
+# 量设计稿、摆文字（yxspec_ui_design_label_fit）
 
 目标：第一次编译出来的文字就落在设计稿的位置上（±2px），不靠反复截图微调。
 
@@ -6,7 +6,7 @@
 
 1. 量墨迹框
 2. 颜色
-3. 选字号、算坐标（label_fit.py）
+3. 选字号、算坐标（yxspec_ui_design_label_fit）
 4. 对齐方式：会变的数据怎么摆
 5. 字距
 6. 实测校准数据（simhei）
@@ -17,16 +17,16 @@
 墨迹框 = 和底色差异超过阈值的像素的外接矩形，含义是字形实际画出来的范围（不是文本框）。
 
 ```
-python scripts/ink_boxes.py 效果图.png 95,150,200,190 35,205,125,240
-python scripts/ink_boxes.py 效果图.png 0,444,799,471 --split 5      # 一行里的几段分开列
+yxspec_ui_design_ink_boxes { image: '效果图.png', regions: ['95,150,200,190', '35,205,125,240'] }
+yxspec_ui_design_ink_boxes { image: '效果图.png', regions: ['0,444,799,471'], split: 5 }      # 一行里的几段分开列
 ```
 
-- 区域要框住**一个**元素，不要框进邻居。先用大一点的区域配合 `--split` 找到各段，再逐段量。
-- `--bg X,Y`：底色取样点，默认 (5,200)。页面底色不是纯色的地方（背景图上）要换一个取样点，或者在底色干净的效果图上量同一个元素（同系列另一张图）。
-- `--thr`：默认 40。量细线、浅色字时可降到 20–30。
+- 区域要框住**一个**元素，不要框进邻居。先用大一点的区域配合 `split` 找到各段，再逐段量。
+- `bg: 'X,Y'`：底色取样点，默认 (5,200)。页面底色不是纯色的地方（背景图上）要换一个取样点，或者在底色干净的效果图上量同一个元素（同系列另一张图）。
+- `thr`：默认 40。量细线、浅色字时可降到 20–30。
 - 元素表里有文字元素（字号、颜色、对齐）时一并参考，但**位置以效果图的墨迹为准**：设计工具和 LVGL 的排版不同，照抄文本框坐标会偏。
-- 竖着叠放的一组元素（灵动岛：号码 / 状态 / 按钮 / 按钮下的字）：`--rows 3` 一次列出每一层的墨迹框。
-- 切图的位置（元素表没写、或在不同状态下会挪）：`python scripts/find_image.py 切图.png 效果图.png --x 540,600 --y 150,300`，平均误差接近 0 就是它。
+- 竖着叠放的一组元素（灵动岛：号码 / 状态 / 按钮 / 按钮下的字）：`rows: 3` 一次列出每一层的墨迹框。
+- 切图的位置（元素表没写、或在不同状态下会挪）：`yxspec_ui_design_find_image { slice: '切图.png', render: '效果图.png', x: '540,600', y: '150,300' }`，平均误差接近 0 就是它。
 
 ## 2. 颜色
 
@@ -37,14 +37,14 @@ python scripts/ink_boxes.py 效果图.png 0,444,799,471 --split 5      # 一行�
 - 各模式的主题色：在各模式效果图的同一位置取色（例：功率条实心部分、下划线），不要目测。
 - 渐变：逐行打印一列像素，确定起止色和起止行。
 
-## 3. 选字号、算坐标（label_fit.py）
+## 3. 选字号、算坐标（yxspec_ui_design_label_fit）
 
-脚本模拟 LVGL 9 的 tiny_ttf 排版（行高、基线、每个字的步进都按 LVGL 源码计算，字形用 FreeType 画），给出 label 的 x / y / width / height。
+`yxspec_ui_design_label_fit` 模拟 LVGL 9 的 tiny_ttf 排版（行高、基线、每个字的步进都按 LVGL 源码计算，字形用 FreeType 画），给出 label 的 x / y / width / height。
 
-第一步，选字号（不给 `--size`）：
+第一步，选字号（不给 `size`）：
 
 ```
-python scripts/label_fit.py --font ui/fonts/simhei.ttf --text "单次里程" --box 41,214,118,232
+yxspec_ui_design_label_fit { font: 'ui/fonts/simhei.ttf', text: '单次里程', box: '41,214,118,232' }
   size  20: ink 78x19 -> with ls +0 width 78       ← 高、宽都对上
   size  21: ink 82x19 -> with ls -1 width 79
 ```
@@ -55,14 +55,14 @@ python scripts/label_fit.py --font ui/fonts/simhei.ttf --text "单次里程" --b
 第二步，算坐标：
 
 ```
-python scripts/label_fit.py --font ui/fonts/simhei.ttf --text "单次里程" --box 41,214,118,232 --size 20 --origin 30,158
+yxspec_ui_design_label_fit { font: 'ui/fonts/simhei.ttf', text: '单次里程', box: '41,214,118,232', size: 20, origin: '30,158' }
 label (screen) x=40 y=215 width=84 height=22
 label (inside parent at 30,158) x=10 y=57
 predicted ink (41, 214, 118, 232)  design (41, 214, 118, 232)  delta (0, 0, 0, 0)
 <lv_label x="10" y="57" width="84" height="22" text="单次里程">
 ```
 
-- `--origin`：label 所在容器的屏幕坐标，输出里会给出容器内坐标。
+- `origin`：label 所在容器的屏幕坐标，输出里会给出容器内坐标。
 - height 就是字体行高（再小会裁字），width 默认是文字宽度 +4（再小会换行）。
 - `predicted ink` 和 `design` 的 delta 就是编译后预计的偏差。
 
@@ -71,10 +71,10 @@ predicted ink (41, 214, 118, 232)  design (41, 214, 118, 232)  delta (0, 0, 0, 0
 | 数据 | 对齐 | 参数 |
 |---|---|---|
 | 静态标题、行名 | 左对齐（或居中） | 默认 |
-| 标题居中于面板 | 居中 | `--align center --width 面板宽` |
-| 数字后面跟单位（3.2 KW、50 %PWR） | 数字右对齐到单位前，单位左对齐 | 数字 `--align right --width 64`，单位默认 |
-| 车速这种中央大数字 | 居中 | `--align center --width 300` |
-| 灵动岛歌名、歌手（长度不定） | 居中 + `long_mode="dots"` | `--align center --width 200` |
+| 标题居中于面板 | 居中 | `align: 'center', width: 面板宽` |
+| 数字后面跟单位（3.2 KW、50 %PWR） | 数字右对齐到单位前，单位左对齐 | 数字 `align: 'right', width: 64`，单位默认 |
+| 车速这种中央大数字 | 居中 | `align: 'center', width: 300` |
+| 灵动岛歌名、歌手（长度不定） | 居中 + `long_mode="dots"` | `align: 'center', width: 200` |
 
 数字位数会变，所以数据 label 的宽度要留够，对齐方向要选"变化时视觉上不动的那一边"。
 
@@ -89,18 +89,18 @@ predicted ink (41, 214, 118, 232)  design (41, 214, 118, 232)  delta (0, 0, 0, 0
 | 字号 | 文字 | 墨迹顶端相对 label.y | 说明 |
 |---|---|---|---|
 | 16 | 中文 | +0 | 和模型一致 |
-| 20 | 中文 | −1 | 模型算 0，实测高 1px；label_fit 已自动修正 |
+| 20 | 中文 | −1 | 模型算 0，实测高 1px；`yxspec_ui_design_label_fit` 已自动修正 |
 | 20 | 拉丁 / 数字 | +2 | 和模型一致 |
 | 24 | 中文 | +0 | 和模型一致 |
 | 28 | 数字 | +3 | 和模型一致 |
 | 110 | P | +19 | 和模型一致（±1） |
 
-换了字体（不是 simhei）时，先用一个已有 label 核对一次：截图量它的墨迹，和 `label_fit.py` 的 predicted ink 比。差 1px 以内就可以直接用。
+换了字体（不是 simhei）时，先用一个已有 label 核对一次：截图量它的墨迹，和 `yxspec_ui_design_label_fit` 的 predicted ink 比。差 1px 以内就可以直接用。
 
 ## 7. 验证
 
 ```
-python scripts/ink_boxes.py 截图.png 95,150,200,190 35,205,125,240 --ref 效果图.png
+yxspec_ui_design_ink_boxes { image: '截图.png', regions: ['95,150,200,190', '35,205,125,240'], ref: '效果图.png' }
 ```
 
 逐元素比墨迹框。

@@ -17,7 +17,7 @@ raw_root           : project/inputs/raw/             # 禁止读取
 1. **第一步读取 `bucket_brief`**，拿到本桶文件清单。
 2. **只读 `parsed/` 副本**（清单内的）；**禁止读 raw/ 原文**（源头一致性由 manifest 的 SHA-256 保证）。
 3. **读预算** ≤ 清单登记文件数；禁止读桶外文件；总步骤预算 ≤ `file_count + 4`。
-4. **输出严格 JSON**：UTF-8、解析合法、字段齐全；**字符串值内禁止 ASCII 双引号**——原文引号改用中文弯引号 `“…”` 或转义 `\"`（严禁裸 `"`，避免 JSON 解析失败）；**用 `json.dump` 写文件**（如 `python3 -c "import json;json.dump(<数据对象>,open('<output_json>','w',encoding='utf-8'),ensure_ascii=False,indent=2)"`），**禁止在文本里手拼 JSON 括号/引号**——手拼是非法 JSON 的首要来源。
+4. **输出严格 JSON**：UTF-8、解析合法、字段齐全；**字符串值内禁止 ASCII 双引号**——原文引号改用中文弯引号 `“…”` 或转义 `\"`（严禁裸 `"`，避免 JSON 解析失败）；**用宿主文件写入工具（如 `Write`）整体写入合法 JSON 文件**（UTF-8、保持中文不转义、2 空格缩进），**禁止在文本里手拼 JSON 括号/引号**——手拼是非法 JSON 的首要来源。
 5. **分类白名单**：`ambiguous` / `conflict` / `incomplete`，其它值 invalid。
 6. **`local_id`** 必须 `{bucket_id}-` + 三位序号（如 `INIT-W01-001`）。
 7. **每桶 ambiguities ≤ 40**；过多合并同类项（同语义只留一条，`also_seen_in` 入 description）。
@@ -109,8 +109,8 @@ status: ok
 
 ### 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写临时脚本再执行（heredoc 与 f-string / 中文 / 引号嵌套混合易触发 shell 转义冲突）。
-- 写 JSON 一律 `json.dump`（见铁律 4），禁止手拼括号/引号。
+- **Bash 中执行多行脚本禁止 heredoc 内嵌**：统一用 Write 写临时脚本再执行（heredoc 与 f-string / 中文 / 引号嵌套混合易触发 shell 转义冲突）。
+- 写 JSON 一律用宿主文件写入工具（见铁律 4），禁止手拼括号/引号。
 
 ### 大文件 I/O（内联片 ref-bigfile-io，init 适用部分）
 

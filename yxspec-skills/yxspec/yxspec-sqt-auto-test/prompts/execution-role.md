@@ -22,8 +22,8 @@
 - **instantiation**：`profiles/devices.yaml`、`servers.yaml`、`config/soak.yaml`、`behave.ini` 等业务配置与
   本轮调用参数，实例化一次运行。
 - **adjudication**：`logs/<RUN_ID>/run.json`（failed/total 口径）、各域 `RESULT` 末行、
-  `tools/alloc_def_seqplan.py` 的 JSON 裁决 continue/stop/commit —— **本角色不自行推断 run 判定**。
-- 具体化不得违反规范；能机械判定的非法配置直接 block（走各步 runner rc）；同层冲突无法机械消解 → 报
+  `yxspec_sqt_parallel_sliding_window`（alloc 相位）输出的 JSON 裁决 continue/stop/commit —— **本角色不自行推断 run 判定**。
+- 具体化不得违反规范；能机械判定的非法配置直接 block（走各步宿主工具 rc）；同层冲突无法机械消解 → 报
   `NEEDS_CONTEXT` 停步。
 
 > SQT 全链常量（TC-ID 投影关系 §0.7、三分法、FD 短码、ASIL 量化等）为跨流程共享权威（`sqt-strategy §0`）；
@@ -68,7 +68,7 @@ commit-run          若未传 --no-commit
 fix-flash-retest    仅用户显式请求且 DEF 定性程序类：读 DEF §9 → 修码 → build.py --build-all → 宿主
                     OTA 固件烧录 刷写（**破坏性，用户显式授权前不得执行**）→ --retest-tc 原子回归
 
-parallel-run        --parallel：tools/alloc_def_seqplan.py 预估 → 宿主 Workflow 跑
+parallel-run        --parallel：宿主 yxspec_sqt_parallel_sliding_window（alloc 相位）预估 → 宿主 Workflow 跑
                     tools/sliding_window.workflow.js（M 台架 = M worker work-stealing）→ results[] 聚合
                     → parallel-summary.md → git commit
 
@@ -84,17 +84,17 @@ soak-run            --soak：soak_config --validate → soak_bench_check → soa
 - defect-report 相关报错 → 保留 logs，提示手动跑**下游命令** `/yxspec-defect-report --run-id=<RUN_ID> --batch`（`--env=<ENV，默认 HIL>` / `--version` 为源 no-op 兼容参数）；
 - `--no-defect-report` → 跳过缺陷报告；
 - workspace 零/多候选 → 旧 resolver 退出码（`WORKSPACE_ROOT_NOT_FOUND` / `_AMBIGUOUS`）已随 resolver 删除；
-  新架构 cwd 即仓根，缺 markers（auto_test_root 下 run_test.sh / profiles/devices.yaml）由对应步 runner rc 停。
+  新架构 cwd 即仓根，缺 markers（auto_test_root 下 run_test.sh / profiles/devices.yaml）由对应步宿主工具 rc 停。
 
 ## 禁止事项
 
 1. **不实现 Gate Check** —— auto_test `features/environment.py` 自带 MCP 健康检查/设备在线确认/ASR listener；
 2. **不读 sqt-tc-registry.md** —— behave tag 已是 single source of truth；
-3. **不调用 build_def_context.py / run_sqt_phase.py** —— 这两个脚本不存在；
+3. **不调用 build_def_context / run_sqt_phase** —— 这两个脚本不存在；
 4. **不套用 def-report.md.tpl** —— 缺陷报告的结构模板与渲染全归下游命令 `/yxspec-defect-report`（其 report 步），本命令只声明期望产物 io 路径；
 5. **不级联 sqt-defect-feedback** —— 仅在汇总输出建议（路由归命令编排图 + 人工裁决）。
 
 ## 任务时间记录
 
 统一 `YYYY-MM-DD HH:mm:ss`（跨平台命令获取），duration 用 `Xh Ym Zs`；步级时机与计数由执行流程段声明的机制记录
-（`project/traceability/<stage>/` 台账 + 各 runner `--json` 计数），本角色只补判断字段（decision / signal）。
+（`project/traceability/<stage>/` 台账 + 各宿主工具 JSON 计数），本角色只补判断字段（decision / signal）。

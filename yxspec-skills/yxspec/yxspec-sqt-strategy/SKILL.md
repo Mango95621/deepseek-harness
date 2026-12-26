@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-sqt-strategy'
 description: 'SYS.5 BP1 测试策略方案：fresh 归档/门控与输入盘点/测试策略章节生成与 SQT-TP 落盘/CR 档案收尾，主 agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。LLM 章节生成与机械校验严格分层——章节内容（范围/层级/方法/环境/优先级/用例策略/特殊要求）由主 agent 按模板与 §0 常量权威生成，结构（章节存在性/占位残留/FD 短码三处一致）由 run.py 确定性裁决，缺信息填 TBD 不省字段。fresh 红线最高优先：project/specs/sqt-tp/ 下三份跨阶段权威输入严禁 move/改写，严禁触碰 sqt-tr/sys/inputs 与归档区/git 历史。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 宿主工具 rc 为唯一完成依据。LLM 章节生成与机械校验严格分层——章节内容（范围/层级/方法/环境/优先级/用例策略/特殊要求）由主 agent 按模板与 §0 常量权威生成，结构（章节存在性/占位残留/FD 短码三处一致）由宿主工具确定性裁决，缺信息填 TBD 不省字段。fresh 红线最高优先：project/specs/sqt-tp/ 下三份跨阶段权威输入严禁 move/改写，严禁触碰 sqt-tr/sys/inputs 与归档区/git 历史。'
 inputs: '{"spec_config": "project/config/yxspec.json", "prd_dir": "project/specs/prd", "sys_dir": "project/specs/sys", "parsed": "project/inputs/parsed", "sqt_tp_dir": "project/specs/sqt-tp", "tp_template": "project/traceability/mounts/templates/sqt-tp.md.tpl", "step_cap": "project/specs/sqt-tp/step_capability.md", "stim_map": "project/specs/sqt-tp/stimulus_observation_map.md", "cap_api": "project/specs/sqt-tp/peripheral_skill_capability_api.md", "specs_dir": "project/specs/sqt-tp", "changes_dir": "project/changes"}'
 outputs: '{"gate_status": "project/inputs/extracted/sqt-strategy/gate-status.json", "audit_report": "project/inputs/extracted/sqt-strategy/tp-structure-audit.json", "sqt_tp_dir": "project/specs/sqt-tp", "cap_api": "project/specs/sqt-tp/peripheral_skill_capability_api.md", "stim_map": "project/specs/sqt-tp/stimulus_observation_map.md", "step_cap": "project/specs/sqt-tp/step_capability.md", "stub_check": "project/inputs/extracted/sqt-strategy/cr-finalize-status.json"}'
 disable-model-invocation: true
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

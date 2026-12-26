@@ -18,10 +18,8 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-python3 $PIPE gate --config $CFG
+```
+yxspec_product_pipeline { command: 'gate', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml' }
 ```
 
 检查项：parsed/ 含 .md、parse-summary.md、锚点模板目录 + 功能模板存在与可加载性（数据源 = 包内 `@pkg/templates/anchor-templates`）、anchor_id 全库唯一、product_type 已声明、无 blocking CLQ。FAIL → 停止并按提示补前置。

@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-sys-clarify'
 description: 'BASELINE-BINDING 生成 → 盲派发 worker 生成覆盖 SYS.2 / SYS.3 / IFACE 三阶段视图的 CLQ 澄清矩阵 → 分发等答（半停止）→ 导入作答 → 决策值写回 PRD 与 CLQ 索引，主 agent 一次一步派发。'
-principle: '第一原则：① 参考材料一次性 consolidated 进 Binding——下游（澄清 worker / SYS.2 / SYS.3 / HWE·SWE）只读 Binding，不重复解析原始文件；② 门控先行——每步执行前以上游产物落盘为准，禁止跳过门控、禁止在未完成上游阶段时执行下游阶段，上游变更后下游产物标记 stale；③ 数值来源锚定门（≥80%）与 worker 4 项自检由确定性脚本裁决，不得合成成功；④ 生成段产物落盘即停等作答，回收段幂等重入，48h 超时按 [CLQ-PENDING] 退避继续，禁止臆造答案；⑤ 编排器不硬编码业务 ID 真值（仅允许示例），本轮实例化值一律取自 workspace 实际产物；⑥ 临时文件（worker 渲染产物、probe 结果）一律落 project/ 内运行态三分区（inputs/traceability/runtime），禁止 /tmp/*；⑦ Bash 中执行多行 Python 禁止 heredoc 内嵌——写 scripts/_tmp_*.py 再执行并清理。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物为唯一完成依据，不确定即停。'
+principle: '第一原则：① 参考材料一次性 consolidated 进 Binding——下游（澄清 worker / SYS.2 / SYS.3 / HWE·SWE）只读 Binding，不重复解析原始文件；② 门控先行——每步执行前以上游产物落盘为准，禁止跳过门控、禁止在未完成上游阶段时执行下游阶段，上游变更后下游产物标记 stale；③ 数值来源锚定门（≥80%）与 worker 4 项自检由确定性宿主工具裁决，不得合成成功；④ 生成段产物落盘即停等作答，回收段幂等重入，48h 超时按 [CLQ-PENDING] 退避继续，禁止臆造答案；⑤ 编排器不硬编码业务 ID 真值（仅允许示例），本轮实例化值一律取自 workspace 实际产物；⑥ 临时文件（worker 渲染产物、probe 结果）一律落 project/ 内运行态三分区（inputs/traceability/runtime），禁止 /tmp/*；⑦ 临时脚本统一用 Write 落盘后执行、用后清理，禁止 Bash heredoc 内嵌。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物为唯一完成依据，不确定即停。'
 inputs: '{"prd": "project/specs/prd", "binding": "project/inputs/extracted/sys/sys-baseline-binding.md"}'
 outputs: '{"binding": "project/inputs/extracted/sys/sys-baseline-binding.md", "matrix_dir": "project/inputs/clarify/clq_sys", "answered_matrix": "project/inputs/clarify/clq_sys", "clq_index_md": "project/inputs/clarify/clq_sys/clq-index.md", "prd_written": "project/specs/prd"}'
 disable-model-invocation: true
@@ -74,7 +74,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的 JSON（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

@@ -20,13 +20,13 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：decisions（澄清决策导出）** —— 把 `project/inputs/clarify/clq_index.json` 中 status=answered 条目导出为 `project/inputs/clarify/answered-decisions.md`：一、硬决策（blocking 置顶）；二、按来源文档归组。与副本尾部 [CLARIFIED] 单行的区别：完整答案不截断、按主题归组，作为下游阶段的主动注入源（非副本被动读取）。
 
-```bash
-python3 project/traceability/mounts/scripts/export-decisions.py --clq project/inputs/clarify/clq_index.json --out project/inputs/clarify/answered-decisions.md --json
+```
+yxspec_product_export_decisions { clq: 'project/inputs/clarify/clq_index.json', out: 'project/inputs/clarify/answered-decisions.md', json: true }
 ```
 
 - **幂等**：整文件重生成（固定路径覆盖更新），answered 集合变化即反映。
 - **下游消费规则**（写进产物头部）：本文件优先级高于原始文档，冲突以本文件为准并标注 `[CLQ-xxxx]`——prd/sys/swe 各 SPEC 生成阶段的最高优先级约束。
-- **台账**：`answered_count`/`blocking_count` 从 `--json` 抄。
+- **台账**：`answered_count`/`blocking_count` 从工具 JSON 输出抄。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

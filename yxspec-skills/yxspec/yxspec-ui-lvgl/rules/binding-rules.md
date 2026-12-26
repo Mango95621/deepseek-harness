@@ -1,7 +1,7 @@
 # binding-rules — 触发源分类与控件匹配判定规则
 
 > 本文件是 `ui_lvgl_bind` 拍**分类与置信度判定的唯一规则源**。
-> controller 与 `extract_trigger_map.py` / `match_elements.py` 的判定一律引用本文件，不另立口径。
+> controller 与 `yxspec_ui_design_triggers_extract` / `yxspec_ui_design_match_evidence` 的判定一律引用本文件，不另立口径。
 > 修改本文件即改变判定行为——须与 `SKILL.md` 同批更新。
 
 ---
@@ -124,8 +124,8 @@
 
 ### 6.2 匹配与排序
 
-对每条绑定条目，取其**组件名 + SWR 标题 + 界面呈现描述**的并集，经 `helpers/synonyms.py`
-归一为概念集合，在允许类别内取概念有交集的 ID，按判别键排序：
+对每条绑定条目，取其**组件名 + SWR 标题 + 界面呈现描述**的并集，由 `yxspec_ui_design_binding_registry_anchor`
+内部同义词归一为概念集合，在允许类别内取概念有交集的 ID，按判别键排序：
 
 ```
 rank_key = ( -概念交集数, 有修饰词, ID 自身概念数 )

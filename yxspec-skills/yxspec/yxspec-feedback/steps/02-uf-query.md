@@ -1,5 +1,5 @@
 
-> **本步原则**：查询是纯投影：不创建、不改 UF/索引/任务台账，无产物落盘；feedback 目录不存在即如实报 rc=2 not found（不空造空表）；查询也可不经本步在任意时刻直跑收编件子命令（见策略正文）——本步只为步进主 agent 提供看板。
+> **本步原则**：查询是纯投影：不创建、不改 UF/索引/任务台账，无产物落盘；feedback 目录不存在即如实报 rc=2 not found（不空造空表）；查询也可不经本步在任意时刻直跑宿主工具子命令（见策略正文）——本步只为步进主 agent 提供看板。
 
 ## 会话台账（Step级）
 
@@ -13,24 +13,24 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'feedback', node:
 
 **口径 1 · list（全量/过滤列表）**：
 
-```bash
-python3 project/traceability/mounts/scripts/feedback_ops.py list --feedback-dir project/feedback --repo-root <workspace 根> [--open | --blocking | --stage <stage> | --json]
+```
+yxspec_product_feedback_ops { command: 'list', feedbackDir: 'project/feedback', repoRoot: '<workspace 根>', open: true }   # 可选过滤：blocking: true / stage: '<stage>' / json: true
 ```
 
-- 缺省列出**全部** UF；`--open` 仅列非 `closed`（open/fixed/verify_failed）；`--blocking` 仅列非 closed 且 severity ∈ {blocking, major}（阻塞项）；`--stage` 按 origin/upstream/blocked 三处 stage 任一命中过滤。
-- 输出列：`UF-ID | status | severity | origin | upstream | next`；`--json` 吐全字段数组。
+- 缺省列出**全部** UF；`open: true` 仅列非 `closed`（open/fixed/verify_failed）；`blocking: true` 仅列非 closed 且 severity ∈ {blocking, major}（阻塞项）；`stage: '<stage>'` 按 origin/upstream/blocked 三处 stage 任一命中过滤。
+- 输出列：`UF-ID | status | severity | origin | upstream | next`；`json: true` 吐全字段数组。
 
 **口径 2 · status（单条摘要）**：
 
-```bash
-python3 project/traceability/mounts/scripts/feedback_ops.py status <UF-ID> --feedback-dir project/feedback --repo-root <workspace 根> [--json]
+```
+yxspec_product_feedback_ops { command: 'status', feedbackId: '<UF-ID>', feedbackDir: 'project/feedback', repoRoot: '<workspace 根>', json: true }
 ```
 
-输出 frontmatter 摘要（非 `--json` 时附 `next_action` 与 `recommended_command` 两行）。
+输出 frontmatter 摘要（非 `json: true` 时附 `next_action` 与 `recommended_command` 两行）。
 
 **rc 语义**：0=查询成功；2=`not found`（feedback 目录或目标 UF 不存在——如实上报，**不空造空表**）。
 
-**直跑豁免**：查询无副作用，可不经本步在任意时刻直跑上述子命令（与旧单体 list/status 等价）。本步存在的意义 = 步进主 agent 的固定看板位：进 fix/verify 记账前先在此确认目标 UF 的当前 status 与 next_action，避免盲目派发被状态机 rc 拒绝。
+**直跑豁免**：查询无副作用，可不经本步在任意时刻直跑上述宿主工具子命令（与旧单体 list/status 等价）。本步存在的意义 = 步进主 agent 的固定看板位：进 fix/verify 记账前先在此确认目标 UF 的当前 status 与 next_action，避免盲目派发被状态机 rc 拒绝。
 
 > 状态机 + `feedback-index.json` 即续跑指针：每条 UF 的真实进度以 status 与索引 `next_action` 字段为准（open→fix / fixed→verify / verify_failed→fix / closed→none），不依赖步进游标。
 

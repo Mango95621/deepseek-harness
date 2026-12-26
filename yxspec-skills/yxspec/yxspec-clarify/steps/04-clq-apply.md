@@ -20,15 +20,15 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：back（写回 parsed/ 副本）** —— 把 `project/inputs/clarify/clq_index.json` 中 status=answered 的条目按 source_path 分组，在 `project/inputs/parsed` 各副本的 `## Clarification Notes` 段内把 `- AMB-NNN [...]` 行原位替换为 `- [CLARIFIED: CLQ-xxxx | AMB-NNN] <答案>  (severity/by/at)`。
 
-```bash
-python3 project/traceability/mounts/scripts/apply-back.py --clq project/inputs/clarify/clq_index.json --parsed project/inputs/parsed --json
+```
+yxspec_product_apply_back { clq: 'project/inputs/clarify/clq_index.json', parsed: 'project/inputs/parsed', json: true }
 ```
 
 - **只动 Notes 段 AMB 行**：正文与其余段零接触（备份友好；skipped/deferred/open 条目保留原 AMB 行，下轮可再答再写）。
 - **答案完整不截断**：多行答案续行缩进归属本条（与 init 的 amb_merger 注记格式对齐）。
-- **skipped 多=告警信号**：`files_skipped` 示例项目常表示 parsed/ 副本被其它流程改过或来源缺失（`parsed_missing`/`not_md`/`no_match` 分类见 `--json`）——对照 skipped 明细 diff 或重跑 init，不静默吞。
+- **skipped 多=告警信号**：`files_skipped` 示例项目常表示 parsed/ 副本被其它流程改过或来源缺失（`parsed_missing`/`not_md`/`no_match` 分类见工具 JSON 输出）——对照 skipped 明细 diff 或重跑 init，不静默吞。
 - **幂等**：重复执行对已是 [CLARIFIED] 的文件无再匹配（AMB 行已被替换），结果稳定。
-- **台账**：`files_touched`/`files_skipped` 从 `--json` 抄。
+- **台账**：`files_touched`/`files_skipped` 从工具 JSON 输出抄。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

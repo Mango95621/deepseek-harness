@@ -7,7 +7,7 @@
 > **生成信息**：
 > - 生成时间：{{YYYY-MM-DD HH:mm:ss}}
 > - 扫描范围：{{扫描的协议源清单（protocols/*.json + inputs/raw 协议文档 + parsed + 澄清目录）}}
-> - 复用声明：{{首次生成 / 复用第 N 版（--rescan 重扫）}}
+> - 复用声明：{{首次生成 / 复用第 N 版（rescan: true 重扫）}}
 
 ---
 
@@ -63,5 +63,5 @@
 
 > 本报告初稿落 `project/inputs/extracted/field-mapping/field-mapping-pairs.md`；**DP-1
 > 首轮裁决完成后升格 `project/specs/sqt-tp/field-mapping-pairs.md` 成为长期台账**；
-> 第 4/5 节是项目内映射对集合的登记台账，后续 `--mapping=<pair-id>` 直接引用对 ID，
-> `--rescan` 重扫以本台账为基准做增量更新（新增候选对追加，已裁决对保留历史）。
+> 第 4/5 节是项目内映射对集合的登记台账，后续 `mapping: '<pair-id>'` 直接引用对 ID，
+> `rescan: true` 重扫以本台账为基准做增量更新（新增候选对追加，已裁决对保留历史）。

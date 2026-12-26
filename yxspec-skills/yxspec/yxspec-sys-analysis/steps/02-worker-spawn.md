@@ -24,7 +24,7 @@ echo "gate: 输入就绪（3 项）"
 
 1. 读 `project/inputs/extracted/sys/sys-briefing.yaml` 的 `batches`：每 batch 取 `batch_id` / `assigned_categories` / `entry_ids`。
 2. 幂等过滤：`project/inputs/extracted/sys/sys-extract-batch{batch_id}-checked.md` 已存在的 batch 剔除。
-3. 取 `SPEC_ID=$(python3 -c "import json;print(json.load(open('project/config/yxspec.json',encoding='utf-8'))['spec_id'])" | tr -d '\r')`、`PRODUCT_NAME`（产品名，自 `project/config/` 产品配置或用户工作区信息取得）——派发 payload 注入，worker 不读配置。
+3. 取 `SPEC_ID`（前序 `yxspec_product_batching_domain_greedy` 返回的 `spec_id`，`project/config/yxspec.json` 同源）、`PRODUCT_NAME`（产品名，自 `project/config/` 产品配置或用户工作区信息取得）——派发 payload 注入，worker 不读配置。
 4. role prompt 只读一份（`project/traceability/mounts/prompts/sys-worker.md` 全文，确认入参与输出契约）。
 
 **阶段 B · 派发（同一批次发出全部窗口内派发——一条 assistant 消息一次性发出窗口内全部 invoke，禁止逐 batch 阻塞等待 / 备料派发交替 / 一消息一 invoke）**——窗口槽位 = 5。每个 invoke 的 prompt = role prompt 全文 + 绑参：

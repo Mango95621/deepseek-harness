@@ -9,15 +9,15 @@ disable-model-invocation: true
 
 ## 用法
 
-```bash
-python3 scripts/dedupe.py --mgdoc <outdir>/mgdoc.json --out <outdir> [--near-threshold 6]
+```
+yxspec_ui_design_dedupe { mgdoc: '<outdir>/mgdoc.json', out: '<outdir>', nearThreshold: 6 }
 ```
 
 - 输入:`mgdoc.json`(ui-mgdoc-collect 产出,元素含 `assetFiles` 相对路径)
 - 输出:
   - `assets/<key>.png` —— 去重后素材库(全工程唯一真身;接目标工程时整目录拷入 app `res/`)
   - `asset-map.json` —— 元素→文件多对一映射 + md5/dHash + 近似组清单
-- `--near-threshold`:dHash 64bit 汉明距离阈值(默认 6),距离≤阈值的**不同内容**图进 `near_review` 待人工裁决,不自动合并。
+- `nearThreshold`:dHash 64bit 汉明距离阈值(默认 6),距离≤阈值的**不同内容**图进 `near_review` 待人工裁决,不自动合并。
 
 ## 后续(人工)
 

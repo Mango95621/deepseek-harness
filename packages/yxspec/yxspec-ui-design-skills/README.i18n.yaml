@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-ui-design-skills/README.md
+/:
+  en: 7429d3b93ade3b32
+  zh: 9cd3c647ebcb2283
+/deepseek-ai-dsh-yxspec-ui-design-skills:
+  en: 48ddc94627ba2a7f
+  zh: dca0bc09c6393fdc
+/deepseek-ai-dsh-yxspec-ui-design-skills/summary:
+  en: f2b242c04f1bdc58
+  zh: fa4282fc9ea43194
+/deepseek-ai-dsh-yxspec-ui-design-skills/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-ui-design-skills/use-this-package:
+  en: e4ed611a80b27629
+  zh: 74d59ed256daad51
+/deepseek-ai-dsh-yxspec-ui-design-skills/use-this-package/when-to-choose-it:
+  en: ed0dbbae528b6bbc
+  zh: 3a74ae32f51a5d00
+/deepseek-ai-dsh-yxspec-ui-design-skills/use-this-package/minimal-configuration:
+  en: ba89962e8a7a34c4
+  zh: d0db0ab4c37807f2
+/deepseek-ai-dsh-yxspec-ui-design-skills/use-this-package/tools:
+  en: fc10e22e9ce8332c
+  zh: e6ced40dae0fd6dd
+/deepseek-ai-dsh-yxspec-ui-design-skills/understand-the-implementation:
+  en: 7def3615fc546253
+  zh: ee77f194c17f8fa0
+/deepseek-ai-dsh-yxspec-ui-design-skills/understand-the-implementation/source-map:
+  en: ee214849166590db
+  zh: dccf7de18e4198b1
+/deepseek-ai-dsh-yxspec-ui-design-skills/further-exploration:
+  en: 433507ed7dea0934
+  zh: 750f01e3dc6e9201
+/deepseek-ai-dsh-yxspec-ui-design-skills/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-ui-design-skills/model-experience/yxspec-ui-design-skill-tool-results:
+  en: f472af1272f879d3
+  zh: 0da31d4fd827ba93
+/deepseek-ai-dsh-yxspec-ui-design-skills/model-experience/yxspec-ui-design-skill-tool-results/what-the-model-sees:
+  en: decd894d5afb34e0
+  zh: 83c8aa5cffdc9cd2
+/deepseek-ai-dsh-yxspec-ui-design-skills/model-experience/yxspec-ui-design-skill-tool-results/token-effect:
+  en: 502ab3b25fd9fc65
+  zh: 4c72c6a4607efb46
+/deepseek-ai-dsh-yxspec-ui-design-skills/model-experience/yxspec-ui-design-skill-tool-results/kv-cache-effect:
+  en: f7e85ba95b5d30a9
+  zh: f2b12cbb4c3f0dfe
+/deepseek-ai-dsh-yxspec-ui-design-skills/known-limitations-and-deferred-work:
+  en: 321b57f3f4b0ccdc
+  zh: 44930367bd54d93b
+/deepseek-ai-dsh-yxspec-ui-design-skills/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

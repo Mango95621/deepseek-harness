@@ -24,18 +24,26 @@ echo "gate: 输入就绪（2 项）"
 
 **① 三选择器路由**（优先级 `--retest-tc` > `--tag` > `--released`（默认）；retest 的 TC-ID 归一化由 run_test.sh 按投影关系确定性执行——权威 sqt-strategy 常量 §0.7，本命令引用不另立）：
 
-```bash
-python3 project/traceability/mounts/scripts/run-selector-route.py --phase run \
-  --auto-test-root project/tests/auto_test --run-test-cmd "./run_test.sh" \
-  --logs-root project/tests/auto_test/logs --run-id-glob "20*" \
-  --run-json-name run.json --asr-log-name device_asr.log \
-  --console-log-name console.log \
-  --run-scope project/inputs/extracted/sqt-auto-test/run-scope.json --selector-keys "retest_tc,tag,released" \
-  --mcp-asr-hint "检查 MCP_ASR 端点是否在线；查看 logs/<RUN_ID>/console.log 中 ASR start_listen WARNING 行" --timeout 7200 \
-  --out project/inputs/extracted/sqt-auto-test/run-status.json --json
+```
+yxspec_sqt_run_selector_route {
+  phase: 'run',
+  autoTestRoot: 'project/tests/auto_test',
+  runTestCmd: './run_test.sh',
+  logsRoot: 'project/tests/auto_test/logs',
+  runIdGlob: '20*',
+  runJsonName: 'run.json',
+  asrLogName: 'device_asr.log',
+  consoleLogName: 'console.log',
+  runScope: 'project/inputs/extracted/sqt-auto-test/run-scope.json',
+  selectorKeys: 'retest_tc,tag,released',
+  mcpAsrHint: '检查 MCP_ASR 端点是否在线；查看 logs/<RUN_ID>/console.log 中 ASR start_listen WARNING 行',
+  timeout: 7200,
+  out: 'project/inputs/extracted/sqt-auto-test/run-status.json',
+  json: true,
+}
 ```
 
-runner 内部：从 `project/inputs/extracted/sqt-auto-test/run-scope.json` 取 `env`（TEST_IMEI/MCP_*/RELAY_HOST）注入子进程环境 + 透传 device/imei/mcp-base/relay-host；cwd = `project/tests/auto_test`；发布快照模式下 run_test.sh 自行 `cd` 进 `released/<tag>/` 跑自包含冻结版、日志软链回主 `project/tests/auto_test/logs/<RUN_ID>/`，故 RUN_ID 抓取/缺陷报告/提交/汇总四步逻辑完全复用，无需区分。
+宿主工具内部：从 `project/inputs/extracted/sqt-auto-test/run-scope.json` 取 `env`（TEST_IMEI/MCP_*/RELAY_HOST）注入子进程环境 + 透传 device/imei/mcp-base/relay-host；cwd = `project/tests/auto_test`；发布快照模式下 run_test.sh 自行 `cd` 进 `released/<tag>/` 跑自包含冻结版、日志软链回主 `project/tests/auto_test/logs/<RUN_ID>/`，故 RUN_ID 抓取/缺陷报告/提交/汇总四步逻辑完全复用，无需区分。
 
 **② run.json 机械校验**（判定基准，设计约束 4 逐字）：
 
@@ -49,11 +57,23 @@ runner 内部：从 `project/inputs/extracted/sqt-auto-test/run-scope.json` 取 
 
 **③ post-run 健康检查**（旧 Step 1.5 收编为收尾段，WARNING 不中止）：
 
-```bash
-python3 project/traceability/mounts/scripts/run-selector-route.py --phase health \
-  --logs-root project/tests/auto_test/logs --asr-log-name device_asr.log \
-  --run-scope project/inputs/extracted/sqt-auto-test/run-scope.json --mcp-asr-hint "检查 MCP_ASR 端点是否在线；查看 logs/<RUN_ID>/console.log 中 ASR start_listen WARNING 行" \
-  --out project/inputs/extracted/sqt-auto-test/run-status.json --json
+```
+yxspec_sqt_run_selector_route {
+  phase: 'health',
+  autoTestRoot: 'project/tests/auto_test',
+  runTestCmd: './run_test.sh',
+  logsRoot: 'project/tests/auto_test/logs',
+  runIdGlob: '20*',
+  runJsonName: 'run.json',
+  asrLogName: 'device_asr.log',
+  consoleLogName: 'console.log',
+  runScope: 'project/inputs/extracted/sqt-auto-test/run-scope.json',
+  selectorKeys: 'retest_tc,tag,released',
+  mcpAsrHint: '检查 MCP_ASR 端点是否在线；查看 logs/<RUN_ID>/console.log 中 ASR start_listen WARNING 行',
+  timeout: 7200,
+  out: 'project/inputs/extracted/sqt-auto-test/run-status.json',
+  json: true,
+}
 ```
 
 `device_asr.log` 缺失或为空 → WARNING（rc=2）+ 排查提示；不中止流程（下游命令 `/yxspec-defect-report` 内部已对此降级处理，ASR 字段退化 TBD）。

@@ -1,5 +1,5 @@
 
-> **本步原则**：cr_index 只由脚本重建，禁止手编表格（确定性维护红线）；schema 逐字保持——next 与下游命令按消费键读取，任何字段增删都是跨命令破坏性变更；质量校验按清单逐项机械可判，修正产物后重跑校验，不制造假成功。
+> **本步原则**：cr_index 只由宿主工具重建，禁止手编表格（确定性维护红线）；schema 逐字保持——next 与下游命令按消费键读取，任何字段增删都是跨命令破坏性变更；质量校验按清单逐项机械可判，修正产物后重跑校验，不制造假成功。
 
 ## 会话台账（Step级）
 
@@ -18,33 +18,32 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：rebuild（cr_index 确定性重建 + 质量校验收口）** —— ① 脚本重建 → ② 收口校验 → ③ 校验清单对账。
+**策略：rebuild（cr_index 确定性重建 + 质量校验收口）** —— ① 宿主工具重建 → ② 收口校验 → ③ 校验清单对账。
 
-**① 确定性重建**（禁止手编 cr_index.md 表格——索引只由脚本产出）：
+**① 确定性重建**（禁止手编 cr_index.md 表格——索引只由宿主工具产出）：
 
-```bash
-python3 project/traceability/mounts/scripts/scan_changes.py index --changes-dir project/changes --specs-dir project/specs
+```
+yxspec_product_scan_changes { command: 'index', changesDir: 'project/changes', specsDir: 'project/specs' }
 ```
 
-脚本扫全部 `cr-*/cr-*.md` frontmatter + 各 `project/specs/{stage}/cr-*/` stub 状态，重建人读 `project/changes/cr_index.md` 与机读 `project/changes/changes-index.json`（schema `yxspec.change-index/v1` 逐字保持——next 与下游命令按消费键读取，任何字段增删都是跨命令破坏性变更）。rc≠0 → 停步报告脚本输出，不进入 ②。
+宿主工具扫全部 `cr-*/cr-*.md` frontmatter + 各 `project/specs/{stage}/cr-*/` stub 状态，重建人读 `project/changes/cr_index.md` 与机读 `project/changes/changes-index.json`（schema `yxspec.change-index/v1` 逐字保持——next 与下游命令按消费键读取，任何字段增删都是跨命令破坏性变更）。rc≠0 → 停步报告宿主工具输出，不进入 ②。
 
 **② 收口校验**（本步完成判据，rc≠0 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/index-rebuild.py --changes-dir project/changes --specs-dir project/specs \
-  --scanner project/traceability/mounts/scripts/scan_changes.py --schema "yxspec.change-index/v1" --json
+```
+yxspec_product_index_rebuild { changesDir: 'project/changes', specsDir: 'project/specs', scanner: 'yxspec_product_scan_changes', schema: 'yxspec.change-index/v1', json: true }
 ```
 
-校验口径：`project/changes/cr_index.md` 含本 CR 一行（cr_id + stub 计数）、`project/changes/changes-index.json` schema 正确且本 CR 条目 `pending_stubs` 与 stub-scaffold 产物一致、scanner `validate` 子命令 rc=0（CR frontmatter 枚举值合法 / stub status ∈ pending|done）。不一致 → 修正产物后重跑 ①②，不得改索引迁就产物。
+校验口径：`project/changes/cr_index.md` 含本 CR 一行（cr_id + stub 计数）、`project/changes/changes-index.json` schema 正确且本 CR 条目 `pending_stubs` 与 stub-scaffold 产物一致、scan-changes 校验（`validate`）rc=0（CR frontmatter 枚举值合法 / stub status ∈ pending|done）。`scanner` 为兼容占位，校验在宿主内进程执行。不一致 → 修正产物后重跑 ①②，不得改索引迁就产物。
 
 **③ 校验清单对账**（旧单体 Step 8 各项去向，逐项有主）：
 
 | 清单项 | 归位 |
 |--------|------|
 | 每个差异文件已分类且差异点已提取 | diff-scan 策略 rc（缺失/ambiguous 未消解即非零） |
-| 阶段集非空、frontmatter affected_stages 与 §4 一致 | cr-doc 策略 `--verify` rc（同源装配天然一致） |
-| 每个 specs-owning 阶段 stub 已建（pending） | stub-scaffold 策略 `--verify` rc + ② 的 pending_stubs 对账 |
-| scan_changes.py index 已运行、cr_index.md 含本 CR 一行 | ① + ② |
+| 阶段集非空、frontmatter affected_stages 与 §4 一致 | cr-doc 策略 `verify: true` rc（同源装配天然一致） |
+| 每个 specs-owning 阶段 stub 已建（pending） | stub-scaffold 策略 `verify: true` rc + ② 的 pending_stubs 对账 |
+| `yxspec_product_scan_changes` index 已运行、cr_index.md 含本 CR 一行 | ① + ② |
 | 任务文件 finished_at/duration、状态 done | 不迁（本仓无 task_* 台账，master 命令级台账（ledger:command）自代；git 收口归 master 命令级收口（close）槽） |
 
 全部通过 → 本命令完成。**不自动执行下一阶段**——建议执行项目状态与下一步建议能力（next 会检测未关闭 CR + pending stub 并提醒）。

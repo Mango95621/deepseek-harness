@@ -1,5 +1,5 @@
 
-> **本步原则**：本轮 --mode（all/sync-api/sync-tc/gen-steps/sync-capability/release-freeze）是用户显式请求，主 agent 只透传不翻译：all = sync-api→sync-capability→sync-tc→gen-steps 顺序链，单 mode = 仅激活该步。Gate 全部沉 run.py rc 语义（0 全过 / 2 带警告过 / 1 硬阻塞）：Gate 1 缺 auto_test 工程或缺 gen_code 脚本 = 硬阻塞禁替代实现；Gate 3 verdict ∉ {approved, conditional} = 硬阻塞（--fd 增量 / --dry / --check-drift 豁免，豁免组合在 config）；Gate 5 tag 不存在 = 提示用户先打 tag 后停步，禁止代打。范围外步（modes_active 未含）自跳零产物，不空跑。
+> **本步原则**：本轮 --mode（all/sync-api/sync-tc/gen-steps/sync-capability/release-freeze）是用户显式请求，主 agent 只透传不翻译：all = sync-api→sync-capability→sync-tc→gen-steps 顺序链，单 mode = 仅激活该步。Gate 全部沉宿主工具 rc 语义（0 全过 / 2 带警告过 / 1 硬阻塞）：Gate 1 缺 auto_test 工程或缺 gen_code 脚本 = 硬阻塞禁替代实现；Gate 3 verdict ∉ {approved, conditional} = 硬阻塞（--fd 增量 / --dry / --check-drift 豁免，豁免组合在 config）；Gate 5 tag 不存在 = 提示用户先打 tag 后停步，禁止代打。范围外步（modes_active 未含）自跳零产物，不空跑。
 
 ## 会话台账（Step级）
 
@@ -24,18 +24,25 @@ echo "gate: 输入就绪（3 项）"
 
 **① Gate 1~5 机械判定**（rc=1 硬阻塞 → 停步上报，不得 `--next`）：
 
-```bash
-python3 project/traceability/mounts/scripts/gate.py \
-  --auto-test-root project/tests/auto_test --tc-dir project/specs/sqt-tc \
-  --tp-dir project/specs/sqt-tp --cap-api-doc project/specs/sqt-tp/peripheral_skill_capability_api.md \
-  --gen-code-dir project/tests/auto_test/gen_code \
-  --required-scripts "sync_tc.py,sync_api.py,gen_code_engine.py,gen_code_server.py,session_manager.py,extract_catalogue.py,render_step_capability.py,api_endpoint_lint.py" \
-  --tc-globs "func,if,nfr" --review-glob "project/specs/sqt-tc/review-sqt_case_design-*.md" \
-  --verdict-ok "approved,conditional" --exempt-when "fd,dry,check_drift" \
-  --arg mode=<all|sync-api|sync-capability|sync-tc|gen-steps|release-freeze> \
-  [--arg <键>=<值> 对本轮其余入参逐个传，如 --arg dry=1 / --arg fd=ALM,BLE / --arg tag=v1.2] \
-  --out project/inputs/extracted/sqt-script-gen/gate-status.json --json
 ```
+yxspec_sqt_sqt_script_gen_gate {
+  autoTestRoot: 'project/tests/auto_test',
+  tcDir: 'project/specs/sqt-tc',
+  tpDir: 'project/specs/sqt-tp',
+  capApiDoc: 'project/specs/sqt-tp/peripheral_skill_capability_api.md',
+  genCodeDir: 'project/tests/auto_test/gen_code',
+  requiredScripts: 'sync_tc.py,sync_api.py,gen_code_engine.py,gen_code_server.py,session_manager.py,extract_catalogue.py,render_step_capability.py,api_endpoint_lint.py',
+  tcGlobs: 'func,if,nfr',
+  reviewGlob: 'project/specs/sqt-tc/review-sqt_case_design-*.md',
+  verdictOk: 'approved,conditional',
+  exemptWhen: 'fd,dry,check_drift',
+  arg: ['mode=<all|sync-api|sync-capability|sync-tc|gen-steps|release-freeze>', 'dry=1', 'fd=ALM,BLE', 'tag=v1.2'],
+  out: 'project/inputs/extracted/sqt-script-gen/gate-status.json',
+  json: true,
+}
+```
+
+`arg` 为数组：对本轮其余入参逐个追加 `'<键>=<值>'`（如上例 `dry` / `fd` / `tag`）。
 
 rc 语义：
 
@@ -45,7 +52,7 @@ rc 语义：
 | 2 | 带 WARNING 过（如 review 报告缺失但本轮属豁免路径） | 记录警告继续；警告文本随步携带不得静默 |
 | 1 | 硬阻塞（Gate 1 缺工程/脚本 / Gate 3 verdict 不过且不豁免 / Gate 5 tag 不存在） | 停步上报 issues；Gate 5 阻塞文案 = 提示用户先 commit + 打 tag（**不代打**） |
 
-同层冲突无法机械消解时停步上报 `NEEDS_CONTEXT`（不猜、不合成成功）；裁决权归 run.py 的 rc / stdout 与业务脚本返回码（adjudication 层）。
+同层冲突无法机械消解时停步上报 `NEEDS_CONTEXT`（不猜、不合成成功）；裁决权归宿主工具的 rc / stdout 与业务脚本返回码（adjudication 层）。
 
 五项 gate（旧 Gate 1~5 逐字口径）：
 
@@ -55,11 +62,11 @@ rc 语义：
 - **Gate 4 能力文档存在**（仅 mode 含 sync-api）：`project/specs/sqt-tp/peripheral_skill_capability_api.md` 存在且非空；缺失 → rc=1。
 - **Gate 5 git tag 存在**（仅 mode=release-freeze）：`--arg tag=<tag>` 已给且 `git tag` 在 auto_test 子模块内 exact 命中；缺失 → rc=1，文案提示用户先打 tag，**Claude 不代打 tag**（tag 是用户对"已测完"的签字）。
 
-**② mode scope 归一**（run.py 同轮完成）：把本轮 mode 翻译成激活步清单写入留痕 JSON 的 `modes_active`——`all` → `[sync-api, sync-capability, sync-tc, gen-steps]`（旧文顺序链逐字）；单 mode → `[该 mode]`；`release-freeze` 恒独立激活（不进 all 链）。模式专属参数（fd/dry/wipe/check_drift/domain/feature/tag/from_run/strict）原样登记进 `run_parameters`，供后续各步透传与 scope 自跳。
+**② mode scope 归一**（宿主工具同轮完成）：把本轮 mode 翻译成激活步清单写入留痕 JSON 的 `modes_active`——`all` → `[sync-api, sync-capability, sync-tc, gen-steps]`（旧文顺序链逐字）；单 mode → `[该 mode]`；`release-freeze` 恒独立激活（不进 all 链）。模式专属参数（fd/dry/wipe/check_drift/domain/feature/tag/from_run/strict）原样登记进 `run_parameters`，供后续各步透传与 scope 自跳。
 
-**③ 复述结论**：向用户复述 `--json` stats——五项 gate 逐项结论（WARNING 要显式说）、`modes_active` 激活清单、透传参数表。rc=1 按上表停步；范围外步由各步首判 `modes_active` 自跳（零产物零写入）。
+**③ 复述结论**：向用户复述 JSON stats——五项 gate 逐项结论（WARNING 要显式说）、`modes_active` 激活清单、透传参数表。rc=1 按上表停步；范围外步由各步首判 `modes_active` 自跳（零产物零写入）。
 
-> 门禁纪律：五项判定全部沉在 run.py rc 语义里，判定留痕落 `project/inputs/extracted/sqt-script-gen/gate-status.json`，post 门控可检；本轮范围外步不空跑是节点幂等纪律，不立独立判定步。
+> 门禁纪律：五项判定全部沉在宿主工具 rc 语义里，判定留痕落 `project/inputs/extracted/sqt-script-gen/gate-status.json`，post 门控可检；本轮范围外步不空跑是节点幂等纪律，不立独立判定步。
 
 **门控与配置纪律**（旧「内联执行宪法 · orchestrator-gate」逐条落位）：
 

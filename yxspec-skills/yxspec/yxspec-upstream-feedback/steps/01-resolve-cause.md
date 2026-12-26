@@ -11,26 +11,19 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'upstream-feedbac
 
 **策略：classify（根因归属判定）** —— ① 读现象 ② 判根因归属 ③ 推荐上游阶段 ④ 研判根因层级 ⑤ 机械校验 → 落盘判定件。判定为 `local` 即本轮终点（不产候选）；判定为 `unknown` 且无推定上游阶段 → 停步列缺字段。
 
-```bash
-python3 project/traceability/mounts/scripts/cause-classify.py --problem "<当前问题描述|失败门禁|审查偏离|unresolved 条目>" \
-  --out project/inputs/upstream-feedback/root-cause.json --repo-root . \
-  [--problem-source <现象来源：命令/stage/产物路径>] \
-  --owner <local|upstream|scope_change|unknown> --layer <artifact|tooling> \
-  [--upstream-stage <推荐上游阶段>] --origin-stage <发现阶段> --origin-command <发现命令> \
-  [--evidence "<一句话证据摘要>"] [--origin-anchor "<章节/行号/Step>" ...] \
-  [--upstream-artifact <典型上游产物路径> ...] [--upstream-id <上游条目 ID> ...] \
-  [--blocking-question "<请用户补齐的最小必要信息>"] [--force] --json
+```
+yxspec_product_cause_classify { problem: '<当前问题描述|失败门禁|审查偏离|unresolved 条目>', out: 'project/inputs/upstream-feedback/root-cause.json', repoRoot: '.', problemSource: '<现象来源：命令/stage/产物路径>', owner: '<local|upstream|scope_change|unknown>', layer: '<artifact|tooling>', upstreamStage: '<推荐上游阶段>', originStage: '<发现阶段>', originCommand: '<发现命令>', evidence: '<一句话证据摘要>', originAnchor: ['<章节/行号/Step>'], upstreamArtifact: ['<典型上游产物路径>'], upstreamId: ['<上游条目 ID>'], blockingQuestion: '<请用户补齐的最小必要信息>', issueType: '<问题类型>', force: true, json: true }
 ```
 
-**① 根因归属四值**（`--owner`）：`upstream`=上游权威产物缺陷，进入候选合成；`local`=当前阶段内容缺陷，直接修本阶段、不产候选（本命令完成即止）；`scope_change`=客户/SOR/需求范围变化，改道变更管理（命令前缀 `yxspec` 下的 change 命令；判定件 `routing.command` 给出该引用），UF 侧只留 `fix.related_cr_id` 关联位；`unknown`=证据不足——有推定上游阶段则出候选（`feedback_command_ready=false`），无推定阶段则停步。
+**① 根因归属四值**（`owner`）：`upstream`=上游权威产物缺陷，进入候选合成；`local`=当前阶段内容缺陷，直接修本阶段、不产候选（本命令完成即止）；`scope_change`=客户/SOR/需求范围变化，改道变更管理（命令前缀 `yxspec` 下的 change 命令；判定件 `routing.command` 给出该引用），UF 侧只留 `fix.related_cr_id` 关联位；`unknown`=证据不足——有推定上游阶段则出候选（`feedback_command_ready=false`），无推定阶段则停步。
 
-**② 上游阶段映射**（旧 §2 表，唯一实现见 `project/traceability/mounts/scripts/cause-classify.py` 的 `STAGE_TABLE`）：PRD/SOR 条目缺失或范围变化 → `sys_elicitation`／`change`；SYS 需求矛盾不可追溯 → `sys_analysis`；SW-SRS/SWR 漏写歧义错误 → `swe_analysis`；SW-ARCH/SW-IF/Registry/mapping 错 → `swe_arch`；测试策略/用例/脚本上游错误 → `sqt_strategy`／`sqt_case_design`。`--issue-type` 未给推荐阶段时按词表提示（提示不落盘为结论——结论以本步 `recommended_upstream_stage` 为准）。
+**② 上游阶段映射**（旧 §2 表，唯一实现见宿主工具 `yxspec_product_cause_classify` 的 `STAGE_TABLE`）：PRD/SOR 条目缺失或范围变化 → `sys_elicitation`／`change`；SYS 需求矛盾不可追溯 → `sys_analysis`；SW-SRS/SWR 漏写歧义错误 → `swe_analysis`；SW-ARCH/SW-IF/Registry/mapping 错 → `swe_arch`；测试策略/用例/脚本上游错误 → `sqt_strategy`／`sqt_case_design`。`issueType` 未给推荐阶段时按词表提示（提示不落盘为结论——结论以本步 `recommended_upstream_stage` 为准）。
 
 **③ 根因层级两问**（AI 判定；机械兜底在下一策略的 `tooling` 必填项）：把坏产物删掉用现有生成器原样重跑，缺陷**再现**吗？同生成器**多条**产物同型出错吗？两者成立 → `tooling`（修生成器 command/skill/agent）；只在一条产物上 → `artifact`。证据不足以证明「系统性/复发」时**保守判 artifact**。
 
-**④ 本步零副作用**：不创建 UF 文件、不更新索引、不改上游产物；`--force` 只用于「删掉前次判定件后重判」的显式覆盖（默认已存在即幂等跳过，重判请先删产物——不设隐式覆盖魔法值）。
+**④ 本步零副作用**：不创建 UF 文件、不更新索引、不改上游产物；`force: true` 只用于「删掉前次判定件后重判」的显式覆盖（默认已存在即幂等跳过，重判请先删产物——不设隐式覆盖魔法值）。
 
-**rc 语义**：0=已产出判定件（`--json` 吐 owner/layer/recommended_upstream_stage/feedback_command_ready 与锚点计数）；2=`--problem` 空、`--owner` 不在四值内、`--layer` 不在两值内，或 `upstream`/`scope_change` 缺推荐上游阶段；3=按设计停步（`local` 不产候选 / 无推定阶段的 `unknown`）——停步也记一行台账，不落半成品。
+**rc 语义**：0=已产出判定件（`json: true` 吐 owner/layer/recommended_upstream_stage/feedback_command_ready 与锚点计数）；2=`problem` 空、`owner` 不在四值内、`layer` 不在两值内，或 `upstream`/`scope_change` 缺推荐上游阶段；3=按设计停步（`local` 不产候选 / 无推定阶段的 `unknown`）——停步也记一行台账，不落半成品。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

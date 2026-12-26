@@ -20,13 +20,9 @@ echo "gate: 输入就绪（1 项）"
 
 > **派发协议与反例黑名单唯一源**：`project/traceability/mounts/references/dispatch-protocol.md`（先读后派发）。
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-
+```
 # 1. 七类候选切片（确定性；内联 entry_snippet + 域锚点候选 + 域码归一化）
-python3 $PIPE judge-prep --config $CFG
+yxspec_product_pipeline { command: 'judge-prep', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml' }
 #    → adjudicate-prep.json：unmatched_high_confidence / semantic_divergence_groups /
 #      cross_anchor_same_values / manual_review_dups / auto_merge_dups / anchor_dups /
 #      cross_source_conflicts / cross_domain_dups, counts
@@ -34,9 +30,8 @@ python3 $PIPE judge-prep --config $CFG
 #    组 B 归位类 unmatched / 组 C 一致性类 cross_source / 组 D 锚点多义类 anchor_dups），
 #    滑窗 spawn merge-judge（角色 = project/traceability/mounts/prompts/merge-judge-worker.md；调度协议同派发协议；
 #    动作集 MERGE/RESOLVE/KEEP_BOTH·CONFIRM/SPLIT/ASSIGN_ANCHOR）→ 各分片输出裁决 JSON
-# 3. 执行裁决 + auto_merge 直执行（脚本；audit 全落盘）
-python3 $PIPE judge-apply --config $CFG --adjudication <合并后的裁决JSON> \
-  --merged $OUT/prd-merged.md --out $OUT/prd-merged.md --audit $OUT/adjudicate-audit.json
+# 3. 执行裁决 + auto_merge 直执行（host 工具；audit 全落盘）
+yxspec_product_pipeline { command: 'judge-apply', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', adjudication: '<合并后的裁决JSON>', merged: 'project/inputs/extracted/prd/prd-merged.md', out: 'project/inputs/extracted/prd/prd-merged.md', audit: 'project/inputs/extracted/prd/adjudicate-audit.json' }
 ```
 
 **完成条件**：`PRDFP-JUDGE` → done；adjudicate-audit.json 落盘（或降级路径显式记录后放行）。

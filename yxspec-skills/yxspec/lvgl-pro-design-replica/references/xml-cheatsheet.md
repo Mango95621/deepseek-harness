@@ -93,7 +93,7 @@ ui/
 - `bind_state_if_*`：属性 `state`（`checked`、`disabled`……）
 - `<bind_style name="bt_missed_txt" subject="call_type" ref_value="2" />`：subject 等于 ref_value 时加上这个样式，不等时去掉。
   - 优先级：内联 `style_xxx` > 后加的样式 > 先加的样式（主题样式最先加）。
-  - 所以 `bind_style` 能盖过 `<style name>` 加的样式，但**盖不过同一属性的内联 `style_xxx`**。要被切换的属性，默认值一定写进全局 `<style>`（`refcheck.py` 会检查）。
+  - 所以 `bind_style` 能盖过 `<style name>` 加的样式，但**盖不过同一属性的内联 `style_xxx`**。要被切换的属性，默认值一定写进全局 `<style>`（`yxspec_ui_design_refcheck` 会检查）。
   - 生成代码：`lv_obj_add_style(obj, &base, 0); lv_obj_bind_style(obj, &eco, 0, &drive_mode, 1);`
 - label 属性 `bind_text="subject"`：int subject 默认按 `%d` 显示，可加 `bind_text-fmt="%d km"`。
 - AND 条件：嵌套容器，外层绑一个 subject、内层绑另一个。同一个对象上挂两个控制同一 flag 的绑定**不是** AND，后触发的那个说了算。
@@ -151,7 +151,7 @@ ui/
 - **XML 注释里不能出现 `--`**（两个连字符），否则整个文件解析失败。
 - label：`long_mode` 取值 `wrap|dots|scroll|scroll_circular|clip`；`style_text_align="center|right"`。
   - `style_text_letter_space="-2"`：字距，可以为负。
-  - label 的 height 小于字体行高会裁字，width 小于文字宽度会换行（默认 wrap）。用 `scripts/label_fit.py` 算。
+  - label 的 height 小于字体行高会裁字，width 小于文字宽度会换行（默认 wrap）。用 `yxspec_ui_design_label_fit` 算。
 - 半透明文字：`text_color="#ffffff" text_opa="153"`（写在 `<style>` 里，或内联 `style_text_opa`）。
 - 图片换色：`image_recolor="#色" image_recolor_opa="100%"`。100% 时 LVGL 软件渲染直接替换 RGB、保留 alpha，适合单色切图按主题换色。
 - flex 列布局（数量可变的叠放）：
@@ -188,7 +188,7 @@ ui/
   - 例：常量 `mode_eco_sel` 和样式 `mode_eco_sel` 同时存在，编辑器只报 `Validation error(s) in files: globals.xml`；内部消息是 "Name 'x' is already used by another resource"。
   - 给样式加后缀：`_box`、`_line`、`_img`、`_txt`。
 - 编辑器报校验失败不给细节时：
-  1. 先跑 `python scripts/refcheck.py ui`（查未定义、重名、缺文件、注释里的 `--`）。
+  1. 先跑 `yxspec_ui_design_refcheck { ui: 'ui' }`（查未定义、重名、缺文件、注释里的 `--`）。
   2. 还查不到，就用 `scripts/bingrep.ps1` 在 `resources\app.asar` 里搜属性名（`<prop name="xxx"`）或报错文案，确认写法是否被支持。
 
 ## 10. 编辑器操作

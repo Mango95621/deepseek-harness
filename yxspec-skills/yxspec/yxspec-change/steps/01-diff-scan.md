@@ -20,16 +20,13 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：rule-based（差异比对，diff 驱动核心步）** —— ① cr-id 解析与 Gate Check → ② input 清点 → ③ §A 匹配回退找基线 → ④ §B 类型分流取差异 → ⑤ AI 归类入档。
 
-**① cr-id 解析 + Gate Check**（确定性脚本，rc≠0 按 issues 停步——不得带病比对；本步全部命令块用 `python3` 直调，无旧 $PY 探测）：
+**① cr-id 解析 + Gate Check**（确定性宿主工具，rc≠0 按 issues 停步——不得带病比对）：
 
-```bash
-python3 project/traceability/mounts/scripts/diff-rule-based.py --changes-dir project/changes --raw-root project/inputs/raw \
-  --extracted project/inputs/extracted/change --match-rules project/traceability/mounts/rules/match-rules.json \
-  --knowledge-index project/knowledge/index.md \
-  --cr-id-re "^cr-[0-9]{8}-[0-9]{3}$" --json
+```
+yxspec_product_diff_rule_based { changesDir: 'project/changes', rawRoot: 'project/inputs/raw', extracted: 'project/inputs/extracted/change', matchRules: 'project/traceability/mounts/rules/match-rules.json', knowledgeIndex: 'project/knowledge/index.md', crIdRe: '^cr-[0-9]{8}-[0-9]{3}$', json: true }
 ```
 
-rc 语义：`0` = cr-id 已定（用户预建唯一 `cr-{id}`/input 非空，或当日无同前缀目录自动分配 `cr-{YYYYMMDD}-001`）；`3` = input 目录缺失/为空（Gate Check 不过，停步要用户投料）；`4` = 多个 `cr-*` 目录 input 非空（cr-id 歧义，停步列候选要用户裁决）；`1` = raw 基线缺失（比对无基线，停步）。脚本顺带落 `diff-report.json` 骨架（cr_id/folder/date/本 CR 当日编号）并创建 `cr-{id}/` 目录。
+rc 语义：`0` = cr-id 已定（用户预建唯一 `cr-{id}`/input 非空，或当日无同前缀目录自动分配 `cr-{YYYYMMDD}-001`）；`3` = input 目录缺失/为空（Gate Check 不过，停步要用户投料）；`4` = 多个 `cr-*` 目录 input 非空（cr-id 歧义，停步列候选要用户裁决）；`1` = raw 基线缺失（比对无基线，停步）。宿主工具顺带落 `diff-report.json` 骨架（cr_id/folder/date/本 CR 当日编号）并创建 `cr-{id}/` 目录。
 
 **② input 清点**——递归 glob `project/changes/<本次 cr-id>/input/**`（CR 目录由 ① 解析/自动编号得到，命令回显在 `cr_dir`）列全部文件（含 `input/source/` 子目录与二进制；`source/` 仅作组织用，不区分层级）。文件数 ≥ 5 时按「派发纪律」并行逐文件比对（每个分片的 input 子集 + 候选 raw 路径 + 匹配回退规则进 brief，产物只回差异结论），主 agent 复核后合入。
 

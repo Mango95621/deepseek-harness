@@ -20,14 +20,14 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：clq（AMB→CLQ 编号+打标）** —— 读 `project/inputs/extracted/init/amb_index.json`（上游 init 产出），为每条 AMB 分配 `CLQ-NNNN` 编号并按规则引擎打 severity/audience/clq_category 标，写 `project/inputs/clarify/clq_index.json`（旧 ingest + priority 两子命令合一，一次成序）。
 
-```bash
-python3 project/traceability/mounts/scripts/ingest-clq.py --amb project/inputs/extracted/init/amb_index.json --out project/inputs/clarify/clq_index.json --json
+```
+yxspec_product_ingest_clq { amb: 'project/inputs/extracted/init/amb_index.json', out: 'project/inputs/clarify/clq_index.json', json: true }
 ```
 
-- **幂等继承**：`--out` 已存在时按 `derived_from=AMB-NNN` 继承既有编号/答案/状态，只刷新 AMB 侧描述字段——重跑不丢已答内容。
-- **编号确定性**：新条目接续既有最大序号（同输入同号）；继承与新增计数见 `--json` 输出（`inherited`/`new_allocated`/`severity` 分布，台账 record 从此抄）。
-- **打标规则**：severity 三档判定（conflict → 阻断关键词 → 客户分区+类别）在 `scripts/priority_rules.py`。规则来源三级链（上一级缺失/不可解析即退下一级）：① `--config` 显式传入 → ② 产品配置 `project/product/product.yaml` 的 `clq_priority_rules` 节（产品数据单源，换产品只改那一节）→ ③ `assets/ingest-clq/partition-fallback.json`（faithful 数据副本）→ 全缺则退回**框架内置语义默认**（`FRAMEWORK_DEFAULTS_TABLE` 通用关键词基线，零项目专名——分区打标不失效）。改规则改配置/资产，不改流程。
-- **规则草稿辅助**：新项目冷启动可由 `python3 scripts/gen-rules.py --raw project/inputs/raw` 从 raw 目录结构自动推导 customer_partitions + audience_map 草稿（输出 audience 全量审计：分区多数票/未命中清单；`--apply` 并入 `project/config/yxspec.json` 的 `clq_priority_rules` 节并备份 .json.bak，product.yaml 单源项目从草稿人工并入）。
+- **幂等继承**：输出路径 `out` 已存在时按 `derived_from=AMB-NNN` 继承既有编号/答案/状态，只刷新 AMB 侧描述字段——重跑不丢已答内容。
+- **编号确定性**：新条目接续既有最大序号（同输入同号）；继承与新增计数见工具 JSON 输出（`inherited`/`new_allocated`/`severity` 分布，台账 record 从此抄）。
+- **打标规则**：severity 三档判定（conflict → 阻断关键词 → 客户分区+类别）由 `yxspec_product_ingest_clq` 的规则引擎实现。规则来源三级链（上一级缺失/不可解析即退下一级）：① `config` 显式传入 → ② 产品配置 `project/product/product.yaml` 的 `clq_priority_rules` 节（产品数据单源，换产品只改那一节）→ ③ `assets/ingest-clq/partition-fallback.json`（faithful 数据副本）→ 全缺则退回**框架内置语义默认**（通用关键词基线，零项目专名——分区打标不失效）。改规则改配置/资产，不改流程。
+- **规则草稿辅助**：新项目冷启动可由 `yxspec_product_gen_rules { raw: 'project/inputs/raw' }` 从 raw 目录结构自动推导 customer_partitions + audience_map 草稿（输出 audience 全量审计：分区多数票/未命中清单；`apply: true` 并入 `project/config/yxspec.json` 的 `clq_priority_rules` 节并备份 .json.bak，product.yaml 单源项目从草稿人工并入）。
 - **空上游即失败**：amb_index.json 缺失 → rc=2（`amb_index_missing`，先跑 init）；条目 0 条 → rc=3（`no_amb_items`，无需澄清，停步上报）。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：

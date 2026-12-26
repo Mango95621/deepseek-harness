@@ -22,15 +22,15 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：index（音频辅助事实源）** —— 把 `raw/05_audio`（资源权威）与产品功能规范「声音提示-声音报警」表（场景权威）机械对齐，生成 `project/inputs/parsed/05_audio/audio-index.md` + `project/inputs/extracted/init/audio/audio-index.json`。唯一人工自由度 = `project/config/audio_source_map.yaml`（规范序号名 ↔ raw 实际文件名映射，一次性确认）。
 
-```bash
+```
 # 首次运行（或映射需修订时）：生成骨架 → 人工确认 project/config/audio_source_map.yaml
-# python3 scripts/audio-index.py gen-map --prd-spec <产品功能规范 md 路径> --json
+# yxspec_product_audio_index { command: 'gen-map', prdSpec: '<产品功能规范 md 路径>', json: true }
 
-python3 scripts/audio-index.py index --prd-spec <产品功能规范 md 路径> --json
-python3 scripts/audio-index.py verify --prd-spec <产品功能规范 md 路径> --json
+yxspec_product_audio_index { command: 'index', prdSpec: '<产品功能规范 md 路径>', json: true }
+yxspec_product_audio_index { command: 'verify', prdSpec: '<产品功能规范 md 路径>', json: true }
 ```
 
-- **`--prd-spec` 必须显式指向本项目的产品功能规范**（含「声音提示/声音报警」章节的 md；规范章节号与缺省锚点不同时改 `scripts/audio_index.py` 包内 `SECTION_56`/`SUBSECTION_ALARM` 常量）。
+- **`prdSpec` 必须显式指向本项目的产品功能规范**（含「声音提示/声音报警」章节的 md；规范章节号与缺省锚点不同时需调整工具内 `SECTION_56`/`SUBSECTION_ALARM` 锚点常量）。
 - **verify 校验项**（全机械）：① 映射完整（每个唯一序号名有映射、非空、指向存在的 raw 文件；raw 每个文件都被映射）② 文件覆盖 diff=0 ③ 场景覆盖（速查表与场景表行数一致）④ 参数透传 diff=0（Level/播放参数逐字一致）。
 - **幂等**：重跑重渲染覆盖产物；`verify` 会以重渲染结果与落盘 md 逐字比对，raw/映射变更后未重跑 `index` 会报 `md_drift` → 重跑 `index` 即可。
 
@@ -41,7 +41,7 @@ python3 scripts/audio-index.py verify --prd-spec <产品功能规范 md 路径> 
 | `index` 报 `mapping_incomplete` | 跑 `gen-map` 重新生成骨架，人工补全 `project/config/audio_source_map.yaml` 后重跑 `index` |
 | `verify` 报 `md_drift` / `param_drift` | raw/05_audio 或场景表变更后未重跑 `index` → 重跑；参数透传不一致 → 核对产品规范原文 |
 | `verify` 报 `raw_file_not_mapped` | raw/05_audio 新增文件 → 在映射 yaml 补充映射（新增场景需场景表有对应序号名） |
-| `verify` 报 `prd_spec_missing` | `--prd-spec` 未指向实际产品功能规范（缺省是中性占位路径） |
+| `verify` 报 `prd_spec_missing` | `prdSpec` 未指向实际产品功能规范（缺省是中性占位路径） |
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成（跳过分支只验音频目录确实不存在）：
 

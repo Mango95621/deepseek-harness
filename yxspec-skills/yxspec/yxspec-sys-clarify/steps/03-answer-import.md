@@ -20,14 +20,14 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：collect（Matrix 作答导入与 48h 超时退避）** —— 扫 `project/inputs/clarify/clq_sys/clq-sys-matrix-*.md` 未答原件，机械校验作答并固化 `-answered.md`（旧 phase-5 STOP 后半 + phase-6 import-answer + 超时检测/退避合并）。
 
-```bash
-python3 project/traceability/mounts/scripts/answer-collect.py --matrix-dir project/inputs/clarify/clq_sys --stale-hours 48 --json
+```
+yxspec_product_answer_collect { matrixDir: 'project/inputs/clarify/clq_sys', staleHours: 48, json: true }
 ```
 
 - **半停止闸（rc=3）**：`answer_status.answered = 0` 且未到 48h → `answers_none` 停步——**这是设计内停步**：向用户复述 Matrix 路径与三阶段分工（SYS.2 P0/P1 → 系统工程师；SYS.3 P1/P2 → 产品经理+系统工程师；IFACE P1/P2 → 系统架构师），等作答后 `--goto answer-import` 重入；不是故障，禁止越过停等继续收段、禁止伪造答案。
-- **48h 超时退避（rc=0，`mode=backoff`）**：`(now - generated_at) > 48` 且仍无作答 → 按旧退避规则继续：全部涉及条目标 `[CLQ-PENDING]`、下游质量门按 YELLOW 降级、pending 清单写入 `-answered.md` 尾段——answer 到达后再跑本步批量替换为决策值并重新评估。超时判定是确定性时间戳比较，沉在本 run.py（`generated_at` vs 当前时间），不立判定步。
+- **48h 超时退避（rc=0，`mode=backoff`）**：`(now - generated_at) > 48` 且仍无作答 → 按旧退避规则继续：全部涉及条目标 `[CLQ-PENDING]`、下游质量门按 YELLOW 降级、pending 清单写入 `-answered.md` 尾段——answer 到达后再跑本步批量替换为决策值并重新评估。超时判定是确定性时间戳比较，沉在 `yxspec_product_answer_collect`（`generated_at` vs 当前时间），不立判定步。
 - **作答格式校验**：逐条核对 `clq_id` / `answer` / `answered_by` / `answered_at` 四字段；格式不合法或 `errors[]` 非空（CLQ-ID 拼写错/被删条目）→ 退回用户补答（rc=2），不得臆造答案。
-- **未作答条目如实上报**：`open` 计数与明细随 `--json` 抄进台账；柔性导入——已答部分先固化，未答项不阻塞本步（P0 未答且未超时才 rc=3 停等）。
+- **未作答条目如实上报**：`open` 计数与明细随工具 JSON 输出抄进台账；柔性导入——已答部分先固化，未答项不阻塞本步（P0 未答且未超时才 rc=3 停等）。
 - **幂等**：重复导入同 Matrix 结果一致；`-answered.md` 整文件覆盖刷新（作答集合变化即反映），未答原件保留不动。
 - **产物头部版式**：`project/traceability/mounts/templates/answered-header.md.tpl`（统计/退避语义改版式改资产，不改流程）。
 

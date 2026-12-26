@@ -18,7 +18,7 @@ done
 echo "gate: 输入就绪（4 项）"
 ```
 
-**策略：tr-classify（SQT-TR 三分法分组 + 功能域清单 + 照搬铁律登记）** —— 分组规则权威 `project/traceability/mounts/rules/tr-rules.md`（旧 Step 2 逐字收编），机械提取由本步 arch 槽的 run.py 同轮完成（同一批 SQT-TR 文件只扫一次）。本策略承载分组口径与两条铁律的执行判定：
+**策略：tr-classify（SQT-TR 三分法分组 + 功能域清单 + 照搬铁律登记）** —— 分组规则权威 `project/traceability/mounts/rules/tr-rules.md`（旧 Step 2 逐字收编），机械提取由本步 arch 槽的宿主工具同轮完成（同一批 SQT-TR 文件只扫一次）。本策略承载分组口径与两条铁律的执行判定：
 
 **① 三分法分组**（常量权威 §0.1/§0.2——常量单源 = `project/traceability/mounts/rules/sqt-constants.md`，本命令 vendor 引用不另立）：
 
@@ -44,30 +44,40 @@ echo "gate: 输入就绪（4 项）"
 - 接口用例生成主输入源 = 协议解析能力 references 目录（`*-parser/references/*.md`，路径以当轮 SQT-TP §7.4.1 输入源清单 / Gate 6 登记为准），以其 **cmd_id 全集**为用例数下界基线（计数口径 §0.26：只计已定义指令行，预留/管理帧/非 cmd_id 下行通道不计）；`project/inputs/parsed/` 为辅助/降级源。
 - `SKILL.md` 是运行期解析器、`references/*.md` 是设计期目录——本阶段消费后者。
 
-> 幂等：SQT-TR 分文件变更 → 删盘点摘要重跑本步。分组结论（func_domains 数 / NFR 各子类条目数 / IF cmd_id 基线数）由 arch 槽 run.py `--json` 复述。
+> 幂等：SQT-TR 分文件变更 → 删盘点摘要重跑本步。分组结论（func_domains 数 / NFR 各子类条目数 / IF cmd_id 基线数）由 arch 槽宿主工具 JSON 输出复述。
 
-**策略：ctx-load（架构/策略/能力上下文装载 + TR 机械盘点）** —— ① 机械盘点（run.py，同轮完成 tr 槽的提取半）→ ② 语义精读（主 agent，指针登记不复制内容）→ ③ 复述结论。幂等：`project/inputs/extracted/sqt-case-design/context-inventory.json` 已存在且 rc=0 → 本步自跳；SQT-TR/SQT-TP 变更 → 删摘要重跑。
+**策略：ctx-load（架构/策略/能力上下文装载 + TR 机械盘点）** —— ① 机械盘点（宿主工具，同轮完成 tr 槽的提取半）→ ② 语义精读（主 agent，指针登记不复制内容）→ ③ 复述结论。幂等：`project/inputs/extracted/sqt-case-design/context-inventory.json` 已存在且 rc=0 → 本步自跳；SQT-TR/SQT-TP 变更 → 删摘要重跑。
 
-**① 机械盘点**（rc≠0 停步；`--json` stats：`func_domains / nfr_subtotal / if_tr_count / if_blocked / tr_total / non_testable_count / tp_sections_hit / sys_sections_hit / step_domains / stim_rows`）：
+**① 机械盘点**（rc≠0 停步；JSON stats：`func_domains / nfr_subtotal / if_tr_count / if_blocked / tr_total / non_testable_count / tp_sections_hit / sys_sections_hit / step_domains / stim_rows`）：
 
-```bash
-python3 project/traceability/mounts/scripts/arch-ctx-load.py --tr-dir project/specs/sqt-tr --sys-dir project/specs/sys \
-  --tp-dir project/specs/sqt-tp \
-  --tr-func-glob "sqt-tr-func-*.md" --tr-nfr-glob "sqt-tr-nfr-*.md" \
-  --tr-if-glob "sqt-tr-if-*.md" --nfr-subtypes "PERF,ENV,COMPAT,SAFE,REL,USAB,REG,OTHER" \
-  --sys-arch-glob "project/specs/sys/sys-arch-*.md" --tp-glob "project/specs/sqt-tp/sqt-tp-*.md" \
-  --step-cap project/specs/sqt-tp/step_capability.md --stim-map project/specs/sqt-tp/stimulus_observation_map.md \
-  --tr-id-pattern "TR-(FUNC|NFR|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3}" --cmd-id-pattern "0x[0-9A-Fa-f]{2,4}" \
-  --sys-sections "子系统,硬件架构,接口设计,接口定义,状态机,安全机制,时序" --tp-sections "4.2,4.4,5.2,6.2,6.3,8,8.7,10,11.2,11.3,11.4,11.5,12,7.4.1" \
-  --gate-status project/inputs/extracted/sqt-case-design/gate-status.json \
-  --out project/inputs/extracted/sqt-case-design/context-inventory.json --json
+```
+yxspec_sqt_arch_ctx_load {
+  trDir: 'project/specs/sqt-tr',
+  sysDir: 'project/specs/sys',
+  tpDir: 'project/specs/sqt-tp',
+  trFuncGlob: 'sqt-tr-func-*.md',
+  trNfrGlob: 'sqt-tr-nfr-*.md',
+  trIfGlob: 'sqt-tr-if-*.md',
+  nfrSubtypes: 'PERF,ENV,COMPAT,SAFE,REL,USAB,REG,OTHER',
+  sysArchGlob: 'project/specs/sys/sys-arch-*.md',
+  tpGlob: 'project/specs/sqt-tp/sqt-tp-*.md',
+  stepCap: 'project/specs/sqt-tp/step_capability.md',
+  stimMap: 'project/specs/sqt-tp/stimulus_observation_map.md',
+  trIdPattern: 'TR-(FUNC|NFR|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3}',
+  cmdIdPattern: '0x[0-9A-Fa-f]{2,4}',
+  sysSections: '子系统,硬件架构,接口设计,接口定义,状态机,安全机制,时序',
+  tpSections: '4.2,4.4,5.2,6.2,6.3,8,8.7,10,11.2,11.3,11.4,11.5,12,7.4.1',
+  gateStatus: 'project/inputs/extracted/sqt-case-design/gate-status.json',
+  out: 'project/inputs/extracted/sqt-case-design/context-inventory.json',
+  json: true,
+}
 ```
 
 盘点内容（结构化摘要落 `project/inputs/extracted/sqt-case-design/context-inventory.json`，brief-pack 组装的数据面唯一来源）：
 
-- **FUNC 功能域清单**：`func_domains[]`（fd_code / name / tr_anchor / tr_id_range / tc_section_anchor / TR 行指针）——**功能域清单唯一来源铁律**（tr 槽 ②）由本脚本机械保证：清单只来自 `sqt-tr-func-*.md` 命中集，脚本不读其他来源，越界域在源头就不进摘要。
+- **FUNC 功能域清单**：`func_domains[]`（fd_code / name / tr_anchor / tr_id_range / tc_section_anchor / TR 行指针）——**功能域清单唯一来源铁律**（tr 槽 ②）由本宿主工具机械保证：清单只来自 `sqt-tr-func-*.md` 命中集，脚本不读其他来源，越界域在源头就不进摘要。
 - **NFR 八子类分组**：各子类条目数与 TR 行指针（`PERF,ENV,COMPAT,SAFE,REL,USAB,REG,OTHER` 顺序固定，OTHER 兜底行无条目保留空锚点）。
-- **IF 基线**：TR-IF 条目数（仅追溯用）+ references/parsed 源登记（取自 `project/inputs/extracted/sqt-case-design/gate-status.json`，本脚本不重扫）+ **if_blocked 透传**（Gate 6 软门结论进数据面——master-index 跳过 IF 预期 / coverage-gate 剔除 IF 分母）+ cmd_id 基线计数口径登记（§0.26，精计在 brief §4 落表时完成）。
+- **IF 基线**：TR-IF 条目数（仅追溯用）+ references/parsed 源登记（取自 `project/inputs/extracted/sqt-case-design/gate-status.json`，本宿主工具不重扫）+ **if_blocked 透传**（Gate 6 软门结论进数据面——master-index 跳过 IF 预期 / coverage-gate 剔除 IF 分母）+ cmd_id 基线计数口径登记（§0.26，精计在 brief §4 落表时完成）。
 - **non-testable 预收集**：扫全部 TR 分文件收集 TR-STATUS=non-testable 行（TR-ID / 替代验证方式 G5 字段），供 master-index §11 登记表与 coverage-gate 分母排除。
 - **SQT-TP / SYS-ARCH / step_capability / stim_map**：章节命中行数、step 域清单、映射表行数登记。
 

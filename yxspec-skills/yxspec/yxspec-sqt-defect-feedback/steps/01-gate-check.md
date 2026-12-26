@@ -1,5 +1,5 @@
 
-> **本步原则**：spec_id 只取自 project/config/yxspec.json（禁止硬编码、禁止从文件名 glob 反推），取到的值绑定 sqt-dr 产物命名与 DEF 主键前缀（{spec_id}-def-{seq:4}）。Gate 0/1/2 任一不过 = 硬阻塞停步（先跑 sqt-auto-test 产出缺陷批次）；Gate 3 SQT-TC 缺失 = 硬阻塞（追溯矩阵无锚点），SQT-TP 缺失 = 仅 test_env 类判定降级 review_required 并记 WARNING 继续（由 generate 侧 enhance 逻辑承载，gate 只登记警告）。路由决策所需常量已在 ai-review 步 review/supplement 策略 cell 的 references/rules/dr-authority.md，实例数据已在 def-ctx.json——禁止为确认路由重读 sqt-tc/sqt-tp/sys-req 全文。四门判定全部沉 run.py rc 语义，禁止带病进入生成。
+> **本步原则**：spec_id 只取自 project/config/yxspec.json（禁止硬编码、禁止从文件名 glob 反推），取到的值绑定 sqt-dr 产物命名与 DEF 主键前缀（{spec_id}-def-{seq:4}）。Gate 0/1/2 任一不过 = 硬阻塞停步（先跑 sqt-auto-test 产出缺陷批次）；Gate 3 SQT-TC 缺失 = 硬阻塞（追溯矩阵无锚点），SQT-TP 缺失 = 仅 test_env 类判定降级 review_required 并记 WARNING 继续（由 generate 侧 enhance 逻辑承载，gate 只登记警告）。路由决策所需常量已在 ai-review 步 review/supplement 策略 cell 的 references/rules/dr-authority.md，实例数据已在 def-ctx.json——禁止为确认路由重读 sqt-tc/sqt-tp/sys-req 全文。四门判定全部沉 `yxspec_sqt_sqt_defect_feedback_gate` 的 exitCode 语义，禁止带病进入生成。
 
 ## 会话台账（Step级）
 
@@ -30,20 +30,15 @@ done
 
 **策略：gate-load（Gate 0~3 判定 + 批次登记）** —— 门禁与批次登记是同一动作两半（共享一次扫描），判定留痕 + 批次清单是本步唯一落盘产物。幂等：`project/inputs/extracted/sqt-defect-feedback/gate-status.json` 已存在且 rc≠1 时本步自跳；上游缺陷批次/规格更新后删除重跑。
 
-**① Gate 0~3 机械判定**（rc=1 硬阻塞 → 停步上报，不得 `--next`）：
+**① Gate 0~3 机械判定**（exitCode=1 硬阻塞 → 停步上报，不得 `--next`）：
 
-```bash
-python3 project/traceability/mounts/scripts/gate.py \
-  --spec-config project/config/yxspec.json --defect-reports project/tests/defect-reports \
-  --tc-glob project/specs/sqt-tc/sqt-tc-*.md --tp-glob project/specs/sqt-tp/sqt-tp-*.md \
-  --sys-req-glob project/specs/sys/sys-req-*.md \
-  --batch-glob "project/tests/defect-reports/*/" --report-globs "def-*/report.md,DEF-*/report.md" \
-  --batch-name-re "^.+_.+" \
-  [--batch <指定批次名，缺省=最新批次>] \
-  --out project/inputs/extracted/sqt-defect-feedback/gate-status.json --json
+```
+yxspec_sqt_sqt_defect_feedback_gate { specConfig: 'project/config/yxspec.json', defectReports: 'project/tests/defect-reports', tcGlob: 'project/specs/sqt-tc/sqt-tc-*.md', tpGlob: 'project/specs/sqt-tp/sqt-tp-*.md', sysReqGlob: 'project/specs/sys/sys-req-*.md', batchGlob: 'project/tests/defect-reports/*/', reportGlobs: 'def-*/report.md,DEF-*/report.md', batchNameRe: '^.+_.+', out: 'project/inputs/extracted/sqt-defect-feedback/gate-status.json', json: true }
 ```
 
-rc 语义：
+指定批次时加 `batch: '<指定批次名>'`（缺省=最新批次）。
+
+rc（工具返回 exitCode）语义：
 
 | rc | 语义 | 处置 |
 |---|---|---|
@@ -55,12 +50,12 @@ rc 语义：
 
 - **Gate 0 spec_id**：只取自 `project/config/yxspec.json`，禁止硬编码字面量、禁止从文件名 glob 反推；取到的值绑定 `sqt-dr-{spec_id}-*.md` 产物命名与 DEF 主键前缀（`{spec_id}-def-{seq:4}`，示例 `sqt-dr-2026-001-def-0001`）。
 - **Gate 1 缺陷批次**：`project/tests/defect-reports` 存在且 ≥1 个 `^.+_.+` 口径批次子目录；否则阻塞「未发现 auto_test 缺陷批次，请先执行 /yxspec:sqt-auto-test」。
-- **Gate 2 def report**：选中批次（`--batch` 或最新）下 `def-*/report.md,DEF-*/report.md` 双口径命中 ≥1（兼容历史大写 `DEF-*`）；否则阻塞「批次未生成 def-*/report.md」。
+- **Gate 2 def report**：选中批次（`batch` 或最新）下 `def-*/report.md,DEF-*/report.md` 双口径命中 ≥1（兼容历史大写 `DEF-*`）；否则阻塞「批次未生成 def-*/report.md」。
 - **Gate 3 上游 specs**：`project/specs/sqt-tc/sqt-tc-*.md` 缺失 = 硬阻塞（追溯矩阵无锚点）；`project/specs/sqt-tp/sqt-tp-*.md` 缺失 = 仅 WARNING（test_env 类判定降级 review_required，由 generate 侧 enhance 逻辑承载）；`project/specs/sys/sys-req-*.md` 缺失 = WARNING（trace_status=complete 降级 partial，TRC-01 历史兼容口径，不阻塞）。
 
-**② 批次清单复述**：向用户复述 `--json` stats——spec_id 绑定值、批次清单（最新批次标首选 + 各批 def-ctx/report 计数）、四门逐项结论（WARNING 显式说）、选中批次。**路由纪律先行声明**：路由决策所需常量已在命令级 references/rules/dr-authority.md，实例数据已在批内 def-ctx.json——后续各步禁止为确认路由重读 sqt-tc/sqt-tp/sys-req 全文。
+**② 批次清单复述**：向用户复述工具返回的 JSON stats——spec_id 绑定值、批次清单（最新批次标首选 + 各批 def-ctx/report 计数）、四门逐项结论（WARNING 显式说）、选中批次。**路由纪律先行声明**：路由决策所需常量已在命令级 references/rules/dr-authority.md，实例数据已在批内 def-ctx.json——后续各步禁止为确认路由重读 sqt-tc/sqt-tp/sys-req 全文。
 
-> 门禁纪律：四门判定全部沉在 run.py rc 语义里，判定留痕落 `project/inputs/extracted/sqt-defect-feedback/gate-status.json`，post 门控可检。
+> 门禁纪律：四门判定全部沉在 `yxspec_sqt_sqt_defect_feedback_gate` 的 exitCode 语义里，判定留痕落 `project/inputs/extracted/sqt-defect-feedback/gate-status.json`，post 门控可检。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

@@ -20,14 +20,11 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：volume-greedy 贪心装填** —— 按 manifest 文件体积切桶：单桶 ≤ `15` 个文件、≤ `300` KB；按分区分组深度 `1` 归族（1=同顶层分区尽量同桶；0=整树单分区，适用无顶层分区目录的 flat raw/）；A2 引用连通分量优先同桶。
 
-```bash
-python3 project/traceability/mounts/scripts/bucket-volume-greedy.py --manifest project/inputs/manifest.json --out project/inputs/bucket_plan.json \
-  --max-files 15 --max-kb 300 \
-  --partition-depth 1 \
-  --xref-map ""
+```
+yxspec_product_bucket_volume_greedy { manifest: 'project/inputs/manifest.json', out: 'project/inputs/bucket_plan.json', maxFiles: 15, maxKb: 300, partitionDepth: 1, xrefMap: '' }
 ```
 
-跑完向用户复述桶汇总（`--json` 的 `summary`：total_buckets / native_buckets / convert_buckets / attachment_buckets / worker_buckets）。产品现场需改上限/深度时走 `yxspec.json overrides.cells.bucket-plan.bucket.config`，不改本 cell。
+跑完向用户复述桶汇总（工具返回的 `summary`：total_buckets / native_buckets / convert_buckets / attachment_buckets / worker_buckets）。产品现场需改上限/深度时走 `yxspec.json overrides.cells.bucket-plan.bucket.config`，不改本 cell。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

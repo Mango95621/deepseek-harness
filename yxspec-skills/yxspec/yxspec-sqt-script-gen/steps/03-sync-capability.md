@@ -24,44 +24,64 @@ echo "gate: 输入就绪（2 项）"
 
 **① extract：AST 重抽 catalogue**（rc≠0 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/cap_run.py --phase extract \
-  --auto-test-root project/tests/auto_test \
-  --extract-module gen_code.extract_catalogue --render-module gen_code.render_step_capability \
-  --out project/inputs/extracted/sqt-script-gen/sync_capability_status.json --json
+```
+yxspec_sqt_cap_run {
+  phase: 'extract',
+  autoTestRoot: 'project/tests/auto_test',
+  extractModule: 'gen_code.extract_catalogue',
+  renderModule: 'gen_code.render_step_capability',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-script-gen/sync_capability_status.json',
+  json: true,
+}
 ```
 
-run.py 执行 `python3 -m gen_code.extract_catalogue`（cwd=auto_test），产物 `project/tests/auto_test/gen_code/step_catalogue.yaml`（AST 抽 pattern / docstring / call_mcp / `# domain:` 注释；**自动生成，禁止手编辑**）。
+宿主工具在 auto_test 子模块内调用业务模块 `gen_code.extract_catalogue`，产物 `project/tests/auto_test/gen_code/step_catalogue.yaml`（AST 抽 pattern / docstring / call_mcp / `# domain:` 注释；**自动生成，禁止手编辑**）。
 
 **② render --dry 预览 → 停等用户确认（交互确认停步语义）**：
 
-```bash
-python3 project/traceability/mounts/scripts/cap_run.py --phase dry \
-  --auto-test-root project/tests/auto_test \
-  --extract-module gen_code.extract_catalogue --render-module gen_code.render_step_capability \
-  --out project/inputs/extracted/sqt-script-gen/sync_capability_status.json --json
+```
+yxspec_sqt_cap_run {
+  phase: 'dry',
+  autoTestRoot: 'project/tests/auto_test',
+  extractModule: 'gen_code.extract_catalogue',
+  renderModule: 'gen_code.render_step_capability',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-script-gen/sync_capability_status.json',
+  json: true,
+}
 ```
 
-run.py 执行 `python3 -m gen_code.render_step_capability --dry`，stdout 预览 diff 追加进留痕 JSON。主 agent 向用户复述 diff 摘要（新增/变更 step 数、域归类变化、>50% 落"通用"告警）后**停步等待确认**——未经确认禁止 ③ 真写。
+宿主工具调用业务模块 `gen_code.render_step_capability --dry`，stdout 预览 diff 追加进留痕 JSON。主 agent 向用户复述 diff 摘要（新增/变更 step 数、域归类变化、>50% 落"通用"告警）后**停步等待确认**——未经确认禁止 ③ 真写。
 
 **③ 确认后 render 真写**（仅替换 AUTOGEN 区段）：
 
-```bash
-python3 project/traceability/mounts/scripts/cap_run.py --phase write \
-  --auto-test-root project/tests/auto_test \
-  --extract-module gen_code.extract_catalogue --render-module gen_code.render_step_capability \
-  --out project/inputs/extracted/sqt-script-gen/sync_capability_status.json --json
+```
+yxspec_sqt_cap_run {
+  phase: 'write',
+  autoTestRoot: 'project/tests/auto_test',
+  extractModule: 'gen_code.extract_catalogue',
+  renderModule: 'gen_code.render_step_capability',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-script-gen/sync_capability_status.json',
+  json: true,
+}
 ```
 
 用户拒绝 → 本步按"零写入"完成（留痕登记 declined，跳过 ④⑤⑥）。
 
 **④ --check 漂移复核**（rc≠0 停步——写后仍有 drift 说明区段外被误改）：
 
-```bash
-python3 project/traceability/mounts/scripts/cap_run.py --phase check \
-  --auto-test-root project/tests/auto_test \
-  --extract-module gen_code.extract_catalogue --render-module gen_code.render_step_capability \
-  --out project/inputs/extracted/sqt-script-gen/sync_capability_status.json --json
+```
+yxspec_sqt_cap_run {
+  phase: 'check',
+  autoTestRoot: 'project/tests/auto_test',
+  extractModule: 'gen_code.extract_catalogue',
+  renderModule: 'gen_code.render_step_capability',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-script-gen/sync_capability_status.json',
+  json: true,
+}
 ```
 
 **⑤ 区段外保护对账**：`project/specs/sqt-tp/step_capability.md` 以 `<!-- AUTOGEN:START/END -->` 隔离——区段内完全由 render 控制；区段外（前言"统计：共 N 个 step，M 个域"行由 render 自动刷新 / 缺能力清单 / 写 TC 模板）手维内容零 diff（发现区段外被改 → 停步上报，本命令只经 render 触达该文件）。

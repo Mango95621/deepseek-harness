@@ -29,7 +29,7 @@ echo "gate: 输入就绪（1 项）"
 5. 是否存在 shared delivery closure；
 6. 哪些 runtime probe、portability 或 refinement 留到后续。
 
-**节点类型前置分类（先做，再填表）**：先判定 flow 形状——**产出型**（有阶段产物/门禁/session → 套标准 flow 表）还是**索引/路由型**（无产物、无门禁、无 session，如下一步推荐类）。索引型节点**不得硬套** controller-template 的 flow 表（会产生假结构），须先向用户拍板三件事：① 形状（人读权威通道为主，决策核是否抽确定性脚本/数据文件）；② 消费接口定性——「user-only skill」与「被其它流程消费」不冲突：流程间消费走确定性脚本调用（`scripts/*.py --json`），不需要 model-invocable skill，也不破 user-only 硬门禁；③ 机读镜像/派生生态按**真实运行时消费者**定性归属（flow-local / shared / reference-only-unwired，LD-024 口径），**不按文档自称的「镜像/双通道」关系**——文档级冗余不构成运行时消费证据。形状量级达到 True 对应的阈值（≥8 个子流程路由，或正文 ≥50KB）时，形状决策是**前置硬门**。
+**节点类型前置分类（先做，再填表）**：先判定 flow 形状——**产出型**（有阶段产物/门禁/session → 套标准 flow 表）还是**索引/路由型**（无产物、无门禁、无 session，如下一步推荐类）。索引型节点**不得硬套** controller-template 的 flow 表（会产生假结构），须先向用户拍板三件事：① 形状（人读权威通道为主，决策核是否抽确定性脚本/数据文件）；② 消费接口定性——「user-only skill」与「被其它流程消费」不冲突：流程间消费走确定性宿主工具调用（`yxspec_product_* { ... }`），不需要 model-invocable skill，也不破 user-only 硬门禁；③ 机读镜像/派生生态按**真实运行时消费者**定性归属（flow-local / shared / reference-only-unwired，LD-024 口径），**不按文档自称的「镜像/双通道」关系**——文档级冗余不构成运行时消费证据。形状量级达到 True 对应的阈值（≥8 个子流程路由，或正文 ≥50KB）时，形状决策是**前置硬门**。
 
 **逐项对号白名单**：摘要里的每一个适配都必须能在 `project/traceability/mounts/references/carrier-adaptation.md`（首轮允许的 carrier adaptation）里对号；对不上的项一律进 `deferred-by-decision`，不得偷渡进 target。决策表（`project/traceability/mounts/references/locked-decisions.md`）已拍板项直接按表落实并在记录里引用决策 ID——**禁止再向用户提问，也不得提出与表内决策相反的推荐**；表未覆盖的业务语义分叉、白名单外变更（refinement）、提交/推送时机才需要问用户。
 

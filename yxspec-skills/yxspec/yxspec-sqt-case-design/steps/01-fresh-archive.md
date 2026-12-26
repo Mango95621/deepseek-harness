@@ -20,19 +20,32 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：archive（--fresh 先破后立条件归档）** —— 判定主体是主 agent：本轮用户是否显式请求了 fresh 全新重刷，以及 scope（`--all` / `--top=FUNC|NFR|IF` / `--subtype=<sub>` / `--domain=<fd>` / `--top=IF` 单协议）。**无 fresh 请求 → 本步自跳**（零产物零写入，幂等，直接 `--next`）；有 fresh 请求 → 按下面 Step A 执行，Step B 红线随后续全流程生效。
 
-**Step A — 先破·隔离归档**（一条 bash 备料 + 一条 run.py，零生成动作）：
+**Step A — 先破·隔离归档**（一条 bash 备料 + 一次宿主工具调用，零生成动作）：
 
 ```bash
 RUN_ID="fresh-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "project/.fresh-archive/$RUN_ID"
-python3 project/traceability/mounts/scripts/guard.py --specs-tc-dir project/specs/sqt-tc \
-  --briefs-dir project/inputs/extracted/sqt-tc --archive-root project/.fresh-archive --run-id "$RUN_ID" \
-  --scope "<all|func|nfr|if>" [--domain <fd>] [--subtype <sub>] [--protocol <protocol>] \
-  --protected-files "step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md" --protected-dirs "project/specs/sqt-tr,project/specs/sqt-tp,project/inputs/parsed,project/inputs/raw" \
-  --gitignore .gitignore --json
 ```
 
-guard 做四件事（rc≠0 停步）：
+```
+yxspec_sqt_sqt_case_design_guard {
+  specsTcDir: 'project/specs/sqt-tc',
+  briefsDir: 'project/inputs/extracted/sqt-tc',
+  archiveRoot: 'project/.fresh-archive',
+  runId: '$RUN_ID',
+  scope: '<all|func|nfr|if>',
+  domain: '<fd>',
+  subtype: '<sub>',
+  protocol: '<protocol>',
+  specConfig: 'project/config/yxspec.json',
+  protectedFiles: 'step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md',
+  protectedDirs: 'project/specs/sqt-tr,project/specs/sqt-tp,project/inputs/parsed,project/inputs/raw',
+  gitignore: '.gitignore',
+  json: true,
+}
+```
+
+`domain` / `subtype` / `protocol` 按 `scope` 只填对应项，其余留空。guard 宿主工具做四件事（rc≠0 停步）：
 
 1. **归档清单按 scope 命中**（scope 精确，scope 外不动）：`--domain=<fd>`(FUNC) → `func/sqt-tc-func-{fd}-*.md`；`--top=FUNC` → `func/` 全部；`--subtype=<sub>`(NFR) → `nfr/sqt-tc-nfr-{sub}-*.md`；`--top=IF` 单协议（`--protocol`）→ `if/sqt-tc-if-{protocol}*.md`（含 `-p{n}` 分片）；`--all` → `func/+nfr/+if/` 全部。对应 Briefing Pack `project/inputs/extracted/sqt-tc/sqt-tc-brief-*.md` 按 scope 随归档；主索引 `sqt-tc-{spec_id}.md` 随归档（由 master-index 步重新聚合）。
 2. **mv 白名单校验**：只允许移动 `project/specs/sqt-tc` 下的 SQT-TC 分文件族与主索引、brief 文件；命中 `step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md`（step_capability.md / stimulus_observation_map.md / peripheral_skill_capability_api.md）或 `project/specs/sqt-tr,project/specs/sqt-tp,project/inputs/parsed,project/inputs/raw`（sqt-tr / sqt-tp / parsed / raw）→ 拒绝并停步（防误归档红线，宁可不 fresh 不可误归档）。

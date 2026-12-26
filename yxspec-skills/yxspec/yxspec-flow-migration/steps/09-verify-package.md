@@ -28,16 +28,13 @@ echo "gate: 输入就绪（1 项）"
 
 **③ 终审硬门禁（不可跳过）**：
 
-```bash
-python3 project/traceability/mounts/scripts/validate-migration-package.py "steps/commands/<stage>" \
-  --contract "project/inputs/migration-records/<target>/flow-contract.json" \
-  --legacy-command "<legacy-root>/<旧入口>" \
-  --record-root "project/inputs/migration-records/<target>"
+```
+yxspec_product_validate_migration_package { skillDir: 'steps/commands/<stage>', contract: 'project/inputs/migration-records/<target>/flow-contract.json', legacyCommand: '<legacy-root>/<旧入口>', recordRoot: 'project/inputs/migration-records/<target>' }
 ```
 
 - 退出码必须为 **0**（输出 `RESULT: PASS`）。任何 FAIL 先修 target 或审计记录再重跑；**不得**用「模型自检通过」替代终审，**不得**在 FAIL 状态下宣布迁移完成。
 - `static-validation.md` 必须记录本次 validator 的**退出码**和 FAIL→修复→重跑的过程；没有 validator 证据的 `STATIC_PORTED=complete` 无效。
-- 想拿机读结果加 `--json`（`checks[]` 可作台账计数来源）。
+- 想拿机读结果加 `json: true`（`checks[]` 可作台账计数来源）。
 
 **状态三分（不得越级）**：静态 package/hash 与终审通过只产生 `STATIC_PORTED`。`ENTRY_PORTED` 需要显式 harness probe；`FLOW_PORTABLE` 需要跨 harness E2E。未完成的 runtime 状态、授权或 portability 一律保持 pending（留给 audit-deliver 登记），不粉饰成通过。
 

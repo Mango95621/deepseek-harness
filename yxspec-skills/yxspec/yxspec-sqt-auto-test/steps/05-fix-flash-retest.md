@@ -1,5 +1,5 @@
 
-> **本步原则**：破坏性动作授权红线（最高优先）：**用户显式授权前不得执行刷写**——runner 强制 --arg authorized=1 显式通道，未给 = rc=1 停步请求授权（本命令不自动触发刷写，设计约束 7 逐字）。刷写由宿主 OTA 固件烧录 skill 负责（HTTP 把固件 POST 到远程工装服务器由远端串口烧录）；本机串口直刷用宿主 设备烧录技能 skill——二选一由设备连接方式决定（远程工装台架 = ota-flash；直连 COM 口 = 设备烧录技能），宿主 skill 依赖**声明不搬**。修复范围仅限程序类缺陷：test_env/test_case 类不靠刷固件修复，不进本闭环；终止条件 = 剩余失败用例全部为环境类/用例类。编译产物纪律：OTA 烧录用 _build/all.mimgx（C 工程 全量镜像 ~12.5MB），.zip 禁入 DownloadShell（格式护栏）。回归 = --retest-tc 原子复测（不整跑 feature，设计约束 8），设计内 --goto run-behave 复用单进程链。
+> **本步原则**：破坏性动作授权红线（最高优先）：**用户显式授权前不得执行刷写**——宿主工具强制 --arg authorized=1 显式通道，未给 = rc=1 停步请求授权（本命令不自动触发刷写，设计约束 7 逐字）。刷写由宿主 OTA 固件烧录 skill 负责（HTTP 把固件 POST 到远程工装服务器由远端串口烧录）；本机串口直刷用宿主 设备烧录技能 skill——二选一由设备连接方式决定（远程工装台架 = ota-flash；直连 COM 口 = 设备烧录技能），宿主 skill 依赖**声明不搬**。修复范围仅限程序类缺陷：test_env/test_case 类不靠刷固件修复，不进本闭环；终止条件 = 剩余失败用例全部为环境类/用例类。编译产物纪律：OTA 烧录用 _build/all.mimgx（C 工程 全量镜像 ~12.5MB），.zip 禁入 DownloadShell（格式护栏）。回归 = --retest-tc 原子复测（不整跑 feature，设计约束 8），设计内 --goto run-behave 复用单进程链。
 
 ## 会话台账（Step级）
 
@@ -26,15 +26,22 @@ echo "gate: 输入就绪（1 项）"
 
 **① 授权门（机械半，rc=1 → 停步请求授权；授权前不得执行刷写）**：
 
-```bash
-python3 project/traceability/mounts/scripts/check.py --phase gate \
-  --defect-reports project/tests/defect-reports --app-src project/source/app_src \
-  --build-cmd "python build.py --build-all" --firmware-name all.mimgx \
-  --firmware-bad-ext .zip \
-  --authorized "<本轮 --arg authorized 值，未授权传 0>" \
-  --flash-skill OTA 固件烧录 --flash-server  \
-  --retest-flag "--retest-tc=<受影响 TC-ID> --device=<台架 profile>" --timeout 600 \
-  --out project/inputs/extracted/sqt-auto-test/fix-status.json --json
+```
+yxspec_sqt_sqt_auto_test_check {
+  phase: 'gate',
+  defectReports: 'project/tests/defect-reports',
+  appSrc: 'project/source/app_src',
+  buildCmd: 'python build.py --build-all',
+  firmwareName: 'all.mimgx',
+  firmwareBadExt: '.zip',
+  authorized: '<本轮 --arg authorized 值，未授权传 0>',
+  flashSkill: 'OTA 固件烧录',
+  flashServer: '',
+  retestFlag: '--retest-tc=<受影响 TC-ID> --device=<台架 profile>',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-auto-test/fix-status.json',
+  json: true,
+}
 ```
 
 `--arg authorized != 1` → **rc=1 停步**，向用户复述刷写动作全貌（目标台架/固件产物/宿主 skill）请求显式授权；用户授权后带 `--arg authorized=1` 重跑本步。同轮核对批次内程序类证据与 app_src 存在性。
@@ -43,29 +50,46 @@ python3 project/traceability/mounts/scripts/check.py --phase gate \
 
 **③ 编译固件**（rc≠0 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/check.py --phase build \
-  --app-src project/source/app_src --build-cmd "python build.py --build-all" \
-  --firmware-name all.mimgx --firmware-bad-ext .zip \
-  --authorized 1 --flash-skill OTA 固件烧录 --flash-server  \
-  --retest-flag "--retest-tc=<受影响 TC-ID> --device=<台架 profile>" --timeout 1200 \
-  --out project/inputs/extracted/sqt-auto-test/fix-status.json --json
+```
+yxspec_sqt_sqt_auto_test_check {
+  phase: 'build',
+  defectReports: 'project/tests/defect-reports',
+  appSrc: 'project/source/app_src',
+  buildCmd: 'python build.py --build-all',
+  firmwareName: 'all.mimgx',
+  firmwareBadExt: '.zip',
+  authorized: '1',
+  flashSkill: 'OTA 固件烧录',
+  flashServer: '',
+  retestFlag: '--retest-tc=<受影响 TC-ID> --device=<台架 profile>',
+  timeout: 1200,
+  out: 'project/inputs/extracted/sqt-auto-test/fix-status.json',
+  json: true,
+}
 ```
 
-产物 = `project/source/app_src/_build/all.mimgx`；`.zip`（.zip）是发布包/别的刷写路径用，**不能进 DownloadShell**（ota_flash.py 已加格式护栏，此处前置拦截）。
+产物 = `project/source/app_src/_build/all.mimgx`；`.zip`（.zip）是发布包/别的刷写路径用，**不能进 DownloadShell**（宿主 `yxspec_sqt_ota_flash` 工具已加格式护栏，此处前置拦截）。
 
 **④ 远程刷写（破坏性动作；宿主 skill 依赖声明不搬）**：经宿主 Skill 工具调用 `OTA 固件烧录`（HTTP 把固件 POST 到远程工装服务器，由远端串口烧录）。**工装地址不写死**：`` 留空 = 由宿主 skill 按自身优先级自解析（`--server` / `OTA_SERVER` / `profiles/devices.yaml`，其基线不内置默认 IP），台架地址与 IMEI 以 `profiles/devices.yaml` 为唯一权威；上传名随打包产物名（宿主 skill 定位打包产物后上传）。**skill 选型**：设备挂远程工装服务器 → `OTA 固件烧录`；设备直连当前主机 COM 口 → `设备烧录技能`（本机串口直刷）——二选一由用户/宿主按连接方式决定。
 
 **⑤ 原子回归（设计内 `--goto run-behave` 循环）**：
 
-```bash
-python3 project/traceability/mounts/scripts/check.py --phase record \
-  --defect-reports project/tests/defect-reports --app-src project/source/app_src \
-  --build-cmd "python build.py --build-all" --firmware-name all.mimgx \
-  --firmware-bad-ext .zip --authorized 1 \
-  --flash-skill OTA 固件烧录 --flash-server  \
-  --retest-flag "--retest-tc=<受影响 TC-ID> --device=<台架 profile>" --timeout 600 \
-  --out project/inputs/extracted/sqt-auto-test/fix-status.json --json
+```
+yxspec_sqt_sqt_auto_test_check {
+  phase: 'record',
+  defectReports: 'project/tests/defect-reports',
+  appSrc: 'project/source/app_src',
+  buildCmd: 'python build.py --build-all',
+  firmwareName: 'all.mimgx',
+  firmwareBadExt: '.zip',
+  authorized: '1',
+  flashSkill: 'OTA 固件烧录',
+  flashServer: '',
+  retestFlag: '--retest-tc=<受影响 TC-ID> --device=<台架 profile>',
+  timeout: 600,
+  out: 'project/inputs/extracted/sqt-auto-test/fix-status.json',
+  json: true,
+}
 ```
 
 登记轮次后执行设计内跳转 `run-behave`，以 `--retest-tc=<受影响 TC-ID> --device=<台架 profile>`（`--retest-tc=<受影响 TC-ID> --device=<台架 profile>`）发起**原子复测**（不整跑 feature——设计约束 8 逐字）；run-behave → gen-defect-reports → commit-run 链条复用，回到本步判定剩余失败：仍有 app_code 类 → 重复 ②~⑤；全为 test_env/test_case 类 → 闭环终止（刷固件不可修）。

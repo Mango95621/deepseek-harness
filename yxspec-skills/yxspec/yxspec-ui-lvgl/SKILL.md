@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-ui-lvgl'
 description: 'UI↔UE 绑定契约编排（仅由用户显式调用）：把 SWE.1 软件需求分析的触发源（CAN 信号/按键/状态机事件）绑到 LVGL UI Designer 控件，再把绑定关系绑死到 SWE.3 契约注册表的 UE public API，产出对照表 v2 作为 SWE.4 编码的 UI 契约面。上游 UI 还原（mastergo-to-lvgl）只读消费、不由本命令编排；门控/提取/匹配/动态化/绑定下放各 step cell，主 agent 一次一步派发。'
-principle: '第一原则：① 门控先行——每步执行前前置门控 rc≠0 即停并报告缺失项，禁止跳过（前置齐备 = 本步 io 门控 + gate-check 策略 rc 双重自判）；② 边界自律——不编排、不转发、不重启上游还原（mastergo-to-lvgl）：上游产物缺失即停并报告，不代跑、不用其它手段补；③ Designer 边界诚实——Designer MCP 无事件绑定/信号订阅能力，本命令交付**绑定契约**而非可运行交互，信号订阅/事件回调/页面跳转的实现属 SWE.4 swe-coding-do；④ 零臆造——触发源 token 必须可解析（V38）、消费信号必须 ⊆ signal-binding 接收集（V39），匹配证据不足即出澄清卡，不许猜；⑤ 接口权威单向——msg_ids.h 与 registry 是权威，UI 侧迁就接口，缺口走澄清/CR 通道，不改 registry；⑥ 受限链式调用——完成后仅建议下一步，不自动进入；仅当存在对应 /yxspec-review <stage> 时人工可连跑一次 AI 预审 + ≤3 轮偏离项自动修复；⑦ 不落 C/H 源码——本命令零编码。编排薄壳：主 agent 盲执行、一次一步，每步以落盘产物 + run.py rc 为唯一完成依据。运行态三分区：流程产物落 project/inputs/ 与 project/specs/、遥测落 project/traceability/<stage>/、留痕与游标落 project/traceability/——禁止 /tmp 与 project/ 外路径。'
+principle: '第一原则：① 门控先行——每步执行前前置门控 rc≠0 即停并报告缺失项，禁止跳过（前置齐备 = 本步 io 门控 + gate-check 策略 rc 双重自判）；② 边界自律——不编排、不转发、不重启上游还原（mastergo-to-lvgl）：上游产物缺失即停并报告，不代跑、不用其它手段补；③ Designer 边界诚实——Designer MCP 无事件绑定/信号订阅能力，本命令交付**绑定契约**而非可运行交互，信号订阅/事件回调/页面跳转的实现属 SWE.4 swe-coding-do；④ 零臆造——触发源 token 必须可解析（V38）、消费信号必须 ⊆ signal-binding 接收集（V39），匹配证据不足即出澄清卡，不许猜；⑤ 接口权威单向——msg_ids.h 与 registry 是权威，UI 侧迁就接口，缺口走澄清/CR 通道，不改 registry；⑥ 受限链式调用——完成后仅建议下一步，不自动进入；仅当存在对应 /yxspec-review <stage> 时人工可连跑一次 AI 预审 + ≤3 轮偏离项自动修复；⑦ 不落 C/H 源码——本命令零编码。编排薄壳：主 agent 盲执行、一次一步，每步以落盘产物 + 宿主工具 rc 为唯一完成依据。运行态三分区：流程产物落 project/inputs/ 与 project/specs/、遥测落 project/traceability/<stage>/、留痕与游标落 project/traceability/——禁止 /tmp 与 project/ 外路径。'
 inputs: '{"ui_dir": "project/specs/ui-lvgl", "srs_dir": "project/specs/sw-srs", "signal_binding": "project/config/signal-binding.json", "registry_dir": "project/specs/sw-arch", "msg_ids": "project/source/app_src/include/msg_ids.h", "restore_pages": "project/specs/ui-lvgl/pages", "pages_dir": "project/specs/ui-lvgl/pages"}'
 outputs: '{"freshness_snapshot": "project/traceability/invocations/ui-lvgl/freshness.json", "gate_snapshot": "project/traceability/invocations/ui-lvgl/gate.json", "ui_lvgl_dir": "project/specs/ui-lvgl", "clarify_dir": "project/inputs/clarify/ui_lvgl_bind", "apply_log": "project/traceability/invocations/ui-lvgl/dynamic-apply.json", "caps": "project/specs/ui-lvgl", "runtime_dir": "project/traceability/invocations/ui-lvgl"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # SWE.3 UI↔UE 绑定契约编排命令（ui_lvgl_bind）
 
-> **定位**：编排薄壳。把九项前置门禁/触发源提取/控件匹配/澄清卡投递/Designer 能力探测与动态化/接口绑定全部下放给各 step cell（运行件随策略自包含），自身只负责流程契约 + 停步判定。追溯链：sw-srs-{spec_id}.md + id-map-{spec_id}.json + signal-binding.json + sw-contract-registry-{spec_id}.json + msg_ids.h → ui-trigger-map-{spec_id}.json →（澄清卡回填）→ designer-caps-{spec_id}.json + Designer 动态控件 → ui-ue-mapping-<page>.md(v2) + registry-diff-{spec_id}.md + page-switch-matrix-{spec_id}.md。三子问题分工：Q1「哪些触发源」= 确定性脚本（零 AI 自由度）；Q2「驱动哪个控件」= 三路证据匹配 + 低置信出澄清卡（本命令唯一大的 AI 自由度）；Q3「绑到哪个接口」= 确定性匹配 registry 与 msg_ids.h（仅 pending 归类）。对照表 v2 以 advisory 参考材料挂入 swe-coding-plan phase-1 prepare 的 params 切片（首期不改 gate_coding_plan.py 硬门——下游命令收口，见迁移报告遗留项）。
+> **定位**：编排薄壳。把九项前置门禁/触发源提取/控件匹配/澄清卡投递/Designer 能力探测与动态化/接口绑定全部下放给各 step cell（运行件随策略自包含），自身只负责流程契约 + 停步判定。追溯链：sw-srs-{spec_id}.md + id-map-{spec_id}.json + signal-binding.json + sw-contract-registry-{spec_id}.json + msg_ids.h → ui-trigger-map-{spec_id}.json →（澄清卡回填）→ designer-caps-{spec_id}.json + Designer 动态控件 → ui-ue-mapping-<page>.md(v2) + registry-diff-{spec_id}.md + page-switch-matrix-{spec_id}.md。三子问题分工：Q1「哪些触发源」= 确定性脚本（零 AI 自由度）；Q2「驱动哪个控件」= 三路证据匹配 + 低置信出澄清卡（本命令唯一大的 AI 自由度）；Q3「绑到哪个接口」= 确定性匹配 registry 与 msg_ids.h（仅 pending 归类）。对照表 v2 以 advisory 参考材料挂入 swe-coding-plan phase-1 prepare 的 params 切片（首期不改 swe-coding-plan 硬门——下游命令收口，见迁移报告遗留项）。
 
 ## 会话台账（命令级）
 
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 `json` 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

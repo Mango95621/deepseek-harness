@@ -1,5 +1,5 @@
 
-> **本步原则**：章节内容由主 agent 生成、结构由 run.py 确定性裁决，严格分层：模板字段无上游信息时填 TBD — 待项目经理确认，禁止自行简化/合并/省略模板定义字段；基线是预估非逐条实数（实数统计由下游 sqt-tr-analysis §5 承载）；逐条 TR 优先级评定移交下游（评定者=需求拆解者）；本阶段不生成具体用例。功能域行数与 PRD 实际分组一致，禁止硬编码；功能域简称全文档一致——§3.2 范围描述、§5.2.1 来源功能域、§11.3 FD 短码三处可追溯到同一套 §11.3 FD 短码，§3.2 禁止另造描述性缩写。
+> **本步原则**：章节内容由主 agent 生成、结构由宿主工具确定性裁决，严格分层：模板字段无上游信息时填 TBD — 待项目经理确认，禁止自行简化/合并/省略模板定义字段；基线是预估非逐条实数（实数统计由下游 sqt-tr-analysis §5 承载）；逐条 TR 优先级评定移交下游（评定者=需求拆解者）；本阶段不生成具体用例。功能域行数与 PRD 实际分组一致，禁止硬编码；功能域简称全文档一致——§3.2 范围描述、§5.2.1 来源功能域、§11.3 FD 短码三处可追溯到同一套 §11.3 FD 短码，§3.2 禁止另造描述性缩写。
 
 ## 会话台账（Step级）
 
@@ -66,16 +66,21 @@ echo "gate: 输入就绪（9 项）"
 > 并行话术（有需求类别/子系统需并行处理时，把**子表生成**交给通用 fresh subagent）：本单元内全部待派子表**在同一批次发出**——一条消息里发齐该窗口内所有 subagent 调用（或全部 `run_in_background` 后统一等待结果），**禁止逐个派发后逐个阻塞等待**；子表数 >1 时必须这样发。派发是盲派发：brief 机械拼装（章节范围/输入路径/权威常量与模板路径/产物路径/完成判据 = output contract），subagent 只产出自己 contract 内的子表内容，不写任务文件、不改流程状态、**不回传正文（瘦回报：终局只回状态词 + 计数 + 产物路径）**；返回后由主 agent 定点读取校验结构并对账。brief 以 `prompt_file` + `prompt_sha256` 交付——subagent 首个动作核对 sha256，不符立即 `failed/prompt_hash_mismatch` 上报、不猜测继续；同一工作单元同参数重派，拼装须逐字节一致（同 hash）。
 > 幂等：主文件 + 三份资产齐备且 audit rc 过 → 自跳；PRD/SYS-ARCH 更新后删除主文件重跑（三份资产语义内容保留，仅骨架缺失时补建）。
 
-**策略：structure-check（SQT-TP 结构自检）** —— 生成后的机械裁决（rc≠0 停步修正后重跑本步；WARN 不停步但须显式复述）。语义级阶段约束（层级全覆盖/方法匹配完整性/观察者视角强制等）由生成时自检与 review 阶段审查承载，本脚本只判结构：
+**策略：structure-check（SQT-TP 结构自检）** —— 生成后的机械裁决（rc≠0 停步修正后重跑本步；WARN 不停步但须显式复述）。语义级阶段约束（层级全覆盖/方法匹配完整性/观察者视角强制等）由生成时自检与 review 阶段审查承载，本宿主工具只判结构：
 
-```bash
-python3 project/traceability/mounts/scripts/audit.py \
-  --sqt-tp-dir project/specs/sqt-tp --tp-glob "project/specs/sqt-tp/sqt-tp-*.md" \
-  --spec-config project/config/yxspec.json --template project/traceability/mounts/templates/sqt-tp.md.tpl \
-  --required-sections "1,2,3,4,5,6,7,8,10,11,12" \
-  --fd-anchor-section 11.3 \
-  --fd-early-section 3 \
-  --assets "step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md" --out project/inputs/extracted/sqt-strategy/tp-structure-audit.json --json
+```
+yxspec_sqt_audit {
+  sqtTpDir: 'project/specs/sqt-tp',
+  tpGlob: 'project/specs/sqt-tp/sqt-tp-*.md',
+  specConfig: 'project/config/yxspec.json',
+  template: 'project/traceability/mounts/templates/sqt-tp.md.tpl',
+  requiredSections: '1,2,3,4,5,6,7,8,10,11,12',
+  fdAnchorSection: '11.3',
+  fdEarlySection: '3',
+  assets: 'step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md',
+  out: 'project/inputs/extracted/sqt-strategy/tp-structure-audit.json',
+  json: true,
+}
 ```
 
 五类机械判定：
@@ -88,7 +93,7 @@ python3 project/traceability/mounts/scripts/audit.py \
 | 4 | 权威资产骨架 | `step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md` 三份跨阶段权威输入在 `project/specs/sqt-tp` 存在且非空（骨架即可；已存在语义内容不覆盖） | rc=1：按 chapter-compose 资产职责补建骨架 |
 | 5 | IF 阻塞登记 | 上游 `project/inputs/extracted/sqt-strategy/gate-status.json` 记 `if_blocked=true` 时，主文件 §7 须含协议输入源缺失登记（WARNING 字样） | rc=1：补 §7.4.1 阻塞登记（缺失协议清单），不静默 |
 
-`--json` 计数（sections_present / placeholder_leaks / fd_rows_early / fd_rows_anchor / assets_present / if_blocked_registered）抄进步指标台账；自检留痕落 `project/inputs/extracted/sqt-strategy/tp-structure-audit.json`，post 门控可检。
+JSON 计数（sections_present / placeholder_leaks / fd_rows_early / fd_rows_anchor / assets_present / if_blocked_registered）抄进步指标台账；自检留痕落 `project/inputs/extracted/sqt-strategy/tp-structure-audit.json`，post 门控可检。
 
 > 全部通过 → 本步完成，`--next` 进 cr-finalize。禁止在 audit 不过时自报完成（不制造假成功）。
 

@@ -20,28 +20,19 @@ echo "gate: 输入就绪（2 项）"
 
 > **派发协议与反例黑名单唯一源**：`project/traceability/mounts/references/dispatch-protocol.md`（先读后派发）。
 
-```bash
-CFG=project/inputs/clarify/prd/prd-pipeline-config.yaml
-OUT=project/inputs/extracted/prd
-PIPE=project/traceability/mounts/scripts/pipeline.py   # 打包后自动改写为包内挂载路径
-```
-
 1. **6a 生成 prompts**（确定性）：
-```bash
-   python3 $PIPE gen-worker-prompts --config $CFG --mode extract \
-     --batch-plan $OUT/batch-plan.yaml \
-     --out $OUT/worker_prompts/worker_prompts_extract.json
-   ```
+```
+yxspec_product_pipeline { command: 'gen-worker-prompts', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', mode: 'extract', batchPlan: 'project/inputs/extracted/prd/batch-plan.yaml', out: 'project/inputs/extracted/prd/worker_prompts/worker_prompts_extract.json' }
+```
 2. **6b 滑窗 spawn**：按派发协议三集合事件驱动（pending/in_flight≤concurrency/done）；worker 角色 = `project/traceability/mounts/prompts/extract-worker.md`（L1 粗筛→L2 消歧→params 填充；补提取模式复用本角色）；done 判据 = `partial/partial-extract-{bid}*.md` 落盘 + 单文件 G5 自检过：
-```bash
-   python3 $PIPE extract-file --config $CFG --partial $OUT/partial/partial-extract-{bid}*.md   # rc=0
+```
+yxspec_product_pipeline { command: 'extract-file', config: 'project/inputs/clarify/prd/prd-pipeline-config.yaml', partial: 'project/inputs/extracted/prd/partial/partial-extract-{bid}*.md' }   # rc=0
 ```
    G5 检查项：C-G5-1 YAML 单文档 / C-G5-2 锚点成员（全集=anchor_index，自创 anchor_id 拦截）/ C-G5-3 params 格式 / C-G5-4 `<XXX>` 占位符清零 / C-G5-6 模板样例值污染 / C-G5-7 强命中对账硬门 / C-G5-8 Strong 需求句漏提门（三通道核销）。中断恢复：扫 partial + G5 通过记 done 不重跑；单批 >15 min 探测无果记 failed；retry 波 ≤2 次/批。
 3. **6c 目录级对账**：
-```bash
-   python3 $PIPE verify-partials --mode extract --partial-dir $OUT/partial/ \
-     --worker-reports $OUT/worker_prompts/extract_results.json
-   ```
+```
+yxspec_product_pipeline { command: 'verify-partials', mode: 'extract', partialDir: 'project/inputs/extracted/prd/partial/', workerReports: 'project/inputs/extracted/prd/worker_prompts/extract_results.json' }
+```
    （entries 非空 + |报告−实际|/max(1,报告) ≤10% + UNANCHORED 统计。）
 
 **完成条件**：全批 done（含 retry 波；仍败报人工 batch_id+原因）；verify-partials PASS；`PRDFP-EXTRACT`（+D{N}）→ done。

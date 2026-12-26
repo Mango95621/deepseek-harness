@@ -18,19 +18,15 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：domain-greedy（前置校验 + PRD 功能域分批）** —— 先确定性校验上游前置（旧 scan_sys.py gate / binding-check 逻辑收进本 cell run.py，与 sys-arch 共用、主会话统一归位 core/scripts/ops），再按 PRD 功能域构造 worker 批次方案（briefing pack），落盘 `project/inputs/extracted/sys/sys-briefing.yaml`。
+**策略：domain-greedy（前置校验 + PRD 功能域分批）** —— 先确定性校验上游前置（旧 gate / binding-check 逻辑收进宿主工具 `yxspec_product_batching_domain_greedy`，与 sys-arch 共用），再按 PRD 功能域构造 worker 批次方案（briefing pack），落盘 `project/inputs/extracted/sys/sys-briefing.yaml`。
 
-**① 前置校验 + 分批**（确定性脚本，rc≠0 停步——issues 即停步原因，不得带病派发；binding 缺失/过期 = advisory WARN 不停步）：
+**① 前置校验 + 分批**（确定性宿主工具，rc≠0 停步——issues 即停步原因，不得带病派发；binding 缺失/过期 = advisory WARN 不停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/batching-domain-greedy.py --spec-config project/config/yxspec.json --prd-dir project/specs/prd \
-  --clq-root project/inputs/clarify --binding-file project/inputs/extracted/sys/sys-baseline-binding.md \
-  --parsed-index project/inputs/parsed/sys/index.yaml --review-dir project/specs/prd \
-  --out project/inputs/extracted/sys/sys-briefing.yaml --categories-max 3 \
-  --ratio-max 1.3 --json
+```
+yxspec_product_batching_domain_greedy { specConfig: 'project/config/yxspec.json', prdDir: 'project/specs/prd', clqRoot: 'project/inputs/clarify', bindingFile: 'project/inputs/extracted/sys/sys-baseline-binding.md', parsedIndex: 'project/inputs/parsed/sys/index.yaml', reviewDir: 'project/specs/prd', out: 'project/inputs/extracted/sys/sys-briefing.yaml', categoriesMax: 3, ratioMax: 1.3, json: true }
 ```
 
-校验项：spec_id 读取（`project/config/yxspec.json`；缺失按 unknown 继续，PRD 检查处失败——旧脚本行为原样保留）；PRD 存在性（缺失 glob `prd-*.md` 非 `.bak` 兜底）；clq_sys CLQ 矩阵存在且有 blocking 未关闭 → 阻塞（矩阵缺席 = 无 SYS 澄清，跳过）；binding 缺失/时效（`project/inputs/parsed/sys/index.yaml` mtime 晚于 binding）→ advisory WARN；review 产物按四种规范命名统计不阻塞。`--json` 的 stats（req_entry_count / category_count / batch_total / batch_integrity）抄进步指标台账。
+校验项：spec_id 读取（`project/config/yxspec.json`；缺失按 unknown 继续，PRD 检查处失败——宿主工具行为原样保留）；PRD 存在性（缺失 glob `prd-*.md` 非 `.bak` 兜底）；clq_sys CLQ 矩阵存在且有 blocking 未关闭 → 阻塞（矩阵缺席 = 无 SYS 澄清，跳过）；binding 缺失/时效（`project/inputs/parsed/sys/index.yaml` mtime 晚于 binding）→ advisory WARN；review 产物按四种规范命名统计不阻塞。宿主工具 JSON 输出的 stats（req_entry_count / category_count / batch_total / batch_integrity）抄进步指标台账。
 
 **rc 语义**：`rc=1` = PRD 缺失 / blocking CLQ 未关闭（停步）；`rc=2` = **分批完整性断言失败**（各批 FC 去重并集 ≠ PRD §3.1 功能清单全集，或某 FC 落两批）——停下重新分片，禁止进入下一步（旧 SI-16 实测：13 批漏 FC-05，Phase 1 全部完成后 4a 合并才暴露，被迫补批 + 就地重排）。
 

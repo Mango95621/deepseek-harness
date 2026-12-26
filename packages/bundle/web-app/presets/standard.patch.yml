@@ -158,3 +158,9 @@
             name: '@deepseek-ai/dsh-yxspec-ui-skills'
           - id: yxspec-swe-skills
             name: '@deepseek-ai/dsh-yxspec-swe-skills'
+          - id: yxspec-product-skills
+            name: '@deepseek-ai/dsh-yxspec-product-skills'
+          - id: yxspec-sqt-skills
+            name: '@deepseek-ai/dsh-yxspec-sqt-skills'
+          - id: yxspec-ui-design-skills
+            name: '@deepseek-ai/dsh-yxspec-ui-design-skills'

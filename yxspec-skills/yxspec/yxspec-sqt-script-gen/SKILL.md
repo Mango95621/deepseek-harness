@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-sqt-script-gen'
 description: 'SYS.5 BP4 测试脚本生成编排：门控/能力文档同步/step 能力清单同步/测试用例同步/step 录制生成/发布冻结，主 agent 一次一步派发。仅由用户显式调用。'
-principle: '编排薄壳 + 确定性脚本代理：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据；所有提取/翻译/渲染/冻结必须走 auto_test 子模块内 gen_code/tools 确定性脚本（路径在各策略 config，缺失即停），禁止 AI 替代实现绕过脚本。执行规范：①能力文档变更先 sync-api 再 sync-tc（flow 拓扑序固定即 sync-api 优先）；②sync-api 完成自动 chain sync-capability（flow 边序表达，禁跳过）；③gen-steps dry-run 前置，0 undefined 自跳；④confirm 后 dry-run 后置，0 undefined 才算完成；⑤端点合规后置 lint 0 违规（dry-run 查不出幽灵端点）；⑥hand-fixed 段保护不覆盖，输出警告由人工决定；⑦每步完成后在 auto_test 子模块内独立 git 提交（前缀 Added:/Fixed:，平时不 bump 主仓指针）；⑧release-freeze 不代打 tag（tag 是用户对已测完的签字，本命令只消费）；⑨交互确认停步语义：sync-api 差异清单 / sync-capability 预览 / gen-steps preview 落盘即停等用户确认，未经确认禁止写入与提交。门控纪律：每阶段执行前完成门控、禁止跳过门控、上游审查未通过不得执行依赖它的子流程；上游产物变更后下游产物标 stale（重跑即重建）。SQT 全链常量（§0.1~§0.26）单源 = sqt-strategy 命令级 references/rules/sqt-constants.md（各引用步 config `constants` 指路，正文只引节号、禁止内联重述取值；workspace 顶层 `_sqt-constants.md` 项目覆盖件存在时优先）。临时文件一律用 auto_test 的 `_temp/`（子模块内 gitignore）或 `project/traceability/`，禁止 `/tmp/*`；多行 Python 禁止 heredoc 内嵌——先 Write 临时脚本再执行、用后删除。收口按 completed / completed_with_warnings / blocked / partial 报告（与任务级 pending/coding/done/failed/blocked 五态是两套维度，引用须注明层级）。'
+principle: '编排薄壳 + 确定性宿主工具代理：主 agent 盲执行、一次一步；每步以落盘产物 + 宿主工具 rc 为唯一完成依据；所有提取/翻译/渲染/冻结必须经宿主工具调用 auto_test 子模块内 gen_code/tools 确定性脚本（路径在各策略 config，缺失即停），禁止 AI 替代实现绕过脚本。执行规范：①能力文档变更先 sync-api 再 sync-tc（flow 拓扑序固定即 sync-api 优先）；②sync-api 完成自动 chain sync-capability（flow 边序表达，禁跳过）；③gen-steps dry-run 前置，0 undefined 自跳；④confirm 后 dry-run 后置，0 undefined 才算完成；⑤端点合规后置 lint 0 违规（dry-run 查不出幽灵端点）；⑥hand-fixed 段保护不覆盖，输出警告由人工决定；⑦每步完成后在 auto_test 子模块内独立 git 提交（前缀 Added:/Fixed:，平时不 bump 主仓指针）；⑧release-freeze 不代打 tag（tag 是用户对已测完的签字，本命令只消费）；⑨交互确认停步语义：sync-api 差异清单 / sync-capability 预览 / gen-steps preview 落盘即停等用户确认，未经确认禁止写入与提交。门控纪律：每阶段执行前完成门控、禁止跳过门控、上游审查未通过不得执行依赖它的子流程；上游产物变更后下游产物标 stale（重跑即重建）。SQT 全链常量（§0.1~§0.26）单源 = sqt-strategy 命令级 references/rules/sqt-constants.md（各引用步 config `constants` 指路，正文只引节号、禁止内联重述取值；workspace 顶层 `_sqt-constants.md` 项目覆盖件存在时优先）。临时文件一律用 auto_test 的 `_temp/`（子模块内 gitignore）或 `project/traceability/`，禁止 `/tmp/*`；宿主工具调用直接以工具参数表达，禁止用 bash heredoc 内嵌脚本，临时文件用后删除。收口按 completed / completed_with_warnings / blocked / partial 报告（与任务级 pending/coding/done/failed/blocked 五态是两套维度，引用须注明层级）。'
 inputs: '{"auto_test_root": "project/tests/auto_test", "tc_dir": "project/specs/sqt-tc", "tp_dir": "project/specs/sqt-tp", "cap_api_doc": "project/specs/sqt-tp/peripheral_skill_capability_api.md", "steps_dir": "project/tests/auto_test/features/steps", "step_cap": "project/specs/sqt-tp/step_capability.md", "features_dir": "project/tests/auto_test/features"}'
 outputs: '{"gate_status": "project/inputs/extracted/sqt-script-gen/gate-status.json", "sync_api_diff": "project/inputs/extracted/sqt-script-gen/sync_api_diff.json", "sync_cap_status": "project/inputs/extracted/sqt-script-gen/sync_capability_status.json", "sync_tc_status": "project/inputs/extracted/sqt-script-gen/sync_tc_status.json", "gen_steps_status": "project/inputs/extracted/sqt-script-gen/gen_steps_status.json", "freeze_status": "project/inputs/extracted/sqt-script-gen/release_freeze_status.json"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # SYS.5 测试脚本生成编排命令（AutoGenesis 唯一入口）
 
-> **定位**：编排薄壳。ASPICE SYS.5 BP4；本命令是 AutoGenesis 工具链的唯一规则源——不派发 worker subagent，不修改 SQT-TC / SQT-TP / 能力文档原文件（只读消费），不自立第二套业务实现。把 Gate 1~5 门控与五个 AutoGenesis 子流程全部下放各 step cell：机械判定（比对/自检/计数）沉 run.py rc，业务引擎（gen_code/tools）声明式调用（config 路径 + subprocess），交互确认点照半停止先例落盘停等。--mode 五子命令 + all 顺序链 = flow 拓扑序自然表达：gate-check 把本轮 mode 归一成 modes_active scope 记录落盘，范围外步幂等自跳。权威分层：normative = 本命令 io 契约 + 各策略执行书（脚本行为事实以业务 gen_code|tools 为准）；instantiation = project/config/yxspec.json（spec_id）与本轮 run_parameters；adjudication = 各 run.py 的 rc/stdout；机械可判非法配置直接停，语义级同层冲突停步上报。追溯链：sqt-tc-{func,if,nfr}-*.md → features/{func,if,nfr}/*.feature → features/steps/*_steps.py → step_capability.md（AUTOGEN 段）→ released/<tag>/ + MANIFEST.yaml（下游 sqt-auto-test，live 或 --released 冻结版回归）。
+> **定位**：编排薄壳。ASPICE SYS.5 BP4；本命令是 AutoGenesis 工具链的唯一规则源——不派发 worker subagent，不修改 SQT-TC / SQT-TP / 能力文档原文件（只读消费），不自立第二套业务实现。把 Gate 1~5 门控与五个 AutoGenesis 子流程全部下放各 step cell：机械判定（比对/自检/计数）沉宿主工具 rc，业务引擎（gen_code/tools）声明式调用（config 路径 + subprocess），交互确认点照半停止先例落盘停等。--mode 五子命令 + all 顺序链 = flow 拓扑序自然表达：gate-check 把本轮 mode 归一成 modes_active scope 记录落盘，范围外步幂等自跳。权威分层：normative = 本命令 io 契约 + 各策略执行书（脚本行为事实以业务 gen_code|tools 为准）；instantiation = project/config/yxspec.json（spec_id）与本轮 run_parameters；adjudication = 各宿主工具的 rc/stdout；机械可判非法配置直接停，语义级同层冲突停步上报。追溯链：sqt-tc-{func,if,nfr}-*.md → features/{func,if,nfr}/*.feature → features/steps/*_steps.py → step_capability.md（AUTOGEN 段）→ released/<tag>/ + MANIFEST.yaml（下游 sqt-auto-test，live 或 --released 冻结版回归）。
 
 ## 会话台账（命令级）
 
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

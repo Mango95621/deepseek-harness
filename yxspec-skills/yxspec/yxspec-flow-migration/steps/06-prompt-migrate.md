@@ -26,24 +26,12 @@ echo "gate: 输入就绪（1 项）"
 - **正文中的模型/档位自述行**（如 `**模型**：\`sonnet\``）是 frontmatter metadata 在正文里的延伸，同按 LD-001 处置：改写为中性表述（"由当前 harness 与用户配置决定"）并在 manifest 条目登记 `body_adaptation` 理由。**已声明的改写不算 fidelity 违规；未声明的正文偏离仍算违规。**
 - worker 的运行时上下文（绑定参数、workspace 路径）放在 **dispatch envelope**，**不写回** faithful prompt。
 
-```bash
-# 机械复制：strip frontmatter（首个 --- 到第二个 --- 之间）+ 紧随的一个约定分隔空行，其余逐字
-python3 - <<'PY'
-import pathlib, re
-src_root = pathlib.Path(r"project/inputs/migration-records")   # 旧世界源根见 component-map.md 的 source path 列
-# for each old agent file: 读正文 → 切 frontmatter → 写 target 的 prompts 目录（同名 .md，正文逐字）
-PY
-# 等价性检查（每个 prompt 都要过：source 正文去 frontmatter 后的规范化 hash == target 全文 hash）
-python3 - <<'PY'
-import hashlib, pathlib, re
-def norm(t: str) -> str: return t.replace("\r\n", "\n").replace("\r", "\n").strip()
-def body(t: str) -> str:
-    if t.startswith("---"):
-        end = t.find("\n---", 3)
-        if end > 0: t = t[end + 4:]
-    return norm(t)
-# 逐对比较 source/target，不等即停并报告该文件（不许把不等当"语义等价"放过）
-PY
+```text
+机械复制：strip frontmatter（首个 --- 到第二个 --- 之间）+ 紧随的一个约定分隔空行，其余逐字。
+旧世界源根见 component-map.md 的 source path 列；对每个旧 agent 文件：读正文 → 切 frontmatter → 写 target 的 prompts 目录（同名 .md，正文逐字）。
+
+等价性检查（每个 prompt 都要过）：source 正文去 frontmatter 后的规范化 hash == target 全文 hash。
+规范化 = 统一换行为 LF、去掉首尾空白；逐对比较 source/target，不等即停并报告该文件（不许把不等当"语义等价"放过）。
 ```
 
 **停并请求 refinement 的情形（不许自行处置）**：未知 frontmatter 字段、未闭合 frontmatter、正文改写、补充限制、标题重排、状态词统一。

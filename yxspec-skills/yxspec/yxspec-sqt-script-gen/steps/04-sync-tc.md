@@ -1,5 +1,5 @@
 
-> **本步原则**：4 Tier 分流处置：Tier A 可录制 → gen-steps 步录制；Tier B 缺 MCP 能力 → 先 sync-api 补能力文档再 sync-tc；Tier C 仅手工 → 保留 @needs-translation + @manual，CI exclude；Tier D DSL 不规范 → 回流 sqt-case-design 按受控词汇重写（本命令只分流不回写）。FD_TO_FEATURE 映射以业务 sync_tc.py 为单一真相源（按 FD 短码定向到 features/{func,if,nfr} 下对应 fc*-*.feature，未登记短码大声失败、禁臆造路径；单一域可经 --domain 专用通道定向）； Behave-native 优先、抽象 DSL 不再翻译兜底；--no-strict 是逃生舱不推荐（未命中 step 仍写入的旧行为）；翻译率 <95% 或 Tier 不一致 = 不视为完成，停步回流处置。同步/翻译全部走业务脚本，禁止替代实现。
+> **本步原则**：4 Tier 分流处置：Tier A 可录制 → gen-steps 步录制；Tier B 缺 MCP 能力 → 先 sync-api 补能力文档再 sync-tc；Tier C 仅手工 → 保留 @needs-translation + @manual，CI exclude；Tier D DSL 不规范 → 回流 sqt-case-design 按受控词汇重写（本命令只分流不回写）。FD_TO_FEATURE 映射以业务模块 `gen_code.sync_tc` 为单一真相源（按 FD 短码定向到 features/{func,if,nfr} 下对应 fc*-*.feature，未登记短码大声失败、禁臆造路径；单一域可经 --domain 专用通道定向）； Behave-native 优先、抽象 DSL 不再翻译兜底；--no-strict 是逃生舱不推荐（未命中 step 仍写入的旧行为）；翻译率 <95% 或 Tier 不一致 = 不视为完成，停步回流处置。同步/翻译全部走业务脚本，禁止替代实现。
 
 ## 会话台账（Step级）
 
@@ -26,21 +26,28 @@ echo "gate: 输入就绪（2 项）"
 
 **② 调业务引擎**（rc≠0 停步，沿 stdout/stderr 显式报告不合成成功）：
 
-```bash
-python3 project/traceability/mounts/scripts/tc_run.py --mode sync \
-  --auto-test-root project/tests/auto_test --module gen_code.sync_tc \
-  --pass-through="<组装好的透传参数串，如 --fd=MEDIA,SND --dry；取值以 -- 开头，必须用 = 形式传入>" --timeout 600 \
-  --tc-dir project/specs/sqt-tc --report project/tests/auto_test/_temp/sync_report.md \
-  --queues-dir project/tests/auto_test/sync_queues --tier-files "tier_a.txt,tier_b.txt,tier_c.txt,tier_d.txt" \
-  --pass-rate-min 95 \
-  --out project/inputs/extracted/sqt-script-gen/sync_tc_status.json --json
+```
+yxspec_sqt_tc_run {
+  mode: 'sync',
+  autoTestRoot: 'project/tests/auto_test',
+  module: 'gen_code.sync_tc',
+  passThrough: '<组装好的透传参数串，如 --fd=MEDIA,SND --dry；取值以 -- 开头，必须用 = 形式传入>',
+  timeout: 600,
+  tcDir: 'project/specs/sqt-tc',
+  report: 'project/tests/auto_test/_temp/sync_report.md',
+  queuesDir: 'project/tests/auto_test/sync_queues',
+  tierFiles: 'tier_a.txt,tier_b.txt,tier_c.txt,tier_d.txt',
+  passRateMin: 95,
+  out: 'project/inputs/extracted/sqt-script-gen/sync_tc_status.json',
+  json: true,
+}
 ```
 
 产出登记：`project/tests/auto_test/features/{func,if,nfr}/*.feature`（受管重建区）+ `project/tests/auto_test/_temp/sync_report.md`（同步报告；子模块内 `_temp/`，gitignored——**auto_test 子模块不是本仓 project/ 三分区管辖区，路径按旧文落业务仓**）+ `project/tests/auto_test/sync_queues/tier_{a,b,c,d}.txt`。**SQT-TC 源文档只读**（`project/specs/sqt-tc` 下 sqt-tc-*.md 是唯一真相源，本命令只读不改；SQT-TP / 能力文档同理）。
 
-**③ C1~C4 自检（机械半落留痕，run.py 内完成）**：
+**③ C1~C4 自检（机械半落留痕，宿主工具内完成）**：
 
-| 检查项 | 机械判据（run.py 抽取） | 语义半（主 agent 复述确认） |
+| 检查项 | 机械判据（宿主工具抽取） | 语义半（主 agent 复述确认） |
 |---|---|---|
 | [C1] 覆盖完整性 | 报告 rewritten/created/unmatched 计数落留痕 | 源文档每条非 @closed TC 均落到对应 feature |
 | [C2] 翻译率 | 报告翻译成功率 ≥ `95`% 才算过 | 低于下限不视为完成 |

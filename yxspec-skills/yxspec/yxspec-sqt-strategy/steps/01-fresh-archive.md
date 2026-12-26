@@ -20,14 +20,22 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：archive（--fresh 先破后立条件归档）** —— 判定主体是主 agent：本轮用户是否显式请求了 fresh 全新重刷。**无 fresh 请求 → 本步自跳**（零产物零写入，幂等，直接 `--next`）；有 fresh 请求 → 按下面 Step A 执行，Step B 红线随后续全流程生效。
 
-**Step A — 先破·隔离归档**（一条 bash 备料 + 一条 run.py，零生成动作）：
+**Step A — 先破·隔离归档**（一条 bash 备料 + 一次宿主工具调用，零生成动作）：
 
 ```bash
 RUN_ID="fresh-$(date +%Y%m%d-%H%M%S)"
-python3 project/traceability/mounts/scripts/guard.py --specs-tp-dir project/specs/sqt-tp \
-  --archive-root project/.fresh-archive --run-id "$RUN_ID" \
-  --protected-files "step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md" --protected-dirs "project/specs/sqt-tr,project/specs/sys,project/inputs" \
-  --gitignore .gitignore --json
+```
+
+```
+yxspec_sqt_sqt_strategy_guard {
+  specsTpDir: 'project/specs/sqt-tp',
+  archiveRoot: 'project/.fresh-archive',
+  runId: '$RUN_ID',
+  protectedFiles: 'step_capability.md,stimulus_observation_map.md,peripheral_skill_capability_api.md',
+  protectedDirs: 'project/specs/sqt-tr,project/specs/sys,project/inputs',
+  gitignore: '.gitignore',
+  json: true,
+}
 ```
 
 归档目录由 guard 在全部校验通过后自建（拒绝路径零写入，不留空目录）。

@@ -10,8 +10,8 @@
 >
 > **维护方式**：
 > - 文档更新 = 直接编辑 + git 提交（**无脚本生成器；文档是真相源，代码映射表服从文档**）
-> - 更新后必跑校验（在 auto_test 子模块下）：`python3 -m gen_code.sync_api`（三表 vs
->   文档差异报告；CI 模式 `--check` 不一致 exit 1）；不一致清零后方可认为收口
+> - 更新后必跑校验：`yxspec_sqt_diff_run { mode: 'diff', autoTestRoot: 'project/tests/auto_test', module: 'gen_code.sync_api', capApiDoc: 'project/specs/sqt-tp/peripheral_skill_capability_api.md', out: '<差异留痕 JSON 路径>', json: true }`（三表 vs
+>   文档差异报告；`checkArgs: '--check'` 不一致 exit 1）；不一致清零后方可认为收口
 > - 新增 MCP 服务/端点按 5 步登记法同步代码侧三表（见 §3.7）
 
 ---
@@ -136,7 +136,7 @@ spec 为准并注明出处）
 2. `gen_code/gen_code_engine.py` 的 `SERVICE_MAP` / `API_PATH_MAP` 加 tool→action
 3. `gen_code/sync_api.py` 的 `SVC_PREFIX` 加前缀
 4. `profiles/devices.yaml` 的 `mcp_ports` 加键
-5. 跑 `python3 -m gen_code.sync_api` 至 0 不一致 → `/yxspec-sqt-script-gen
+5. 跑 `yxspec_sqt_diff_run { mode: 'diff', autoTestRoot: 'project/tests/auto_test', module: 'gen_code.sync_api', capApiDoc: 'project/specs/sqt-tp/peripheral_skill_capability_api.md', out: '<差异留痕 JSON 路径>', json: true }` 至 0 不一致 → `/yxspec-sqt-script-gen
    --mode=sync-capability` 刷新 step_capability
 
 > 例外：multipart 上传 / DELETE 等调用器不支持的动词/封装不入 API_PATH_MAP，其 step

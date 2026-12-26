@@ -19,7 +19,7 @@
 
 ## §1 G2/G3 用例套件协议
 
-### 1.1 环境变量（由 pc_smoke_run.py 按 params.yaml `func_suites.*.env` 注入）
+### 1.1 环境变量（由 `yxspec_sqt_pc_smoke_run` 按 params.yaml `func_suites.*.env` 注入）
 
 | 环境变量 | 含义 |
 |---------|------|
@@ -43,7 +43,7 @@
 
 ### 1.4 JSON 行输出（推荐，结构化解析优先通道）
 
-在每条人类可读行之后**追加**一行 JSON（pc_smoke_run.py 双通道：JSON 优先，regex 兜底历史格式；
+在每条人类可读行之后**追加**一行 JSON（`yxspec_sqt_pc_smoke_run` 双通道：JSON 优先，regex 兜底历史格式；
 两通道均未命中 → 判"疑似 SIM 输出格式变更"失败）：
 
 ```json
@@ -81,7 +81,7 @@ pc_pos_gate / ui-autotune 的检测通道默认 `lvgl`（像素兜底）。sim �
 [DUMP] END
 ```
 
-硬性要求（解析端 ui_pos_detect.py 依赖）：
+硬性要求（解析端 `yxspec_autotune_ui_pos_detect` 依赖）：
 
 - **必须包在 `[DUMP] BEGIN` / `[DUMP] END` 之间**：解析端只取**最后一个完整段**（island 屏重复渲染 /
   重试补投会多次打印，取末段防串屏）；段内行格式为 4 个整数（x y w h，屏幕**绝对坐标**）+ class 名 +
@@ -98,15 +98,15 @@ spec 的 `expected` 坐标**必须源于 UI/UE 设计意图**，否则 U 门禁�
 
 | 途径 | 语义 | 用途 |
 |------|------|------|
-| `uiue-parse` 产物 → `ui_pos_spec.py --positions-md UE_*.md` → spec | **验收**：渲染结果 vs 设计稿 | **唯一正规建 spec 途径**（新项目强制） |
+| `uiue-parse` 产物 → `yxspec_autotune_ui_pos_spec { positionsMd: 'UE_*.md' }` → spec | **验收**：渲染结果 vs 设计稿 | **唯一正规建 spec 途径**（新项目强制） |
 | 手写 spec（坐标从设计稿量取） | 验收 | 允许（小屏/无 UE 笔记时） |
 | sim `[DUMP]` 实测坐标 → 反向生成 spec | **回归**：这次渲染 vs 上次渲染 | **禁止用于建 spec**；仅允许两种用途：① 校验——跑一遍比对 UE 期望 vs 实际渲染的系统性偏移，人工裁决修实现还是修期望；② fixmap 调试辅助 |
 
 为什么禁止（示例项目 实证教训）：DUMP 反向冻结 = "现状即期望"——实现一开始就偏 20px，冻结后它就成了
-"正确答案"，实现错误被固化为基线**原样流到真机**（示例项目 的 12 屏 spec 即 `_tmp_gen_spec.py`
+"正确答案"，实现错误被固化为基线**原样流到真机**（示例项目 的 12 屏 spec 即 `_tmp_gen_spec`
 从 DUMP 反向冻结的历史捷径产物，文件名自称 _tmp_）。
 
-新项目落地顺序：`uiue-parse`（38 屏 UI 图 + 绝对坐标素材链）→ `ui_pos_spec.py --positions-md` 建
+新项目落地顺序：`uiue-parse`（38 屏 UI 图 + 绝对坐标素材链）→ `yxspec_autotune_ui_pos_spec { positionsMd: '<UE_*.md>' }` 建
 spec → 首轮跑 U 必然有系统性 SHIFTED（UE 视觉坐标 ≠ LVGL 容器布局推导坐标，天然有差）→ 逐元素
 裁决"修实现（fixmap 映射坐标宏）/ 修期望（spec 校正）"→ 收敛后 U 才是真正的验收门。
 存量项目已用反向 spec 的：不推倒，按屏抽样比对 UE 期望 vs 现状，偏差大的屏渐进切换。
@@ -129,20 +129,20 @@ spec → 首轮跑 U 必然有系统性 SHIFTED（UE 视觉坐标 ≠ LVGL 容�
 
 ## §4 V 像素断言：截图契约
 
-**产图入口（框架侧已补齐，2026-09-07）**：`tools/pc-verify/pc_snapshot_run.py` —— run skill
+**产图入口（框架侧已补齐，2026-09-07）**：宿主工具 `yxspec_sqt_pc_snapshot_run` —— run skill
 步骤 3d-0 调它按 scenes × themes 批跑产图。机制：复用项目侧 ui-autotune 适配器（bash 内
 source 后调 `autotune_snapshot <screen> <out>`，导航/抓帧能力来自渲染配方
 `ui_autotune_screens.yaml`），产物经 `pc_sim/snap_staging/` 中转后由工具归档。要点：
 
 - **归档命名**：`<out-dir>/<theme>/<exe_name>__<scene>__<n>.ppm`（exe_name 取 params
   `pc_sim.exe_name`；scene = project/scenes/*.yaml 的 scene_id；n 为帧序号，flash 断言取同
-  scene 多帧，`--frames` 控制）。
-- **主题维度如实降级**：项目 sim 有主题切换入口时经 `--theme-env <键名>`（如 `SIM_THEME`）
+  scene 多帧，`frames` 参数控制）。
+- **主题维度如实降级**：项目 sim 有主题切换入口时经 `themeEnv: '<键名>'`（如 `SIM_THEME`）
   逐主题透传重跑；**无入口时非首主题 `skipped_no_theme_entry`**（如实报告，禁止复制首主题图
   冒充多主题——示例项目 现状即无入口，v1 只采 on 态见 params `themes_cartesian` 注释）。
-- **Windows 主机必传 `--wsl <发行版>`**：适配器/sim 需 WSL bash（Windows python 的 `bash`
+- **Windows 主机必传 `wsl: '<发行版>'`**：适配器/sim 需 WSL bash（Windows 侧 `bash`
   是 Git Bash——无 /mnt 语义、跑不了 sim ELF，实跑踩坑）。Linux 主机直跑。
-- 消费端（`pc_visual_check.py`）只比对不产图；快照新鲜度由 run skill 步骤 3d-0 的
+- 消费端（`yxspec_sqt_pc_visual_check`）只比对不产图；快照新鲜度由 run skill 步骤 3d-0 的
   现产/显式复用留痕机制保障（`v_snapshot_source.txt`）。
 - `SIM_SNAPSHOT=1`（sim_main.c 快照模式）只产固定名 `sim_snapshot*.ppm`，与本契约无关，
   仅用于人工调试。
@@ -151,8 +151,7 @@ source 后调 `autotune_snapshot <screen> <out>`，导航/抓帧能力来自渲�
 ## §5 接入自检（新项目接好后跑一遍）
 
 ```bash
-bash tools/pc-verify/_smoke_test.sh          # 框架工具链自检（不依赖项目 sim）
-python tools/pc-verify/pc_migrate_check.py --project-root <proj>   # 一条命令：schema + 六组前置物缺项清单
-python tools/pc-verify/check_params_compat.py --project-root <proj>   # params schema（pc_migrate_check 内含）
+yxspec_sqt_pc_migrate_check { projectRoot: '<proj>' }        # 一条命令：schema + 六组前置物缺项清单
+yxspec_sqt_check_params_compat { projectRoot: '<proj>' }     # params schema（pc_migrate_check 内含）
 # 然后逐组小步验证：G0 → G1/S1 → U → G2 → G3 → V
 ```

@@ -1,5 +1,5 @@
 
-> **本步原则**：量化判定由 run.py 正则计数机械裁决、语义判定由主 agent 按 §0.19 D 门控阈值逐条识别回填，严格分层——AI 禁改 run.py 计数、禁在 run.py rc≠0 时自报通过。D 门控阈值权威 §0.19（D1 量化覆盖率 ≥90% + 五要素语义完整率 ≥95% WARN 级 / D2 健壮性 BVA·异常 ≥10% / D3 鲁棒性超时 ≥5%·无效值 ≥10%·状态转换 ≥10% / D6 通信可靠性 / D8 生命周期）；D1/语义率分母 = testable（non-testable/pending 单独列示）；D2/D3 结构性不适用子项标 N/A 不计判并写理由，禁止硬判 0% 造成假 FAIL/假 PASS。D6/D8 本步只登记各文件贡献值，项目级 rollup 判定唯一执行点是 rollup-d6-d8 步——禁止各文件本文件级自判 blocked。诊断结果填充到对应文档 §7（不生成独立文件）。
+> **本步原则**：量化判定由宿主工具正则计数机械裁决、语义判定由主 agent 按 §0.19 D 门控阈值逐条识别回填，严格分层——AI 禁改宿主工具计数、禁在宿主工具 rc≠0 时自报通过。D 门控阈值权威 §0.19（D1 量化覆盖率 ≥90% + 五要素语义完整率 ≥95% WARN 级 / D2 健壮性 BVA·异常 ≥10% / D3 鲁棒性超时 ≥5%·无效值 ≥10%·状态转换 ≥10% / D6 通信可靠性 / D8 生命周期）；D1/语义率分母 = testable（non-testable/pending 单独列示）；D2/D3 结构性不适用子项标 N/A 不计判并写理由，禁止硬判 0% 造成假 FAIL/假 PASS。D6/D8 本步只登记各文件贡献值，项目级 rollup 判定唯一执行点是 rollup-d6-d8 步——禁止各文件本文件级自判 blocked。诊断结果填充到对应文档 §7（不生成独立文件）。
 
 ## 会话台账（Step级）
 
@@ -18,22 +18,33 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**策略：tr-metrics（TR 量化计数，确定性脚本）** —— 对本轮路由类别的 TR 文件做机械正则计数并落留痕（阈值判定不在此步——本 cell 只产计数，门控阈值对照在 diag 语义半与 coverage-gate 完成）。`--review` 模式（对已有 TR 只诊断不重生成，旧 Gate R）从此步开始生效：按 `--category`/`--domain` 路由扫描已有文件直接计数，文件缺失 → rc=1（「目标类别 TR 文档不存在，请先执行生成模式」），本步不再触发重生成。
+**策略：tr-metrics（TR 量化计数，确定性宿主工具）** —— 对本轮路由类别的 TR 文件做机械正则计数并落留痕（阈值判定不在此步——本 cell 只产计数，门控阈值对照在 diag 语义半与 coverage-gate 完成）。`--review` 模式（对已有 TR 只诊断不重生成，旧 Gate R）从此步开始生效：按 `--category`/`--domain` 路由扫描已有文件直接计数，文件缺失 → rc=1（「目标类别 TR 文档不存在，请先执行生成模式」），本步不再触发重生成。
 
-```bash
-python3 project/traceability/mounts/scripts/quantify-tr-metrics.py --tr-dir project/specs/sqt-tr \
-  --category <FUNC|NFR|IF|ALL> [--domain <fd>] \
-  --func-glob "project/specs/sqt-tr/sqt-tr-func-*.md" --nfr-glob "project/specs/sqt-tr/sqt-tr-nfr-*.md" --if-glob "project/specs/sqt-tr/sqt-tr-if-*.md" \
-  --tr-id-patterns "TR-FUNC-[A-Z0-9]+-\d{3},TR-NFR-[A-Z0-9]+-[A-Z0-9]+-\d{3},TR-IF-[A-Z0-9]+-\d{3}" \
-  --numeric-pattern-struct "(?:≤|≥|=|<|>|±)\s*\d+(\.\d+)?|0x[0-9A-Fa-f]+|\d+~\d+" --numeric-pattern-units "\d+(\.\d+)?\s*(ms|s|条|次|%|℃|V|A|km/h|Hz|MB|GB|KB|dBm?|kPa|kg|mA|分钟|小时|h|byte|B|W|km|m|mm|cm|g|帧|bit|位|s²)" \
-  --d2-bva-kw "BVA,边界值,边界点" --d2-invalid-kw "异常,无效值,非法,非法帧" \
-  --d3-timeout-kw "超时,重试" --d3-invalid-kw "无效值,非法值,超范围,越界" --d3-state-kw "状态转换,状态迁移,无效转换" \
-  --d6-offline-kw "周期报文,刷新,去重" --d8-lifecycle-kw "首次上电,冷启动,OTA,重启,复位,看门狗,USB 插拔" \
-  --nfr-subsections "4.1,4.2,4.3,4.4,4.5,4.6,4.7,4.8" \
-  --out project/inputs/extracted/sqt-tr-analysis/tr-metrics.json --json
+```
+yxspec_sqt_quantify_tr_metrics {
+  trDir: 'project/specs/sqt-tr',
+  category: '<FUNC|NFR|IF|ALL>',
+  domain: '<fd>',
+  funcGlob: 'project/specs/sqt-tr/sqt-tr-func-*.md',
+  nfrGlob: 'project/specs/sqt-tr/sqt-tr-nfr-*.md',
+  ifGlob: 'project/specs/sqt-tr/sqt-tr-if-*.md',
+  trIdPatterns: 'TR-FUNC-[A-Z0-9]+-\\d{3},TR-NFR-[A-Z0-9]+-[A-Z0-9]+-\\d{3},TR-IF-[A-Z0-9]+-\\d{3}',
+  numericPatternStruct: '(?:≤|≥|=|<|>|±)\\s*\\d+(\\.\\d+)?|0x[0-9A-Fa-f]+|\\d+~\\d+',
+  numericPatternUnits: '\\d+(\\.\\d+)?\\s*(ms|s|条|次|%|℃|V|A|km/h|Hz|MB|GB|KB|dBm?|kPa|kg|mA|分钟|小时|h|byte|B|W|km|m|mm|cm|g|帧|bit|位|s²)',
+  d2BvaKw: 'BVA,边界值,边界点',
+  d2InvalidKw: '异常,无效值,非法,非法帧',
+  d3TimeoutKw: '超时,重试',
+  d3InvalidKw: '无效值,非法值,超范围,越界',
+  d3StateKw: '状态转换,状态迁移,无效转换',
+  d6OfflineKw: '周期报文,刷新,去重',
+  d8LifecycleKw: '首次上电,冷启动,OTA,重启,复位,看门狗,USB 插拔',
+  nfrSubsections: '4.1,4.2,4.3,4.4,4.5,4.6,4.7,4.8',
+  out: 'project/inputs/extracted/sqt-tr-analysis/tr-metrics.json',
+  json: true,
+}
 ```
 
-`--json` 计数（逐文件 + 汇总）抄进步指标台账，并作为 diag 语义半与 coverage-gate 的判定输入：
+JSON 计数（逐文件 + 汇总）抄进步指标台账，并作为 diag 语义半与 coverage-gate 的判定输入：
 
 | 计数 | 口径 |
 |---|---|
@@ -63,15 +74,22 @@ rc 语义：`0` = 计数落盘（数值本身不判 PASS/FAIL）；`1` = 路由�
 
 **④ 语义判定留痕收口**（rc≠0 停步——§7 未填充完整或与机械计数矛盾）：
 
-```bash
-python3 project/traceability/mounts/scripts/check.py --metrics project/inputs/extracted/sqt-tr-analysis/tr-metrics.json --tr-dir project/specs/sqt-tr \
-  --category <FUNC|NFR|IF|ALL> --func-glob "project/specs/sqt-tr/sqt-tr-func-*.md" \
-  --nfr-glob "project/specs/sqt-tr/sqt-tr-nfr-*.md" --if-glob "project/specs/sqt-tr/sqt-tr-if-*.md" \
-  --sem-rate <五要素语义完整率 0~1> --tolerance 0.02 \
-  --out project/inputs/extracted/sqt-tr-analysis/quality-diag.json --json
+```
+yxspec_sqt_sqt_tr_analysis_check {
+  metrics: 'project/inputs/extracted/sqt-tr-analysis/tr-metrics.json',
+  trDir: 'project/specs/sqt-tr',
+  category: '<FUNC|NFR|IF|ALL>',
+  funcGlob: 'project/specs/sqt-tr/sqt-tr-func-*.md',
+  nfrGlob: 'project/specs/sqt-tr/sqt-tr-nfr-*.md',
+  ifGlob: 'project/specs/sqt-tr/sqt-tr-if-*.md',
+  semRate: <五要素语义完整率 0~1>,
+  tolerance: 0.02,
+  out: 'project/inputs/extracted/sqt-tr-analysis/quality-diag.json',
+  json: true,
+}
 ```
 
-check 校验三件事：路由类别各文件 §7 标题存在且非空壳（无 `AI_FILL` 残留于 §7 门控表实测值/结果列）；`--sem-rate`（① 的识别结果）与 §7.2 登记值一致；`project/inputs/extracted/sqt-tr-analysis/tr-metrics.json` 计数与 §7 实测值同源（AI 禁改 run.py 计数）。留痕落 `project/inputs/extracted/sqt-tr-analysis/quality-diag.json`，post 门控可检。
+check 校验三件事：路由类别各文件 §7 标题存在且非空壳（无 `AI_FILL` 残留于 §7 门控表实测值/结果列）；`--sem-rate`（① 的识别结果）与 §7.2 登记值一致；`project/inputs/extracted/sqt-tr-analysis/tr-metrics.json` 计数与 §7 实测值同源（AI 禁改宿主工具计数）。留痕落 `project/inputs/extracted/sqt-tr-analysis/quality-diag.json`，post 门控可检。
 
 > rc 语义：`0` = §7 填充完整（FAIL 项如实登记不阻塞本步——门控裁决归 coverage-gate）；`1` = §7 结构缺失/计数矛盾 → 修正 §7 后重跑 ④。D6/D8 项目级 rollup 与覆盖率门控在后续 rollup-d6-d8 / coverage-gate 步执行；本步不重复判定。
 

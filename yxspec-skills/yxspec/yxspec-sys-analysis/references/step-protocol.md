@@ -19,7 +19,7 @@ git tag -l 'yxspec/*' | xargs -r git tag -d # 清快照 tag（快照表仍在）
 
 ## 失败埋点字段纪律
 
-- `rc/repro/evidence` 机械抄自失败现场（终端回显/脚本 stderr），不凭记忆编；`category/guess` 是判断，拿不准选 `other`。
+- `rc/repro/evidence` 机械抄自失败现场（终端回显/宿主工具 stderr），不凭记忆编；`category/guess` 是判断，拿不准选 `other`。
 - severity：停步类 = `block`（gate 拦停 / rc≠0 / post 未落盘 / retry 耗尽 / 契约不符）；未停步但异常 = `warn`。
 - 可选参数：`[--severity block|warn] [--action <策略/impl>] [--guess "<一句话初判>"]`。
 - 重跑中每轮失败各记一条；汇总报告（修 bug 时用）走 fault 策略的 `report` 子命令。

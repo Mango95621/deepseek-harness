@@ -1,5 +1,5 @@
 
-> **本步原则**：spec_id 只取自 project/config/yxspec.json（禁止硬编码字面量、禁止从文件名 glob 反推），取到的值绑定全流程产物命名与编号前缀，派发 worker 时显式注入、worker 不二次读配置。Gate 1/2 任一缺失 = 全局阻塞停步（先跑上游 sqt-strategy / sqt-tr-analysis）；Gate 3 缺失 = 标注 WARNING 继续；Gate 4/5 是双 review 硬门——verdict 判定逐字报告，rejected/缺失任一即停步，不存在跳过审查继续生成的路径；Gate 6 口径 = 读到 `*-parser/references/*.md` 内容并以其 cmd_id 全集为覆盖分母（『skill 目录存在』≠『已消费』），全链统一口径与 TR/Strategy 同标准：references 与 parsed 均缺时仅 IF 类 blocked，FUNC/NFR 可继续。六门判定全部沉 run.py rc 语义，禁止带病进入上下文装载。
+> **本步原则**：spec_id 只取自 project/config/yxspec.json（禁止硬编码字面量、禁止从文件名 glob 反推），取到的值绑定全流程产物命名与编号前缀，派发 worker 时显式注入、worker 不二次读配置。Gate 1/2 任一缺失 = 全局阻塞停步（先跑上游 sqt-strategy / sqt-tr-analysis）；Gate 3 缺失 = 标注 WARNING 继续；Gate 4/5 是双 review 硬门——verdict 判定逐字报告，rejected/缺失任一即停步，不存在跳过审查继续生成的路径；Gate 6 口径 = 读到 `*-parser/references/*.md` 内容并以其 cmd_id 全集为覆盖分母（『skill 目录存在』≠『已消费』），全链统一口径与 TR/Strategy 同标准：references 与 parsed 均缺时仅 IF 类 blocked，FUNC/NFR 可继续。六门判定全部沉宿主工具 rc 语义，禁止带病进入上下文装载。
 
 ## 会话台账（Step级）
 
@@ -22,18 +22,25 @@ echo "gate: 输入就绪（4 项）"
 
 **① Gate 0~6 机械判定**（rc=1 → 停步——issues 即停步原因，不得带病进入上下文装载；rc=2 → 带警告继续，警告文本随步携带不得静默）：
 
-```bash
-python3 project/traceability/mounts/scripts/gate.py \
-  --spec-config project/config/yxspec.json --tp-dir project/specs/sqt-tp \
-  --tr-dir project/specs/sqt-tr --sys-dir project/specs/sys \
-  --parsed-dir project/inputs/parsed \
-  --tp-glob "project/specs/sqt-tp/sqt-tp-*.md" --tr-glob "project/specs/sqt-tr/sqt-tr-*.md" \
-  --sys-arch-glob "sys-arch-*.md" \
-  --review-tp-glob "project/specs/sqt-tp/review-sqt_strategy-*.md" --review-tr-glob "project/specs/sqt-tr/review-sqt_tr-*.md" \
-  --review-verdict-pass "approved,conditional" \
-  --if-keywords "协议帧,cmd_id,字段编码,QoS,CRC,离线缓存" \
-  --references-glob "**/*-parser/references/*.md" --naming project/traceability/mounts/scripts/yxspec_naming.py \
-  --out project/inputs/extracted/sqt-case-design/gate-status.json --json
+```
+yxspec_sqt_sqt_case_design_gate {
+  specConfig: 'project/config/yxspec.json',
+  tpDir: 'project/specs/sqt-tp',
+  trDir: 'project/specs/sqt-tr',
+  sysDir: 'project/specs/sys',
+  parsedDir: 'project/inputs/parsed',
+  tpGlob: 'project/specs/sqt-tp/sqt-tp-*.md',
+  trGlob: 'project/specs/sqt-tr/sqt-tr-*.md',
+  sysArchGlob: 'sys-arch-*.md',
+  reviewTpGlob: 'project/specs/sqt-tp/review-sqt_strategy-*.md',
+  reviewTrGlob: 'project/specs/sqt-tr/review-sqt_tr-*.md',
+  reviewVerdictPass: 'approved,conditional',
+  ifKeywords: '协议帧,cmd_id,字段编码,QoS,CRC,离线缓存',
+  referencesGlob: '**/*-parser/references/*.md',
+  naming: 'yxspec_sqt_yxspec_naming',
+  out: 'project/inputs/extracted/sqt-case-design/gate-status.json',
+  json: true,
+}
 ```
 
 rc 语义：
@@ -46,7 +53,7 @@ rc 语义：
 
 六门 gate（旧 Gate 0~6 逐字口径）：
 
-- **Gate 0 spec_id**：只取自 `project/config/yxspec.json`，禁止硬编码字面量、禁止从文件名 glob 反推；配置缺失时先执行 `python3 project/traceability/mounts/scripts/yxspec_naming.py ensure-config`（vendor 副本，创建默认配置后仍以磁盘现值为准）；取到的值以 `{spec_id}` 绑定全流程产物命名与编号前缀。
+- **Gate 0 spec_id**：只取自 `project/config/yxspec.json`，禁止硬编码字面量、禁止从文件名 glob 反推；配置缺失时先执行 `yxspec_sqt_yxspec_naming { command: 'ensure-config' }`（创建默认配置后仍以磁盘现值为准）；取到的值以 `{spec_id}` 绑定全流程产物命名与编号前缀。
 - **Gate 1 SQT-TP 存在**：`project/specs/sqt-tp/sqt-tp-*.md` 命中 ≥1；缺失 → rc=1 阻塞：「测试策略方案未完成，请先执行 yxspec-sqt-strategy」。
 - **Gate 2 SQT-TR 存在**：`project/specs/sqt-tr/sqt-tr-*.md` 命中 ≥1；缺失 → rc=1 阻塞：「测试需求未完成，请先执行 yxspec-sqt-tr-analysis」。
 - **Gate 3 SYS-ARCH（推荐）**：`sys-arch-*.md` 命中即登记路径；缺失 → rc=2 + 标注 `[WARNING: 无 SYS-ARCH，测试上下文（组件交互/接口协议细节/时序约束/性能阈值/故障注入点）基于 SQT-TR 推导]`。
@@ -54,11 +61,11 @@ rc 语义：
 - **Gate 5 review-sqt_tr 硬门**：`project/specs/sqt-tr/review-sqt_tr-*.md` 同口径判定；不过 → rc=1 阻塞：「测试需求审查未通过，请先执行 review sqt_tr」。
 - **Gate 6 IF 协议 references 强制消费检查**（验消费而非验存在 · 全链统一口径：TR Gate 2 / Strategy Gate 3 同标准）：判定「存在 IF 需求」= SQT-TR 分文件含 `协议帧,cmd_id,字段编码,QoS,CRC,离线缓存` 之一。存在时按两优先级检查：① 主输入源 `**/*-parser/references/*.md`（`*-parser/references/*.md`）——**必须能读到非空内容**并以其 cmd_id 全集作为覆盖分母（仅「skill 目录存在」不算通过）；② 辅助输入源 `project/inputs/parsed` 原始协议文档——仅 references 缺失时降级，标 `[WARNING: skill references 缺失，降级 raw doc]`。①②全缺 → rc=2 仅 IF 类 blocked（不整令牌停）：「IF 接口测试缺少协议 references 输入源，SQT-TP §7.4.1 未提供有效 `*-parser/references/*.md`。方案 1（推荐）：提供协议解析能力 references 目录；方案 2：提供原始协议文档并执行 SOR 文档解析（降级备用源）；方案 3：重新执行 sqt-strategy 更新协议文档输入源清单」。不存在 IF 需求 → 跳过本检查。
 
-**② 复述结论**：向用户复述 `--json` stats——六门逐项结论（WARNING / IF blocked 要显式说）、双 review verdict 判定值与报告文件名、SQT-TR/SQT-TP/协议源清单、`{spec_id}` 绑定值。rc=1 按上表停步；rc=2 带警告进 load-context。
+**② 复述结论**：向用户复述 JSON stats——六门逐项结论（WARNING / IF blocked 要显式说）、双 review verdict 判定值与报告文件名、SQT-TR/SQT-TP/协议源清单、`{spec_id}` 绑定值。rc=1 按上表停步；rc=2 带警告进 load-context。
 
 **③ 降级留痕（源运行经验 P1 · 协议 references 环境漂移）**：Gate 6 走降级（references 缺失用 parsed raw doc）或命中失效路径时，**不得静默**——把失效路径与待补项写进本步 fault 台账/遥测（`project/traceability/sqt-case-design/`），并在结论复述中显式列出；上游 SQT-TP §7.4.1 登记路径与实际解析器不符时，本命令**不臆改 SQT-TP**，交上游重登记/重建 parser 后恢复 references 主源。
 
-> 门禁纪律：六项判定全部沉在 run.py rc 语义里；判定留痕落 `project/inputs/extracted/sqt-case-design/gate-status.json`，post 门控可检。verdict 行式解析（frontmatter/报告头 `verdict:` 或 `final_verdict:` 键，手写行扫描不 import yaml）。
+> 门禁纪律：六项判定全部沉在宿主工具 rc 语义里；判定留痕落 `project/inputs/extracted/sqt-case-design/gate-status.json`，post 门控可检。verdict 行式解析（frontmatter/报告头 `verdict:` 或 `final_verdict:` 键，手写行扫描不 import yaml）。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

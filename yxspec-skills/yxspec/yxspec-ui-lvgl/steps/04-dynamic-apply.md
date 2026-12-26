@@ -18,33 +18,31 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：designer-caps（Designer 能力探测，前置一次）** —— **本脚本不调用 MCP，也不应尝试调用**（实测：Designer bridge 只监听 Windows 回环，跨环境直连不通；MCP 握手由主 agent 的 MCP 客户端完成）。职责切分：脚本做环境预检 + 结果落盘；主 agent 用 `mcp__beken_lvgl_ui_designer__*` 执行 `batch_get`。
+**策略：designer-caps（Designer 能力探测，前置一次）** —— **`yxspec_ui_design_probe_designer_caps` 不调用 MCP，也不应尝试调用**（实测：Designer bridge 只监听 Windows 回环，跨环境直连不通；MCP 握手由主 agent 的 MCP 客户端完成）。职责切分：工具做环境预检 + 结果落盘；主 agent 用 `mcp__beken_lvgl_ui_designer__*` 执行 `batch_get`。
 
 **① 环境/bridge 预检**（rc=3 = Designer 未运行 / bridge 不通 → 提示用户后停步，不盲试）：
 
-```bash
-python3 project/traceability/mounts/scripts/probe-designer-caps.py --check-env --port 39001 \
-  --timeout 25 --snapshot project/traceability/invocations/ui-lvgl/probe-env.json --json
+```
+yxspec_ui_design_probe_designer_caps { checkEnv: true, port: 39001, timeout: 25, snapshot: 'project/traceability/invocations/ui-lvgl/probe-env.json', json: true }
 ```
 
 **② 打印待探测项与结果 schema**（主 agent 据此发起 `batch_get`）：
 
-```bash
-python3 project/traceability/mounts/scripts/probe-designer-caps.py --schema --json
+```
+yxspec_ui_design_probe_designer_caps { schema: true, json: true }
 ```
 
 探测四项（源 PROBE_ITEMS 逐字）：`component_visible_property`（组件是否支持 visible/hidden 类属性——用于 state_light 亮灭切换）/ `component_property_names`（显隐相关键名原文）/ `widget_types_available`（可创建控件类型，确认 `label` / `digitalclock` 可用）/ `font_available`（`montserrat` 可用？`alibaba_puhuiti` 字符集不全，实测禁用）。
 
-**③ 落盘主 agent 的 MCP 探测结果**（把 batch_get 结论写成 schema 形态 JSON 后交给 `--record`）：
+**③ 落盘主 agent 的 MCP 探测结果**（把 batch_get 结论写成 schema 形态 JSON 后交给 `record`）：
 
-```bash
-python3 project/traceability/mounts/scripts/probe-designer-caps.py --record <probe-result.json> --spec-config project/config/yxspec.json \
-  --ui-dir project/specs/ui-lvgl --json
+```
+yxspec_ui_design_probe_designer_caps { record: '<probe-result.json>', specConfig: 'project/config/yxspec.json', uiDir: 'project/specs/ui-lvgl', json: true }
 ```
 
 产物 `project/specs/ui-lvgl/designer-caps-{spec_id}.json`（有效 spec_id 代入）：`caps` / `designer_reachable` / `ai_workspace_path` / `probe_items_answered` / `probe_items_missing` / `notes`。**四项缺任一 → 复述缺项并停步**（未探测项禁止臆断）。
 
-**state_light 承载决策**（脚本按 `component_visible_property` 直接给结论，落进 JSON）：
+**state_light 承载决策**（`yxspec_ui_design_probe_designer_caps` 按 `component_visible_property` 直接给结论，落进 JSON）：
 
 | 探测值 | 结论 |
 |---|---|
@@ -74,7 +72,7 @@ python3 project/traceability/mounts/scripts/probe-designer-caps.py --record <pro
 
 **留痕（本步产物）**：逐页结论写 `project/traceability/invocations/ui-lvgl/dynamic-apply.json`（JSON：`page` / 逐条 `{swr_id, component, binding_class, action, result, note}` / `unsupported_diff`（能力不足项与处置）/ `reminded_save` / `finished_at`）——Designer 工程内改动无仓内文件，本留痕 + 探测 caps 是本步可判定的落盘物。
 
-**边界**：不重跑合成差值门控（该门控属上游静态还原的坐标/素材校验；动态化是有意偏离原稿，改用截图目检 + 坐标一致性校验）。禁止直接编辑 `.bkprj` 或写工程 `assets/`——一切走 Designer MCP。Designer 未运行 / 未开工程 → **停步上报**（probe 策略的 `--check-env` rc=3 或 MCP 错误码）。
+**边界**：不重跑合成差值门控（该门控属上游静态还原的坐标/素材校验；动态化是有意偏离原稿，改用截图目检 + 坐标一致性校验）。禁止直接编辑 `.bkprj` 或写工程 `assets/`——一切走 Designer MCP。Designer 未运行 / 未开工程 → **停步上报**（probe 策略的 `checkEnv: true` rc=3 或 MCP 错误码）。
 
 > 幂等：以 trigger-map 的 `status` 为准——已 `dynamic_done` 的条目重跑不重复建控件；页面被重放（v1 变更）时按 stale-report 指引重跑本步。
 

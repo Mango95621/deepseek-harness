@@ -20,8 +20,8 @@ echo "gate: 输入就绪（3 项）"
 
 **策略：native（副本复制）** —— 把 `project/inputs/raw` 的 native + attachment 复制到 `project/inputs/parsed`（SHA-256 命中跳过，重跑安全）。
 
-```bash
-python3 project/traceability/mounts/scripts/copy-native.py --raw project/inputs/raw --dst project/inputs/parsed --manifest project/inputs/manifest.json --json
+```
+yxspec_product_init_scan_manifest_copy_native { raw: 'project/inputs/raw', dst: 'project/inputs/parsed', manifest: 'project/inputs/manifest.json', json: true }
 ```
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：

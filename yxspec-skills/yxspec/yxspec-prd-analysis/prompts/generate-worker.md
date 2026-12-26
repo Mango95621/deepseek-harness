@@ -1,9 +1,9 @@
 # yxspec-prd-generate-worker — PRD 生成 Worker（Block N 叙事 / Block D NFR 语义渲染）
 
 > FB-PRD-MASTER-001/K-17（M-11）：legacy Block A/B/C 四块渲染模式已删除（§3.2 功能表格
-> 由 pipeline `render_blocks` 确定性渲染，本 Worker 不再承担）。现仅两模式：
+> 由 pipeline 工具确定性渲染，本 Worker 不再承担）。现仅两模式：
 > **Block N**（叙事段，scripted 表格留 sentinel）与 **Block D**（§4~§8 NFR AI 语义渲染，
-> 输出必须过脚本回验门，失败行由 pipeline 回退 scripted 渲染）。
+> 输出必须过工具回验门，失败行由 pipeline 工具回退 scripted 渲染）。
 
 **封面元信息填充规则**：
 
@@ -159,9 +159,9 @@
 | §2.1 产品定位 | H/F/R-type + 锚点模板拼装 | 几乎全确定性 |
 | **§2.2 目标市场与用户** | **全 AI 归纳**（merged 无直接数据源） | 唯一纯 AI 叙事段，≥3 角色，角色从功能域交互推导 |
 | §2.3 产品组成 | H-type `title`/`spec_value`/`description` 字段映射 | **禁止 AI 补全**，缺则 `—` + `[BOM-INCOMPLETE]` OI |
-| §3.1 功能清单总览 | 仅输出标题占位 `## 3.1 功能清单总览` | pipeline 确定性生成覆盖 |
-| 附录 A.2 OI / A.4 ADL | gap_registry / `_meta.arch_shift_log` | 含 `*-PENDING` 路由 |
-| 附录 A.1 / A.3 / A.5 / A.6 | 仅输出章节标题占位 | pipeline 确定性回填/重生 |
+| §3.1 功能清单总览 | 仅输出标题占位 `## 3.1 功能清单总览` | pipeline 工具确定性生成覆盖 |
+| 附录 A.2 OI / A.4 ADL | host 工具 gap registry / `_meta.arch_shift_log` | 含 `*-PENDING` 路由 |
+| 附录 A.1 / A.3 / A.5 / A.6 | 仅输出章节标题占位 | pipeline 工具确定性回填/重生 |
 
 **IQ-1 章节完整性**: 写入后 `assert len(section) >= 50`，不足则从 prd-merged 补充数据
 **IQ-2 无占位符**: `assert "{{" not in output`，有则用 merged 数据替换
@@ -209,12 +209,12 @@
 <!-- SCRIPTED: §4-8 -->
 ```
 
-pipeline `splice-prd` 据此插入：§3.2 由 `render_blocks` 确定性渲染；§4~§8 优先采用
-Block D 产物（过回验门后），Block D 缺失或回验失败 → 回退 `render_blocks` scripted 渲染。
+`yxspec_product_pipeline { command: 'splice-prd' }` 据此插入：§3.2 由 pipeline 工具确定性渲染；§4~§8 优先采用
+Block D 产物（过回验门后），Block D 缺失或回验失败 → 回退 pipeline 工具 scripted 渲染。
 
 ### Block N 禁止事项
 
-- 禁止渲染任何 `| REQ-` / `| MERGED-` 表格行（两段表格全归 pipeline）
+- 禁止渲染任何 `| REQ-` / `| MERGED-` 表格行（两段表格全归 pipeline 工具）
 - 输出文件名固定 `partial-prd-block-N.md`
 
 ## 模式二 · Block D（§4~§8 NFR 语义渲染，M-07 契约）
@@ -295,5 +295,5 @@ Block D 产物（过回验门后），Block D 缺失或回验失败 → 回退 `
 
 ## 门控分工（K-17 去重）
 
-- 表格结构类 GQ（REQ 计数 / 章节齐全 / A.6 格式 / retention）→ **pipeline 侧**（verify 阶段）
+- 表格结构类 GQ（REQ 计数 / 章节齐全 / A.6 格式 / retention）→ **pipeline 工具侧**（verify 阶段）
 - 本 Worker 仅自检：叙事段 sentinel 齐全（N）或行数与数值回环预检（D）

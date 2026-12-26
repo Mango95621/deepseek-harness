@@ -29,13 +29,12 @@ echo "gate: 输入就绪（2 项）"
 
 **② 索引生成**（机械核验 + 覆盖率统计）：
 
-```bash
-python3 project/traceability/mounts/scripts/writeback-prd-index.py --matrix-dir project/inputs/clarify/clq_sys --prd-dir project/specs/prd \
-  --index-out project/inputs/clarify/clq_sys/clq-index.md --json
+```
+yxspec_product_writeback_prd_index { matrixDir: 'project/inputs/clarify/clq_sys', prdDir: 'project/specs/prd', indexOut: 'project/inputs/clarify/clq_sys/clq-index.md', json: true }
 ```
 
 - **一一对应校验（rc=3）**：answered 条目在 PRD 中定位不到对应条目（`derived_from` 悬空/PRD 被改）→ `writeback_unmatched` 列出未落条目并停步——写回条目与作答必须一一对应，不得跳过静默。
-- **覆盖率事实现算**：SYS.2 / SYS.3 / IFACE 三阶段条目数/已答/未答/覆盖率全部从 `-answered.md` 现算（`--json` 的 `coverage` 抄进台账），不手编；旧文「索引中记录各阶段条目覆盖率」即此表。
+- **覆盖率事实现算**：SYS.2 / SYS.3 / IFACE 三阶段条目数/已答/未答/覆盖率全部从 `-answered.md` 现算（工具 JSON 的 `coverage` 抄进台账），不手编；旧文「索引中记录各阶段条目覆盖率」即此表。
 - **幂等**：重复执行对已含决策值的条目无再匹配（幂等重跑稳定）；`clq-index.md` 整文件覆盖刷新。
 - **索引版式**：`project/traceability/mounts/templates/clq-index.md.tpl`（覆盖率表/写回记录/pending 明细，改版式改资产不改流程）。
 

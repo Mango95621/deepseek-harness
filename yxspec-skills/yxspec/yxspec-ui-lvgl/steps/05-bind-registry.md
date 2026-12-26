@@ -20,14 +20,21 @@ echo "gate: 输入就绪（6 项）"
 
 **策略：registry-anchor（消息 ID 锚点绑定 + 终检，Q3 脚本）** —— 把匹配出的绑定绑到**正确的锚点**上，产出对照表 v2 与缺口清单，并做四项校验。锚点规则见 `project/traceability/mounts/rules/binding-rules.md` §6（§6.0 为何锚点是消息 ID / §6.1 category 约束 / §6.2 排序判别键 / §6.3 判定 / §6.4 状态语义 / §6.5 单向权威 / §6.6 辅助接口链）。spec_id 由 `project/config/yxspec.json` 派生。
 
-```bash
-python3 project/traceability/mounts/scripts/binding-registry-anchor.py --spec-config project/config/yxspec.json \
-  --ui-dir project/specs/ui-lvgl --pages-dir project/specs/ui-lvgl/pages \
-  --registry-dir project/specs/sw-arch \
-  --registry-status-ok "pass,pass_with_override,partial" \
-  --msg-ids project/source/app_src/include/msg_ids.h --signal-binding project/config/signal-binding.json \
-  --srs-dir project/specs/sw-srs --template project/traceability/mounts/templates/ui-ue-mapping-v2.md.tpl \
-  --keep 6 --write --json
+```
+yxspec_ui_design_binding_registry_anchor {
+  specConfig: 'project/config/yxspec.json',
+  uiDir: 'project/specs/ui-lvgl',
+  pagesDir: 'project/specs/ui-lvgl/pages',
+  registryDir: 'project/specs/sw-arch',
+  registryStatusOk: 'pass,pass_with_override,partial',
+  msgIds: 'project/source/app_src/include/msg_ids.h',
+  signalBinding: 'project/config/signal-binding.json',
+  srsDir: 'project/specs/sw-srs',
+  template: 'project/traceability/mounts/templates/ui-ue-mapping-v2.md.tpl',
+  keep: 6,
+  write: true,
+  json: true,
+}
 ```
 
 **主锚点是消息 ID，不是接口函数**：对每条条目取「组件名 + SWR 标题 + 界面呈现描述」的概念集合，在 `binding_class` 允许的 category 内匹配 `msg_ids.h` 的 `MSG_*`：
@@ -40,7 +47,7 @@ python3 project/traceability/mounts/scripts/binding-registry-anchor.py --spec-co
 
 排序判别键 `= (-概念交集数, 有修饰词, ID 自身概念数)`：**判别键唯一 → `bound`**；并列 → `pending_clarify`；零命中 → `pending_new_api`（锚点缺口）。**接口函数降为辅助证据**（关键字匹配结果写入 v2 表末列「辅助接口」，不决定 status）。
 
-**页切换类（`page_switch`）**：脚本只做事件 ID 绑定（`MSG_KEY_*` / `MSG_PAGE_*`，无命中或并列 → `pending_clarify`）。页切换矩阵**脚本不产出**，由本策略在 run.py 之后按 `project/traceability/mounts/rules/binding-rules.md` §7 列定义渲染 `project/specs/ui-lvgl/page-switch-matrix-<spec_id>.md`（列：`from_page` / `to_page` / `trigger` / `swr_id` / `msg_id` / `condition`；数据取 trigger-map 的 `page_switch` 条目 + 其 `target_pages`，`condition` 取 SWR 约束条件原文）——触发侧 `MSG_KEY_*` 与动作侧 `MSG_PAGE_PUSH/POP/...` 判别键并列时应**进澄清**（由业务判断绑触发侧还是动作侧），页跳转的实现属 SWE.4 UE 逻辑层。**无 `page_switch` 条目时不产该文件**（post 成对判定）。
+**页切换类（`page_switch`）**：工具只做事件 ID 绑定（`MSG_KEY_*` / `MSG_PAGE_*`，无命中或并列 → `pending_clarify`）。页切换矩阵**工具不产出**，由本策略在 `yxspec_ui_design_binding_registry_anchor` 之后按 `project/traceability/mounts/rules/binding-rules.md` §7 列定义渲染 `project/specs/ui-lvgl/page-switch-matrix-<spec_id>.md`（列：`from_page` / `to_page` / `trigger` / `swr_id` / `msg_id` / `condition`；数据取 trigger-map 的 `page_switch` 条目 + 其 `target_pages`，`condition` 取 SWR 约束条件原文）——触发侧 `MSG_KEY_*` 与动作侧 `MSG_PAGE_PUSH/POP/...` 判别键并列时应**进澄清**（由业务判断绑触发侧还是动作侧），页跳转的实现属 SWE.4 UE 逻辑层。**无 `page_switch` 条目时不产该文件**（post 成对判定）。
 
 **四项绑死校验（`rc=0` 才过；产物仍写出，由主 agent 处置）**：① v2 每行动态行的 `swr_id` 存在于 `id-map`；② `trigger` ⊆ signal-binding 键集或显式 `[UI-LOCAL]`；③ `msg_id` 存在于 `msg_ids.h` 且类别与 `binding_class` 相符；④ 无未闭环残留状态（`pending_*` 必须已逐条登记 registry-diff）。
 
@@ -48,7 +55,7 @@ python3 project/traceability/mounts/scripts/binding-registry-anchor.py --spec-co
 
 **结果判定**：`ok=true`（无 problems）→ 本步完成，抄 `page_stats` / `diff_count` / `msg_id_count` / `interface_count` 进台账；`ok=false`（rc=2）→ **停步上报**：逐条复述 `problems`（校验①~④），按处置通道修正后重跑本步（禁止手改产物绕过——一切修正走重跑再生）。
 
-> 幂等：`--write` 重算 `matched`/`dynamic_done`/`bound`/`pending_*` 全部条目并覆盖 v2 / diff / trigger-map（`bind_run` 记本轮指纹）；上游变更后由 stale-report 报过期、重跑本步即自愈。
+> 幂等：`write: true` 重算 `matched`/`dynamic_done`/`bound`/`pending_*` 全部条目并覆盖 v2 / diff / trigger-map（`bind_run` 记本轮指纹）；上游变更后由 stale-report 报过期、重跑本步即自愈。
 > 单向权威：缺口**禁止**杜撰 ID——`pending_new_api` 与 `pending_clarify` 逐条登记 registry-diff，走 `yxspec-clarify` 或 CR 通道。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：

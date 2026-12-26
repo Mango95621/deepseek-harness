@@ -473,7 +473,7 @@ verdict=YELLOW 时，基于派发参数 `escalation_tpl` 指向的模板生成�
 3. **输出前自检**：遍历 prd-merged 中每个 FC 章节，`assert entry_count == merge文件该FC条目数`。不一致 → `[MQ-16: ENTRY-COUNT-MISMATCH: FC-{fc} merge={N} prd-merged={M}]`，阻塞输出
 4. **格式一致性**：所有 FC 章节使用相同表格列数（6列：ID/条目/anchor_id/优先级/置信度/来源）。部分FC展开为一行一条目、部分FC压缩为一行多条目 → 格式不一致，阻塞输出
 
-5. **机读条目区（硬约束，本步收尾门 verify.py 依赖）**：文末必须附 `## 机读条目区（items）` 章节，
+5. **机读条目区（硬约束，本步收尾门 `yxspec_product_pipeline { command: 'verify' }` 依赖）**：文末必须附 `## 机读条目区（items）` 章节，
    以 YAML 列出**全部**条目（与表格逐条对应，计数一致），每条字段：
    ```yaml
    ## 机读条目区（items）
@@ -564,7 +564,7 @@ verdict=YELLOW 时，基于派发参数 `escalation_tpl` 指向的模板生成�
 - 需求描述展开：提取需求时禁止仅写标题式简述，必须展开关键状态及触发条件、工作模式与状态转换、定量性能指标、异常/边界行为。
 - 文档中文 / 代码英文严格分离。
 - 备份策略：同名覆盖前备份为 `.bak`。
-- 时间戳：所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss`；获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`；判据是来源而非值——产物 frontmatter 日期必须来自命令实时输出。
+- 时间戳：所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss`；获取时间命令（Git Bash）：`date +'%Y-%m-%d %H:%M:%S'`；判据是来源而非值——产物 frontmatter 日期必须来自命令实时输出。
 - SPEC_ID 消费（worker 侧）：`spec_id` 由主 agent（编排器）在 dispatch payload 中显式注入，worker 不再二次读取 `project/product/product.yaml`；文档示例字面量均为示例占位，实际以注入值为准。
 - 模板协议：执行前 Read 对应 `.md.tpl` 模板；输出必须包含模板定义的全部章节，不得缺失、合并或重命名；信息不足填"待确认"，不得删除对应章节或表格。
 - 报告规范：输出结构化摘要（含统计数据）；置信度阈值 ≥ 0.90，低置信度 mark_and_continue；解析错误处理 skip_and_log。

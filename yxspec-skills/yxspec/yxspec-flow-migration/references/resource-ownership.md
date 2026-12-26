@@ -1,6 +1,6 @@
 # Resource ownership and package closure
 
-在 source call graph 冻结后读取本参考，用同一套规则判断 scripts、templates、rules、embedded sidecars 和 workspace resolver 的归属。`flow-contract.json`、manifest 和 ledger 只记录判断；target controller 不读取它们。
+在 source call graph 冻结后读取本参考，用同一套规则判断 scripts、templates、rules、embedded sidecars 和 workspace 绑定的归属。`flow-contract.json`、manifest 和 ledger 只记录判断；target controller 不读取它们。
 
 ## 归属单位
 
@@ -25,7 +25,7 @@
 └── rules/         # only runtime rules used by this flow
 ```
 
-复制后脚本/模板从 package 自身位置解析资源，并通过参数或 resolver 获得 workspace。不要把当前仓库的安装路径、固定父目录层级或 audit path 写入 target。首份复制保留 source hash；必要的 carrier adaptation 必须记录新 hash 和原因。
+复制后脚本/模板从 package 自身位置解析资源，并通过参数或宿主提供的 workspace 获得 workspace。不要把当前仓库的安装路径、固定父目录层级或 audit path 写入 target。首份复制保留 source hash；必要的 carrier adaptation 必须记录新 hash 和原因。已转换为宿主工具的载体件（`yxspec_product_prd_*`、`yxspec_product_ut_report`、`yxspec_render_prompt`）不物理复制，target flow 直接使用宿主工具。
 
 ## Shared 资源
 
@@ -44,28 +44,27 @@ shared root 的具体目录名由目标仓库现状决定。迁移器不得把�
 
 不要仅因为 source repository 有一个大 `templates/` 文件夹就把整个文件夹复制进每个 skill。按实际运行时传递闭包取最小集合。
 
-## Workspace resolver
+## Workspace binding
 
-需要业务数据路径的 target 应将 [`../assets/resolve_workspace.py`](../assets/resolve_workspace.py) 物理复制到自身 `scripts/resolve_workspace.py`，然后用 flow-specific markers 调用。它是 package bootstrap，不是 shared helper：
+需要业务数据路径的 target 按单仓基线处理：宿主 cwd 即仓根（或接受宿主传入的绝对 `workspace_root`），不再复制 workspace resolver 脚本。约定：
 
 - 优先接受宿主传入的绝对 `workspace_root`；
-- 未传入时，只从进程工作位置向上查找 marker，不从 package root 或 audit path 推导；
-- 返回唯一的 realpath `workspace_root` 和可选 `project_dir`；
-- 零候选返回 `WORKSPACE_ROOT_NOT_FOUND`，多候选返回 `WORKSPACE_ROOT_AMBIGUOUS`；
+- 未传入时以宿主 cwd 为仓根，并按 flow-specific markers 校验唯一性，不从 package root 或 audit path 推导；
+- 无法确定唯一的 realpath `workspace_root` 时，零候选返回 `WORKSPACE_ROOT_NOT_FOUND`，多候选返回 `WORKSPACE_ROOT_AMBIGUOUS`；
 - 只读，不创建目录、不写 state、不读 migration records。
 
-resolver 的 source/canonical hash 进入 `resources-manifest.json`。若某 flow 已有等价 resolver，记录它的真实 consumer；不要复制两份可写的 shared resolver。
+宿主能力不占 `resources-manifest.json` 的 target 资源条目；若某 flow 仍有自研 resolver，记录它的真实 consumer，不要复制两份可写的 shared resolver。
 
 ## Worker prompt renderer（LD-018）
 
-source 有 worker dispatch 且 prompt 正文含机械可替换锚点的 target，应将 [`../assets/render_prompt.py`](../assets/render_prompt.py) 物理复制到自身 `scripts/render_prompt.py`，并按 controller SKILL.md 声明的锚点映射表在派发前调用。它是 dispatch envelope 的生产工具，不是 shared helper：
+source 有 worker dispatch 且 prompt 正文含机械可替换锚点的 target，派发前直接使用宿主工具 `yxspec_render_prompt { prompt: '<prompts/ 存储副本>', map: ['<ANCHOR=VALUE>', ...], require: ['<必含锚点>', ...] }`，并按 controller SKILL.md 声明的锚点映射表调用。它是宿主提供的 dispatch envelope 生产工具，不随包复制，不是 shared helper：
 
-- 只读 `--prompt` 指定的 `prompts/` 存储副本，渲染产物只进 dispatch envelope（内存、管道或仓库内 `.spawn` 临时文件），禁止写回 `prompts/`；
+- 只读 `prompt` 指定的 `prompts/` 存储副本，渲染产物只进 dispatch envelope（内存、管道或仓库内 `.spawn` 临时文件），禁止写回 `prompts/`；
 - 替换为确定性两段式：最长锚点优先摘出，`run_parameters` 真值原样填入且值不再扫描；必含锚点缺失时非零退出；
 - 只读，不创建目录、不写 state、不读审计记录、不读切片库；
 - 锚点映射表与必含锚点清单声明在 controller SKILL.md，不落 `prompts/` 目录。
 
-renderer 的 source/canonical hash 进入 `resources-manifest.json`（kind=renderer，byte-identical）。若某 flow 已有等价渲染脚本，记录它的真实 consumer；不要复制两份可写的 shared renderer。
+宿主 renderer 不占 target `resources-manifest.json` 的 carrier asset 条目（target flow 直接使用宿主提供的能力）；若某 flow 另有自研渲染脚本，记录它的真实 consumer，不要复制两份可写的 shared renderer。
 
 ## Execution constitution（LD-015 切片内联）
 

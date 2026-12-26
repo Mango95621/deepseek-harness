@@ -26,17 +26,26 @@ echo "gate: 输入就绪（1 项）"
 
 **① alloc 预估**（只读不连设备；rc≠0 停步）：
 
-```bash
-python3 project/traceability/mounts/scripts/parallel-sliding-window.py --phase alloc \
-  --auto-test-root project/tests/auto_test --alloc-module tools.alloc_def_seqplan \
-  --alloc-args-servers --servers --alloc-args-domains --domains \
-  --alloc-servers "<本轮 --arg servers 值，未给传空>" --alloc-domains "<本轮 --arg domains 值，未给传空>" \
-  --alloc-out project/traceability/sqt-auto-test/sqt-servers.json --servers-yaml project/tests/auto_test/tools/servers.yaml \
-  --summary-path "project/tests/auto_test/logs/<BATCH_ID>/parallel-summary.md" --tag "<本轮 --arg tag，未给传空>" \
-  --timeout 300 --out project/inputs/extracted/sqt-auto-test/parallel-status.json --json
+```
+yxspec_sqt_parallel_sliding_window {
+  phase: 'alloc',
+  autoTestRoot: 'project/tests/auto_test',
+  allocModule: 'tools.alloc_def_seqplan',
+  allocArgsServers: '--servers',
+  allocArgsDomains: '--domains',
+  allocServers: '<本轮 --arg servers 值，未给传空>',
+  allocDomains: '<本轮 --arg domains 值，未给传空>',
+  allocOut: 'project/traceability/sqt-auto-test/sqt-servers.json',
+  serversYaml: 'project/tests/auto_test/tools/servers.yaml',
+  summaryPath: 'project/tests/auto_test/logs/<BATCH_ID>/parallel-summary.md',
+  tag: '<本轮 --arg tag，未给传空>',
+  timeout: 300,
+  out: 'project/inputs/extracted/sqt-auto-test/parallel-status.json',
+  json: true,
+}
 ```
 
-runner 内部：先校验 `project/tests/auto_test/tools/servers.yaml` 存在（缺失中止提示先写注册表）；`--tag` 域 key 校验（非 servers.yaml 域 key 或 mqtt_full/smoke → 中止：并行按域 work-stealing，提示改用 `--domains` 或退回单进程）；再执行 `python3 -m tools.alloc_def_seqplan`（cwd=auto_test 子模块，可选透传 `--servers` / `--domains` 子集）——**源契约 = 脚本把 JSON 打到 stdout**（`{max_seq, servers[{name,device_profile,env}], domains[], domain_durations}`；重域优先排序依据 = 从 `logs/*_<domain>/run.json` 取最近 3 轮 duration 中位数，无历史域缺省→尾部兜底），runner 解析 stdout 后落 `project/traceability/sqt-auto-test/sqt-servers.json`（运行态三分区 `project/traceability/<stage>/`）作交接件（不假设业务脚本的写盘路径——跨包无契约；`alloc_out` 上已有文件则作为兼容口径）。**DEF-ID 无需预估**：由 build_def_context 在 fcntl 锁内并发安全实时分配（方案 C，连续号、无 renumber；alloc 只读 max_seq 参考）。主 agent 读该 JSON 取 servers/domains/domain_durations。
+宿主工具内部：先校验 `project/tests/auto_test/tools/servers.yaml` 存在（缺失中止提示先写注册表）；`tag` 域 key 校验（非 servers.yaml 域 key 或 mqtt_full/smoke → 中止：并行按域 work-stealing，提示改用 `domains` 或退回单进程）；再在 auto_test 子模块内调用业务仓 `tools.alloc_def_seqplan` 预估器（可选透传 `--servers` / `--domains` 子集）——**源契约 = 预估器把 JSON 打到 stdout**（`{max_seq, servers[{name,device_profile,env}], domains[], domain_durations}`；重域优先排序依据 = 从 `logs/*_<domain>/run.json` 取最近 3 轮 duration 中位数，无历史域缺省→尾部兜底），宿主工具解析 stdout 后落 `project/traceability/sqt-auto-test/sqt-servers.json`（运行态三分区 `project/traceability/<stage>/`）作交接件（不假设业务脚本的写盘路径——跨包无契约；`allocOut` 上已有文件则作为兼容口径）。**DEF-ID 无需预估**：由 build_def_context 在 fcntl 锁内并发安全实时分配（方案 C，连续号、无 renumber；alloc 只读 max_seq 参考）。主 agent 读该 JSON 取 servers/domains/domain_durations。
 
 **② 调宿主 Workflow 滑动窗口（声明依赖不搬；工具不可用时停步提示）**：主 agent 生成 `batch_id`（时间戳；每域 run_id = `<batch>_<domain>`），然后调宿主 `Workflow` 工具——**宿主未提供 Workflow 工具 → 停步提示**（本命令声明依赖不搬实现）：
 
@@ -58,14 +67,25 @@ Workflow({
 
 1. 把 `results[]` 写入临时 JSON，然后：
 
-```bash
-python3 project/traceability/mounts/scripts/parallel-sliding-window.py --phase record \
-  --auto-test-root project/tests/auto_test --servers-yaml project/tests/auto_test/tools/servers.yaml \
-  --summary-path "project/tests/auto_test/logs/<BATCH_ID>/parallel-summary.md" --results-file <results.json> --batch <BATCH_ID> \
-  --timeout 300 --out project/inputs/extracted/sqt-auto-test/parallel-status.json --json
+```
+yxspec_sqt_parallel_sliding_window {
+  phase: 'record',
+  autoTestRoot: 'project/tests/auto_test',
+  allocModule: 'tools.alloc_def_seqplan',
+  allocArgsServers: '--servers',
+  allocArgsDomains: '--domains',
+  allocOut: 'project/traceability/sqt-auto-test/sqt-servers.json',
+  serversYaml: 'project/tests/auto_test/tools/servers.yaml',
+  summaryPath: 'project/tests/auto_test/logs/<BATCH_ID>/parallel-summary.md',
+  resultsFile: '<results.json>',
+  batch: '<BATCH_ID>',
+  timeout: 300,
+  out: 'project/inputs/extracted/sqt-auto-test/parallel-status.json',
+  json: true,
+}
 ```
 
-runner 按 status 五态（`ok`/`no-defects`/`runner-error`/`def-error`/`agent-error`）机判计数并渲染 `logs/<BATCH_ID>/parallel-summary.md`（每域一行 + 总计 + 异常域红字 + DEF 清单；**子模块内 gitignored——管辖豁免**）。
+宿主工具按 status 五态（`ok`/`no-defects`/`runner-error`/`def-error`/`agent-error`）机判计数并渲染 `logs/<BATCH_ID>/parallel-summary.md`（每域一行 + 总计 + 异常域红字 + DEF 清单；**子模块内 gitignored——管辖豁免**）。
 
 2. 提交（`--no-commit` 跳过只记台账）：`git add project/tests/defect-reports/ logs/<BATCH_ID>/parallel-summary.md`（defect-reports/ 主仓跟踪；auto_test 子模块 logs/ 在 .gitignore）→ `git commit -m "Added:parallel:<live|released:TAG> 自动化测试 <pass>/<total> + <fail> 缺陷报告 (<M>台架滑动窗口 <BATCH_ID>)"`。
 

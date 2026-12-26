@@ -39,6 +39,9 @@ The YXSpec package family turns an ASPICE software-process flow from prose each 
 | [`yxspec-coding-skills/`](yxspec-coding-skills/README.md) | Exposes the YXSpec coding skills' fix-loop, release, static-verify, and UT pipeline operations as host tools | registers on `ctx.tools` |
 | [`yxspec-common-skills/`](yxspec-common-skills/README.md) | Exposes the YXSpec common skills' defect-report, review, bootstrap, and submodule-commit operations as host tools | registers on `ctx.tools` |
 | [`yxspec-swe-skills/`](yxspec-swe-skills/README.md) | Exposes the YXSpec SWE skills' analysis, architecture, coding, and verification operations as host tools | registers on `ctx.tools` |
+| [`yxspec-product-skills/`](yxspec-product-skills/README.md) | Exposes the YXSpec product skills' PRD analysis, clarification, initialization, review, and change operations as host tools | registers on `ctx.tools` |
+| [`yxspec-sqt-skills/`](yxspec-sqt-skills/README.md) | Exposes the YXSpec SQT skills' test automation, case design, traceability, and PC verification operations as host tools | registers on `ctx.tools` |
+| [`yxspec-ui-design-skills/`](yxspec-ui-design-skills/README.md) | Exposes the YXSpec UI design skills' LVGL replica, UI LVGL, visual workbench, and UI asset operations as host tools | registers on `ctx.tools` |
 | [`ui-yxspec`](../client/ui-yxspec/README.md) | Renders the stage panel and the adoption surface, and gates a blank Conversation behind onboarding | — (browser) |
 
 -----

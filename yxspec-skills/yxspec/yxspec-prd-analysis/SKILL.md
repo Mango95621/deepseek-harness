@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-prd-analysis'
 description: 'SYS.1 PRD 生成确定性管线（V2.4 锚点线）：gen-config 配置派生 → gate → build-anchor-index → gen-batch-plan → gen-briefs → Extract 滑窗提取 → domain-judge 归类+supplement 补提取 → merge → merge-judge 七类裁决 → pre-gate 前置闸门 → Generate 生成+splice → pre/post Review → verify 四层校验+sign-off → finalize 定稿；主 agent 一次一步派发，5 处 AI 受控窄口子（Extract/domain-judge+补提取/merge-judge/Generate/Review）。'
-principle: '锚点线为需求骨架（anchor_id 全集唯一源=anchor_index.json）+ 配置驱动确定性（$CFG 由 gen-config 三源合成，禁手编）+ AI 只做语义（结构归脚本）+ 六类需求体系（F/P/H/M/T/R 独立编号域）+ 单一事实源 + 证据驱动（derived_from 指向 parsed 真实段落）+ 禁止臆造（模糊处标 [NEEDS CLARIFICATION]）+ UNANCHORED/UNMATCHED 保留不丢弃。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 脚本 rc 为唯一完成依据；质量门由 worker 自检 + 确定性脚本裁决。仅由用户显式调用；不自动进入下一阶段。'
+principle: '锚点线为需求骨架（anchor_id 全集唯一源=anchor_index.json）+ 配置驱动确定性（$CFG 由 gen-config 三源合成，禁手编）+ AI 只做语义（结构归确定性工具）+ 六类需求体系（F/P/H/M/T/R 独立编号域）+ 单一事实源 + 证据驱动（derived_from 指向 parsed 真实段落）+ 禁止臆造（模糊处标 [NEEDS CLARIFICATION]）+ UNANCHORED/UNMATCHED 保留不丢弃。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 工具 rc 为唯一完成依据；质量门由 worker 自检 + 确定性工具裁决。仅由用户显式调用；不自动进入下一阶段。'
 inputs: '{"spec_config": "project/config/yxspec.json", "parsed": "project/inputs/parsed"}'
 outputs: '{"task_file": "project/tasks/task_prd.md", "cfg": "project/inputs/clarify/prd/prd-pipeline-config.yaml", "anchor_index": "project/inputs/extracted/prd/anchor_index.json", "batch_plan": "project/inputs/extracted/prd/batch-plan.yaml", "briefs": "project/inputs/extracted/prd/briefs", "partial_extract": "project/inputs/extracted/prd/partial", "prd_merged": "project/inputs/extracted/prd/prd-merged.md", "prd_dir": "project/specs/prd"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # SYS.1 PRD 生成编排命令（V2.4 锚点线确定性管线）
 
-> **定位**：编排薄壳。确定性 10 步（session-init / gen-config / gate / build-anchor-index / gen-batch-plan / gen-briefs / merge / pre-gate / verify / finalize）全部下放 $PIPE 子命令；AI 5 处受控窄口子（extract-spawn / anchor-judge（domain-judge+补提取）/ merge-judge / generate-spawn / review-spawn）按派发协议盲派发；人工决策点 1 处（verify 失败处置 + review RQ-11 三通道复核确认）。派发协议与反例黑名单唯一源：project/traceability/mounts/references/dispatch-protocol.md（各 spawn 步先读后派发）。追溯链：SOR → parsed → anchor_index → batch-plan → brief → partial-extract →（domain_judge/supplement）→ prd-merged(+drift-report) → prd-{project_id} → review-report。执行环境纪律：Windows Git Bash 下 python3 常为 Microsoft Store 别名（不可用），全部 python3 命令等价替换为 python 或 py -3。
+> **定位**：编排薄壳。确定性 10 步（session-init / gen-config / gate / build-anchor-index / gen-batch-plan / gen-briefs / merge / pre-gate / verify / finalize）全部下放 `yxspec_product_pipeline` 工具子命令；AI 5 处受控窄口子（extract-spawn / anchor-judge（domain-judge+补提取）/ merge-judge / generate-spawn / review-spawn）按派发协议盲派发；人工决策点 1 处（verify 失败处置 + review RQ-11 三通道复核确认）。派发协议与反例黑名单唯一源：project/traceability/mounts/references/dispatch-protocol.md（各 spawn 步先读后派发）。追溯链：SOR → parsed → anchor_index → batch-plan → brief → partial-extract →（domain_judge/supplement）→ prd-merged(+drift-report) → prd-{project_id} → review-report。执行环境纪律：确定性步骤统一通过 DSH host 工具（`yxspec_product_*`）调用。
 
 ## 会话台账（命令级）
 
@@ -45,19 +45,19 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 **执行流程（driver 循环，主 agent 盲执行）**
 
 1. **启动**：`yxspec_skill_inject { skill: 'yxspec-prd-analysis', stage: 'prd-analysis', reset: true }` → 返回 **Step 0** 正文。
-   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需先找脚本）。
+   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需手工定位文件）。
 2. **执行**：只读当前一步正文（每步详情在该步 SKILL 内，本 driver 不展开）；首判输入就绪 → 跑本步逻辑 → 末判产物落盘，未落盘停步重做。
 3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-prd-analysis', stage: 'prd-analysis', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
 4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-prd-analysis', stage: 'prd-analysis', goto: '<目标步名>' }`。
 
-**禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
+**禁止任意跳步/合并**：注入工具一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
 
 
 ## 步协议（每步收尾通用纪律）
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步工具返回的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

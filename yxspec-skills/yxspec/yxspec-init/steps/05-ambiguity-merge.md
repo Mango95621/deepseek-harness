@@ -20,9 +20,8 @@ echo "gate: 输入就绪（2 项）"
 
 **策略：amb（AMB 合并编号）** —— 合并各桶 `project/inputs/extracted/init/bucket_ambiguity_*.json`，按 (bucket_id, local_id) 桶序**从 AMB-001 确定性编号**（同输入同号，重跑幂等），回写副本末尾 `## Clarification Notes` 段（写入前清旧注记，不留双份）。`project/inputs/clarify/clq_index.json` 若存在（上游 clarify 已答索引），已答项渲染为 `[CLARIFIED: CLQ-… | AMB-…]`；**缺失即空表降级**，不停步。下游 parse-summary 由 summary-gen 产出，与本步无关。
 
-```bash
-python3 project/traceability/mounts/scripts/merge-amb.py --extracted project/inputs/extracted/init --parsed project/inputs/parsed \
-  --out project/inputs/extracted/init/amb_index.json --clq-index project/inputs/clarify/clq_index.json --json
+```
+yxspec_product_merge_amb { extracted: 'project/inputs/extracted/init', parsed: 'project/inputs/parsed', out: 'project/inputs/extracted/init/amb_index.json', clqIndex: 'project/inputs/clarify/clq_index.json', json: true }
 ```
 
 幂等口径：编号与产物完全由输入桶 JSON 决定（不读旧 amb_index、不续号）；重跑同一批桶结果逐字一致。编号连续性由 `assign_global_ids` 保证——若出现断号，检查是否有桶 JSON 丢失。

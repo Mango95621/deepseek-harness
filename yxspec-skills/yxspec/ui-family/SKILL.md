@@ -9,9 +9,8 @@ disable-model-invocation: true
 
 ## 用法
 
-```bash
-python3 scripts/family.py --mgdoc DIR/mgdoc.json --asset-map DIR/asset-map.json \
-    --out DIR [--threshold 0.6] [--domain-name 收音机]
+```
+yxspec_ui_design_family { mgdoc: 'DIR/mgdoc.json', assetMap: 'DIR/asset-map.json', out: 'DIR', threshold: 0.6, domainName: '收音机' }
 ```
 
 ## 产出

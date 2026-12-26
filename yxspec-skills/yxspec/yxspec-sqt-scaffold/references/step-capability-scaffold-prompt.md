@@ -94,17 +94,18 @@ AI 半收口后，渲染 AUTOGEN 区段（二选一）：
 /yxspec-sqt-script-gen --mode=sync-capability
 ```
 
-命令内部执行链：`extract_catalogue`（AST 重抽 steps/*.py → step_catalogue.yaml）→
-`render_step_capability --dry`（预览 diff）→ 人工确认 → `render_step_capability`（写入）；
-可选 `render_step_capability --check` 做 CI 漂移校验。
+命令内部执行链（宿主工具 `yxspec_sqt_cap_run` 按 `phase` 调用）：`extract`（AST 重抽 steps/*.py → step_catalogue.yaml）→
+`dry`（预览 diff）→ 人工确认 → `write`（写入）；
+可选 `check` 做 CI 漂移校验。
 
-**方式二（命令不可用时降级）：裸脚本**
+**方式二（命令不可用时降级）：宿主工具**
 
-```bash
-cd {{auto_test路径}}
-python3 -m gen_code.extract_catalogue
-python3 -m gen_code.render_step_capability --dry   # 预览
-python3 -m gen_code.render_step_capability          # 写入
+```
+yxspec_sqt_cap_run { phase: 'extract', autoTestRoot: '{{auto_test路径}}', extractModule: 'gen_code.extract_catalogue', renderModule: 'gen_code.render_step_capability', timeout: 120, out: 'project/inputs/extracted/sqt-script-gen/sync_capability_status.json', json: true }
+
+yxspec_sqt_cap_run { phase: 'dry', autoTestRoot: '{{auto_test路径}}', extractModule: 'gen_code.extract_catalogue', renderModule: 'gen_code.render_step_capability', timeout: 120, out: 'project/inputs/extracted/sqt-script-gen/sync_capability_status.json', json: true }   # 预览
+
+yxspec_sqt_cap_run { phase: 'write', autoTestRoot: '{{auto_test路径}}', extractModule: 'gen_code.extract_catalogue', renderModule: 'gen_code.render_step_capability', timeout: 120, out: 'project/inputs/extracted/sqt-script-gen/sync_capability_status.json', json: true }   # 写入
 ```
 
 ## 验收标准

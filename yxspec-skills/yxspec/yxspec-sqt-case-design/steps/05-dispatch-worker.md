@@ -1,5 +1,5 @@
 
-> **本步原则**：Worker 是最小执行单元：role 正文注入制（五步法/穿透六步法/禁止项 22 条/自检 A~Z 是策略能力料，整体随 role 正文携带，禁止拆碎、禁止 worker 反读定义文件）、不派 subagent、只写自己 output contract 的 output_path。**盲派发（LD-027）**：本 agent 不得让 role 正文经过自身上下文——正文由备料 run.py 逐字机械落盘 project/traceability/dispatch/ 并计 prompt_sha256，派发信封只给 prompt_file + prompt_sha256 + run_parameters；worker 首个动作 Read 该文件核对 sha256（不符即 failed/prompt_hash_mismatch），核对通过后该文件即唯一 role 依据；禁为派发而 Read 渲染产物全文。并发话术落到工具调用粒度：同一批次发出全部窗口内派发（一条 assistant 消息 N 个 invoke），禁止逐个阻塞等待（发一个等它返回再发下一个）/备料派发交替/一消息一 invoke——单 worker token 消耗高（约 0.3M 量级）且易触发限频，分批/滑窗（≤4~7）按完成补位，中断后按 dispatch-plan + 留痕 resume 未 done 单元（不整轮重来）。派发 payload 显式注入 spec_id（worker 不二次读配置）；fresh 模式强制注入 fresh: true（worker 禁 20：禁读既有 sqt-tc 产物/.bak/归档区、禁捞 git 历史）。协议合法性门：MCP/REST 工装传输层（如调度层 HTTP 8009~8020）不是 DUT 协议接口，严禁据此立 TC-IF 协议子包。
+> **本步原则**：Worker 是最小执行单元：role 正文注入制（五步法/穿透六步法/禁止项 22 条/自检 A~Z 是策略能力料，整体随 role 正文携带，禁止拆碎、禁止 worker 反读定义文件）、不派 subagent、只写自己 output contract 的 output_path。**盲派发（LD-027）**：本 agent 不得让 role 正文经过自身上下文——正文由备料宿主工具逐字机械落盘 project/traceability/dispatch/ 并计 prompt_sha256，派发信封只给 prompt_file + prompt_sha256 + run_parameters；worker 首个动作 Read 该文件核对 sha256（不符即 failed/prompt_hash_mismatch），核对通过后该文件即唯一 role 依据；禁为派发而 Read 渲染产物全文。并发话术落到工具调用粒度：同一批次发出全部窗口内派发（一条 assistant 消息 N 个 invoke），禁止逐个阻塞等待（发一个等它返回再发下一个）/备料派发交替/一消息一 invoke——单 worker token 消耗高（约 0.3M 量级）且易触发限频，分批/滑窗（≤4~7）按完成补位，中断后按 dispatch-plan + 留痕 resume 未 done 单元（不整轮重来）。派发 payload 显式注入 spec_id（worker 不二次读配置）；fresh 模式强制注入 fresh: true（worker 禁 20：禁读既有 sqt-tc 产物/.bak/归档区、禁捞 git 历史）。协议合法性门：MCP/REST 工装传输层（如调度层 HTTP 8009~8020）不是 DUT 协议接口，严禁据此立 TC-IF 协议子包。
 
 ## 会话台账（Step级）
 
@@ -22,25 +22,38 @@ echo "gate: 输入就绪（2 项）"
 
 **① 拆包清单**（scope：`--all` 默认 / `--top=FUNC|NFR|IF` / `--subtype=<SUB>` / `--domain=<fd>` / `--top=IF` 单协议 精确子集）：每个有条目的 cat_key 一个派发单元 = `project/inputs/extracted/sqt-tc/sqt-tc-brief-{cat_key}.md` + 对应分类模板；NFR-OTHER 空 brief 不派发（master-index 保留空章节锚点）；IF 类 blocked（上游警告）不派发并显式登记。**协议合法性门**：MCP/REST 工装传输层（如调度层 HTTP 8009~8020）不是 DUT 协议接口，严禁据此立 TC-IF 协议子包。
 
-**② 备料（当前窗口全部待派单元一次做完；本阶段零派发，不调任何 subagent）**——一条 run.py 完成机械段（rc=1 硬缺停步 / rc=2 无待派单元自跳）：
+**② 备料（当前窗口全部待派单元一次做完；本阶段零派发，不调任何 subagent）**——一次宿主工具调用完成机械段（rc=1 硬缺停步 / rc=2 无待派单元自跳）：
 
-```bash
-python3 project/traceability/mounts/scripts/dispatch-batch-dispatch.py --inventory project/inputs/extracted/sqt-case-design/context-inventory.json --brief-dir project/inputs/extracted/sqt-tc \
-  --tc-dir project/specs/sqt-tc --templates project/traceability/mounts/templates \
-  --spec-config project/config/yxspec.json --role-prompt project/traceability/mounts/prompts/case-worker.md \
-  --dispatch-root project/traceability/dispatch --invocations-root project/traceability/invocations/sqt-case-worker \
-  --fd-short-fallback SYS --scope "<all|func|nfr|if>" [--domain <fd>] [--subtype <SUB>] [--protocol <proto>] \
-  --split "<cat_key=n>" --inline-threshold-kb 4 \
-  --window-max 7 --rules-inline "worker-doc-base,ref-bigfile-io" \
-  --out project/traceability/dispatch-plan.json --json
+```
+yxspec_sqt_dispatch_batch_dispatch {
+  inventory: 'project/inputs/extracted/sqt-case-design/context-inventory.json',
+  briefDir: 'project/inputs/extracted/sqt-tc',
+  tcDir: 'project/specs/sqt-tc',
+  templates: 'project/traceability/mounts/templates',
+  specConfig: 'project/config/yxspec.json',
+  rolePrompt: 'project/traceability/mounts/prompts/case-worker.md',
+  dispatchRoot: 'project/traceability/dispatch',
+  invocationsRoot: 'project/traceability/invocations/sqt-case-worker',
+  fdShortFallback: 'SYS',
+  scope: '<all|func|nfr|if>',
+  domain: '<fd>',
+  subtype: '<SUB>',
+  protocol: '<proto>',
+  split: '<cat_key=n>',
+  inlineThresholdKb: 4,
+  windowMax: 7,
+  rulesInline: 'worker-doc-base,ref-bigfile-io',
+  out: 'project/traceability/dispatch-plan.json',
+  json: true,
+}
 ```
 
-run.py 做四件事，主 agent 只读 `--json` 诊断行与 `project/traceability/dispatch-plan.json`：
+`domain` / `subtype` / `protocol` 按 scope 只填对应项，其余留空。宿主工具做四件事，主 agent 只读 JSON 诊断行与 `project/traceability/dispatch-plan.json`：
 
 1. **机械渲染（faithful 落盘）**：把 role 正文**逐字复制**到 `project/traceability/dispatch/sqt-case-worker-<unit>.md`（无锚点原样落盘，渲染产物与 `run_parameters` envelope 解耦）；同内容任何重派（retry / 增量重派 / 门控重入）逐字节一致。
 2. **`prompt_sha256` 与通道判定**：算渲染产物 64 hex；`inline_allowed = 正文 ≤ 4KB 且待派 ≤1`（本命令 role 正文 ≫ 阈值 → 常态 **spawn-file**，禁降级串行）。
 3. **留痕**：每单元写 `project/traceability/invocations/sqt-case-worker/<unit>.json`（`prompt_path` 溯源登记 / `prompt_file` / `prompt_sha256` / `run_parameters` 摘要 / `rules_inline` / 状态 pending）。
-4. **计划**：写 dispatch-plan（含每单元 `briefing_pack_path` / `template_path` / `output_path` / `prompt_file` / `prompt_sha256`），并给出 output_path 决策：FUNC → `func/sqt-tc-func-{fd}-{spec_id}.md`；NFR → `nfr/sqt-tc-nfr-{subtype}-{spec_id}.md`；IF → `if/sqt-tc-if-{protocol}-{spec_id}.md`（单协议 cmd_id 总数超单 worker 上下文上限时按 **cmd_id 编号段**均分拆多 worker——各 worker 共享该协议同一个 brief、各负责一段连续编号、分片产物 `sqt-tc-if-{protocol}-{spec_id}-p{n}.md` 字节级合并，`--split` 传入；FUNC 单域过大同理按 TR 编号段拆）。`--{spec_id}` 尾段 = SQT-TP §0.25 分文件名规范，master-index 前缀 glob 亦按此匹配；编排器统一决定并注入，worker 不另立命名。fd_mapping：FUNC 域 fd 取盘点摘要 func_domains；NFR 跨域通用兜底 `SYS`（§0.3 逐字）；IF fd = 协议短码（§0.3 全集）。
+4. **计划**：写 dispatch-plan（含每单元 `briefing_pack_path` / `template_path` / `output_path` / `prompt_file` / `prompt_sha256`），并给出 output_path 决策：FUNC → `func/sqt-tc-func-{fd}-{spec_id}.md`；NFR → `nfr/sqt-tc-nfr-{subtype}-{spec_id}.md`；IF → `if/sqt-tc-if-{protocol}-{spec_id}.md`（单协议 cmd_id 总数超单 worker 上下文上限时按 **cmd_id 编号段**均分拆多 worker——各 worker 共享该协议同一个 brief、各负责一段连续编号、分片产物 `sqt-tc-if-{protocol}-{spec_id}-p{n}.md` 字节级合并，`split` 传入；FUNC 单域过大同理按 TR 编号段拆）。`--{spec_id}` 尾段 = SQT-TP §0.25 分文件名规范，master-index 前缀 glob 亦按此匹配；编排器统一决定并注入，worker 不另立命名。fd_mapping：FUNC 域 fd 取盘点摘要 func_domains；NFR 跨域通用兜底 `SYS`（§0.3 逐字）；IF fd = 协议短码（§0.3 全集）。
 
 **③ 派发（工具调用粒度硬纪律）**——**同一批次发出全部窗口内派发：当前窗口全部待派单元的 invoke 必须出现在同一条 assistant 消息里（一条消息 N 个 invoke），禁止逐个阻塞等待（发一个等它返回再发下一个）/备料派发交替（备一桶发一桶）/一消息一 invoke**。滑窗并发 ≤ `7`（单 worker 约 0.3M token 量级，防账户日限 429；分批/滑窗按完成补位，每释放一个槽位补派一个新单元，同样先备料再成批发起）。每个 invoke：`description = "case-worker {cat_key}"`，prompt 只写**派发信封**（禁把 role 正文读进本 agent 上下文——盲派发：controller 不读渲染产物全文）：
 

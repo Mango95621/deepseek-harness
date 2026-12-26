@@ -22,13 +22,8 @@ echo "gate: 输入就绪（3 项）"
 
 **相 ① 汇总四档判定证据 + 产出裁决件骨架（DP-2 前）** —— 对每个**已获批对**汇总档位证据（两侧协议版本比对、既有映射文档存在性、协议 changelog / 定制差异摘要），把证据与推荐档位写入报告 §5，并生成裁决件：
 
-```bash
-python3 project/traceability/mounts/scripts/promote-apply.py --workspace-root . \
-  --scope project/traceability/sqt-scaffold/scope.json --mapping "" \
-  --tp-dir project/specs/sqt-tp --extracted-dir project/inputs/extracted \
-  --runtime-dir project/traceability/sqt-scaffold --pair-ledger project/specs/sqt-tp/field-mapping-pairs.md \
-  --pair-report project/inputs/extracted/field-mapping/field-mapping-pairs.md \
-  --write-pending --lane project/traceability/sqt-scaffold/mapping-derive.json
+```
+yxspec_sqt_promote_apply { workspaceRoot: '.', scope: 'project/traceability/sqt-scaffold/scope.json', mapping: '', tpDir: 'project/specs/sqt-tp', extractedDir: 'project/inputs/extracted', runtimeDir: 'project/traceability/sqt-scaffold', pairLedger: 'project/specs/sqt-tp/field-mapping-pairs.md', pairReport: 'project/inputs/extracted/field-mapping/field-mapping-pairs.md', writePending: true, lane: 'project/traceability/sqt-scaffold/mapping-derive.json' }
 ```
 
 呈现四档矩阵后**停止等待用户选档**：
@@ -44,8 +39,8 @@ python3 project/traceability/mounts/scripts/promote-apply.py --workspace-root . 
 
 **相 ② 读回裁决 + 逐对生成（档②③④）**：
 
-```bash
-python3 project/traceability/mounts/scripts/promote-apply.py … --record-decisions --lane project/traceability/sqt-scaffold/mapping-derive.json
+```
+yxspec_sqt_promote_apply { workspaceRoot: '.', scope: 'project/traceability/sqt-scaffold/scope.json', mapping: '', tpDir: 'project/specs/sqt-tp', extractedDir: 'project/inputs/extracted', runtimeDir: 'project/traceability/sqt-scaffold', pairLedger: 'project/specs/sqt-tp/field-mapping-pairs.md', pairReport: 'project/inputs/extracted/field-mapping/field-mapping-pairs.md', recordDecisions: true, lane: 'project/traceability/sqt-scaffold/mapping-derive.json' }
 ```
 
 - 档②③④：Read `project/traceability/mounts/references/field-mapping-gen-prompt.md`（**执行体**），按占位符表绑定该对取值（A/B 协议路径与版本、设备名、从机清单、总线类型、澄清编号范围、旧映射路径（档③）、输出目录 `project/inputs/extracted/field-mapping/{a}-{b}/`）后执行纯 SOR 协议分析（**不含应用源码交叉核对**——本资产时序上先于软件编码；代码级核对作为独立人工审查轮补充，不阻塞初版定版）。初稿落 extracted 区，**禁止直写** `project/specs/sqt-tp`。
@@ -54,10 +49,8 @@ python3 project/traceability/mounts/scripts/promote-apply.py … --record-decisi
 
 **相 ③ DP-3 批准后升格（`git mv` 留痕，旧版永不覆盖）**：
 
-```bash
-python3 project/traceability/mounts/scripts/promote-apply.py … --mark-promoted --pair <MP-NN> \
-  --file "<extracted 区初稿>" --promoted-path "project/specs/sqt-tp/<a>-<b>-field-mapping.md" \
-  --selfcheck-json "<自检结果 JSON>" --lane project/traceability/sqt-scaffold/mapping-derive.json
+```
+yxspec_sqt_promote_apply { workspaceRoot: '.', scope: 'project/traceability/sqt-scaffold/scope.json', mapping: '', tpDir: 'project/specs/sqt-tp', extractedDir: 'project/inputs/extracted', runtimeDir: 'project/traceability/sqt-scaffold', pairLedger: 'project/specs/sqt-tp/field-mapping-pairs.md', pairReport: 'project/inputs/extracted/field-mapping/field-mapping-pairs.md', markPromoted: true, pair: '<MP-NN>', file: '<extracted 区初稿>', promotedPath: 'project/specs/sqt-tp/<a>-<b>-field-mapping.md', selfcheckJson: '<自检结果 JSON>', lane: 'project/traceability/sqt-scaffold/mapping-derive.json' }
 ```
 
 - 呈现初稿 + 自检结果，**用户人工协议审查通过（DP-3）后方可升格**；`git mv` 保留历史。
@@ -66,7 +59,7 @@ python3 project/traceability/mounts/scripts/promote-apply.py … --mark-promoted
 
 **rc 语义**：`0` 该相推进完成；`2` 待人工裁决（档位未填 / DP-3 未批）→ 停步等待，**不得 `--next`**；`3` 无获批对。
 
-**收口复述**：逐对复述 `--json` 的档位分布（①复用 / ②复核 / ③差分 / ④全量）、pending 清单、升格路径；把 DP-2/DP-3 结论（对 ID / 档位 / 依据 / 裁决人 / 时间）写入本步台账 `decision` 字段。逐项过 `project/traceability/mounts/rules/promote-apply-acceptance.md`。
+**收口复述**：逐对复述工具返回 JSON 的档位分布（①复用 / ②复核 / ③差分 / ④全量）、pending 清单、升格路径；把 DP-2/DP-3 结论（对 ID / 档位 / 依据 / 裁决人 / 时间）写入本步台账 `decision` 字段。逐项过 `project/traceability/mounts/rules/promote-apply-acceptance.md`。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

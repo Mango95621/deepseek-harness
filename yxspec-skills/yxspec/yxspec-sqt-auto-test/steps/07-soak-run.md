@@ -22,36 +22,48 @@ echo "gate: 输入就绪（2 项）"
 
 **⇨ scope 自跳**：读 `project/inputs/extracted/sqt-auto-test/run-scope.json` 的 `modes_active`；未含 `soak-run` → 本步自跳（零产物零写入，直接 `--next`）。
 
-**⇨ 报告重入**：本轮带 `--report` → 不启动新采集：据 `docs/soak-report-template.md`（docs/soak-report-template.md）+ 证据 `events-*.jsonl` 由 AI 填充渲染报告（报告器 soak_report.py 未落地前的口径，旧文逐字），渲染完成本步收口。
+**⇨ 报告重入**：本轮带 `--report` → 不启动新采集：据 `docs/soak-report-template.md`（docs/soak-report-template.md）+ 证据 `events-*.jsonl` 由 AI 填充渲染报告（报告器 soak_report 未落地前的口径，旧文逐字），渲染完成本步收口。
 
 **① 执行端探测（UD-2 归档豁免，逐字保留）**：
 
-```bash
-python3 project/traceability/mounts/scripts/soak-resident-collect.py --phase probe \
-  --auto-test-root project/tests/auto_test --soak-run-config config/soak.yaml \
-  --archive-dir tools/_archive_soak --archived-scripts "soak_monitor.py,soak_scenario.py,soak_bench_check.py,soak_report.py" \
-  --config-module tools.soak_config --check-module tools.soak_bench_check \
-  --scenario-module tools.soak_scenario --monitor-module tools.soak_monitor \
-  --validate-flag --validate --soak-logs project/tests/auto_test/logs/soak \
-  --collect-window-key run.collect_window_min --default-duration-h 72 \
-  --wait-grace-s 30 --timeout 300 \
-  --out project/inputs/extracted/sqt-auto-test/soak-status.json --json
+```
+yxspec_sqt_soak_resident_collect {
+  phase: 'probe',
+  autoTestRoot: 'project/tests/auto_test',
+  soakRunConfig: 'config/soak.yaml',
+  archiveDir: 'tools/_archive_soak',
+  archivedScripts: 'soak_monitor.py,soak_scenario.py,soak_bench_check.py,soak_report.py',
+  configModule: 'tools.soak_config',
+  checkModule: 'tools.soak_bench_check',
+  scenarioModule: 'tools.soak_scenario',
+  monitorModule: 'tools.soak_monitor',
+  validateFlag: '--validate',
+  monitorLogSuffix: '.monitor.log',
+  pidSuffix: '.pid',
+  soakLogs: 'project/tests/auto_test/logs/soak',
+  collectWindowKey: 'run.collect_window_min',
+  defaultDurationH: 72,
+  waitGraceS: 30,
+  timeout: 300,
+  out: 'project/inputs/extracted/sqt-auto-test/soak-status.json',
+  json: true,
+}
 ```
 
 执行端已归档（`soak_monitor.py,soak_scenario.py,soak_bench_check.py,soak_report.py` 任一缺失且 `tools/_archive_soak/` 存在）→ **rc=2 pending**：报告归档事实并暂停，等执行端重建后再续——**不得把归档脚本当活契约运行**；SOAK 运行时状态在审计中记 pending。`config/soak.yaml` 缺失 → rc=1 中止。
 
-**② 配置校验**（rc≠0 中止——不固化不采集）：`--phase validate`（同参重调）→ `python3 -m tools.soak_config --validate`（台架↔场景↔IMEI 映射合法性：台架数≠场景数 / IMEI 非法 / mcp_base 缺 → 中止）。
+**② 配置校验**（rc≠0 中止——不固化不采集）：同参重调 `yxspec_sqt_soak_resident_collect`，仅改 `phase: 'validate'`（宿主工具内部调用 `configModule` 的 `--validate`；台架↔场景↔IMEI 映射合法性：台架数≠场景数 / IMEI 非法 / mcp_base 缺 → 中止）。
 
-**③ 固化前核对**（只读，非阻断）：`--phase check` → `python3 -m tools.soak_bench_check`——输出场景符合性 / SOC 一致性 / 硬编码位 GAP 差距表；非阻断（rc≠0 仅 WARNING 继续）。
+**③ 固化前核对**（只读，非阻断）：同参重调 `yxspec_sqt_soak_resident_collect`，仅改 `phase: 'check'`（宿主工具内部调用 `checkModule`）——输出场景符合性 / SOC 一致性 / 硬编码位 GAP 差距表；非阻断（rc≠0 仅 WARNING 继续）。
 
-**④ 场景固化**（`--no-fix` / `--smoke-soak` → 跳过本段）：`--phase fix` → `python3 -m tools.soak_scenario [--bench <A,B>]`——BLE 鉴权 + SIF 注入 SOC + send_vehicle_status + 起心跳，三台架就位。某台架 FAIL（BLE 鉴权失败等）→ WARNING：其余台架照常，FAIL 台架采集时由 COLLECT_API / R6 体现。
+**④ 场景固化**（`noFix: true` / `smoke: true` → 跳过本段）：同参重调 `yxspec_sqt_soak_resident_collect`，改 `phase: 'fix'` 并按需加 `bench: '<A,B>'`（宿主工具内部调用 `scenarioModule`）——BLE 鉴权 + SIF 注入 SOC + send_vehicle_status + 起心跳，三台架就位。某台架 FAIL（BLE 鉴权失败等）→ WARNING：其余台架照常，FAIL 台架采集时由 COLLECT_API / R6 体现。
 
-**⑤ 启动常驻采集**：`--phase monitor --duration-h <N> --bench <A,B> [--smoke]`——
+**⑤ 启动常驻采集**：同参重调 `yxspec_sqt_soak_resident_collect`，改 `phase: 'monitor'`，并按需设 `durationH: '<N>'`、`bench: '<A,B>'`、`smoke: true`——
 
-- **冒烟**（`--smoke-soak`）：前台跑一个采集窗口即退出（验证链路，不固化不常驻）；
-- **常驻**：`Popen(start_new_session=True)`（nohup 语义）后台跑 R1~R6 + 定期重固化，stdout/stderr 重定向 `logs/soak/soak-<RUN_TS>.monitor.log`，PID 写 `soak-<RUN_TS>.pid`；`--duration-h` 覆盖 `config/soak.yaml` 的 `run.duration_h`（缺省 `72`）。
+- **冒烟**（`smoke: true`）：前台跑一个采集窗口即退出（验证链路，不固化不常驻）；
+- **常驻**：`Popen(start_new_session=True)`（nohup 语义）后台跑 R1~R6 + 定期重固化，stdout/stderr 重定向 `logs/soak/soak-<RUN_TS>.monitor.log`，PID 写 `soak-<RUN_TS>.pid`；`durationH` 覆盖 `config/soak.yaml` 的 `run.duration_h`（缺省 `72`）。
 
-**⑥ 首窗存活验证（半停止完成判据）**：`--phase alive` → 等一个采集窗口（`run.collect_window_min` 行式提取，勿 import yaml）+ `30`s → `kill -0 <PID>` 判活——活 → **半停止收尾**（rc=0 + WARNING「启动 ≠ 完成」）；死 → rc=1 打印 monitor.log 尾部供排查。（`wait_grace_s` = 本策略操作默认，源未给具体秒数。）
+**⑥ 首窗存活验证（半停止完成判据）**：同参重调 `yxspec_sqt_soak_resident_collect`，仅改 `phase: 'alive'` → 等一个采集窗口（`run.collect_window_min` 行式提取，勿 import yaml）+ `30`s → `kill -0 <PID>` 判活——活 → **半停止收尾**（rc=0 + WARNING「启动 ≠ 完成」）；死 → rc=1 打印 monitor.log 尾部供排查。（`waitGraceS` = 本策略操作默认，源未给具体秒数。）
 
 **⑦ 半停止收尾（主 agent 必须回显给用户）**：
 

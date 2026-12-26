@@ -96,14 +96,14 @@
 | 形态                    | 格式                                                 | 与裸 TC-ID 的关系                                                                                    | 使用场景                                                                  |
 | ----------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | ① 裸 TC-ID（权威主键） | `TC-{CAT}-{FD}-{SEQ:3}`                            | —                                                                                                   | TR 追溯（`verifies`）、模块内部引用                                     |
-| ② Meta 用例ID          | `{spec_id}-` + 裸TC-ID                             | 前缀 =`project/config/yxspec.json` 的 `spec_id`（取值为配置 spec_id，示例仅示意、禁止照抄）；**不是** TC 文档编号 | TC 文档 Meta「用例ID」字段（全链唯一权威源，`sync_tc.py` 由此提取前缀） |
+| ② Meta 用例ID          | `{spec_id}-` + 裸TC-ID                             | 前缀 =`project/config/yxspec.json` 的 `spec_id`（取值为配置 spec_id，示例仅示意、禁止照抄）；**不是** TC 文档编号 | TC 文档 Meta「用例ID」字段（全链唯一权威源，`sync_tc` 由此提取前缀） |
 | ③ behave tag           | `@{spec_id}-`裸TC-ID + `@`裸TC-ID（双 tag 并存） | 与②同值；scenario 同时携带裸 tag（域内/静态 lint 用）与前缀 tag（跨域唯一性/回归引用用）            | feature 文件 scenario 标签                                                |
 | ④ DR 风格 TC-ID        | 同②取值                                             | 与②同值（沿用 Meta 用例ID 原始大小写）                                                              | SQT-DR 回归 TC 清单、`--retest-tc` 参数                                 |
 
 - **前缀唯一权威 = `{spec_id}`**（Gate 0 强制读取，禁止硬编码字面量或反推）
 - **裸 TC-ID → 各投影**：② = `{spec_id}-` + 裸TC-ID；③ 与②同前缀、裸 tag 并存；④ 与②同值
 - **投影 → 裸 TC-ID（反向解析）**：剥离规则为 `^{spec_id}-`（`{spec_id}` 取值同上），剥离后剩余段须匹配 `^TC-[A-Z0-9]+(-[A-Z0-9]+)*-\d{3}$`
-- 下游消费方：`sync_tc.py` tag 生成逻辑、`run_test.sh --retest-tc` 剥前缀正则、SQT-DR 回归 TC 清单、review CHK-SQDF-006
+- 下游消费方：`sync_tc` tag 生成逻辑、`run_test.sh --retest-tc` 剥前缀正则、SQT-DR 回归 TC 清单、review CHK-SQDF-006
 - **已知待同步项（脚本/数据层，非本节规范范围）**：截至本节新增时，`run_test.sh` 的剥前缀正则与 IF 域 feature 文件历史 tag 仍沿用已废止的 `SQT-TC-{yyyy}-{nnn}-` 前缀（FUNC/NFR 域已是 `{spec_id}-` 前缀），需按本节口径同步修复；此为脚本执行层/数据层改动，不在 SQT 规范文档范围内
 
 ### §0.8 fc 模块编号（`fc_code` · 全链唯一权威）

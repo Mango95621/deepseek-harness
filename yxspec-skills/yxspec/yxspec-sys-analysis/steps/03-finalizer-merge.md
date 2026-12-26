@@ -22,23 +22,13 @@ echo "gate: 输入就绪（3 项）"
 
 **阶段 0 · binding advisory 前置**（advisory——结果只影响后续质量门降级，不阻塞派发）：
 
-```bash
-python3 - <<'EOF'
-import os, json
-b, i = "project/inputs/extracted/sys/sys-baseline-binding.md", "project/inputs/parsed/sys/index.yaml"
-stale = os.path.exists(b) and os.path.exists(i) and os.path.getmtime(i) > os.path.getmtime(b)
-print(json.dumps({"binding": "missing" if not os.path.exists(b) else ("stale" if stale else "ok")}, ensure_ascii=False))
-EOF
+```
+yxspec_product_brief_consolidated { mode: 'binding', specConfig: 'project/config/yxspec.json', binding: 'project/inputs/extracted/sys/sys-baseline-binding.md', parsedIndex: 'project/inputs/parsed/sys/index.yaml' }
 ```
 
-`binding=stale/missing` → 输出 WARN，记录「A.3 质量门降级 YELLOW」标记，继续派发（不阻塞；旧 binding-check rc 语义 = advisory）。
+`stats.binding=missing` 或过期（rc=1）→ 输出 WARN，记录「A.3 质量门降级 YELLOW」标记，继续派发（不阻塞；旧 binding-check rc 语义 = advisory）。
 
-**备料**（派发前一条 bash，零派发回合）：
-
-```bash
-SPEC_ID=$(python3 -c "import json;print(json.load(open('project/config/yxspec.json',encoding='utf-8'))['spec_id'])" | tr -d '\r')
-PRODUCT_NAME=$(…产品名，自 project/config/yxspec.json 产品配置或用户工作区信息取得…)
-```
+**备料**（派发前取齐，零派发回合）：`SPEC_ID` 取前序 `yxspec_product_batching_domain_greedy` 返回的 `spec_id`（`project/config/yxspec.json` 同源），`PRODUCT_NAME` 自 `project/config/yxspec.json` 产品配置或用户工作区信息取得。
 
 role prompt 只读一份（`project/traceability/mounts/prompts/sys-finalizer.md` 全文）。派发公共绑参（每个子阶段共用）：
 

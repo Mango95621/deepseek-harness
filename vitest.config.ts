@@ -305,6 +305,21 @@ export default defineConfig({
         // TODO(yxspec): cover and remove this exemption.
         'packages/yxspec/yxspec-swe-skills/src/scripts/**',
         'packages/yxspec/yxspec-swe-skills/src/core/**',
+        // YXSpec product-skill converted script and core bodies keep focused fixture
+        // suites while plugin registration and execution routing stay gated.
+        // TODO(yxspec): cover and remove this exemption.
+        'packages/yxspec/yxspec-product-skills/src/scripts/**',
+        'packages/yxspec/yxspec-product-skills/src/core/**',
+        // YXSpec SQT-skill converted script and core bodies keep focused fixture
+        // suites while plugin registration and execution routing stay gated.
+        // TODO(yxspec): cover and remove this exemption.
+        'packages/yxspec/yxspec-sqt-skills/src/scripts/**',
+        'packages/yxspec/yxspec-sqt-skills/src/core/**',
+        // YXSpec UI-design-skill converted script and core bodies keep focused
+        // fixture suites while plugin registration and execution routing stay gated.
+        // TODO(yxspec): cover and remove this exemption.
+        'packages/yxspec/yxspec-ui-design-skills/src/scripts/**',
+        'packages/yxspec/yxspec-ui-design-skills/src/core/**',
         // Dynamic Host/Client composition is covered by its focused lifecycle
         // tests and assembled application checks rather than per-file coverage.
         'packages/self-modification/*/src/**/*.{ts,tsx}',

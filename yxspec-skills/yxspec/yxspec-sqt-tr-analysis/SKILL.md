@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-sqt-tr-analysis'
 description: 'SYS.5 BP2 测试需求分析：fresh 归档/门控与输入盘点/三分法归类与 TR 拆解生成/质量诊断/D6·D8 项目级 rollup/覆盖率门控/CR 档案收尾，主 agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。LLM 拆解生成与机械校验严格分层——TR 内容（归类/拆解/验证点/量化值）由主 agent 按模板与 §0 常量权威生成，量化门控（五维占比/8 子类齐全度/覆盖率/完备性/D6·D8 rollup）由 run.py 正则计数与 Σ 判定确定性裁决；量化值逐字保留、模糊词零容忍；观察者视角判据（外设协议层证据，禁 DUT 内部日志当 PASS 判据）全流程强制。fresh 红线最高优先：project/specs/prd/、project/inputs/、协议 references 等上游输入严禁 move/改写；归档后禁读 project/.fresh-archive/、禁 git 捞历史产物。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 宿主工具 rc 为唯一完成依据。LLM 拆解生成与机械校验严格分层——TR 内容（归类/拆解/验证点/量化值）由主 agent 按模板与 §0 常量权威生成，量化门控（五维占比/8 子类齐全度/覆盖率/完备性/D6·D8 rollup）由宿主工具正则计数与 Σ 判定确定性裁决；量化值逐字保留、模糊词零容忍；观察者视角判据（外设协议层证据，禁 DUT 内部日志当 PASS 判据）全流程强制。fresh 红线最高优先：project/specs/prd/、project/inputs/、协议 references 等上游输入严禁 move/改写；归档后禁读 project/.fresh-archive/、禁 git 捞历史产物。'
 inputs: '{"spec_config": "project/config/yxspec.json", "prd_dir": "project/specs/prd", "implicit_prd_mcu": "project/inputs/baselines/mcu-implicit-prd.md（可选，存在才引用：MCU 轨**产品级隐性需求**，定义 = 正向 PRD 与逆向 PRD 逐域比对产出（口径「逆向有、正向无」，即基线已实现但正向 PRD 未承载的产品行为），模板与正向 PRD 一致、与其平行独立不合并；作为 FUNC/NFR 派生时的**补充需求源**；缺失降级记 UF：implicit_prd_missing）", "implicit_prd_mpu": "project/inputs/baselines/mpu-implicit-prd.md（可选，存在才引用：MPU 轨产品级隐性需求，同口径；缺失降级记 UF：implicit_prd_missing）", "parsed": "project/inputs/parsed", "sqt_tr_dir": "project/specs/sqt-tr", "specs_dir": "project/specs/sqt-tr", "changes_dir": "project/changes"}'
 outputs: '{"gate_status": "project/inputs/extracted/sqt-tr-analysis/gate-status.json", "sqt_tr_dir": "project/specs/sqt-tr", "metrics": "project/inputs/extracted/sqt-tr-analysis/tr-metrics.json", "diag_report": "project/inputs/extracted/sqt-tr-analysis/quality-diag.json", "rollup_report": "project/inputs/extracted/sqt-tr-analysis/d6-d8-rollup.json", "gate_report": "project/inputs/extracted/sqt-tr-analysis/coverage-gate.json", "stub_check": "project/inputs/extracted/sqt-tr-analysis/cr-finalize-status.json"}'
 disable-model-invocation: true
@@ -59,7 +59,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

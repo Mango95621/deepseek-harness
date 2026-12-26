@@ -1,7 +1,7 @@
 ---
 name: lvgl-pro-design-replica
 description: 把 uiue-parse 产物(效果图.png + 元素表.md + manifest.json + 切图)复现为 LVGL Pro XML 工程(screens/globals/subjects),相似页合并成 ONE screen 用 subject 局部切换,PC 模拟器截图与效果图对账;对账发现的元素表/切图事实错误经返修回路回填 parsed_ui_ue。 WSL2/Linux 环境。仅在用户显式调用时使用。
-principle: '零臆造:坐标/尺寸/切图只取元素表真值;设计稿没画的组合不推广;切图倍率以元素表尺寸为唯一真值(normalize_slices.py 校正,禁止阈值猜测);同名异图必须显式状态命名;机器只建议(subject 合并方案),人工拍板后动手;refcheck 清零才导出;对账差异必须归因(代码错/设计稿错),设计稿错走返修回路。'
+principle: '零臆造:坐标/尺寸/切图只取元素表真值;设计稿没画的组合不推广;切图倍率以元素表尺寸为唯一真值(yxspec_ui_design_normalize_slices 校正,禁止阈值猜测);同名异图必须显式状态命名;机器只建议(subject 合并方案),人工拍板后动手;refcheck 清零才导出;对账差异必须归因(代码错/设计稿错),设计稿错走返修回路。'
 ---
 
 # lvgl-pro-design-replica · uiue-parse 产物 → LVGL Pro 工程(Linux 版)
@@ -12,11 +12,11 @@ principle: '零臆造:坐标/尺寸/切图只取元素表真值;设计稿没画�
 ## 与上游版本的差异(本环境特有,其余照十步执行)
 
 1. **平台 = WSL2/Linux**:上游的 `.ps1` 脚本(PowerShell)不可用——`simcap.ps1`/`wait_export.ps1`/
-   `diffregions.ps1`/`bingrep.ps1` 用 Linux 等价物(见 scripts/ 与第 9 步);MinGW → 原生 GCC/SDL2。
+   `diffregions.ps1`/`bingrep.ps1` 用宿主工具等价物(见宿主 UI 设计工具与第 9 步);MinGW → 原生 GCC/SDL2。
 2. **编辑器 = LVGL Pro Linux 版**(~/tools/lvgl-pro,`lvgl-pro-editor` 启动);导出两条路:
    - 有 license token(环境变量 `LVGL_CLI_TOKEN`):`lved-cli validate/generate` 全自动,**无需 Ctrl+B**;
    - 无 token:按上游模式请用户在编辑器按 **Ctrl+B**(热加载预览始终可用)。
-3. **切图入库必须用 `scripts/normalize_slices.py`**(见铁律①),不用 上游的 downscale_2x.py
+3. **切图入库必须用 `yxspec_ui_design_normalize_slices`**(见铁律①),不用 `yxspec_ui_design_downscale_2x`
    (它假设统一 @2x;实测导出倍率混杂,见返修 R4)。
 4. **返修回路(上游没有)**:对账归因为「元素表/切图事实错误」→ 登记
    `project/specs/parsed_ui_ue/返修/<域>/repair-log.md` → 人工确认后回填主树。
@@ -60,7 +60,7 @@ ui/
 ## 切图铁律(打样实证 R2/R4,违反必翻车)
 
 - **① 倍率**:导出切图 1x/2x 混杂(状态栏图标 120x120=2x,qt_bg 1024x600=1x 同域并存)。
-  唯一正确做法:`normalize_slices.py --uiue <域> --out <images>` 以**元素表尺寸为真值**逐张校正;
+  唯一正确做法:`yxspec_ui_design_normalize_slices { uiue: '<域>', out: '<images>' }` 以**元素表尺寸为真值**逐张校正;
   禁止 `if w>=160` 之类的阈值猜测。
 - **② 同名异图**:`qt_radio_FM_btn` 等同名切图跨屏 md5 不同 = 状态语义(选中/未选中),
   必须 `_on/_off` 后缀显式命名并都登记 globals;同名同图只登记一份。
@@ -73,17 +73,17 @@ ui/
 - **对账闭环铁律(用户 2026-09-29 指定):禁止"改一处→用户肉眼看→再改"的人肉循环。**
   每轮 XML 修改后必须自动走完整对账,清零才汇报:
   ```
-  改 XML → refcheck → 导出(Ctrl+B 或 lved-cli generate)
+  改 XML → yxspec_ui_design_refcheck → 导出(Ctrl+B 或 lved-cli generate)
     → cmake --build build/sim → 运行模拟器 → 截图(ImageMagick import -window 或 LVGL snapshot)
-    → python3 scripts/diffregions.py 效果图.png 截图.png --out diff.png
+    → yxspec_ui_design_diffregions { base: '效果图.png', comp: '截图.png', out: 'diff.png' }
     → 差异归因:XML错改XML / 元素表错走返修 → 循环直到"no differences 或 仅预期差异(文字字形)"
   ```
   用户只看最终对账报告(差异清单+归因),不当传声筒。
   token 缺失时"导出"是唯一人工闸口(按 Ctrl+B),其余全自动;拿到 `LVGL_CLI_TOKEN` 后全链无人化。
-- 静态:`python3 scripts/refcheck.py <ui目录>` ERROR 清零才导出,WARNING 逐条确认。
+- 静态:`yxspec_ui_design_refcheck { ui: '<ui目录>' }` ERROR 清零才导出,WARNING 逐条确认。
 - 动态:模拟器 = `<工程>/ui/sim/`(SDL2),`cmake -B build/sim -S ui/sim && cmake --build build/sim`;
   截图用 ImageMagick `import -window <id>` 或 LVGL snapshot;与效果图跑
-  `scripts/diffregions.py`(Linux 版,输出 bbox+热点网格)——差异只允许出现在有意修改区。
+  `yxspec_ui_design_diffregions`(输出 bbox+热点网格)——差异只允许出现在有意修改区。
 - AI 视觉预审(增量 D):截图+效果图喂多模态做差异分类,人只看 flagged 项。
 
 ## 教训库(执行前必读,双向同步)
