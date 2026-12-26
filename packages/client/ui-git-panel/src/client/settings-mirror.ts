@@ -89,11 +89,11 @@ export function watchConfigValue(
     try {
       const view = mirror?.getSnapshot().view
       onChange(view === undefined ? undefined : valueOf(view.namespaces))
-    } catch { /* a torn-down mirror stops reporting */ }
+    } catch (_error) { void _error /* a torn-down mirror stops reporting */ }
   }
 
   let unsubscribe: (() => void) | undefined
-  try { unsubscribe = mirror.subscribe(report) } catch { /* ignore */ }
+  try { unsubscribe = mirror.subscribe(report) } catch (_error) { /* ignore */ }
   // Ask for the first answer if the mirror has none. A host that already has
   // one resolves this without a round trip. If this attempt fails, the caller
   // keeps its default until the next ensure (the platform mirror returns to
@@ -102,6 +102,6 @@ export function watchConfigValue(
 
   return () => {
     stopped = true
-    try { unsubscribe?.() } catch { /* ignore */ }
+    try { unsubscribe?.() } catch (_error) { /* ignore */ }
   }
 }

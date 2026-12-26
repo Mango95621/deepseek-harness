@@ -316,8 +316,9 @@ export function readSuggestPrompt(value: unknown): Pick<GitPanelConfig, 'suggest
       if (raw.trim() === '') return { suggestPrompt: '' }
       if (Buffer.byteLength(raw, 'utf8') <= SUGGEST_PROMPT_MAX_BYTES) return { suggestPrompt: raw }
     }
-  } catch {
+  } catch (_error) {
     // A failing volatile getter is invalid only for this optional AI feature.
+    void _error
   }
   return { suggestPrompt: '', suggestPromptInvalid: true }
 }
@@ -1056,7 +1057,7 @@ async function workspaceAt(
   let root = out
   try {
     root = await deps.fs.realpath(out)
-  } catch {
+  } catch (_error) {
     // realpath failed (e.g. permissions) — keep the raw path already in root.
   }
   // A selector addresses a repository root, so git must resolve to that very
@@ -2055,8 +2056,9 @@ async function detectGitRepo(deps: SnapshotDeps, cwd: string): Promise<boolean> 
     try {
       await deps.fs.stat(join(dir, '.git'))
       return true
-    } catch {
+    } catch (_error) {
       // no `.git` here — ascend
+      void _error
     }
     const parent = dirname(dir)
     if (parent === dir) break
@@ -2413,8 +2415,9 @@ export async function maxChangeMtime(
       if (Number.isFinite(info.mtimeMs)) {
         max = max === null ? info.mtimeMs : Math.max(max, info.mtimeMs)
       }
-    } catch {
+    } catch (_error) {
       // path gone — skip
+      void _error
     }
   }))
   return max

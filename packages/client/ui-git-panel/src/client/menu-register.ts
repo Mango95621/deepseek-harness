@@ -102,7 +102,7 @@ export function registerGitMenus(menus: ContextMenusService): () => void {
   return () => {
     if (released) return
     released = true
-    for (const off of unregister) { try { off() } catch { /* ignore */ } }
+    for (const off of unregister) { try { off() } catch (_error) { /* ignore */ } }
   }
 }
 

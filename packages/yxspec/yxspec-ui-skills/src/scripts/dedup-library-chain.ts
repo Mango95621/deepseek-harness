@@ -164,6 +164,7 @@ function finish(
         }
       } catch (_error) {
         // Unreadable previous reports are replaced by the current step only.
+        void _error
       }
     }
     writeJsonFile(reportPath, report, 1)

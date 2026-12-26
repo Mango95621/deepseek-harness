@@ -74,6 +74,7 @@ export function expectedUnits(
     }
   } catch (_error) {
     // Missing or malformed manifests leave model/wrapper unset.
+    void _error
   }
   const expected: string[] = []
   if (model) expected.push(`model:${mk}/${model}.c`)

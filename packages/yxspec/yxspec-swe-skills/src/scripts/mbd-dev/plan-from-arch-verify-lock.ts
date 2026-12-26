@@ -89,6 +89,7 @@ export async function acquire(path: string, sink?: LockSink): Promise<boolean> {
             continue
           } catch (_removeError) {
             // Another process may have removed or locked the stale file.
+            void _removeError
           }
         }
       } else {

@@ -132,6 +132,7 @@ function parseYamlFrontmatter(text: string): JsonMap | null {
     if (isRecord(data)) return data
   } catch (_error) {
     // Fall through to the regex reader on malformed YAML.
+    void _error
   }
   return parseFrontmatterFallback(block)
 }
@@ -1256,6 +1257,7 @@ function skeletonPathsFromPlan(
           }
         } catch (_error) {
           // Malformed plan frontmatter leaves source_files empty.
+          void _error
         }
       }
     }

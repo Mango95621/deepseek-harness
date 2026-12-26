@@ -243,6 +243,7 @@ export function roundsState(statePath: string): GateRoundsState {
       }
     } catch (_error) {
       // Unreadable state resets to fresh round counters.
+      void _error
     }
   }
   return state

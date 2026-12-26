@@ -551,6 +551,7 @@ function gateScan(paths: VersionStatePaths): GateScanResult {
         }
       } catch (_error) {
         // Unreadable static reports are ignored.
+        void _error
       }
     }
     staticClean = sessionReports.length > 0 ? !criticalHit : null
@@ -565,6 +566,7 @@ function gateScan(paths: VersionStatePaths): GateScanResult {
         if (text.includes('severity: critical') && text.includes('status: open')) criticalDef += 1
       } catch (_error) {
         // Unreadable defect files do not count.
+        void _error
       }
     }
   }
@@ -879,6 +881,7 @@ function cmdReconcile(paths: VersionStatePaths): VersionStateCommandResult {
     git.commit = gitShortSha(paths.appSrc)
   } catch (_error) {
     // Git metadata is best-effort; a missing repository leaves the prior fields intact.
+    void _error
   }
   saveState(paths.stateFile, state)
   return okOut(prettyJson({ ok: true, drift, current }))
@@ -996,6 +999,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       return { exitCode: result.rc, output, data }
     } catch (_error) {
       // Non-JSON output stays text-only.
+      void _error
     }
   }
   return { exitCode: result.rc, output }

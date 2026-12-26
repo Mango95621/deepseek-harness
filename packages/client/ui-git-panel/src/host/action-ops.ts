@@ -842,7 +842,7 @@ async function looksLikeRepository(deps: SnapshotDeps, target: string): Promise<
   try {
     await deps.fs.stat(join(target, '.git'))
     return true
-  } catch { /* not a nested repo / submodule — check the bare layout below */ }
+  } catch (_error) { void _error /* not a nested repo / submodule — check the bare layout below */ }
   const head = await pathKind(deps, join(target, 'HEAD'))
   const refs = await pathKind(deps, join(target, 'refs'))
   const objects = await pathKind(deps, join(target, 'objects'))

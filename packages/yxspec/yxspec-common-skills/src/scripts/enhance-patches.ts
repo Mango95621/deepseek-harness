@@ -273,6 +273,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
         deleted += 1
       } catch (_error) {
         // Artifacts that cannot be deleted remain for the residual check.
+        void _error
       }
     }
     const remaining = processArtifacts(batchDirDisplay, cwd)

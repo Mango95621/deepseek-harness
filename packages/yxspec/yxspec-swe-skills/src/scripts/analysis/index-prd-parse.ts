@@ -95,6 +95,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       }
     } catch (_error) {
       // Corrupt or unreadable indexes fall through to a fresh parse.
+      void _error
     }
   }
 

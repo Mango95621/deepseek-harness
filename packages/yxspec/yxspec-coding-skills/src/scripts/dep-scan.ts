@@ -372,6 +372,7 @@ function parseSwif(
     }
   } catch (_error) {
     // Unreadable SW-IF documents contribute no functions.
+    void _error
   }
   return [chosen, funcs]
 }

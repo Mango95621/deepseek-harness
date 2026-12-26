@@ -4756,6 +4756,7 @@ function buildParamsFromRegistry(
       }
     } catch (_error) {
       // Optional hint file failures are ignored, matching the original script.
+      void _error
     }
   }
   const [parentDirChain, chainErr] = resolveParentDirChain(catalog, moduleId)
@@ -4843,6 +4844,7 @@ function buildParamsFromRegistry(
               }
             } catch (_error) {
               // Unreadable protocol documents are skipped as in the original script.
+              void _error
             }
           }
         }
@@ -4850,6 +4852,7 @@ function buildParamsFromRegistry(
       }
     } catch (_error) {
       // Optional arch-common parsing failures are ignored.
+      void _error
     }
   }
   if (!('protocol_doc_candidates' in params)) params.protocol_doc_candidates = []
@@ -7654,6 +7657,7 @@ function cmdGateCheck(rt: Runtime, args: Args): number {
           }
         } catch (_error) {
           // Unreadable IF-MOD files are skipped for IG8 warnings.
+          void _error
         }
       }
     }

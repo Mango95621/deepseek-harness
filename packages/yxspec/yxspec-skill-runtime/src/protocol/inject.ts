@@ -252,6 +252,7 @@ function saveMeta(state: RunState, meta: CursorMeta): void {
     writeFileSync(metaPath(state), JSON.stringify(meta), 'utf8')
   } catch (_error) {
     // Metadata persistence is best-effort and never blocks step dispensing.
+    void _error
   }
 }
 

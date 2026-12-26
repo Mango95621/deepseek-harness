@@ -33,7 +33,7 @@ it('apply registers the conversation.view panel and input.left marker', () => {
   const namespaces: string[] = []
   const ctx: ClientCtx = {
     get: () => undefined,
-    effect: (cb) => { try { cb() } catch { /* ignore */ } },
+    effect: (cb) => { try { cb() } catch (_error) { /* ignore */ } },
     on: () => () => {},
     inject: (_deps, cb) => cb(ctx),
     slots: {

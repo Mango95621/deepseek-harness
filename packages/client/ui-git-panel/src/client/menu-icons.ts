@@ -101,9 +101,10 @@ export function registerMenuIcons(ctx: ClientCtx, glyphs: Partial<Record<MenuIco
         (glyphs[name] ?? entry.Icon) as (props: IconSlotProps) => JSX.Element,
       ))
       if (typeof handle === 'function') released.push(handle as () => void)
-    } catch {
+    } catch (_error) {
       // An older shell without the icon slot: the entries keep their labels.
+      void _error
     }
   }
-  return () => { for (const off of released) { try { off() } catch { /* ignore */ } } }
+  return () => { for (const off of released) { try { off() } catch (_error) { /* ignore */ } } }
 }

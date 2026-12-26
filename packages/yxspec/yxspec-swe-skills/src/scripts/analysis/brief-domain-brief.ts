@@ -61,6 +61,7 @@ function findAnchorIndex(outDir: string, cwd: string): JsonRecord | null {
       if (isRecord(parsed)) return parsed
     } catch (_error) {
       // Unreadable or invalid anchor indexes fall through to the next candidate.
+      void _error
     }
   }
   return null

@@ -113,6 +113,7 @@ function deriveSpecId(registryFile: string, fallbackConfig: string, cwd: string)
     }
   } catch (_error) {
     // Missing or malformed config falls through to the missing-spec-id issue.
+    void _error
   }
   return {
     specId: '',

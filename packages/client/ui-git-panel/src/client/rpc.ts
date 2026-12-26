@@ -88,7 +88,7 @@ function callerOf(ctx: ClientCtx): ((endpoint: string, payload: unknown, signal?
     if (rpc !== undefined && typeof fn === 'function') {
       return (endpoint, payload, signal) => fn.call(rpc, API_CHANNEL, endpoint, payload, signal)
     }
-  } catch { /* absent or hostile */ }
+  } catch (_error) { void _error /* absent or hostile */ }
   return undefined
 }
 

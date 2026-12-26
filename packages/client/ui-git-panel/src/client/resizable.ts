@@ -23,7 +23,7 @@ function read(key: string, fallback: number): number {
 function write(key: string, n: number): void {
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(key, String(Math.round(n)))
-  } catch {
+  } catch (_error) {
     /* storage unavailable — width just won't persist */
   }
 }
@@ -191,7 +191,7 @@ export function useStackedSplit(splitResetTitle?: string): {
       }
       try {
         if (typeof localStorage !== 'undefined') localStorage.setItem(SPLIT_KEY, String(Math.round(splitValue())))
-      } catch {
+      } catch (_error) {
         /* storage unavailable — the ratio just won't persist */
       }
     }
@@ -205,7 +205,7 @@ export function useStackedSplit(splitResetTitle?: string): {
     setSplitValue(SPLIT_INITIAL)
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(SPLIT_KEY, String(SPLIT_INITIAL))
-    } catch {
+    } catch (_error) {
       /* storage unavailable — the ratio just won't persist */
     }
   }, [])

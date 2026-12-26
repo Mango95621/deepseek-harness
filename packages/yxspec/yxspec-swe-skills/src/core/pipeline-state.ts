@@ -71,6 +71,7 @@ function currentBatchIndex(root: string): string | null {
     }
   } catch (_error) {
     // Unreadable batch directories fall back to the canonical index path.
+    void _error
   }
   return null
 }
@@ -367,6 +368,7 @@ export function loadResultYaml(path: string): YamlRecord | null {
       if (isRecord(parsed)) return parsed
     } catch (_error) {
       // Fall through to bare YAML parsing.
+      void _error
     }
   }
   try {
@@ -374,6 +376,7 @@ export function loadResultYaml(path: string): YamlRecord | null {
     if (isRecord(parsed)) return parsed
   } catch (_error) {
     // Malformed result YAML is treated as absent.
+    void _error
   }
   return null
 }
@@ -1146,6 +1149,7 @@ export function classifyFix(root: string, indexArg: string, errorInput: string):
           if (hits.length > 0) out.candidate_modules = hits
         } catch (_error) {
           // Missing/unreadable index leaves no candidates.
+          void _error
         }
       }
     }

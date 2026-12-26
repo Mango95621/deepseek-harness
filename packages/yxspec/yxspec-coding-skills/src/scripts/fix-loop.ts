@@ -635,6 +635,7 @@ function loadResultYaml(path: string): Record<string, unknown> | null {
       if (isRecord(data)) return data
     } catch (_error) {
       // Fall through to the bare-YAML reader.
+      void _error
     }
   }
   try {
@@ -642,6 +643,7 @@ function loadResultYaml(path: string): Record<string, unknown> | null {
     if (isRecord(data)) return data
   } catch (_error) {
     // Malformed result YAML is ignored, matching load_result_yaml.
+    void _error
   }
   return null
 }
@@ -1650,6 +1652,7 @@ export function processRoundResults(
         }
       } catch (_error) {
         // Malformed or unreadable previous errors files are ignored.
+        void _error
       }
     }
   }

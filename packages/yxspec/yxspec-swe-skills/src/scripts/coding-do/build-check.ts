@@ -346,6 +346,7 @@ export function saveBaseline(key: string, sizes: Record<string, number>): void {
     writeFileSync(join(BASELINE_DIR, `${key}.json`), JSON.stringify(sizes, null, 2), 'utf8')
   } catch (_error) {
     // Baseline persistence is best-effort.
+    void _error
   }
 }
 

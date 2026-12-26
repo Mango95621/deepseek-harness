@@ -103,6 +103,7 @@ function constraintSources(cwd: string): Array<[string, number, string]> {
     ])
   } catch (_error) {
     // Missing or unreadable answered-decisions files are skipped.
+    void _error
   }
   try {
     const text = readTextAt(cwd, PRE_CLARIFY_PATH)
@@ -113,6 +114,7 @@ function constraintSources(cwd: string): Array<[string, number, string]> {
     ])
   } catch (_error) {
     // Missing or unreadable pre-clarify files are skipped.
+    void _error
   }
   return sources
 }

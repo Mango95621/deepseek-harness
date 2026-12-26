@@ -372,8 +372,9 @@ async function removeEmptyDirectory(deps: SnapshotDeps, path: string): Promise<v
   try {
     const entries = await deps.fs.readdir(path)
     if (entries.length === 0) await deps.fs.remove(path)
-  } catch {
+  } catch (_error) {
     // Gone already, or unreadable: nothing to clean up either way.
+    void _error
   }
 }
 
@@ -406,7 +407,7 @@ async function discardCreatedBranch(deps: SnapshotDeps, root: string, branch: st
 async function ensurePoolIgnored(deps: SnapshotDeps, pool: string): Promise<void> {
   try {
     await deps.fs.writeExclusive(join(pool, '.gitignore'), Buffer.from('*\n'), 0o644)
-  } catch {
+  } catch (_error) {
     // Another writer got there first (wx) or the pool is read-only: the
     // worktree still works and git's own status remains honest either way.
   }

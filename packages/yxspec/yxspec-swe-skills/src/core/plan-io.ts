@@ -1116,6 +1116,7 @@ function loadAliasConfig(rootDir?: string): AliasConfig {
       return { aliases, forbidden_fields: forbidden }
     } catch (_error) {
       // Malformed config falls back to the canonical embedded configuration.
+      void _error
     }
   }
   return DEFAULT_ALIAS_CONFIG
@@ -2746,6 +2747,7 @@ function loadPlanRequiredFields(options?: PathOptions): Set<string> {
       }
     } catch (_error) {
       // Malformed schema behaves like a missing schema.
+      void _error
     }
   }
   return new Set(DEFAULT_PLAN_REQUIRED)

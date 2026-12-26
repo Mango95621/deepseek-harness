@@ -136,7 +136,7 @@ export function mount<T> (hook: () => T, options: { autoRender?: boolean } = {})
     const batch = pendingEffects.splice(0)
     for (const { i, effect } of batch) {
       const slot = slots[i]!
-      if (slot.cleanup !== undefined) { try { (slot.cleanup as () => void)() } catch { /* ignore */ } }
+      if (slot.cleanup !== undefined) { try { (slot.cleanup as () => void)() } catch (_error) { /* ignore */ } }
       const cleanup = effect()
       slot.cleanup = typeof cleanup === 'function' ? cleanup : undefined
     }
@@ -157,7 +157,7 @@ export function mount<T> (hook: () => T, options: { autoRender?: boolean } = {})
     unmount () {
       if (!active) return
       active = false
-      for (const s of slots) if (s && typeof s.cleanup === 'function') { try { (s.cleanup as () => void)() } catch { /* ignore */ } }
+      for (const s of slots) if (s && typeof s.cleanup === 'function') { try { (s.cleanup as () => void)() } catch (_error) { /* ignore */ } }
     },
   }
 }

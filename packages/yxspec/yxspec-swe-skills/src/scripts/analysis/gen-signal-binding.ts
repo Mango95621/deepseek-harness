@@ -95,6 +95,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
       if (isRecord(parsed) && isRecord(parsed.signals)) prev = parsed.signals
     } catch (_error) {
       // Unreadable or invalid previous tables degrade to an empty prior map.
+      void _error
     }
   }
   const signals: Record<string, { consumers: unknown; unused_reason: unknown }> = {}

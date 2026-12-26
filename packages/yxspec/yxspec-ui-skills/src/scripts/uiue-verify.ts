@@ -816,6 +816,7 @@ export async function healthCheck(
         }
       } catch (_error) {
         // Unreadable images are reported by the broken-link check instead.
+        void _error
       }
     }
   }

@@ -238,6 +238,7 @@ export async function acquire(
         continue
       } catch (_error) {
         // A concurrent process may already have removed the stale lock.
+        void _error
       }
     } else {
       const info = readLock(path) ?? {}

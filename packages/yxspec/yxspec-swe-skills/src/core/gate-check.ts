@@ -329,6 +329,7 @@ export function loadStatusCounts(
     }
   } catch (_error) {
     // Unreadable INDEX contributes no status counts.
+    void _error
   }
   return { modulesByStatus, plannedModuleIds }
 }

@@ -258,8 +258,8 @@ export function registerSidebarTab(ctx: ClientCtx, t: (key: GitKey) => string): 
   // once. Copy before reversing: `releases.reverse()` mutates in place, and a
   // second call would then release body before title instead of LIFO.
   function rollback(): void {
-    for (const release of [...releases].reverse()) { try { release() } catch { /* ignore */ } }
-    try { releaseType?.() } catch { /* ignore */ }
+    for (const release of [...releases].reverse()) { try { release() } catch (_error) { /* ignore */ } }
+    try { releaseType?.() } catch (_error) { /* ignore */ }
   }
 
   return rollback

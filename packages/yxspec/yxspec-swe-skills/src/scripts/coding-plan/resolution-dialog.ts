@@ -705,6 +705,7 @@ export async function applyDecision(options: ApplyDecisionOptions): Promise<Reco
         }
       } catch (_error) {
         // Non-JSON transition output leaves the success status intact.
+        void _error
       }
     }
   }

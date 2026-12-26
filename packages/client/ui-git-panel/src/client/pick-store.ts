@@ -175,7 +175,8 @@ export function updatePicks(
     }
     if (picks.size === 0) store.removeItem(PICKS_KEY)
     else store.setItem(PICKS_KEY, serializePicks(picks))
-  } catch {
+  } catch (_error) {
     // Quota or a blocked store: the pick still holds in memory.
+    void _error
   }
 }

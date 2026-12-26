@@ -341,6 +341,7 @@ function loadJsonl(path: string): JsonRecord[] {
       if (isRecord(parsed)) out.push(parsed)
     } catch (_error) {
       // Malformed JSONL lines are skipped.
+      void _error
     }
   }
   return out
@@ -401,6 +402,7 @@ function extractVersion(projectRoot: string): VersionInfo {
       break
     } catch (_error) {
       // Malformed build metadata falls through to the next candidate.
+      void _error
     }
   }
   return info
@@ -1684,6 +1686,7 @@ function apiResponseText(call: JsonRecord): string {
       text += `\n${decodeUnicodeEscapes(escaped).toLowerCase()}`
     } catch (_error) {
       // Undecodable escapes leave the original text only.
+      void _error
     }
   }
   return text

@@ -96,7 +96,7 @@ function persist(): void {
   try {
     if (modes.size === 0) store.removeItem(COMMIT_MODE_KEY)
     else store.setItem(COMMIT_MODE_KEY, serializeCommitModes(modes))
-  } catch {
+  } catch (_error) {
     // Quota or a blocked store: the choice still holds for this module load.
   }
 }

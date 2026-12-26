@@ -3673,7 +3673,7 @@ it('set-upstream refuses a remote branch that no longer exists', async () => {
     let remoteConfig = ''
     try {
       remoteConfig = execFileSync('git', ['-C', dir, 'config', '--get', `branch.${branch}.remote`]).toString().trim()
-    } catch {
+    } catch (_error) {
       // exit 1 means the key is absent — exactly what this asserts.
     }
     expect(remoteConfig, 'no config was written').toBe('')

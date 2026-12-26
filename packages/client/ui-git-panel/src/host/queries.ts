@@ -1660,8 +1660,9 @@ async function queryModelCatalog(deps: SnapshotDeps): Promise<GitQueryResponse> 
             },
           }
         }
-      } catch {
+      } catch (_error) {
         // Metadata is advisory; the model still appears without efforts.
+        void _error
       }
       return entry
     }))

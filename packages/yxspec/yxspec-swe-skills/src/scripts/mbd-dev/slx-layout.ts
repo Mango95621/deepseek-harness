@@ -661,6 +661,7 @@ export function loadConfig(
       }
     } catch (_error) {
       // Unparseable sibling imports leave that module names unavailable.
+      void _error
     }
   }
   const pick = (name: string, alias?: string): unknown => {
@@ -1718,6 +1719,7 @@ export function verifyCharts(
         }
       } catch (_error) {
         // Missing machine.xml leaves the machine-id list empty.
+        void _error
       }
       const chartDir = join(workdir, 'simulink', 'stateflow')
       if (isDir(chartDir)) {
@@ -1731,6 +1733,7 @@ export function verifyCharts(
             }
           } catch (_error) {
             // Unreadable chart XML contributes no root id.
+            void _error
           }
         }
       }

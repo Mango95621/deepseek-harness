@@ -318,6 +318,7 @@ function requireSnapshot(
         }
       } catch (_error) {
         // A malformed prior digest omits added/removed/changed details.
+        void _error
       }
     }
     driftResult.drift = true

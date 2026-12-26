@@ -253,6 +253,7 @@ async function cmdAsrNet(args: DiagArgs, signal?: AbortSignal): Promise<ScriptRe
     }
   } catch (_error) {
     // Non-hex responses are displayed as-is.
+    void _error
   }
   lines.push('=== ASR AT 响应（网络层）===')
   for (const keyword of ['+CSQ', '+CEREG', '+CPIN', '+CGATT']) {

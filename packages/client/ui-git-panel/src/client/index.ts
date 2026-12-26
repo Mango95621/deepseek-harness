@@ -104,7 +104,7 @@ export function apply(ctx: ClientCtx): void {
     if (releaseTab === undefined) return
     const release = releaseTab
     releaseTab = undefined
-    try { release() } catch { /* ignore */ }
+    try { release() } catch (_error) { /* ignore */ }
   }
 
   // The sidebar's page type is registered only where the host has a right
@@ -118,7 +118,7 @@ export function apply(ctx: ClientCtx): void {
   const unmountSidebar = (): void => {
     const release = releaseSidebar
     releaseSidebar = undefined
-    try { release?.() } catch { /* ignore */ }
+    try { release?.() } catch (_error) { /* ignore */ }
   }
 
   // Bring the mounts in line with the effective placement.
@@ -194,7 +194,7 @@ export function apply(ctx: ClientCtx): void {
       applyHideComposerFlag(doc, false)
       unmountTab()
       unmountSidebar()
-      for (const d of disposers.splice(0)) { try { d() } catch { /* ignore */ } }
+      for (const d of disposers.splice(0)) { try { d() } catch (_error) { /* ignore */ } }
       disposeAll()
       disposeMenuOwners()
     }

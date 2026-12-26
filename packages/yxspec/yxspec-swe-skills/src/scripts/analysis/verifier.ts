@@ -692,6 +692,7 @@ export function verify(
       }
     } catch (_error) {
       // Unreadable pre-clarify files contribute no exclusions.
+      void _error
     }
   }
   /* jscpd:ignore-start -- V27/V42 share the config-doc iteration contract. */
