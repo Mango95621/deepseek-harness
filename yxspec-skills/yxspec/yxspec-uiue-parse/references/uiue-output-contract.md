@@ -18,7 +18,7 @@ project/inputs/parsed_ui_ue/           # uiue-parse 全部产物唯一根
 │       └── <小仓>/                   # 小仓目录 = `<域NN>-<屏NN>` + `qb_` 层名原样（如 00-04qb_收音机-FM）
 │           ├── <小仓>.md             # UI 屏文档：按容器分组元素表（idx→file）
 │           ├── manifest.json        # 机读元素清单（元素/坐标/尺寸/资源引用；TEXT 行含字体 7 字段）
-│           ├── note_join.json       # 设计批注融合（元素级/屏级 _note + 图例；语料步 note_join.py 产出，UE 步据此留〔设计注〕）
+│           ├── note_join.json       # 设计批注融合（元素级/屏级 _note + 图例；语料步 uiue_note_join 产出，UE 步据此留〔设计注〕）
 │           ├── 图片/                 # 每个 `qt_` 节点一张切片 `<图层名>.png`（TEXT 不导；同屏重名加 _2/_3）
 │           └── 效果图.png            # **`qb_` 子树** API 真实导出（非整帧；屏外批注天然不含）
 ├── ue/                              # 交互 / 体验
@@ -32,7 +32,7 @@ project/inputs/parsed_ui_ue/           # uiue-parse 全部产物唯一根
 
 > **变体标记是状态语义，不是素材清单**（2026-10-27）：`图片/` 按帧、按节点导出（`<元素名>.png`，不带态后缀），
 > 元素的 `variant.all` 只说明"该控件有哪些态"，**不保证每态都有切图**——某个态只有被某帧画出来
-> （作为该帧 `current`）才有图。声明态 ↔ 实际切图的对齐由 `scripts/ue_variant_asset_coverage.py` 产出
+> （作为该帧 `current`）才有图。声明态 ↔ 实际切图的对齐由 `uiue_ue_variant_asset_coverage` 产出
 > `project/inputs/extracted/uiue/variant-asset-coverage.{json,md}`（缺图态 / 串味 / 本帧与切图冲突 / 尺寸异常）；
 > 下游取图、判缺口一律读该清单，不得据 `all` 反推素材、不得用同名切片 md5 猜态。
 
@@ -40,19 +40,19 @@ project/inputs/parsed_ui_ue/           # uiue-parse 全部产物唯一根
 > 只保留 `ui/<大仓>/<小仓>/` 切片目录，语义并入宿主屏 ue §二「叠加部件」组；清单登记
 > `project/traceability/uiue-parse/ue-fragments.json`（帧 → 宿主 / 判定方式）。
 > **同构屏写别名文档**：manifest 元素集合与效果图逐字节一致的屏，一份主屏写全文，其余为别名文档（只记本屏特有内容），
-> 清单登记 `project/traceability/uiue-parse/ue-aliases.json`。两份清单由 `scripts/ue_slim_migrate.py --classify-only` 确定性产出。
+> 清单登记 `project/traceability/uiue-parse/ue-aliases.json`。两份清单由 `uiue_ue_slim_migrate { classifyOnly: true }` 确定性产出。
 
 > **`ui/_总览.html` 已移除且不再生成**（2026-09-11 用户裁决）：可视化总览不再作为产物；
-> `mg_overview.py` 退役。索引一律以 `总览.md`（markdown）为准。
+> 旧可视化总览生成器已退役。索引一律以 `总览.md`（markdown）为准。
 > **无 `ui/_common/`**（共用元素机制已于 2026-09-10 取消，跨屏复用组件各屏各自导一份）。
 
-**数据驱动铁律**：不许在命令/脚本/skill 里写死屏/域/元素数（旧 79/15、实测 99/16 都只是某轮快照，随轮变）；屏清单、域分组、元素计数一律 `mg_pull/getPageLayers`（MCP 元素树）现场枚举，写进 `screen_frames.json` 与 `总览.md` 的域总表。
+**数据驱动铁律**：不许在命令/工具/skill 里写死屏/域/元素数（旧 79/15、实测 99/16 都只是某轮快照，随轮变）；屏清单、域分组、元素计数一律 `mg_pull/getPageLayers`（MCP 元素树）现场枚举，写进 `screen_frames.json` 与 `总览.md` 的域总表。
 
 **抽取与去重纪律**：
 - **组件内文本 → 元素备注**：元素/组件节点内部含文本注解时，提取为该元素的**备注/说明**（UI 说明列 + manifest `remark`），UE 语义列可引用，不埋节点里丢失。
 - **（已取消，2026-09-10）跨屏相同元素 → 共用一份 + 双链**——现行：ui 各屏各自导一份；ue 侧仅状态栏公共件归 `ue/_公共/状态栏.md`。原条款留档：同一**组件/实例**在 ≥2 屏出现 → 仅留 `ui/_common/elements/<uid>/` 一份（PNG+md+manifest）；各屏 UI/UE 用 **markdown 相对链接** 双链引用（`[元素](<../../ui/_common/elements/<uid>/<元素>.png>)`，以引用文件自身目录为基准，**禁 `[[uid]]`**），禁止在各屏复制。**非组件原生元素不做跨屏并**（各自留在屏内，宁少并勿误并）；共用夹唯一 key = 组件/实例 id，写 `element_dedup.json`。
 - **A7/A8 多 agent 编排**：一主 agent 收口（总览 / 聚合 / 完整性判定），多子 agent 各管 UE 一部分（按域/屏组分派：逐屏 UE 骨架 + 语义抽取 + 去重核对），主 agent 汇总去重与缺口。
-- **A4 后复核（MCP 元素树交叉核对，防缺失/冗余/信息错）**：A4 API 导出落盘后**必须回查 MCP 元素树**逐帧比对拉取清单与产物——①缺失（树有、清单/产物无）②冗余（清单/产物有、树无，或同元素重复收录）③信息错误（坐标/类型/层级归属与树不符）→ 有问题**先按类别补充/修正，再进 A5**；机检（`mg_checkcomplete --mcp` 语义）rc≠0 即停，禁止带缺漏往下走。
+- **A4 后复核（MCP 元素树交叉核对，防缺失/冗余/信息错）**：A4 API 导出落盘后**必须回查 MCP 元素树**逐帧比对拉取清单与产物——①缺失（树有、清单/产物无）②冗余（清单/产物有、树无，或同元素重复收录）③信息错误（坐标/类型/层级归属与树不符）→ 有问题**先按类别补充/修正，再进 A5**；机检（`uiue_check_complete` 的 `mcp` 参数语义）rc≠0 即停，禁止带缺漏往下走。
 
 ---
 
@@ -65,12 +65,12 @@ project/inputs/parsed_ui_ue/           # uiue-parse 全部产物唯一根
 > **设计侧规约（强制）**：**一个域 = 一个 `qa_` 大容器**，该域**全部** `qb_` 挂其下；
 > `qa_` 之间不框重叠、不重名；每个 `qb_` 旁的 `【NN-NN】屏名` 备注距离 ≤ `near_px`(200px)。
 > **`qb_` 不得套 `qb_`**（外层会被当屏、内层真屏元素会被外层收走或整屏丢失）。
-> **例外（脚本自动识别，2026-10-27）**：内层 `qb_` 是 **INSTANCE 且整页尺寸（宽≥900、高≥500）** 时按下面两种情形处理，外层 `qb_` 才是交付屏：
+> **例外（工具自动识别，2026-10-27）**：内层 `qb_` 是 **INSTANCE 且整页尺寸（宽≥900、高≥500）** 时按下面两种情形处理，外层 `qb_` 才是交付屏：
 > - **弹窗背景参考**：外层自己直接挂有 `qt_` 元素 → 内层作为外层的**一个元素**，名字改为 `qt_<页名>`，带 `bgRef: true`、`srcName`（原名）。
 >   LVGL 还原时**不画**该元素（弹窗叠在已有页面上），只用于对照效果图。
 > - **状态屏透明**：外层除内层实例外没有任何 `qt_`/`qb_` 直接子节点（只有说明文字）→ 内层透明，它里面的 `qt_` 直接归外层屏。
 > - `qb_` 命名的 TEXT 一律按元素处理。内层背景**不要去掉前缀**：无前缀的整页实例会被下钻，把背景页的全部 `qt_` 灌进弹窗屏。
-> 判据在 `mg_enum_prefix_tree.js`、`mg_exportapi.js`（pageEnum / pageExportAt）、`mg_verify_live.js`、`mg_topo_check.js` 各有一份，改动必须同步。
+> 判据在 `uiue_enum_prefix_tree`、`uiue_export_api`（pageEnum / pageExportAt）、`uiue_verify_live`、`uiue_topo_check` 各有一份，改动必须同步。
 > 违反时产物仍可生成，但 **UE 编排可读性差 / 屏号会掉进「按出现序自动编号」而不稳定**，
 > 由 A3.6 拓扑自检输出搬迁清单交设计侧归位。
 >
@@ -84,7 +84,7 @@ project/inputs/parsed_ui_ue/           # uiue-parse 全部产物唯一根
 1. **定屏**：以 MasterGo MCP 元素树为准——`FRAME` 且画布 1024×600 为屏候选；屏数不写死。
 2. **归域**：屏的**域 = 其所属顶层画板**（元素树中 PAGE 的直子级节点）；域顺序 = 画板出现序（数值画板按数值升序，其余置末）→ 顺次映射域号 `00..`。域号→域中文名（如 `00→00首页`）由 `_meta/name_map.json` 承载（不确定项向用户复述确认），**非交付强依赖**。
 3. **屏序/命名**：域内屏按元素树顺序 → 屏号 `00..`；交付名 = `<域NN>-<屏NN>[清洗原始屏名]`（如 `00-00首页`；重名则 `00-01首页`…），唯一性由 NN-NN 保证。
-4. **映射留痕（语料/工作区）**：A3 命名执行器（`uiue_nn_name.py --out <语料根>`）在**语料根**写 `_meta/name_map.json`（原始 id/名 → 域/屏号/交付名，可溯可回）；**最终产物根 parsed_ui_ue 不设 `_meta/_work`**（node-flow §四.2 禁中间目录，溯回由 语料区 name_map + 总览 承载）；ui/ ue/ 总览/ 链接一律用交付名。
+4. **映射留痕（语料/工作区）**：A3 命名执行器（`uiue_nn_name` 以 `out: '<语料根>'` 执行）在**语料根**写 `_meta/name_map.json`（原始 id/名 → 域/屏号/交付名，可溯可回）；**最终产物根 parsed_ui_ue 不设 `_meta/_work`**（node-flow §四.2 禁中间目录，溯回由 语料区 name_map + 总览 承载）；ui/ ue/ 总览/ 链接一律用交付名。
 5. 域归并/命名不确定项停步交用户裁决（权威层②/③），**不允许用塌陷屏名交付**。
 
 ## 禁止项（uiue-parse 硬禁止）
@@ -95,7 +95,7 @@ project/inputs/parsed_ui_ue/           # uiue-parse 全部产物唯一根
 
 ## 二、链接纪律（防"乱七八糟"）
 
-- **每屏一个机读 id**：`UE_P<域NN>_<屏序>`，**跨文档唯一**（`uiue_rebuild.py` 生成时同域 `screen_code` 重复——变体屏 `_2/_3`、同号不同名——按序追加 `_2/_3…` 后缀消歧；`mg_uiue_complete.py` 对 ④ 层 UE_P 唯一性机检）。样例 `UE_P00_00`、`UE_P00_00_2`。ue 文档页头 / 元素 eid 两方一致。
+- **每屏一个机读 id**：`UE_P<域NN>_<屏序>`，**跨文档唯一**（`uiue_rebuild_ui` 生成时同域 `screen_code` 重复——变体屏 `_2/_3`、同号不同名——按序追加 `_2/_3…` 后缀消歧；`uiue_complete` 对 ④ 层 UE_P 唯一性机检）。样例 `UE_P00_00`、`UE_P00_00_2`。ue 文档页头 / 元素 eid 两方一致。
 - **链接单元 = 逐屏 UE 文档**（`ue/<域>/<屏>.md`，带 `UE_P`/page id）：SWR 引用与 coding `ue_doc` 一律链到这里。**`UE_*.md` 界面主题文件 = 只读导航索引**（域/主题视图），**不作链接/注入载体**。
 - **协议↔UE 绑定在 SWE.1（软件需求）完成**：uiue-parse 仅在逐屏 UE 暴露活值/显示字段（稳定槽 id），**不产协议信号锚点**；软件需求阶段把 UI 显示类 SWR 的活值字段绑到通信协议信号锚点（CAN/BLE/UART/TPMS 文档 §），实现 **SWR → 逐屏 UE(page id) → 协议信号** 全链可追溯。
 - **链接颗粒度细到元素/组件级**：SWE.1 界面显示类 SWR 不只到屏，可锚到**屏内组件/元素**，再顺活值槽到协议信号 → 需求 ↔ 屏(page) ↔ 元素(组件) ↔ 协议 四级细颗粒可追溯。**元素级锚定策略**：UI 侧保证 manifest 元素 id / 共用元素 uid 稳定（idx→file）；UE 侧以「表行锚（2.x 分组）+ 元素名」引用，经 `图片资源名` / manifest 交叉到元素 id，**UE 正文不设元素 id 列、禁自造 id**（逐屏 ue 模板见 `references/uiue-ue-template.md` §二）。
@@ -139,14 +139,14 @@ project/inputs/parsed_ui_ue/           # uiue-parse 全部产物唯一根
 | **③ 需求** | "该有的界面"有没有源 | `yxspec.json` in_scope 界面类功能域 / PRD / SW-SRS 界面显示类需求，找不到任何 UE 屏锚点 → 上游缺料，停步登记并经 /yxspec-upstream-feedback 上抛（设计没画 = 真缺口，不是我们跳过） | yxspec.json / PRD / SW-SRS |
 | **④ 文档格式** | 每份文档结构与字段是否真填齐 | 固定章节缺失（别名文档按别名口径）、"待确认/TBD"在**应在范围内**残留、**`🟨`/「待填」/空语义列、动态元素仅口径标签无显示规则细节等骨架占位符残留**、manifest 元素名在 §二 未覆盖、设计注原文丢失、ui↔ue/总览 链断、`UE_P` id 不唯一或被引用三方不一致、元素归属重复/孤儿 | 逐屏 UI/UE 文档 + manifest + note_join + `ue-fragments.json` / `ue-aliases.json` |
 
-**反自证规则（强制）**：`uiue_complete` **禁止由 AI 或人工"感觉齐了"来置位**；必须由**确定性完整性校验脚本**对 ①–④ 逐层计算差集/校验项并**全绿**（或非空项全部登记 `UF` / `out_of_scope` 且可追溯）后，才允许置位。**置位脚本 = `mg_uiue_complete.py`（唯一生产方）**：A8 在 workspace 根目录执行，机检通过后把 `{"uiue_complete": true|false, "checks": {…}, "checked_at": …}` 写入 `project/inputs/extracted/uiue/.uiue_state.json`；rc≠0 即停。swe-analysis Step1 Gate 读取该文件的 `uiue_complete`（false 阻断 / true 放行 / 缺失 WARN 降级）——**手写状态文件无效且禁止**（无 `checks` 佐证 = 置位不成立）。
+**反自证规则（强制）**：`uiue_complete` **禁止由 AI 或人工"感觉齐了"来置位**；必须由**确定性完整性校验工具**对 ①–④ 逐层计算差集/校验项并**全绿**（或非空项全部登记 `UF` / `out_of_scope` 且可追溯）后，才允许置位。**置位工具 = `uiue_complete`（唯一生产方）**：A8 在 workspace 根目录执行，机检通过后把 `{"uiue_complete": true|false, "checks": {…}, "checked_at": …}` 写入 `project/inputs/extracted/uiue/.uiue_state.json`；rc≠0 即停。swe-analysis Step1 Gate 读取该文件的 `uiue_complete`（false 阻断 / true 放行 / 缺失 WARN 降级）——**手写状态文件无效且禁止**（无 `checks` 佐证 = 置位不成立）。
 
 ### 未定项口径（零臆造出口：不设澄清、不放占位）
 
-> 不产澄清文件；MasterGo 没写的事实**不进正文、不放占位**（`templates/uiue-ue-template.md` §九），缺口由 `scripts/ue_coverage_report.py` → `ue-coverage.md` 覆盖报告承载（供人查看，不影响置位）。
+> 不产澄清文件；MasterGo 没写的事实**不进正文、不放占位**（`templates/uiue-ue-template.md` §九），缺口由 `uiue_ue_coverage_report` → `ue-coverage.md` 覆盖报告承载（供人查看，不影响置位）。
 
 1. **标记与冲突说明成对**：`〔待确认：<冲突>〕` 所在表行应能看出"缺什么"（语义列写明待定内容）；依据只能是 MasterGo 里的出处（设计注 / 变体状态 / 文本 / 元素名），不引代码基线。
-2. **裸 `〔待确认〕`（不带冲突说明）= 旧残留**：`ue_wave_accept.py` 判 error，一律删除；`〔待确认：<冲突>〕` 在裁决落定后写正文、去标记，**禁止无依据去标记（静默消解 = 臆造）**。
+2. **裸 `〔待确认〕`（不带冲突说明）= 旧残留**：`uiue_ue_wave_accept` 判 error，一律删除；`〔待确认：<冲突>〕` 在裁决落定后写正文、去标记，**禁止无依据去标记（静默消解 = 臆造）**。
 3. **两类合法闭环**：事实写入（去标记，机检通过）或 `out_of_scope`（须附证据：flows/元素树/交互说明确无此屏、或该域在 yxspec.json `out_of_scope`）。**禁止"拉不到/懒得补就静默跳过或删需求"**；需设计侧/需求侧裁决的缺口经 /yxspec-upstream-feedback 上抛。
-4. **置位条件**：①–④ 机检全绿 → `mg_uiue_complete.py` 以 rc=0 落盘 `uiue_complete = true`（`project/inputs/extracted/uiue/.uiue_state.json`；总览.md 由编排器同步标注）。任一机检 fail → 该脚本落盘 `uiue_complete = false` 并 rc=1，下游 Gate 阻断。`〔待确认：<冲突>〕` 标记为 warn 级，不阻断置位。
+4. **置位条件**：①–④ 机检全绿 → `uiue_complete` 以 rc=0 落盘 `uiue_complete = true`（`project/inputs/extracted/uiue/.uiue_state.json`；总览.md 由编排器同步标注）。任一机检 fail → 该工具落盘 `uiue_complete = false` 并 rc=1，下游 Gate 阻断。`〔待确认：<冲突>〕` 标记为 warn 级，不阻断置位。
 5. **下游兜底（需求侧再查一遍）**：swe-analysis 的 C23 规则要求每条**界面显示类 SWR 的「需求来源」必须含 UE 链接**（链接指向 = 本契约产出的 UE 文档）——即使 uiue 侧漏网，SWE.1 也会把"读了 UI 却无链接 / 界面 FUN 漏挂"打成偏离项，形成第二道完整性网。

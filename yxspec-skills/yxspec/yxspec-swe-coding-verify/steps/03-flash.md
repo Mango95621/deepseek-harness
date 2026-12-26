@@ -11,7 +11,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **策略：hil（烧录 + firmware_stale 连锁门控）** —— 批次反查定位 `$BDIR` → 前置判定（上游编译产物 + rc）→ 停日志采集器（烧录与日志共用 COM）→ 按轨烧录（`$TRACK`：mpu 走 adb 部署 / mcu 走 J-Link / 单轨走 C 工程 串口）→ 失败走人工确认分支。
 
-**宿主依赖（声明不搬，宿主技能库按名加载，按轨分派）**：MPU 轨 `设备烧录技能`（`scripts/mpu-adb/deploy_adb_wsl.sh`）、单轨 C 工程 `设备烧录技能`（串口烧录）、MCU 轨 `设备烧录技能`（J-Link 烧录 `--json`）；烧录前停采集用 `设备日志采集技能`（`log_wsl.sh --stop`，WSL 必须走包装脚本）或 `设备日志采集技能`（`cat_log --stop`）。**运行环境**：DownloadShell.exe / RDDownload.exe（源「运行环境需求」节——`resolve_tool` 在 WS 树搜索并写回 `tools/device_config.json`，首跑缺失自动探测；`all.mimgx` 由 WS 编译生成）。**需台架**：目标板在位 + 烧录串口可用——无台架本步必停（硬人工确认点）。
+**宿主依赖（声明不搬，宿主技能库按名加载，按轨分派）**：MPU 轨 `设备烧录技能`（`scripts/mpu-adb/deploy_adb_wsl.sh`）、单轨 C 工程 `设备烧录技能`（串口烧录）、MCU 轨 `设备烧录技能`（J-Link 烧录 `--json`）；烧录前停采集用宿主工具 `yxspec_sqt_cat_log { stop: true }`。**运行环境**：DownloadShell.exe / RDDownload.exe（源「运行环境需求」节——`resolve_tool` 在 WS 树搜索并写回 `tools/device_config.json`，首跑缺失自动探测；`all.mimgx` 由 WS 编译生成）。**需台架**：目标板在位 + 烧录串口可用——无台架本步必停（硬人工确认点）。
 
 **① 批次定位 + 前置判定**：
 
@@ -40,10 +40,10 @@ case "$TRACK" in
     # 设备日志采集技能：cat_log --stop
     # 设备烧录技能：J-Link 烧录（--json） ;;
   mpu)
-    bash scripts/log_wsl.sh --stop
+    yxspec_sqt_cat_log { stop: true }
     bash scripts/mpu-adb/deploy_adb_wsl.sh ;;
   *)
-    bash scripts/log_wsl.sh --stop
+    yxspec_sqt_cat_log { stop: true }
     # 设备烧录技能：串口烧录（工作区根） ;;
 esac
 ```

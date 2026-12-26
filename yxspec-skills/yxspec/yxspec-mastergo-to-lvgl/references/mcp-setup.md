@@ -31,7 +31,7 @@ Designer 是 **Windows 桌面应用**，其 MCP bridge **只监听 Windows 的 `
 <安装目录>/resources/ai-skill/beken-lvgl-ui-designer/    # 官方 skill 包（含 resize-image.py）
 ```
 
-WSL 下同一目录是 `/mnt/<盘>/lvgl_designer/lvgl_ui_designer_2.0.5/`。**非默认路径**：设 `LVGL_DESIGNER_HOME` 显式指定（本策略 `check-env --designer-home` 等价，且它同时被 resize 脚本探测复用）。
+WSL 下同一目录是 `/mnt/<盘>/lvgl_designer/lvgl_ui_designer_2.0.5/`。**非默认路径**：设 `LVGL_DESIGNER_HOME` 显式指定（本策略 `check-env` 的 `designerHome` 等价，且它同时被 `check-env` 的官方 `resize-image.py` 诊断探测复用）。
 
 ```bash
 # WSL
@@ -92,9 +92,9 @@ cp "<本 cell>/scripts/shell/wsl-launch-mcp.sh" "<本 cell>/scripts/shell/win-pa
 
 > **更新官方包时用合并式复制**（`cp -r`）。若整目录 `rm -rf` 后重拷，上面两个适配脚本会被一并删除，导致 MCP 启动失败——重跑第二行即可恢复。
 
-**本命令已把该包正文与资源随 build-page 步的 cell 自包含**（整目录搬运，见该 cell `references/beken-lvgl-ui-designer/`，**不含** `demo/*.bkprj`）——**装不装上游包都能用 Designer 操作规范**。本节仍保留：它是接收 Designer 安装包版本更新的通道，且暂存脚本依旧按本节自动探测上游的 `resize-image.py`。两者并存时以 `~/.claude/skills/beken-lvgl-ui-designer/` 的**上游原件为准**（`resize-image.py` 尤其——随包快照那份只是备份，**勿修改**）。
+**本命令已把该包正文与资源随 build-page 步的 cell 自包含**（整目录搬运，见该 cell `references/beken-lvgl-ui-designer/`，**不含** `demo/*.bkprj`）——**装不装上游包都能用 Designer 操作规范**。本节仍保留：它是接收 Designer 安装包版本更新的通道，且 `check-env` 仍做官方 `resize-image.py` 的诊断探测（缩放本身由宿主工具内建 sharp 完成，不执行该脚本）。两者并存时以 `~/.claude/skills/beken-lvgl-ui-designer/` 的**上游原件为准**（`resize-image.py` 仅作官方参照，**勿修改**）。
 
-**团队仓注意**：若技能装在 teamai 管理的 `.claude/skills/` 或 `.agents/skills/` 下（这两个目录被 gitignore），**本地修改会被下一次 `teamai pull` 覆盖且 git 里查不到**（实测发生过，会话进行中被抹掉一次）。要长期保留改动：把运行时脚本放 `~/.claude/skills/`（非 teamai 管理），或经 teamai push / MR 回灌到团队仓当前跟踪分支。
+**团队仓注意**：若技能装在 teamai 管理的 `.claude/skills/` 或 `.agents/skills/` 下（这两个目录被 gitignore），**本地修改会被下一次 `teamai pull` 覆盖且 git 里查不到**（实测发生过，会话进行中被抹掉一次）。要长期保留改动：把启动脚本放 `~/.claude/skills/`（非 teamai 管理），或经 teamai push / MR 回灌到团队仓当前跟踪分支。
 
 ---
 
@@ -103,7 +103,7 @@ cp "<本 cell>/scripts/shell/wsl-launch-mcp.sh" "<本 cell>/scripts/shell/win-pa
 1. **工程工作区固定为仓库相对路径 `project/specs/mastergo-lvgl/`**——Designer 里就打开该目录下的 `.bkprj`，**生成的 C 代码也落在这里**。新机器上该目录若不存在，先 `mkdir -p`（允许为空，随首次保存落盘）。
 2. 在 Designer 中打开 `.bkprj` 进入工作台 → 工具栏点 **「AI设计」** → 生成 `.ai-workspace/` 目录。
 3. **推荐**：直接在 `.ai-workspace` 目录里启动客户端，如此 `aiWorkspacePath` 可由 cwd 推出，不必逐个手敲。
-4. 环境：Python3 + Pillow（脚本依赖）。
+4. 环境：无需额外解释器或 Pillow（图像操作由宿主工具内建 sharp 完成）。
 
 ---
 
@@ -120,18 +120,21 @@ cp "<本 cell>/scripts/shell/wsl-launch-mcp.sh" "<本 cell>/scripts/shell/win-pa
 
 **② 工程放哪都行，但两端必须用同一种形式。** 实测结论：工程位于 WSL 文件系统时，只要 **Designer 是从 `\\wsl.localhost\...` 打开该工程的**，把同样形态的 UNC 路径作为 `aiWorkspacePath` 传入即可（`get_editor_state` 返回 `ok:true`，44 张素材经 UNC 的 `imagePath` 入库、47 层一次 `batch_update` 建页全部成功）。**不要混用**（Designer 用 Windows 盘打开、却传 UNC，或反之），混用必然 `AI_WORKSPACE_MISMATCH`。（早期版本曾断言"工程必须放 Windows 盘"，该断言**过严**，已按实测更正。）
 
-**③ Python 侧脚本在 WSL 内跑，不要跨到 Windows Python。** 暂存/验收/对照表脚本读写的是 `/mnt/...` 或 WSL 路径，在 WSL 内用 `python3` 执行最顺；只有 MCP 通信那一环跨到 Windows。
+**③ 宿主工具在会话侧运行，只有 MCP 通信那一环跨到 Windows。** 暂存/验收/对照表宿主工具按调用 agent 的工作目录（WSL 或 Windows 路径）解析文件；MCP 握手与调用仍由 Windows 侧 Designer bridge 承载。
 
 ---
 
 ## 6 连通性自检与错误对照（源 §2.6）
 
+```
+yxspec_mastergo_asset_import_mcp { op: 'check-env', designerHome: '', bridgePort: 39001, bridgeTimeout: 2.0, resizeScript: '', snapshot: '<preflight.json>', json: true }
+```
+
 ```bash
-python3 {{%strategy.run}} check-env --snapshot <preflight.json> --json
 # 或（WSL 原生体检）：bash <本 cell>/scripts/shell/wsl-launch-mcp.sh --check
 ```
 
-逐项体检 interop / 安装目录 / Designer 进程 / bridge 端口 / python3+Pillow / resize 脚本，全绿才继续。客户端的连通性判据：Claude Code 看 `claude mcp list` 里该项显示 `✔ Connected`；ZCode / Cursor / TRAE 看 设置 → MCP 列表已连接。
+逐项体检 interop / 安装目录 / Designer 进程 / bridge 端口 / 图像能力（sharp）/ 官方 `resize-image.py` 诊断探测，全绿才继续。客户端的连通性判据：Claude Code 看 `claude mcp list` 里该项显示 `✔ Connected`；ZCode / Cursor / TRAE 看 设置 → MCP 列表已连接。
 
 | errorCode | 原因 | 处理 |
 | --- | --- | --- |
@@ -139,6 +142,6 @@ python3 {{%strategy.run}} check-env --snapshot <preflight.json> --json
 | `NO_PROJECT_OPEN` | Designer 未打开工程/未进工作台 | 打开工程 → 点「AI设计」 |
 | `AI_WORKSPACE_PATH_REQUIRED` / `NOT_IN_WORKSPACE` | 未传 `aiWorkspacePath`，或路径形态与 Designer 打开时的不一致 | 用 `win-path.sh` 转成对应形态 |
 | `AI_WORKSPACE_MISMATCH` | 路径与 Designer 当前打开的工程不一致 | 两边对齐到同一工程、同一形态 |
-| `IMAGE_SIZE_MISMATCH` | 入库 PNG 实际尺寸 ≠ target | 用官方 resize-image.py 缩放后重试 |
+| `IMAGE_SIZE_MISMATCH` | 入库 PNG 实际尺寸 ≠ target | 先把 PNG 缩到 target 尺寸后重试 |
 | 工具列表里没有 `mcp__beken_lvgl_ui_designer__*` | MCP 未加载 | 重启客户端；查上文配置 |
 | 端口 39001 未监听 | Designer 未启动 | 先启动 Designer |

@@ -26,11 +26,11 @@ echo "gate: 输入就绪（3 项）"
 yxspec_mastergo_mapping_table_gen { command: 'table', src: 'project/inputs/mastergo-src', staging: 'project/inputs/mastergo-lvgl/staging', page: '<页面名>', out: 'project/specs/mastergo-lvgl/资源命名对照表.md', descMap: '', textLike: '', productConfig: 'project/config/yxspec.json', report: 'project/traceability/invocations/mastergo-to-lvgl/mapping-table.json', json: true }
 ```
 
-- **产物**：组件名 ↔ 素材名 ↔ 坐标尺寸 ↔ 语义 的**全图层表** + 「动态数据 ↔ 逻辑接口建议」。语义列优先取切图注释（`00-*_切图注释.md`）或 `--desc-map` 给出的 `{素材名: 中文语义}`；**两者都没有时如实标注缺语义，不编造**。
-- **文本类素材名清单**（`--text-like`）标记「现贴图占位、后续换文本控件」的层。源内置的默认清单是**某个产品的默认主页素材名**（产品专名，17 项）——**已剥离**：本命令默认从 `project/config/yxspec.json` 的数据节 `mastergo_text_like` 直读（小体量数据表随产品走），没有该键就不标注（不阻塞）。
+- **产物**：组件名 ↔ 素材名 ↔ 坐标尺寸 ↔ 语义 的**全图层表** + 「动态数据 ↔ 逻辑接口建议」。语义列优先取切图注释（`00-*_切图注释.md`）或 `descMap` 给出的 `{素材名: 中文语义}`；**两者都没有时如实标注缺语义，不编造**。
+- **文本类素材名清单**（`textLike`）标记「现贴图占位、后续换文本控件」的层。源内置的默认清单是**某个产品的默认主页素材名**（产品专名，17 项）——**已剥离**：本命令默认从 `project/config/yxspec.json` 的数据节 `mastergo_text_like` 直读（小体量数据表随产品走），没有该键就不标注（不阻塞）。
 - **与素材库去重的交互**：本步排在 asset-refine 之后，表内「素材名」列应反映**最终库状态**。若去重改过 `img_path`，**组件名不会跟着变**（MCP 不支持改名）——按改指向清单 `project/inputs/mastergo-lvgl/asset-dedup-plan.json` 回填素材名并在表内留痕，**不要按组件名反推素材名**。
 - **命名纪律**：组件名/素材名全局唯一（页内组件名唯一）、C 安全（字母/数字/下划线、非数字起首）；这些名字就是导出代码与 UE 逻辑层的对接标识，**不许随手起名**。
-- **多页**：每页各出一份（`--page` 与 `--out` 随页变），素材库为项目级、跨页去重自动生效。
+- **多页**：每页各出一份（`page` 与 `out` 随页变），素材库为项目级、跨页去重自动生效。
 
 **② 上游交接件（`handoff`；补跨命令契约缺口，源无此产物）**：
 
@@ -48,7 +48,7 @@ yxspec_mastergo_mapping_table_gen { command: 'handoff', page: '<页面名>', map
 **数据来源（三源，字段一律取自源件，禁编造）**：
 
 1. **《资源命名对照表.md》**（本策略 `table` 子命令的产物）——**行集与命名权威**：v1 表的行与它逐行一致（组件名/素材名/坐标/尺寸原样搬），故下游按同一套名字找控件。
-2. **v4 语料 manifest**（`project/inputs/parsed_ui_ue/ui-v4/**/<页面名>/manifest.json`，build-doc 步产物）——语义/动态性**佐证**：元素的 `sem` / `dyn` / `base` / `src_layer`。按「元素名 → ASCII 安全化名（bulk_v4 口径）→ 坐标(x,y,w,h)」三级匹配；三级都不中即如实记 `v4_unmatched`，**不猜**（同名屏歧义用 `` 显式指定）。
+2. **v4 语料 manifest**（`project/inputs/parsed_ui_ue/ui-v4/**/<页面名>/manifest.json`，build-doc 步产物）——语义/动态性**佐证**：元素的 `sem` / `dyn` / `base` / `src_layer`。按「元素名 → ASCII 安全化名（`yxspec_mastergo_bulk_v4` 口径）→ 坐标(x,y,w,h)」三级匹配；三级都不中即如实记 `v4_unmatched`，**不猜**（同名屏歧义用 `` 显式指定）。
 3. **切图注释 `00-*_切图注释.md`**（切图包内）——语义/动态性的**首选来源**（源 §1.2 口径：元素含义、动态性：点亮/闪烁/数值刷新）：按元素名在注释全文里取同段文本。
 
 **动态性 → `kind` 映射**（值域 = 消费方 `binding-rules.md` §3 相容表 `value_refresh`/`state_light`/`page_switch`/`unknown`；来源优先级 **切图注释 ＞ v4 manifest 的 `dyn` ＞ 对照表「说明」列**，先判出结论者生效）：
@@ -64,7 +64,7 @@ yxspec_mastergo_mapping_table_gen { command: 'handoff', page: '<页面名>', map
 
 元素集 = **全图层**（含静态元素，`dynamic=false`）——消费方 `load_dynamic_index` 按 `component` 建索引后逐个判 `dynamic`，给全量比只给动态项更有用；`ui_local` 类不参与打分，故不造该 kind。
 
-**停步语义**：`handoff` `rc=0` 两件交接件落盘 / `rc=1` 落盘但**对照表行数 ≠ 该页 v4 manifest 元素数**（对照表按切图包生成、v4 按解析语料重建，不同批时必然不等——报数交人裁决，**不静默、不机械对齐**）/ `rc=2` 输入不可读（对照表缺失或无图层表行 / `--page` 含路径分隔符 / v4 树不可读）。`--json` 回报 `mapping_rows` / `dynamic_true` / `v4_matched` / `v4_unmatched` / `warnings`。
+**停步语义**：`handoff` `rc=0` 两件交接件落盘 / `rc=1` 落盘但**对照表行数 ≠ 该页 v4 manifest 元素数**（对照表按切图包生成、v4 按解析语料重建，不同批时必然不等——报数交人裁决，**不静默、不机械对齐**）/ `rc=2` 输入不可读（对照表缺失或无图层表行 / `page` 含路径分隔符 / v4 树不可读）。`json` 回报 `mapping_rows` / `dynamic_true` / `v4_matched` / `v4_unmatched` / `warnings`。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

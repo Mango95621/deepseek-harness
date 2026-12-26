@@ -6,8 +6,8 @@
     "MODEM_PORT": "Modem口COM编号。由端口自动检测模块自动更新，通常无需手动修改",
     "DOWNLOAD_TOOL": "DownloadShell.exe 路径。首次运行自动搜索并写入，后续复用（设备烧录技能 刷写用）",
     "LOG_TOOL": "LogviewCmd.exe 路径。设备日志采集技能 已自包含于 skill tools/LogviewCmd/，通常无需手填",
-    "LOG_MAX_SECONDS": "日志采集最大超时秒数（仅一次性采集模式；cat_log.py 后台常驻不触发）",
-    "LOG_FILTERS": "日志过滤关键字列表（OR关系）。仅过滤采集模式使用；cat_log.py 全量采集、search_log.py 事后检索均不用",
+    "LOG_MAX_SECONDS": "日志采集最大超时秒数（仅一次性采集模式；yxspec_sqt_cat_log 后台常驻不触发）",
+    "LOG_FILTERS": "日志过滤关键字列表（OR关系）。仅过滤采集模式使用；yxspec_sqt_cat_log 全量采集、yxspec_sqt_search_log 事后检索均不用",
     "ALLBINS_DIR": "编译产物目录（含 ap_loginfo.info / loginfo.info），用于同步 LogviewCmd 解码符号文件",
     "USB_PORT_MAP": "USB设备MI接口号映射表。key格式：VID_PID（大写十六进制），value：mi_at/mi_log/mi_modem对应接口号。首次AT探测后自动写入，换电脑COM口变化后仍能自动定位"
   },

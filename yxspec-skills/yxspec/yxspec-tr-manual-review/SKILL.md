@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-tr-manual-review'
 description: '对测试需求（TR）分析产物做逐条人工审查：定位审查对象/范围/模式（A 逐条裁决 / B 过滤 / C 自主终审）与机械预扫 → 每条 TR 逐条完成完整 8 维核验（A 完整性/B 可测性/C 精确性/D 原子性/E 追溯性/F 一致性/G 风险与优先级/H 文档与治理，33 检查项含 4 条 Blocking）+ 证据三元组（依据来源/来源原文/位置）+ 综合判定符号（合理✅/基本合理⚠️/存疑❌/冲突🔀，X/8）→ 计数机械推导 verdict（approved/conditional/rejected）→ 确定性八维加权评分卡（无 LLM，同输入必同输出）→ 按模板渲染集中审查报告 → 默认把内联标注块写回 TR 源文件（问题行固定「待裁决」，由用户统一裁决）。满足 ASPICE SYS.5 BP2 人工审查/评审要求。适用于 sqt-tr-func/nfr/if 及其它任意测试需求分析产物。'
-principle: '第一原则：① 逐条不跳步——所有被审 TR 必须逐条完成完整 8 维核验并落到证据，不得以脚本默认 8/8 或机械预扫代替逐条核验（过滤模式只改裁决节奏，不改核验义务）；② 每判必有据——PASS/FAIL/WARN 均附证据三元组，「来源原文」必须引用原始文档（PRD/协议/法规）逐字原文（含行号锚点），禁止引用 TR 文档里的验收准则整理行；③ 问题项默认不裁决——Claude 不代决，报告与写回中固定标「待裁决」，由用户看报告时统一裁决；④ 被审 TR 文件只读，唯一写入口是本命令 writeback 步（默认写回 + 备份 → 最小文件试点 → 脚本验证）；⑤ 计数校验防漏审——逐条小节数 == 汇总行数 == TR 总数 == 综合判定符号总数，任一不符报告降级「未收敛」需补全。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物为唯一完成依据，不确定即停。'
+principle: '第一原则：① 逐条不跳步——所有被审 TR 必须逐条完成完整 8 维核验并落到证据，不得以宿主工具默认 8/8 或机械预扫代替逐条核验（过滤模式只改裁决节奏，不改核验义务）；② 每判必有据——PASS/FAIL/WARN 均附证据三元组，「来源原文」必须引用原始文档（PRD/协议/法规）逐字原文（含行号锚点），禁止引用 TR 文档里的验收准则整理行；③ 问题项默认不裁决——Claude 不代决，报告与写回中固定标「待裁决」，由用户看报告时统一裁决；④ 被审 TR 文件只读，唯一写入口是本命令 writeback 步（默认写回 + 备份 → 最小文件试点 → 宿主工具验证）；⑤ 计数校验防漏审——逐条小节数 == 汇总行数 == TR 总数 == 综合判定符号总数，任一不符报告降级「未收敛」需补全。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物为唯一完成依据，不确定即停。'
 inputs: '{}'
 outputs: '{"scope": "project/inputs/tr-review/scope.json", "items": "project/inputs/tr-review/items.json", "facts": "project/inputs/tr-review/facts", "verdict": "project/inputs/tr-review/verdict.json", "scorecard": "project/inputs/tr-review/scorecard.md", "reports": "project/specs", "tr_sources": "project/specs", "writeback_record": "project/inputs/tr-review/writeback.json"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # TR 人工审查（8 维逐条核验 + 符号画像 + 评分卡 + 集中报告 + 写回）
 
-> **定位**：编排薄壳。把审查对象定位与机械预扫、逐条 8 维核验（含模式 C 按文件并行派发）、verdict 推导与收敛校验、八维加权评分、报告渲染与回环修复策略、内联标注块写回全部下放给各 step cell（运行件随策略自包含），自身只负责流程契约 + 一次一步派发 + 停步判定。三层权威单源：判定维度权威 = 33 条检查单（审查单 cell 内 references/checklists），流程权威 = 5 步审查手册（同 cell references/guide），评分口径权威 = 确定性评分引擎 + 评分框架（评分 cell 内 scripts/references）。审查框架不依赖任何具体项目术语（也适用于非本项目 TR）。**定位声明：本命令是「人工触发的旁路专项深审」——产物不进下游门控（下游 gate 只认 `review` 命令的 `review-<token>-*.md` verdict）；本命令结论作为 `/yxspec-review` 的输入证据，最终 verdict 由 review 出。**
+> **定位**：编排薄壳。把审查对象定位与机械预扫、逐条 8 维核验（含模式 C 按文件并行派发）、verdict 推导与收敛校验、八维加权评分、报告渲染与回环修复策略、内联标注块写回全部下放给各 step cell（运行件随策略自包含），自身只负责流程契约 + 一次一步派发 + 停步判定。三层权威单源：判定维度权威 = 33 条检查单（审查单 cell 内 references/checklists），流程权威 = 5 步审查手册（同 cell references/guide），评分口径权威 = 确定性评分引擎 `yxspec_score_tr_engine` + 评分框架（评分 cell 内 references）。审查框架不依赖任何具体项目术语（也适用于非本项目 TR）。**定位声明：本命令是「人工触发的旁路专项深审」——产物不进下游门控（下游 gate 只认 `review` 命令的 `review-<token>-*.md` verdict）；本命令结论作为 `/yxspec-review` 的输入证据，最终 verdict 由 review 出。**
 
 ## 会话台账（命令级）
 
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

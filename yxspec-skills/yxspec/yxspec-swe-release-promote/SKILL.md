@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-swe-release-promote'
 description: '应用版本号阶段过渡（仅由用户显式调用）：APP_VERSION 的 stage 字段沿 alpha→beta→rc→release 单向推进（beta→rc 门控通过即放行；rc→release 必须 --confirm）→ 全量编译 → 发布报告 → changelog 追加 + 原子 commit/tag/push → 打包交付 zip → 写版本状态台账；stage 切换后 seq 归零、release 阶段去掉 -<stage><seq> 段。参数：--to <alpha|beta|rc|release>（必填）/ --confirm / --no-build / --no-push。触发词：promote / 阶段过渡 / 升 rc / 发布正式版 / release 转正。main agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。① 阶段单向不可逆——只允许 alpha→beta→rc→release 的相邻后继（不允许同级/回退/跳级），回退一律走新 upgrade 起新 ver；② 阶段门控按目标 stage 分级——bsp_synced 口径（**目标 stage ≥ rc 时要求**，alpha→beta 免；单源见 promote-macro 策略）；beta 无门控；rc 需 UT/IT 100% pass + static 0-critical + 0 open critical defect；release 同 rc 全部条件 + 工程师显式 --confirm（对外正式版必须人工最终把关）；③ 版本事实以宏为单源（reconcile 先行），gate 全过才动宏；编译失败还原宏终止、不写 state 不提交；push 失败撤 tag 撤 commit 保留源码改动（不污染主仓）；④ 临时文件一律落仓库内 project/traceability/invocations/swe-release-promote/，禁止 /tmp 与仓库外路径；⑤ 机制裁决不下沉为话术：同层规则无法机械消解即停步上报，不合成成功。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据。① 阶段单向不可逆——只允许 alpha→beta→rc→release 的相邻后继（不允许同级/回退/跳级），回退一律走新 upgrade 起新 ver；② 阶段门控按目标 stage 分级——bsp_synced 口径（**目标 stage ≥ rc 时要求**，alpha→beta 免；单源见 promote-macro 策略）；beta 无门控；rc 需 UT/IT 100% pass + static 0-critical + 0 open critical defect；release 同 rc 全部条件 + 工程师显式 --confirm（对外正式版必须人工最终把关）；③ 版本事实以宏为单源（reconcile 先行），gate 全过才动宏；编译失败还原宏终止、不写 state 不提交；push 失败撤 tag 撤 commit 保留源码改动（不污染主仓）；④ 临时文件一律落仓库内 project/traceability/invocations/swe-release-promote/，禁止 /tmp 与仓库外路径；⑤ 机制裁决不下沉为话术：同层规则无法机械消解即停步上报，不合成成功。'
 inputs: '{"app_ver_if": "project/source/app_src/config/app_version.h", "version_state": "project/releases/version-state.json", "app_src": "project/source/app_src", "sw_srs": "project/specs/sw-srs", "traceability": "project/traceability", "test_reports": "project/tests/reports", "static_dir": "project/tests/static"}'
 outputs: '{"promote_record": "project/traceability/invocations/swe-release-promote/promote.json", "build_record": "project/traceability/invocations/swe-release-promote/build.json", "release_report_dir": "project/build", "publish_record": "project/traceability/invocations/swe-release-promote/publish.json", "release_zip": "project/build"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # 应用版本阶段过渡命令
 
-> **定位**：编排薄壳。把 Gate Check 与阶段门控/promote 计算与宏更新/编译/三层追溯发布报告/changelog 与原子提交/打包/state 账本全部下放给各 step cell（yxspec_version_state 单事实源 + yxspec_release_pack 随策略 scripts/ops 自包含），自身只负责流程契约 + 失败回滚判定。与 swe-release 互补：本命令只调 stage（seq 归零），swe-release 只调 seq。追溯链：version-state.json → APP_VERSION 宏（stage 段变化）→ _build 产物 → release-report.md → changelog.md → app_src tag → <FULL>_<date>.zip。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
+> **定位**：编排薄壳。把 Gate Check 与阶段门控/promote 计算与宏更新/编译/三层追溯发布报告/changelog 与原子提交/打包/state 账本全部下放给各 step cell（yxspec_version_state 单事实源 + yxspec_release_pack 宿主工具自包含），自身只负责流程契约 + 失败回滚判定。与 swe-release 互补：本命令只调 stage（seq 归零），swe-release 只调 seq。追溯链：version-state.json → APP_VERSION 宏（stage 段变化）→ _build 产物 → release-report.md → changelog.md → app_src tag → <FULL>_<date>.zip。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
 
 ## 会话台账（命令级）
 
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

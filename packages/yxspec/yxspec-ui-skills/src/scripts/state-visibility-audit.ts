@@ -127,7 +127,10 @@ function padStartWidth(text: string, width: number): string {
   return text.length >= width ? text : ' '.repeat(width - text.length) + text
 }
 
-/** Sorted state-visibility.json paths two directory levels below the UI root. */
+/** Sorted state-visibility.json paths two directory levels below the UI root.
+ * @param uiRoot - parameter.
+ * @returns result.
+ */
 export function listVisibilityFiles(uiRoot: string): string[] {
   let relativePaths: string[] = []
   try {

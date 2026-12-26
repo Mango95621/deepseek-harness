@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-tc-review'
 description: '对测试用例文档逐条放回原始需求/协议文档溯源核对，做 10 维 G 等级（G0~G5）加权量化评分（满分 100）+ 测试价值闸门（V0~V3）+ 质量结论（缺陷驱动：最差维等级决定，不被加权平均稀释）；产出审查结果文件（原始溯源审查 + 强制检查清单 + 10 维评判表 + 用例总评分 + 质量结论 + risk_flags）、每文件汇总多维评分表、跨文件总汇总与核定清单「多维度评判」列更新、问题用例清单，主 agent 一次一步派发、按文件全窗口并发判官。触发说法：审查/审核/核查测试用例、测试用例审查、测试用例溯源、原始文档溯源、核实用例、评判/判定用例合理性、更新核定清单、review test cases / test case review / test case audit / tc 审查。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。AI 只判不排版——判定走结构化 JSON，Markdown 渲染归 run.py（渲染不回算）。判定确定性：每维等级由 G 锚定表唯一确定（不自由给数），质量结论由最差维等级推出再经 V 闸门压上限，任一维 G3/G4/G5 或 V2/V3 强制进问题清单，不因加权总分或高分数豁免；G0 必附直接证据、pending 必查澄清状态、G3~G5 必附 ≥1 条具体依据，给不出依据保守落较低分档并标 pending 留痕；同一根因只归属一维（优先级 维5 数值口径 > 维8 引用一致性 > 维1 需求追溯 > 维2 因果映射）。幂等/覆盖——判定、渲染、汇总表、问题清单一律按本次整批重算并覆盖，不追加、不累加。运行态三分区：流程产物 project/inputs/extracted/tc-review/ 与 project/specs/sqt-tc/tc-review/、遥测 project/traceability/tc-review/、留痕与游标 project/traceability/——禁把任何产物落到 project/ 外（禁 /tmp、禁裸 runtime/、禁 .inject/）。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据。AI 只判不排版——判定走结构化 JSON，Markdown 渲染归宿主工具（渲染不回算）。判定确定性：每维等级由 G 锚定表唯一确定（不自由给数），质量结论由最差维等级推出再经 V 闸门压上限，任一维 G3/G4/G5 或 V2/V3 强制进问题清单，不因加权总分或高分数豁免；G0 必附直接证据、pending 必查澄清状态、G3~G5 必附 ≥1 条具体依据，给不出依据保守落较低分档并标 pending 留痕；同一根因只归属一维（优先级 维5 数值口径 > 维8 引用一致性 > 维1 需求追溯 > 维2 因果映射）。幂等/覆盖——判定、渲染、汇总表、问题清单一律按本次整批重算并覆盖，不追加、不累加。运行态三分区：流程产物 project/inputs/extracted/tc-review/ 与 project/specs/sqt-tc/tc-review/、遥测 project/traceability/tc-review/、留痕与游标 project/traceability/——禁把任何产物落到 project/ 外（禁 /tmp、禁裸 runtime/、禁 .inject/）。'
 inputs: '{"tc_case_root": "project/specs/sqt-tc", "raw_root": "project/inputs/raw", "clq_index": "project/inputs/clarify/clq_index.json", "sqt_tr_root": "project/specs/sqt-tr", "sqt_tp_root": "project/specs/sqt-tp", "protocol_fields": "project/specs/sqt-tp/protocol-fields.yaml"}'
 outputs: '{"tc_blocks_dir": "project/inputs/extracted/tc-review/blocks", "tc_source_map": "project/inputs/extracted/tc-review/raw-source-map.txt", "tc_missing_sources": "project/inputs/extracted/tc-review/missing-sources.json", "tc_results_dir": "project/inputs/extracted/tc-review/results", "judge_log": "project/traceability/invocations/tc-review/judge.json", "tc_review_reports": "project/specs/sqt-tc/tc-review", "render_report_log": "project/traceability/invocations/tc-review/render-report.json", "tc_redteam_dir": "project/inputs/extracted/tc-review/redteam", "redteam_log": "project/traceability/invocations/tc-review/redteam.json", "tc_problem_list": "project/specs/sqt-tc/tc-review/problem-list.md"}'
 disable-model-invocation: true
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

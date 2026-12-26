@@ -8,7 +8,7 @@
 #   模块源码文件      ← plan frontmatter module_dir 下 *.c/*.h
 #   tasks 状态        ← plan frontmatter tasks[].{id,status,type}
 #   基线符号          ← baseline_frozen.public_apis[].{name,signature,file,line}
-#   零调用者          ← coding_review.py orphan_function 检查
+#   零调用者          ← yxspec_swe_coding_review orphan_function 检查
 
 meta:
   stage: swe_coding
@@ -19,13 +19,13 @@ meta:
   review_type: mechanical_only     # 纯机械门禁，无 LLM 逐项判定
 
   # 机械门禁：本审查控制器 swe_coding 门控补充段逐模块执行，全部 pass 即放行。
-  # 四项检查由 coding_review.py 单次调用完成，输出 JSON 判定。
+  # 四项检查由 yxspec_swe_coding_review 单次调用完成，输出 JSON 判定。
   # 功能正确性（接口签名/调用传参/协议字段/架构边界/防御性编程）由下游验证链承担：
   #   编译器（签名/传参）→ verify 设备测试（协议/运行时）→ 集成测试（架构/跨模块）→ SQT（系统级）
   # 编码规范（命名/注释/文件头/头文件保护）由 编码规则 + worker self-check 在编码时约束。
   mechanical_gates:
     - id: GATE-TASKS-STATUS
-      command: coding_review.py --module {module_id} --source-files {source_files} --plan-file {plan_file} --check-tasks-status
+      command: yxspec_swe_coding_review --module {module_id} --source-files {source_files} --plan-file {plan_file} --check-tasks-status
       covers: 计划兑现 + 需求覆盖
       description: >
         plan frontmatter tasks[] 全量状态扫描：
@@ -36,7 +36,7 @@ meta:
       on_fail: 编码未完成，禁止进入 verify。回退至编码执行流程补齐。
 
     - id: GATE-TBD-SCAN
-      command: coding_review.py --module {module_id} --source-files {source_files}
+      command: yxspec_swe_coding_review --module {module_id} --source-files {source_files}
       covers: 遗留标记 + TBD占位
       description: >
         源文件 grep \b(TBD|TODO|FIXME)\b，命中即 fail。
@@ -46,7 +46,7 @@ meta:
       on_fail: 存在未完成的代码标记，回退修复后重新扫描。
 
     - id: GATE-ORPHAN
-      command: coding_review.py --module {module_id} --source-files {source_files} --check-orphans --search-root {search_root}
+      command: yxspec_swe_coding_review --module {module_id} --source-files {source_files} --check-orphans --search-root {search_root}
       covers: 无死代码
       description: >
         反死代码门：source_files 中新增的非 static 业务出口函数
@@ -58,7 +58,7 @@ meta:
       optional: true  # --check-orphans + --search-root 均传时启用
 
     - id: GATE-BASELINE-DIFF
-      command: coding_review.py --module {module_id} --source-files {source_files} --plan-file {plan_file} --check-baseline --source-root {source_root}
+      command: yxspec_swe_coding_review --module {module_id} --source-files {source_files} --plan-file {plan_file} --check-baseline --source-root {source_root}
       covers: 基线保持（签名级）
       description: >
         evolve 模块基线符号保持性检查：

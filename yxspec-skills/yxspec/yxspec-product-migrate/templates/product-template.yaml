@@ -13,7 +13,7 @@ schema: yxspec-product/v2
 spec_id: {{SPEC_ID}}
 naming_version: {{NAMING_VERSION}}
 
-# 产品残留扫描门（core/scripts/check_product_residue.py）：旧产品/旧平台标识，steps/ 与 core/ 命中即 fail。
+# 产品残留扫描门（产品残留扫描门）：旧产品/旧平台标识，steps/ 与 core/ 命中即 fail。
 # 只放品牌与平台专属标识；跨产品通用词汇（固件模块名/tag 词表，如 ebike）不放——通道级残留由 WQ-7 白名单与 channel_enum 对齐解决。
 # ⚠ 迁移桩：旧 yxspec.json 无 residue_tokens 键时为空——产品维护人按本产品旧品牌/旧平台标识补填。
 residue_tokens: {{RESIDUE_TOKENS}}

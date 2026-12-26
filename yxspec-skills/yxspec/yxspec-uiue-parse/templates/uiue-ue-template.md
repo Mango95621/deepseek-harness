@@ -3,7 +3,7 @@
 > 权威定义逐屏 UE 文档 `ue/<大仓>/<小仓>.md` 的**页头字段 / 章节结构 / 表列 / 语义-动态性口径 / 元素级锚定 / 未定项标记口径**，以及**别名文档、叠加部件、公共件**三种精简机制。
 > 分工：何时建/谁填（A7）见 steps/07-build-ue-docs.md；产物树/链接纪律/完整性门禁见 `uiue-output-contract.md`。冲突时：**ue 文档长什么样、表怎么填以本文件为准**；流程与门禁以那处为准。
 > 澄清子系统已于 2026-10-23 撤销（用户裁决：MasterGo 已承载完整 UE 信息）：不再产 `澄清/` 目录与澄清文件；MasterGo 没写的事实不进正文、不放占位（§九），缺口进覆盖报告 ue-coverage.md。
-> 2026-10-22 由「八节」精简为本结构（迁移脚本 `scripts/ue_slim_migrate.py`，迁移报告 `project/traceability/uiue-parse/ue-slim/`）。屏/域/元素数随轮变，不写死。
+> 2026-10-22 由「八节」精简为本结构（迁移工具 `uiue_ue_slim_migrate`，迁移报告 `project/traceability/uiue-parse/ue-slim/`）。屏/域/元素数随轮变，不写死。
 > ⚠ `templates/md/uiue-ue.md.tpl` 与 `agents/yxspec-uiue-worker.md` 为旧 7 段聚合链（Part B legacy），**非现役**。
 
 ---
@@ -28,9 +28,9 @@ UE 文档里的每一句界面事实，必须能在 MasterGo 设计稿里找到�
 | 文本元素的显示文字 | `manifest` 元素的 `text` | 该文本在设计稿中的实际内容（数值样例、标题、按钮文案） |
 | 元素名 / 层级 / 几何 | `manifest` 的 `name` / 分组 / 坐标尺寸 | 元素是什么、归属哪个区域、相对位置；**不能**据此推出行为 |
 
-**变体状态的写法**：元素 `variant` 非空时，该元素所在行逐字写 `〔变体：<set>｜本帧：<current>｜全部：<v1>/<v2>〕`（`/` 两侧不加空格；set / current / 取值照抄 manifest，含其中的空格）（和〔设计注〕同为 MasterGo 原文标记，验收脚本按 manifest 核对；状态栏公共件折叠行豁免，其状态写在 `ue/_公共/状态栏.md`）。标记之外再用中文写这些状态在界面上意味着什么——**只写设计注或取值名本身能支撑的**（如 `_n`/`_s` 可写作常态/选中态），触发条件没有出处就不写。
+**变体状态的写法**：元素 `variant` 非空时，该元素所在行逐字写 `〔变体：<set>｜本帧：<current>｜全部：<v1>/<v2>〕`（`/` 两侧不加空格；set / current / 取值照抄 manifest，含其中的空格）（和〔设计注〕同为 MasterGo 原文标记，验收工具按 manifest 核对；状态栏公共件折叠行豁免，其状态写在 `ue/_公共/状态栏.md`）。标记之外再用中文写这些状态在界面上意味着什么——**只写设计注或取值名本身能支撑的**（如 `_n`/`_s` 可写作常态/选中态），触发条件没有出处就不写。
 
-**「全部」≠ 素材清单**：切图按**帧**、按**节点**导出（`<元素名>.png`，不带态后缀），某个态只有在某帧里被画出来（作为该帧 `current`）才有图。`all` 里很多取值在本包内**没有切图**；哪些态有图/缺图、哪些声明与切图对不上，一律以 `project/inputs/extracted/uiue/variant-asset-coverage.json` 为准（由 `scripts/ue_variant_asset_coverage.py` 生成），不得据 `all` 反推素材。
+**「全部」≠ 素材清单**：切图按**帧**、按**节点**导出（`<元素名>.png`，不带态后缀），某个态只有在某帧里被画出来（作为该帧 `current`）才有图。`all` 里很多取值在本包内**没有切图**；哪些态有图/缺图、哪些声明与切图对不上，一律以 `project/inputs/extracted/uiue/variant-asset-coverage.json` 为准（由 `uiue_ue_variant_asset_coverage` 生成），不得据 `all` 反推素材。
 
 **禁止的来源**：整车实现 / 代码基线 / baseline_code、同类产品常识、「按惯例应该如此」的推断、**几何推导跳转**（两屏相邻 ≠ 有跳转）、从元素名猜动态性（如见 `usb` 就写「插入 USB 点亮」）。这些一律不写进正文；缺失处不写（缺口由覆盖报告承载）。
 
@@ -62,7 +62,7 @@ UE 文档里的每一句界面事实，必须能在 MasterGo 设计稿里找到�
 | 五 | 界面跳转 | 表：`去向 \| 条件`；本屏跳向「设计稿未单独立屏」的目标时去向列标 `⟨UI 未覆盖⟩` |
 | 六 | 设计稿未覆盖的界面与逻辑 | **按需**：表 `名称 \| 触发条件 \| 呈现内容 \| 与既有屏的关系`（见 §八） |
 
-- 节名 `显示条件 / 用户操作 / 界面跳转` 是下游机读锚（swe-analysis C23 关键词、LVGL 还原技能 `ue_state_audit.py` 按节名取表），**不得改名**。
+- 节名 `显示条件 / 用户操作 / 界面跳转` 是下游机读锚（swe-analysis C23 关键词、LVGL 还原技能按节名取表），**不得改名**。
 - 不再有：§七 溯源（出处 = 页头 UI 链接 + manifest/note_join）、§八 元素动态与状态说明（8.1 动态一览并入 §二 显示规则列；8.2/8.3 并入 §三 子节；8.4 → §六）、`## 待确认`（未定项原位〔待确认〕标记）。
 
 ### 表二（二、可见元素）
@@ -74,7 +74,7 @@ UE 文档里的每一句界面事实，必须能在 MasterGo 设计稿里找到�
 - **元素列 = manifest 元素名**（`qt_…`），一行一个语义单元；同一图标多片切片合一行时元素列列出全部片名。**禁自造元素 id**（旧 `UE_P.._eNNN` 列已取消）。
 - **元素级锚定 = 「2.x 分组标题 + 元素名」**：未定项标记对象锚与下游 SWE.1 引用均以此定位，再经 manifest 交叉到 UI 侧（idx→file）。
 - **manifest 每个元素名必须在 §二 出现**（含折叠行、叠加部件行）——门禁按名称覆盖校验。
-- **设计注原文必须保留**：note_join `element_notes` 每条唯一原文以 `〔设计注：原文〕` 出现在对应元素行（ue_wave_accept C 项）。
+- **设计注原文必须保留**：note_join `element_notes` 每条唯一原文以 `〔设计注：原文〕` 出现在对应元素行（`uiue_ue_wave_accept` C 项）。
 
 ## 四、语义 / 动态性口径（统一用语，禁止自造标签）
 
@@ -94,7 +94,7 @@ UE 文档里的每一句界面事实，必须能在 MasterGo 设计稿里找到�
 
 ## 五、状态栏公共件（折叠行）
 
-本屏 manifest 含 ≥3 个状态栏公共件时（**按名称模式识别，不写死元素名**：主页键 / 返回键 / 虚拟开关 / USB / 蓝牙 / WiFi / 4G 图标 + 时间文本；设计稿各版本命名不同，如 `qt_icon_status_usb`、`qt_status_ic_usb`、`qt_istatus_ic_bt`、`qt_status_ic_signal_4G`、`qt_status_time`、`qt_10:58`；识别函数 = `scripts/ue_slim_migrate.py` 的 `status_kind()`），§二 只写一行：
+本屏 manifest 含 ≥3 个状态栏公共件时（**按名称模式识别，不写死元素名**：主页键 / 返回键 / 虚拟开关 / USB / 蓝牙 / WiFi / 4G 图标 + 时间文本；设计稿各版本命名不同，如 `qt_icon_status_usb`、`qt_status_ic_usb`、`qt_istatus_ic_bt`、`qt_status_ic_signal_4G`、`qt_status_time`、`qt_10:58`；识别函数 = `uiue_ue_slim_migrate` 的 `status_kind()`），§二 只写一行：
 
 ```
 | 状态栏公共件：qt_icon_status_home、qt_status_ic_return、…、qt_10:58〔设计注：返回键按钮默认态〕 | 本屏含 主页键/返回键/…/时间；显示规则见 [公共·状态栏](../_公共/状态栏.md) |
@@ -106,7 +106,7 @@ UE 文档里的每一句界面事实，必须能在 MasterGo 设计稿里找到�
 
 ## 六、别名文档（同构屏）
 
-判定（确定性，`ue_slim_migrate.py --classify-only` 产 `ue-aliases.json`）：manifest 元素集合（名/坐标/尺寸/切片）一致 **且** 效果图逐字节一致。组内一份主屏写全文（优先 LVGL 页表引用者 → 域名与屏名匹配者 → 主页域 → 屏序），其余写别名文档：
+判定（确定性，`uiue_ue_slim_migrate { classifyOnly: true }` 产 `ue-aliases.json`）：manifest 元素集合（名/坐标/尺寸/切片）一致 **且** 效果图逐字节一致。组内一份主屏写全文（优先 LVGL 页表引用者 → 域名与屏名匹配者 → 主页域 → 屏序），其余写别名文档：
 
 ```
 # <小仓>
@@ -154,7 +154,7 @@ manifest 0 元素的 `qb_` 帧（设计稿把弹窗/进度条/图标拆成独立
 | 五 | UI 未覆盖的界面/逻辑 | 按需 |
 | 六 | 溯源 | 固定 |
 
-- 仅当大仓存在不属于任何单个小仓的备注 / 跳转时由 `mg_domain_doc.py` 生成；无此类内容不生成空文件。
+- 仅当大仓存在不属于任何单个小仓的备注 / 跳转时由 `uiue_domain_doc` 生成；无此类内容不生成空文件。
 - 跳转结论只认**设计注/屏旁备注明写**的；备注只给出两屏之间的位置关系、没写条件时，去向照写；条件 MasterGo 未给出就不填；**不得做几何推导跳转**。
 
 ## 九、MasterGo 没写的内容怎么处理（不放占位）
@@ -162,7 +162,7 @@ manifest 0 元素的 `qb_` 帧（设计稿把弹窗/进度条/图标拆成独立
 本技能的前提：**MasterGo 里的 UE 备注（设计注 / 屏旁备注）加组件变体状态已经足够，不向设计侧提问、不设澄清环节**。所以：
 
 - **设计稿没写的内容就不写**。不为「设计稿没提的触发条件 / 取值范围 / 异常态 / 跳转条件」放〔待确认〕占位，更不得自行补全。UE 正文只陈述有 MasterGo 出处的事实。
-- **缺口不进正文**：哪些元素既没有设计注、也没有变体状态，由 `scripts/ue_coverage_report.py` 生成覆盖报告（`project/traceability/uiue-parse/ue-coverage.md`），供人查看；不影响 UE 置位。
+- **缺口不进正文**：哪些元素既没有设计注、也没有变体状态，由 `uiue_ue_coverage_report` 生成覆盖报告（`project/traceability/uiue-parse/ue-coverage.md`），供人查看；不影响 UE 置位。
 - **〔待确认〕只剩一种合法用途**：**MasterGo 数据本身冲突或错挂**——例如屏旁备注明显属于另一屏（挂错了画板）、设计注与所在元素对不上、同一元素的两条设计注互相矛盾。写法：在对应位置原位标 `〔待确认：<冲突是什么>〕`，并照常保留设计注原文。
 - 历史澄清标记（`〔澄清 C<n>·…〕`、`〔见澄清〕`）和泛泛的 `〔待确认〕` 都属于旧产物残留：删掉，不改写。
 
@@ -170,9 +170,9 @@ manifest 0 元素的 `qb_` 帧（设计稿把弹窗/进度条/图标拆成独立
 
 - **零臆造**：元素名取 manifest；语义/动态性/状态/跳转只来自 MasterGo（§一·A：设计注、变体状态、文本、元素名），不猜、不引代码基线。
 - **未完成判 fail**：`🟨` /「待填」/空语义列 / 动态元素仅口径标签 = 未完成（output-contract §四 权威④）。
-- 消费：swe-analysis（界面行为事实源）、coding-do `ue_doc`（链到 `UE_P` 标识）、LVGL 还原技能 `ue_state_audit.py`（读 §四 用户操作 / §五 界面跳转，别名跟随主屏）。
+- 消费：swe-analysis（界面行为事实源）、coding-do `ue_doc`（链到 `UE_P` 标识）、LVGL 还原技能（读 §四 用户操作 / §五 界面跳转，别名跟随主屏）。
 
 ## 十一、维护（防漂移）
 
-- 本文件属于 uiue-parse **同批同步文档集**：改结构/表列/口径/锚定时**同一次改动**同步 output-contract / SKILL / steps/07 / `ue_wave_accept.py` / `mg_uiue_complete.py` / `uiue_rebuild.py`（骨架）/ LVGL 还原技能 `ue_state_audit.py`。
+- 本文件属于 uiue-parse **同批同步文档集**：改结构/表列/口径/锚定时**同一次改动**同步 output-contract / SKILL / steps/07 / `uiue_ue_wave_accept` / `uiue_complete` / `uiue_rebuild_ui`（骨架）/ LVGL 还原技能。
 - legacy 件（`templates/md/uiue-ue.md.tpl`、`agents/yxspec-uiue-worker.md`、`assets/dispatch-per-domain/prompts/legacy-uiue-worker.md`）只许在 legacy 说明出现，**不得被现役步骤引用**。

@@ -103,7 +103,7 @@ rq_rules:
         （P0，auto_fixable=true，value="" + tag [NEEDS CLARIFICATION]）。
         行业标准值（如 115200/9600/8N1/3.7V）自动加入白名单豁免。
       V1.1 强制：RQ-8b **禁止标 N/A**；全量上下文不足时按域切片分批执行，分批 finding 合并输出。
-        同时联动 verifier EQ-8/RQ-9b（确定性 AC 数值源回查，已下沉 verifier.py）。
+        同时联动 verifier EQ-8/RQ-9b（确定性 AC 数值源回查，已下沉确定性校验逻辑）。
       RQ-8c 待定/TBD 篡改检测：源文档明确含"待定"/"TBD"/"预留"/"—"的字段，
         若 PRD 中填写了具体值 → [FABRICATED-VALUE]
         （P0，auto_fixable=true，value="" + tag [NEEDS CLARIFICATION: 源文档为待定]）。

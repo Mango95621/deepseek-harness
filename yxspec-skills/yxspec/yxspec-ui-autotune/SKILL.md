@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-ui-autotune'
-description: 'UI 位置自动调优（仅由用户显式调用）：渲染目标屏 → 检测实际位置（像素亮区质心 / LVGL dump 权威坐标）→ 逐元素偏差报告（SHIFTED/MISSING/MISMATCH/DUP）→ 出补丁或 --apply 门控改码 + 重编译重检测收敛，主 agent 一次一步派发。配套规格通道：UE 位置笔记导出 spec / 手写 spec 校验规范化 / 截图反推候选位置 / .c 坐标宏提取 fix-map 候选。引擎（包内确定性脚本）是唯一权威，本命令是其薄封装。'
-principle: '第一原则：① 引擎唯一权威——测量（检测/偏差/补丁）与规格 schema、适配器契约全部以 `references/autotune-engine.md` + `scripts/engine/` 脚本为准，本命令只按参数调引擎并展示结论，不复述、不重造引擎逻辑；② 门控改码——`--fix --apply` 必给 `--iters` 上限，收敛即停；改码范围只限 fix-map 登记文件的坐标行，改前记 git 基线、改后以 `git diff --name-only` 审计夹带；③ 零臆造——fix-map 元素→宏映射缺失即登记待确认候选，不自动臆造映射；④ 精度通道诚实——`auto` 有 dump 走 lvgl（权威坐标，驱动修复），像素通道文本元素质心受字号偏移，仅作存在性/粗位置验证；⑤ 不静默降级——适配器缺失/通道能力不足直接停步报错，不带病出结论。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + run.py rc 为唯一完成依据，不确定即停。运行态三分区：流程产物落 `project/inputs/ui-autotune/`、遥测落 `project/traceability/ui-autotune/`、留痕与游标落 `project/traceability/invocations/ui-autotune/`——除 fix-map 登记文件的坐标行改码外，禁止 project/ 外路径。'
+description: 'UI 位置自动调优（仅由用户显式调用）：渲染目标屏 → 检测实际位置（像素亮区质心 / LVGL dump 权威坐标）→ 逐元素偏差报告（SHIFTED/MISSING/MISMATCH/DUP）→ 出补丁或 --apply 门控改码 + 重编译重检测收敛，主 agent 一次一步派发。配套规格通道：UE 位置笔记导出 spec / 手写 spec 校验规范化 / 截图反推候选位置 / .c 坐标宏提取 fix-map 候选。引擎（宿主工具）是唯一权威，本命令是其薄封装。'
+principle: '第一原则：① 引擎唯一权威——测量（检测/偏差/补丁）与规格 schema、适配器契约全部以 `references/autotune-engine.md` + 宿主工具 `yxspec_autotune_*` 为准，本命令只按参数调引擎并展示结论，不复述、不重造引擎逻辑；② 门控改码——`fix`/`apply` 必给 `iters` 上限，收敛即停；改码范围只限 fix-map 登记文件的坐标行，改前记 git 基线、改后以 `git diff --name-only` 审计夹带；③ 零臆造——fix-map 元素→宏映射缺失即登记待确认候选，不自动臆造映射；④ 精度通道诚实——`auto` 有 dump 走 lvgl（权威坐标，驱动修复），像素通道文本元素质心受字号偏移，仅作存在性/粗位置验证；⑤ 不静默降级——适配器缺失/通道能力不足直接停步报错，不带病出结论。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 宿主工具 rc 为唯一完成依据，不确定即停。运行态三分区：流程产物落 `project/inputs/ui-autotune/`、遥测落 `project/traceability/ui-autotune/`、留痕与游标落 `project/traceability/invocations/ui-autotune/`——除 fix-map 登记文件的坐标行改码外，禁止 project/ 外路径。'
 inputs: '{}'
 outputs: '{"ui_autotune_dir": "project/inputs/ui-autotune", "autotune_report": "project/inputs/ui-autotune/ui-autotune-report.md", "autotune_summary": "project/inputs/ui-autotune/run-summary.json", "autotune_runtime": "project/traceability/invocations/ui-autotune"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # UI 位置自动调优编排命令（识别 + 偏差检测 + 门控修复闭环）
 
-> **定位**：编排薄壳（薄封装）。把规格生成/校验/截图反推、渲染检测、偏差分析、补丁生成与门控应用全部下放给两个 step cell（引擎脚本随 cell 自包含，运行期零 core 依赖），自身只负责流程契约（顺序/产物/门控/停步语义）与命令级收口。追溯链：UE 位置笔记 / 手写 spec / 截图 → `project/inputs/ui-autotune/spec.json`（+ `fixmap.yaml`）→ 适配器渲染截图（`autotune_snapshot`）或 `[DUMP]` 日志（`autotune_dump`）→ 检测 `detected_<n>.json` → 偏差 `deviations_<n>.json/md` → 〔可选〕`patch_<n>.md` → 〔`--apply`〕fix-map 登记文件坐标改码 + `autotune_build` 重编译 → 收敛判定 → `ui-autotune-report.md` + `run-summary.json`。适配器（`autotune_snapshot` 必需，`autotune_dump` / `autotune_build` 可选）是业务仓运行时前提，本命令不代实现、缺失即停。
+> **定位**：编排薄壳（薄封装）。把规格生成/校验/截图反推、渲染检测、偏差分析、补丁生成与门控应用全部下放给两个 step cell（宿主工具随 UI 工具链包提供，运行期零 core 依赖），自身只负责流程契约（顺序/产物/门控/停步语义）与命令级收口。追溯链：UE 位置笔记 / 手写 spec / 截图 → `project/inputs/ui-autotune/spec.json`（+ `fixmap.yaml`）→ 适配器渲染截图（`autotune_snapshot`）或 `[DUMP]` 日志（`autotune_dump`）→ 检测 `detected_<n>.json` → 偏差 `deviations_<n>.json/md` → 〔可选〕`patch_<n>.md` → 〔`apply`〕fix-map 登记文件坐标改码 + `autotune_build` 重编译 → 收敛判定 → `ui-autotune-report.md` + `run-summary.json`。适配器（`autotune_snapshot` 必需，`autotune_dump` / `autotune_build` 可选）是业务仓运行时前提，本命令不代实现、缺失即停。
 
 ## 会话台账（命令级）
 
@@ -50,14 +50,14 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-ui-autotune', stage: 'ui-autotune', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
 4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-ui-autotune', stage: 'ui-autotune', goto: '<目标步名>' }`。
 
-**禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
+**禁止任意跳步/合并**：宿主工具一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
 
 
 ## 步协议（每步收尾通用纪律）
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

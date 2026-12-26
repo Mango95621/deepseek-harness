@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-swe-ut-pipeline'
 description: 'SWE.4 单元测试远端流水线：编码契约门控/模块清单确认/依赖分析与场景推导/Briefing Pack/批量创建 multica issue 并轮询回收/结果分支回收与 CMake 合并/报告与 TS-UT 汇总，主 agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。断言纪律——本命令不是 worker，不经任何本地 spawn 或旧 pipeline 重新路由：协调器只做编排、轮询、产出回收与报告，执行面全部在 multica 远端 daemon；multica MCP 不可用即 Gate 失败停步，不静默降级为本地 spawn（降级 = 换命令 swe-unit-verify）。零臆造——模块清单只认 SW-ARCH，编码契约只认 sw-mdg 实例或当前编码批次 plan/ 产物，两条路线皆无即停步。产出格式与 swe-unit-verify 完全一致（test_*.c + mod-{nnn}_trace.yml + _cmake_snippet_MOD{nnn}.txt）——两命令可互换；任一 Worker 失败只隔离该模块，不阻塞其他模块；回收判定不信任 Worker 摘要口播，先独立反检。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据。断言纪律——本命令不是 worker，不经任何本地 spawn 或旧 pipeline 重新路由：协调器只做编排、轮询、产出回收与报告，执行面全部在 multica 远端 daemon；multica MCP 不可用即 Gate 失败停步，不静默降级为本地 spawn（降级 = 换命令 swe-unit-verify）。零臆造——模块清单只认 SW-ARCH，编码契约只认 sw-mdg 实例或当前编码批次 plan/ 产物，两条路线皆无即停步。产出格式与 swe-unit-verify 完全一致（test_*.c + mod-{nnn}_trace.yml + _cmake_snippet_MOD{nnn}.txt）——两命令可互换；任一 Worker 失败只隔离该模块，不阻塞其他模块；回收判定不信任 Worker 摘要口播，先独立反检。'
 inputs: '{"sw_arch": "project/specs/sw-arch", "source_dir": "project/source/app_src", "tests_dir": "project/tests", "sw_if": "project/specs/sw-arch/sw-if"}'
 outputs: '{"task_queue": "project/tasks", "dep_dir": "project/inputs/extracted/swe-ut", "scenario_dir": "project/inputs/extracted/swe-ut", "brief_dir": "project/inputs/extracted/swe-ut", "tests_dir": "project/tests/unit", "trace_dir": "project/tests/reports/traceability", "reports_dir": "project/tests/reports", "specs_dir": "project/specs"}'
 disable-model-invocation: true
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

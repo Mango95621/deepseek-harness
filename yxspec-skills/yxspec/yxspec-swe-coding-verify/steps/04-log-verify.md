@@ -13,7 +13,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **参数（源参数表 → config 显式默认）**：M1 = `mqtt_check`（源 --mqtt-check，缺省 false）/ `mqtt_base_url` / `mqtt_imei`（开关开启后必填，空 = 缺失）；M2 = `rs485_check`（源 --rs485-check，缺省 false）/ `rs485_port`（同上必填）/ `rs485_sim_addr`（默认 `0x30` BMS 域）。源 `--path` 退役（单仓基线，宿主 cwd 即仓根）。
 
-**宿主依赖（声明不搬，宿主技能库按名加载）**：`设备日志采集技能`（`search_log` / `cat_log` / `diagnose_reset`；MPU/单轨采集经 `log_wsl.sh`）；MCU 轨采集用 `设备日志采集技能`（`cat_log`），检索仍用 `设备日志采集技能` 的 `search_log`，经 `--file` 指向 `设备日志采集技能/logs/trace.txt`（该脚本平台无关；MCU 检索未在实机验证）；`mqtt-check`（M1）/ `rs485-check`（M2）按 skill 名加载其「verify 闭环用法」；`coding-fix-loop`（宿主 `yxspec_fix_loop`，run_state init）。`yxspec_swe_verify_sequence` 由宿主工具提供，日志目录按轨经 `YXSPEC_DEVICE_LOG_DIR` 覆盖：mpu→`logs`，mcu→`logs`。**运行环境**（源「运行环境需求」节）：pyserial（port_detector 探测串口，可选带守卫；列可用串口供用户确认用）、tasklist/taskkill（cat_log 停进程）——缺失按各脚本失败路径显式报告。**需台架**：目标板串口日志流可用（cat_log 采得到 trace）；M1 另需 MQTT broker 可达 + 设备端真实 IMEI；M2 另需 USB-485 串口 + 模拟从机地址与真实从机域无冲突（冲突需物理断开）。
+**宿主依赖（声明不搬，宿主技能库按名加载）**：`设备日志采集技能`（宿主工具 `yxspec_sqt_search_log` / `yxspec_sqt_cat_log` / `yxspec_sqt_diagnose_reset`；MPU/单轨与 MCU 轨均按宿主工具调用）；MCU 轨采集用 `设备日志采集技能`（`cat_log`），检索仍用 `设备日志采集技能` 的 `search_log`，经 `--file` 指向 `设备日志采集技能/logs/trace.txt`（该脚本平台无关；MCU 检索未在实机验证）；`mqtt-check`（M1）/ `rs485-check`（M2）按 skill 名加载其「verify 闭环用法」；`coding-fix-loop`（宿主 `yxspec_fix_loop`，run_state init）。`yxspec_swe_verify_sequence` 由宿主工具提供，日志目录按轨经 `YXSPEC_DEVICE_LOG_DIR` 覆盖：mpu→`logs`，mcu→`logs`。**运行环境**（源「运行环境需求」节）：pyserial（port_detector 探测串口，可选带守卫；列可用串口供用户确认用）、tasklist/taskkill（cat_log 停进程）——缺失按各脚本失败路径显式报告。**需台架**：目标板串口日志流可用（cat_log 采得到 trace）；M1 另需 MQTT broker 可达 + 设备端真实 IMEI；M2 另需 USB-485 串口 + 模拟从机地址与真实从机域无冲突（冲突需物理断开）。
 
 **① 入口判定 + init run_state + 全局打点**（源「--gate run」继承位：plan 阶段产物缺失即停步；首轮 init，重入已有 run_state 则跳过，`current_round` 由 fix-loop 步自管）：
 
@@ -40,8 +40,7 @@ yxspec_swe_track_env { index: '$INDEX' }
 MID="${MID:?设置本轮模块 MID=MOD-xxx（逐 done 模块调用）}"
 yxspec_swe_plan_io { command: 'write-index-row', indexFile: '$INDEX', moduleId: '$MID', field: ["verify_start=$(date '+%Y-%m-%d %H:%M:%S')"] }
 case "$TRACK" in
-  mcu) # 设备日志采集技能：cat_log --start ;;
-  *)   bash scripts/log_wsl.sh --start ;;
+  *)   yxspec_sqt_cat_log { start: true } ;;
 esac
 ```
 
@@ -112,7 +111,7 @@ if [ "$TRACK" = "mcu" ]; then SEL="--file logs/trace.txt"; else SEL="--latest"; 
 
 **⑧ M2（仅 config `rs485_check` 开关开启时；缺省关）——硬人工确认点：485 端口必填**。config `rs485_port` 为空 → **停止，向用户询问实际串口**（USB-485 如 COM15；可先列可用串口供用户确认，不得自行猜测）。从机模拟地址取 config `rs485_sim_addr`（默认 `0x30`，与真实从机地址冲突需物理断开）。按宿主 `rs485-check`「verify 闭环用法」执行，产物 `$VDIR/rs485/`。判定与 rc 语义同 M1（stage=`M2_rs485_compliance`，锚点 `proto_485.c`/`comm_rs485.c`；ADDR-MAP 等观察项仅报告不驱动修复）。**宿主能力缺件 BLOCK 三要素**同 ⑦（条件 = 宿主侧 rs485-check 工具缺失；动作 = M2 项 BLOCK + 报告 `env_blocked`，不静默跳过不降级 pass；提示 = 「宿主缺 rs485-check 能力，请安装后重试或显式关闭对应 M 项」）。
 
-**⑨ 收尾**：设备日志采集技能 `cat_log --stop` → 结果汇总追加 plan.md「验证执行记录」。失败模块先按 root-cause-classify.md「诊断推理」产出 `fix_hypothesis[]`（missing_call/init_order HIGH、wrong_pattern/resource_timeout MEDIUM、race_condition/unresolved LOW——HIGH/MEDIUM 进 fix，LOW 仅入报告）再进 fix-loop 步；`failure_records` 十种 failure_type 的数据来源与必填字段按 root-cause-classify.md「failure_records 构造」写 `$VDIR/failures_round{n}.json`。BLOCKED VP 不进任何判定与 fix。
+**⑨ 收尾**：宿主工具 `yxspec_sqt_cat_log { stop: true }` → 结果汇总追加 plan.md「验证执行记录」。失败模块先按 root-cause-classify.md「诊断推理」产出 `fix_hypothesis[]`（missing_call/init_order HIGH、wrong_pattern/resource_timeout MEDIUM、race_condition/unresolved LOW——HIGH/MEDIUM 进 fix，LOW 仅入报告）再进 fix-loop 步；`failure_records` 十种 failure_type 的数据来源与必填字段按 root-cause-classify.md「failure_records 构造」写 `$VDIR/failures_round{n}.json`。BLOCKED VP 不进任何判定与 fix。
 
 **⑩ 日志门控排查序 + 出厂冒烟轮（双档固件项目）**：
 - **日志门控排查序**（诊断固件上电 5~10s 无业务输出时，按序排查，禁止直接归因"死机"）：① 编译期门——烧录档位核对（flash_record.json 的 build_profile 必须=diag；release 档业务日志编译期静默属设计行为）→ ② 串口物理（`printf_test` 类不受门控通道有输出=物理通+固件在跑）→ ③ 启动路径调用点（模块 init 日志的代码路径是否到达）。**运行时门（如 `MMI_GetLogFlag`）只存在于 `EN_DEBUG=0` 的构建**——诊断档（EN_DEBUG=1）编译期即跳过运行时门检查，排查序不含该项；仅出厂档需要临时日志时才经 MMI 协议远程开启（注意：该开关持久化 flash，会污染被测设备状态，验证流程内不默认使用）。

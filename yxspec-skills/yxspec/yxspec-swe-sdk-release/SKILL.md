@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-swe-sdk-release'
 description: 'SDK 子模块（project/source/sdk）打 BSP tag 并推送，随后回灌主仓 chip_version.h 的 CHIP_VERSION 宏、提交推送，并回写 version-state.json 置 gates.bsp_synced=true。用于任何 BSP 层升级场景（SDK 有变更或升级到原厂新版本）——它是 swe-release 的前置：SDK 子模块指针变化而 bsp_synced != true 时 swe-release 会阻塞并要求先跑本命令。参数：--bsp-version <A.BC>（必填，人工指定、不自动递增）/ --platform <name>（缺省从分支推断）/ --message <text>（缺省按模板自动生成）。触发词：SDK 发布 / BSP 发布 / SDK 升级 / CHIP_VERSION 更新 / bsp tag。main agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。① 顺序不可倒：先 SDK 子模块打 tag 并 push 成功，才回灌主仓 CHIP_VERSION 宏；② SDK 子模块由 团队维护——只打 tag 不改代码（源码改动先在子模块内正常开发提交）；③ 版本号由工程师人工决定，本命令绝不自动递增 A.BC；④ 失败按分级回滚（撤本地 tag / reset --soft 保留源码改动），不留半成品 tag、不污染主仓；⑤ 临时文件一律落仓库内 project/traceability/invocations/swe-sdk-release/，禁止 /tmp 与仓库外路径；⑥ 机制裁决不下沉为话术：同层规则无法机械消解即停步上报，不合成成功。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据。① 顺序不可倒：先 SDK 子模块打 tag 并 push 成功，才回灌主仓 CHIP_VERSION 宏；② SDK 子模块由 团队维护——只打 tag 不改代码（源码改动先在子模块内正常开发提交）；③ 版本号由工程师人工决定，本命令绝不自动递增 A.BC；④ 失败按分级回滚（撤本地 tag / reset --soft 保留源码改动），不留半成品 tag、不污染主仓；⑤ 临时文件一律落仓库内 project/traceability/invocations/swe-sdk-release/，禁止 /tmp 与仓库外路径；⑥ 机制裁决不下沉为话术：同层规则无法机械消解即停步上报，不合成成功。'
 inputs: '{"sdk_submodule": "project/source/sdk", "chip_version": "project/source/app_src/config/chip_version.h"}'
 outputs: '{"bsp_tag_record": "project/traceability/invocations/swe-sdk-release/bsp-tag.json", "main_sync_record": "project/traceability/invocations/swe-sdk-release/main-sync.json", "version_state": "project/releases/version-state.json"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # SDK/BSP 发布与 CHIP_VERSION 回灌命令
 
-> **定位**：编排薄壳。SDK 侧 tag/push、宏回灌、两仓提交推送、state 账本全部下放给各 step cell（yxspec_version_state 单事实源随 cell 自包含，源 Step 1/4/6 借用的子命令即此脚本）；自身只负责流程契约 + 顺序与回滚判定。追溯链：SDK submodule HEAD → bsp/<platform>/v<A.BC> tag → chip_version.h 的 CHIP_VERSION → 主仓 commit → version-state.json（gates.bsp_synced=true）→ swe-release。`gates.bsp_synced=true` 的**唯一置位方**在本命令（state-writeback 步）——消费方的 gate 口径单源不在本命令，见 `/yxspec-swe-release`（bump-macro 策略）与 `/yxspec-swe-release-promote`（promote-macro 策略）。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
+> **定位**：编排薄壳。SDK 侧 tag/push、宏回灌、两仓提交推送、state 账本全部下放给各 step cell（yxspec_version_state 单事实源随 cell 自包含，源 Step 1/4/6 借用的子命令即此宿主工具）；自身只负责流程契约 + 顺序与回滚判定。追溯链：SDK submodule HEAD → bsp/<platform>/v<A.BC> tag → chip_version.h 的 CHIP_VERSION → 主仓 commit → version-state.json（gates.bsp_synced=true）→ swe-release。`gates.bsp_synced=true` 的**唯一置位方**在本命令（state-writeback 步）——消费方的 gate 口径单源不在本命令，见 `/yxspec-swe-release`（bump-macro 策略）与 `/yxspec-swe-release-promote`（promote-macro 策略）。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
 
 ## 会话台账（命令级）
 
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

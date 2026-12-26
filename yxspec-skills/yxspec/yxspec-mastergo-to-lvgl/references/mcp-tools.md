@@ -411,9 +411,8 @@ Create and use a generated PNG image:
 ```text
 batch_get([{ "type": "get_component", "componentWid": componentWid, "pageId": pageId }])
 Determine targetWidth and targetHeight from the user request or the target component size.
-Run the Skill Python script first: python <this-skill-dir>/scripts/resize-image.py --input-path imagePath --width targetWidth --height targetHeight
-Only resize manually if the Skill script cannot run.
-create_image_asset("icon_settings", scriptReturnedImagePath, targetWidth, targetHeight, componentWid, "icon")
+Resize imagePath to targetWidth x targetHeight with available image tooling (host-tool staging resizes with sharp; no skill-local script is executed).
+create_image_asset("icon_settings", resizedImagePath, targetWidth, targetHeight, componentWid, "icon")
 batch_update([{ "type": "update_component_property", "componentWid": componentWid, "pageId": pageId, "property": "img_path", "value": returnedAssetName }])
 batch_get([{ "type": "get_component", "componentWid": componentWid, "pageId": pageId }])
 ```

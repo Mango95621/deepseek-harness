@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-swe-release'
 description: '应用层版本发布（仅由用户显式调用）：APP_VERSION seq+1（或 --bump upgrade 让 ver 段 +1）→ 全量编译 → 三层需求追溯发布报告 → changelog 追加 → 打 annotated tag + commit/push → 打包交付 zip → 写版本状态台账；一次调用全完成，所有 git 动作自动执行，失败自动回滚。参数：--bump <seq|upgrade>（缺省 seq）/ --no-build / --no-push / --platform <name> / --customer <name>。main agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。① 版本事实以宏为单源（reconcile 先行），gate 四项（parse 合法 / bsp_synced（**无条件要求**，口径单源见 bump-macro 策略）/ 非 main·master / 工作区 clean）全过才动宏；② 编译失败还原宏终止、不写 state 不提交；push 失败撤 tag 撤 commit 保留源码改动（不污染主仓）；③ 版本号回退不允许（回退 = 起新 upgrade）；④ 临时文件一律落仓库内 project/traceability/invocations/swe-release/，禁止 /tmp 与仓库外路径；⑤ 机制裁决不下沉为话术：同层规则无法机械消解即停步上报，不合成成功。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据。① 版本事实以宏为单源（reconcile 先行），gate 四项（parse 合法 / bsp_synced（**无条件要求**，口径单源见 bump-macro 策略）/ 非 main·master / 工作区 clean）全过才动宏；② 编译失败还原宏终止、不写 state 不提交；push 失败撤 tag 撤 commit 保留源码改动（不污染主仓）；③ 版本号回退不允许（回退 = 起新 upgrade）；④ 临时文件一律落仓库内 project/traceability/invocations/swe-release/，禁止 /tmp 与仓库外路径；⑤ 机制裁决不下沉为话术：同层规则无法机械消解即停步上报，不合成成功。'
 inputs: '{"app_ver_if": "project/source/app_src/config/app_version.h", "version_state": "project/releases/version-state.json", "app_src": "project/source/app_src", "sw_srs": "project/specs/sw-srs", "traceability": "project/traceability", "test_reports": "project/tests/reports", "static_dir": "project/tests/static"}'
 outputs: '{"bump_record": "project/traceability/invocations/swe-release/bump.json", "build_record": "project/traceability/invocations/swe-release/build.json", "release_report_dir": "project/build", "publish_record": "project/traceability/invocations/swe-release/publish.json", "release_zip": "project/build"}'
 disable-model-invocation: true
@@ -11,7 +11,7 @@ metadata:
 
 # 应用层版本发布命令
 
-> **定位**：编排薄壳。把 gate 收敛/宏 bump/编译/三层追溯报告/changelog 与原子提交/打包/state 账本全部下放给各 step cell（yxspec_version_state 单事实源 + yxspec_release_pack 随策略 scripts/ops 自包含），自身只负责流程契约 + 失败回滚判定。追溯链：version-state.json → APP_VERSION 宏 → _build 产物 → release-report.md → changelog.md → app_src tag → <FULL>_<date>.zip。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
+> **定位**：编排薄壳。把 gate 收敛/宏 bump/编译/三层追溯报告/changelog 与原子提交/打包/state 账本全部下放给各 step cell（yxspec_version_state 单事实源 + yxspec_release_pack 宿主工具自包含），自身只负责流程契约 + 失败回滚判定。追溯链：version-state.json → APP_VERSION 宏 → _build 产物 → release-report.md → changelog.md → app_src tag → <FULL>_<date>.zip。**链条声明**：`swe-sdk-release → swe-release → swe-release-promote`——三者人工触发、人工衔接，均不入 command-flow 图（本命令不加图内边），发布线路由建议由 `/yxspec-next` 权威映射表提供。
 
 ## 会话台账（命令级）
 
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

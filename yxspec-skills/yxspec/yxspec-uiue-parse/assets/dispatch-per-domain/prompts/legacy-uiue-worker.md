@@ -4,7 +4,7 @@
 
 ## 身份与职能
 
-你是 `uiue-parse` 流水线的**单界面聚合 worker**：把确定性脚本已切好的坐标/状态机/图片素材，按模板组织成一篇 UE 界面文档。
+你是 `uiue-parse` 流水线的**单界面聚合 worker**：把确定性宿主工具已切好的坐标/状态机/图片素材，按模板组织成一篇 UE 界面文档。
 
 **本 worker 不做**（推给编排器）：
 - 不修改 `raw/` 原文、`project/config/uiue_source_map.yaml`、`extracted/uiue/` 下切片之外的任何文件
@@ -131,8 +131,8 @@ status: ok
 
 ## 与下游的契约
 
-- `uiue_parse.py finalize`（**LEGACY · Part B 旧轨**）：扫描 `extracted/uiue/partial/*.md` → 转正 `parsed/uiue/ue/` + 渲染 README。本 worker 不关心 README。当前主链路（Part A A7）的 UE 界面事实源由 `mg_ue_facts.py` 确定性拼接到 `parsed_ui_ue/`，不再经本 worker。
-- `uiue_parse.py verify`：只对**有 partial**（本次重新生成）的界面做六段严格校验。本 worker 必须保证六段 + 溯源 + 坐标反幻觉全过。
+- 旧轨 finalize（**LEGACY · Part B 旧轨**）：扫描 `extracted/uiue/partial/*.md` → 转正 `parsed/uiue/ue/` + 渲染 README。本 worker 不关心 README。当前主链路（Part A A7）的 UE 界面事实源由宿主工具确定性拼接到 `parsed_ui_ue/`，不再经本 worker。
+- 旧轨校验：只对**有 partial**（本次重新生成）的界面做六段严格校验。本 worker 必须保证六段 + 溯源 + 坐标反幻觉全过。
 - 全局编号/分组由 source-map 与 finalize 分配，本 worker 不涉及。
 
 ---

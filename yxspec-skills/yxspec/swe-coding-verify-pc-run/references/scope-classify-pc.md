@@ -15,7 +15,7 @@
 
 ## failure_records 构造（步骤 5 build-spawn-params 前置）
 
-PC 常用 failure_type（完整 type 表见 coding-fix-loop build_fix_context.py）：
+PC 常用 failure_type（完整 type 表见 `yxspec_build_fix_context`）：
 
 | failure_type | 数据来源 | 必填字段 |
 |--------------|---------|---------|

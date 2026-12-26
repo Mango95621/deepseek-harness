@@ -272,7 +272,7 @@ mq_finalizer_rules:
     severity: blocking
     description: |
       一行一条目，禁止压缩行（多条目合并为单行斜杠分隔摘要，表现为 REQ-ID 列含编号范围）。
-      与脚本 verify.py（merge-finalize 收尾门）口径统一：只查条目表首列（ID 列）——该列
+      与确定性校验工具（merge-finalize 收尾门）口径统一：只查条目表首列（ID 列）——该列
       **形如 REQ-<类型>-数字 起头**却不满足单条 ID 严格形态者判违规：编号范围
       （如 REQ-F-070001-070011）、~ 拼接（REQ-F-010001 ~ REQ-F-010009）、多 REQ-ID 拼接
       → passed=False（确定性计数门，hard 语义）；表头行 |REQ-ID|、来源列强制超链接
@@ -287,7 +287,7 @@ mq_finalizer_rules:
     severity: blocking
     description: |
       prd-merged 条目数 / merge 文件条目数（functional 同口径）≥80%。
-      与脚本 verify.py（merge-finalize 收尾门）口径统一：functional 同口径 = merged 需求章
+      与确定性校验工具（merge-finalize 收尾门）口径统一：functional 同口径 = merged 需求章
       （`## ` 标题含 REQ- 前缀）条目表中首列为 REQ-F-<两位FC号><四位序号> 的表格行数
       / merge YAML functional 条目数（functional_class 两位号）；比率 <80% → passed=False
       （确定性计数门，阻塞强度 = blocking，与脚本 hard_blocks 治理清单 MQ-16-RETENTION 对齐）。

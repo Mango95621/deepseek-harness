@@ -16,19 +16,19 @@ meta:
   # 复跑而非引用生成期输出——审查须基于产物当前实际状态；门禁 fail 直接记为偏离/阻塞，不进入人工判定。
   mechanical_gates:
     - id: GATE-LAYOUT
-      command: scan_arch.py layout-check --spec {spec} --root {ws} --phase post-arch
+      command: yxspec_swe_scan_arch layout-check --spec {spec} --root {ws} --phase post-arch
       covers: SW-ARCH 章节语义块/表格字段/模块编号唯一性（swe_arch 审查时点，SWE.3 产物未生成，用 post-arch 口径；swe_arch_if 收口后复跑须用 --phase full）
     - id: GATE-IF-CONSISTENCY
-      command: scan_arch.py arch-if-consistency-check
+      command: yxspec_swe_scan_arch arch-if-consistency-check
       covers: evolve/new 模块与 IF-MOD 1:1 对应 + generated_by 溯源 + freeze.confirmed
     - id: GATE-SHARED-TYPES
-      command: scan_arch.py shared-types-validate
+      command: yxspec_swe_scan_arch shared-types-validate
       covers: sw-shared-types 三区分类完整性 + upstream_gaps 责任归属
       phase: post-swe-arch-if
       on-missing: defer
       defer_note: 目标产物（sw-shared-types.md / sw-shared-types-classify.json）属 swe_arch_if 阶段产物；swe_arch 审查时点缺失不判 fail，输出 deferred: rerun after swe_arch_if，并记 Minor 偏离要求 swe_arch_if 审查时补跑本门禁；已有产物的项目照常执行
     - id: GATE-ARCH-COMPLETE
-      command: scan_arch.py mapping-validate --require-arch-complete
+      command: yxspec_swe_scan_arch mapping-validate --require-arch-complete
       covers: new/evolve 模块 quality_decisions 字段齐全 + answer∈{是,否}；new 模块 duty 非空（机械兜底防 R3 质量决策静默缺失）
 
 checklist:

@@ -13,13 +13,14 @@ allowed-tools: Read, Write, Glob, Grep, Bash, Skill
 ## 角色
 PC 验证收尾者。mark-verified + 报告 + 环境还原。
 
-## 前置产物（编排门禁 `--gate report`）
+## 前置产物（编排门禁 `yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: 'report' }`）
 - `$PCDIR/.spawn/run_state.json` 存在（run 阶段产物）。缺失 → 编排 rc=2 即停。
 
 ## 变量
-批次定位（v4.1 §4.3）：反查 coding_batch current-batch 扫描；PC verify 产物在 `$BDIR/verify-pc`（run 阶段已写入）。
-```bash
-BDIR=project/tasks/coding-$(python3 .claude/skills/yxspec-swe-coding-verify-pc/scripts/coding_batch.py current-batch --root .)
+批次定位（v4.1 §4.3）：反查 `yxspec_swe_coding_batch` current-batch 扫描；PC verify 产物在 `$BDIR/verify-pc`（run 阶段已写入）。
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
+BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 PCDIR=$BDIR/verify-pc
 ```
@@ -27,8 +28,7 @@ PCDIR=$BDIR/verify-pc
 ---
 
 ## 步骤 1：mark-verified
-逐模块写 `verify_done_at`。全 ✅ 模块调 `mark-verified`（`coding-state-transition` `transition.py` /
-`pipeline_state.py mark-verified`）。`verify_stuck` 模块保持状态，报告"人工介入点"段列出。
+逐模块写 `verify_done_at`。全 ✅ 模块调 `mark-verified`（`yxspec_swe_transition { ..., markVerified: true }` 或 `yxspec_swe_pipeline_state { command: 'mark-verified', ... }`）。`verify_stuck` 模块保持状态，报告"人工介入点"段列出。
 
 ## 步骤 2：报告生成
 按 `templates/coding-verify-pc-report.md.tpl` 渲染 `coding-verify-pc-report.md`。

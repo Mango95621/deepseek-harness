@@ -18,7 +18,7 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：composite（合成差值门控，脚本）** —— 按 manifest 坐标把**暂存目录的唯一 1x PNG** 合成期望图，与官方 `组装渲染.png` 逐像素比 `mean_abs_diff`。这是「坐标 / 素材 / 层序是否正确」的硬校验。
+**策略：composite（合成差值门控，宿主工具）** —— 按 manifest 坐标把**暂存目录的唯一 1x PNG** 合成期望图，与官方 `组装渲染.png` 逐像素比 `mean_abs_diff`。这是「坐标 / 素材 / 层序是否正确」的硬校验。
 
 ```
 yxspec_mastergo_render_diff_composite { command: 'composite', src: 'project/inputs/mastergo-src', staging: 'project/inputs/mastergo-lvgl/staging', official: '', threshold: 2.0, index: 'project/inputs/mastergo-lvgl/verify-render-report.json', json: true }
@@ -27,12 +27,12 @@ yxspec_mastergo_render_diff_composite { command: 'composite', src: 'project/inpu
 - **期望图**：按 z 序把每层在其 1x 坐标上 `alpha_composite`，落 `project/inputs/mastergo-lvgl/staging/expected_composite.png`（留档，也是下游「截图目检」的对照基准）。
 - **判据**：`mean_abs_diff ≤ 2.0`（255 满量纲；实测正常 1.x）→ `pass=true`；**> 阈值 rc=1 停步**。
 - **差值偏大的排查序**（源自述）：坐标错 → 漏层 → 顺序（z 序）错；**半透明光晕叠底色差异属正常**——与官方渲染同底色比对、阈值内即可。
-- **官方基准图缺失时**：`--official` 留空即用 `project/inputs/mastergo-src/组装渲染.png`；该文件不存在则 rc=2 停步（**不要拿效果图顶替**——那是「自证」，见 doc-audit / doc-gate 步的验证独立性红线）。
+- **官方基准图缺失时**：`official` 留空即用 `project/inputs/mastergo-src/组装渲染.png`；该文件不存在则 rc=2 停步（**不要拿效果图顶替**——那是「自证」，见 doc-audit / doc-gate 步的验证独立性红线）。
 - **三方关系**：本子命令的差值是**切图包口径**（对照官方合成图）；doc-audit 步的拼装 diff 是**元素表口径**（对照页面 `效果图.png`）；两者都在 1.x 量级才算「文档 → 实机」这条链两头都对齐。
 
 **停步语义**：`rc=0` 过门；`rc=1` 差值超线（**不过门不收工**，回到 build-doc / stage-assets 修坐标或素材后重跑）；`rc=2` 输入不可读（切图目录缺 manifest.json / 官方基准图不存在 / import_list.json 缺失）。
 
-**策略：inspector（Designer 截图目检 + 串行协议）** —— **截图与读回只能由主 agent 的 MCP 客户端完成**（脚本调不到 MCP）。本策略给的是**时序协议、目检清单与停手条件**；结论写进 `project/inputs/mastergo-lvgl/verify-render-report.json` 的 inspect 节（与 render-diff 的合成差值同报告）。
+**策略：inspector（Designer 截图目检 + 串行协议）** —— **截图与读回只能由主 agent 的 MCP 客户端完成**（宿主工具调不到 MCP）。本策略给的是**时序协议、目检清单与停手条件**；结论写进 `project/inputs/mastergo-lvgl/verify-render-report.json` 的 inspect 节（与 render-diff 的合成差值同报告）。
 
 **① 时序协议（必须按序，不可省步）**：
 

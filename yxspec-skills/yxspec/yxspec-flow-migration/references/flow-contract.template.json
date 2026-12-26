@@ -37,7 +37,7 @@
     "flow_local_script_dir": "<absolute-target-skill-root>/scripts",
     "script_manifest": "<migration-record-root>/scripts-manifest.json",
     "resource_manifest": "<migration-record-root>/resources-manifest.json",
-    "workspace_resolver": "<absolute-target-skill-root>/scripts/resolve_workspace.py",
+    "workspace_resolver": "yxspec_swe_resolve_workspace",
     "delivery_closure": [
       "<absolute-target-skill-root>",
       "<shared-root-when-used>"

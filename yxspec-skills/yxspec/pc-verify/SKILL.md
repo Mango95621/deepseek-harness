@@ -421,7 +421,7 @@ G3 `pixel:x:y:R:G:B` 抽样断言覆盖，写多少覆盖多少；首冻版本�
 | `yxspec_sqt_pc_build_check` | - | PC 编译（make win / make test，gcc 错误解析） |
 | `yxspec_sqt_pc_run` | - | 进程启动（daemon）/ 监控（monitor）/ 停止 + crash 关键字 + 软词豁免 |
 | `yxspec_sqt_pc_log_search` | - | 日志关键词搜索（增量 / 超时 / crash 检测） |
-| `yxspec_sqt_pc_pos_gate` | - | 冒烟前 UI 位置门禁（U）：逐屏跑 ui_pos_loop.sh 收敛 + 结果聚合 |
+| `yxspec_sqt_pc_pos_gate` | - | 冒烟前 UI 位置门禁（U）：逐屏驱动自动调优闭环收敛 + 结果聚合 |
 | `yxspec_sqt_pc_smoke_run` | - | 驱动 SIM smoke (G2) / inject-assert (G3) 用例集 |
 | `yxspec_sqt_pc_visual_check` | v2.0.0 | 像素断言 + baseline sha-lock + flash 周期 + OCR |
 | `yxspec_sqt_pc_snapshot_run` | - | V 快照产制入口（scenes×themes 批跑产图归档；run skill 步骤 3d-0 消费） |

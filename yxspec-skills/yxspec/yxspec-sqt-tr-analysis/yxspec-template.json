@@ -15,10 +15,10 @@
     "mcu": "【可选】MCU 型号（同上）"
   },
 
-  "residue_tokens": ["【可选】产品残留门守卫输入：旧产品身份 token 列表（大小写不敏感），check_product_residue.py 对 steps/ core/ 逐文件扫描、任何命中即 fail；不配置则该门按空表通过（换产品时建议开启）"],
+  "residue_tokens": ["【可选】产品残留门守卫输入：旧产品身份 token 列表（大小写不敏感），产品残留门对 steps/ core/ 逐文件扫描、任何命中即 fail；不配置则该门按空表通过（换产品时建议开启）"],
 
   "init_buckets": {
-    "max_files": "【可选】ACQ.4 解析单桶最大文件数（yxspec-init scan_init.py 调度键）",
+    "max_files": "【可选】ACQ.4 解析单桶最大文件数（yxspec-init 扫描清单调度键）",
     "max_kb": "【可选】ACQ.4 解析单桶最大体积（KB）",
     "partition_depth": "【可选】解析分区深度"
   },
@@ -43,7 +43,7 @@
     "blocking_keywords": ["【可选】阻断关键词（命中即 blocking 级必答），每词一项"]
   },
   "clq_priority_rules": {
-    "_说明": "【可选】clarify 命令 CLQ 判定表（priority_rules.py 规则引擎直读本节；缺失时退包内 partition-fallback.json）。原生键如下，另兼容 source 键 customer_partitions / audience_map / category_map / category_rules",
+    "_说明": "【可选】clarify 命令 CLQ 判定表（clarify 规则引擎直读本节；缺失时退包内 partition-fallback.json）。原生键如下，另兼容 source 键 customer_partitions / audience_map / category_map / category_rules",
     "audience_rules": [{"match": "【分区名或关键词】", "audience": "【受众/责任角色】"}],
     "interface_partitions": ["【接口/协议类分区名】"],
     "safety_partitions": ["【安全/法规类分区名】"],
@@ -87,7 +87,7 @@
   },
 
   "prd": {
-    "_说明": "【可选节】PRD 流程行为拨盘（prd_config.py 三级取值链：CLI 实参 > 本节 > 代码缺省；按键合并，缺键回退默认）。本节 anchor_template 缺键时回退顶层同名键",
+    "_说明": "【可选节】PRD 流程行为拨盘（PRD 配置三级取值链：CLI 实参 > 本节 > 代码缺省；按键合并，缺键回退默认）。本节 anchor_template 缺键时回退顶层同名键",
     "anchor_template": "【可选】锚点模板路径（覆盖顶层同名键）",
     "anchor_template_dir": "【可选】锚点模板目录（覆盖顶层同名键）",
     "anchor_template_anchor": "【可选】源字面（覆盖顶层同名键）",
@@ -155,7 +155,7 @@
   },
 
   "overrides": {
-    "_说明": "【可选节】渲染覆盖链（render.py load_slots：与 stage 的 slots/defaults 深合并，离执行越近越赢）。steps=项目级换策略实现；cells=策略 config 现场值；product=改写 product 槽投影值的尾端通道（一般留空——直接改顶层键）；workspace={{%workspace.*}} 数据槽",
+    "_说明": "【可选节】渲染覆盖链（渲染覆盖链 load_slots：与 stage 的 slots/defaults 深合并，离执行越近越赢）。steps=项目级换策略实现；cells=策略 config 现场值；product=改写 product 槽投影值的尾端通道（一般留空——直接改顶层键）；workspace={{%workspace.*}} 数据槽",
     "steps": {
       "【step 名】": {"strategies": {"【槽名】": "【cap:impl，项目级换策略实现】"}}
     },

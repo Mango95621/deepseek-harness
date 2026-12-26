@@ -20,15 +20,15 @@ echo "gate: 输入就绪（4 项）"
 
 **策略：report-audit（逐模块 + 汇总报告生成核对 + 完成摘要）** —— ① 取 SPEC_ID → ② 写逐模块结构化结果 + 逐模块报告（随 cell `yxspec_ut_report`）→ ③ 汇总 TS-UT 规格 → ④ 产物族核对与完成摘要（含远端执行面声明与可选本地二次确认）。
 
-**① 取 SPEC_ID**（spec 动态名，运行期 bash 取——正文零字面 spec；解析链：`--spec-id` 显式 > `ut.spec_id` > `ts-ut-<当前年份>-001` 动态兜底）：
+**① 取 SPEC_ID**（spec 动态名，运行期 bash 取——正文零字面 spec；解析链：`specId` 显式 > `ut.spec_id` > `ts-ut-<当前年份>-001` 动态兜底）：
 
 ```bash
-SPEC_ID=$(python3 -c "import yaml;print(yaml.safe_load(open('project/config/yxspec.json',encoding='utf-8'))['ut']['spec_id'])" 2>/dev/null | tr -d '\r')
+SPEC_ID=$(jq -r '.ut.spec_id // empty' project/config/yxspec.json 2>/dev/null | tr -d '\r')
 [ -z "$SPEC_ID" ] && SPEC_ID=$(date +%Y)-001        # 动态兜底（不提供固定年份字面量）
 BASE="ts-ut-${SPEC_ID}"
 ```
 
-**② 逐模块结构化结果 + 报告**——先按契约写 `project/tests/reports/coverage/mod-{nnn}-result.json`（**报告数据源**，编排器机械汇总本模块数据；`project/tests/reports/coverage/mod-*-result.json`），再调随 cell `project/traceability/mounts/scripts/yxspec_ut_report`：
+**② 逐模块结构化结果 + 报告**——先按契约写 `project/tests/reports/coverage/mod-{nnn}-result.json`（**报告数据源**，编排器机械汇总本模块数据；`project/tests/reports/coverage/mod-*-result.json`），再调宿主工具 `yxspec_ut_report`：
 
 对每个 `status=done` 模块调用：
 
@@ -40,7 +40,7 @@ yxspec_ut_report { module: '<module>', buildDir: 'project/tests/.build/unit/buil
 
 **远端执行面取值口径**：`coverage_gate="skipped"` + `coverage_skipped_reason="远端 issue 内编译验证；协调器未采集 lcov 覆盖率（远端执行面口径）"`（本命令无本机 lcov 采集，如实声明，不填 PASS）；`tests_passed/tests_failed/test_count` 取 finding-recover 步回填的 Worker comment 摘要值；`self_check` 取回收反检结论。
 
-产物（路径逐字按旧源）：`project/tests/reports/sw-ut-mod-{nnn}.md`（每模块，由 `yxspec_ut_report` 从 result JSON + trace.yml 组装）。**报告生成器是随 cell 自研脚本——不依赖 workspace 既有 `project/tests/reports/generate_report.py`**；result JSON 缺失 → 脚本 rc=2 停步（记录 blocker，不合成成功）。
+产物（路径逐字按旧源）：`project/tests/reports/sw-ut-mod-{nnn}.md`（每模块，由 `yxspec_ut_report` 从 result JSON + trace.yml 组装）。**报告生成器由宿主工具 `yxspec_ut_report` 确定性生成——不依赖 workspace 既有 `project/tests/reports/generate_report.py`**；result JSON 缺失 → 宿主工具 rc=2 停步（记录 blocker，不合成成功）。
 
 **③ 汇总 TS-UT 规格**——按 `project/traceability/mounts/templates/ts-ut.md.tpl` 填充 `project/specs/${BASE}.md`（**base 含 `ts-ut-` 前缀**；旧源 §4 Step 8 的 `ts-ut-2026-001` 是示例字面量，本流程一律动态取值）：
 
@@ -70,7 +70,7 @@ minimal_regression_entries，声明 legacy API 未全量重测）。blocked / fa
 yxspec_report_check { queue: 'project/tasks', reportsDir: 'project/tests/reports', coverageDir: 'project/tests/reports/coverage', traceDir: 'project/tests/reports/traceability', testsDir: 'project/tests/unit', specGlob: 'project/specs/ts-ut-*.md', skipCoverage: true, json: true }
 ```
 
-核对（`--json` stats：`modules_total / done_total / failed_total / mod_reports / trace_files / result_jsons / coverage_infos / test_files / ts_ut`）：① 每 done 模块 sw-ut-mod-{nnn}.md 在位；② traceability 与队列 done 行 1:1；③ 每 done 模块 `mod-{nnn}-result.json` 在位且含报告必需字段；④ `--skip-coverage` 时覆盖率项降级为「已声明未采集」（issued 行即声明，不计失败）；⑤ `ts-ut-${SPEC_ID}.md` 存在且 §4/§5/§7 表体已填充（非模板占位）；⑥ 队列全部模块 status ∈ {done, failed, blocked, timeout}（无悬空）；⑦ `test_{module}*.c` 计数入摘要产物清单。完成后向用户输出结构化摘要：模块数 / 用例总数 / 通过·失败 / 执行面 / 产物清单（test_{module}*.c、sw-ut-mod-*.md、ts-ut-{spec}.md、task_sw_ut.json、各结果分支）。
+核对（`json: true` stats：`modules_total / done_total / failed_total / mod_reports / trace_files / result_jsons / coverage_infos / test_files / ts_ut`）：① 每 done 模块 sw-ut-mod-{nnn}.md 在位；② traceability 与队列 done 行 1:1；③ 每 done 模块 `mod-{nnn}-result.json` 在位且含报告必需字段；④ `skipCoverage: true` 时覆盖率项降级为「已声明未采集」（issued 行即声明，不计失败）；⑤ `ts-ut-${SPEC_ID}.md` 存在且 §4/§5/§7 表体已填充（非模板占位）；⑥ 队列全部模块 status ∈ {done, failed, blocked, timeout}（无悬空）；⑦ `test_{module}*.c` 计数入摘要产物清单。完成后向用户输出结构化摘要：模块数 / 用例总数 / 通过·失败 / 执行面 / 产物清单（test_{module}*.c、sw-ut-mod-*.md、ts-ut-{spec}.md、task_sw_ut.json、各结果分支）。
 
 > 旧源 §9「建议下一步 review」不在本步手写——路由由 commands/command-flow.yaml 边经 advise 策略动态渲染；
 > git 收口 = master 命令级收口策略（master SKILL 的收口槽按各步 io.outputs 派生的产物清单

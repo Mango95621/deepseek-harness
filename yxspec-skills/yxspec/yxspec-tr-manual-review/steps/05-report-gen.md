@@ -58,7 +58,7 @@ echo "post: 产物就绪（1 项）"
 
 6. **收尾话术（源 Step 5.5）**：写入后向用户总结关键结论（verdict / 问题分布 / 维度健康度最弱项），并提示后续动作（问题 TR 修正 / 复审 / 移交开发）——**本命令正文只陈述动作，不做命令间路由**（路由由编排图与建议渲染承担）。
 
-**本步无 run.py**（语义渲染步）：ledger 计数从 `project/inputs/tr-review/verdict.json` 的 `counts` 与报告落盘路径机械抄（不凭记忆编）；报告已存在时的覆盖决策一并记录。
+**本步无宿主工具调用**（语义渲染步）：ledger 计数从 `project/inputs/tr-review/verdict.json` 的 `counts` 与报告落盘路径机械抄（不凭记忆编）；报告已存在时的覆盖决策一并记录。
 
 **策略：rootcause（回环修复策略，旧 Step 7【V2.4】）** —— 不仅定位 TR 文档错误，还追溯**是什么流程问题导致本次错误、需要修复什么**，防止同类偏离反复出现；机制与具体偏离解耦，可复用于任何审查轮次。分类表、F-NNN 类型与硬边界见 `project/traceability/mounts/references/root-cause-taxonomy.md`。
 

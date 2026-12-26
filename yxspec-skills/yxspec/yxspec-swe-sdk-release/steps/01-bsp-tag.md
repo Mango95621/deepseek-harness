@@ -18,9 +18,9 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：bsp（Gate Check 六项 → 事实收敛 → tag 注释 → 打 tag 推送）** —— 一个确定性脚本走完；rc 语义逐项裁决，**不带病打 tag**（`issues` 即停步原因）。
+**策略：bsp（Gate Check 六项 → 事实收敛 → tag 注释 → 打 tag 推送）** —— 一个确定性宿主工具走完；rc 语义逐项裁决，**不带病打 tag**（`issues` 即停步原因）。
 
-**① Gate Check 六项 + 事实收敛**（源「Gate Check」六项 + Step 1 的 `reconcile`；gate 无独立落盘物 → 全部沉 run.py rc）：
+**① Gate Check 六项 + 事实收敛**（源「Gate Check」六项 + Step 1 的 `reconcile`；gate 无独立落盘物 → 全部沉宿主工具 rc）：
 
 ```
 yxspec_tag_bsp { workspaceRoot: '.', sdkSubmodule: 'project/source/sdk', mainRepo: 'project/source/app_src', chipVersion: 'config/chip_version.h', sdkPointer: 'project/source/sdk', state: 'project/releases/version-state.json', runtimeDir: 'project/traceability/invocations/swe-sdk-release', template: 'project/traceability/mounts/templates/bsp_tag_message.md', bspVersion: '', platform: '', message: '', remote: 'origin', allowCustomerBranch: true, logLimit: 50, out: 'project/traceability/invocations/swe-sdk-release/bsp-tag.json', json: true }
@@ -35,7 +35,7 @@ yxspec_tag_bsp { workspaceRoot: '.', sdkSubmodule: 'project/source/sdk', mainRep
 | 5 | `--bsp-version` 合法 | 形如 `A.BC`（`A` 为数字、`BC` 两位数字） | 停步报「未配置或格式非法」；**未配置时提示在 `strategy.yaml` 的 `bsp_version` 填目标值后重跑本步**（版本号人工决定，本命令不自动递增） |
 | 6 | 目标 tag 尚不存在 | `git -C <sdk> tag -l bsp/<platform>/v<bsp-version>` 为空 | 停步人工诊断（版本号与 git tag 漂移：`git tag -l` 对照 `project/releases/version-state.json` 的 history），不静默续、不覆盖 |
 
-gate 全过后脚本做**事实收敛**（源 Step 1）：`yxspec_version_state reconcile`（宏为准，回写 state.current）+ 读 `CHIP_VERSION` 旧值 + 读 SDK `HEAD` 旧 SHA。两值与 `platform`/`tag` 一并落 `project/traceability/invocations/swe-sdk-release/bsp-tag.json`——**下游不重算**。
+gate 全过后宿主工具做**事实收敛**（源 Step 1）：`yxspec_version_state { command: 'reconcile' }`（宏为准，回写 state.current）+ 读 `CHIP_VERSION` 旧值 + 读 SDK `HEAD` 旧 SHA。两值与 `platform`/`tag` 一并落 `project/traceability/invocations/swe-sdk-release/bsp-tag.json`——**下游不重算**。
 
 **② tag 注释**（源 Step 2。传了 `--message` 则原样用；空则按模板自动生成）：
 

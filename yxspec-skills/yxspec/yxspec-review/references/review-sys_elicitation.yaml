@@ -198,7 +198,7 @@ checklist:
       条目名称列保留命令 ID 供检索不计违规（advisory）；
       位宽形态（16Bit/8bit/32比特）豁免
     evidence: |
-      运行 prd_gate_hygiene.py 探测器 (e) detect_protocol_tokens_in_desc，
+      运行 PRD 门禁探测器 (e) detect_protocol_tokens_in_desc，
       [PROTOCOL-IN-DESC] count = 0（或每条命中已验证验收准则列同值承载）；
       抽检3条协议来源的F类条目验证描述列概述化与AC列完整承载
 

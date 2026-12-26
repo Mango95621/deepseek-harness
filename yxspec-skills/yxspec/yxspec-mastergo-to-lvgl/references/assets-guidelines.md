@@ -22,15 +22,15 @@ Design or inspect the target control first. Before importing any AI-generated PN
 - Otherwise use the target control's width and height from `batch_get` results for `get_component` or `get_page_tree`, or the values used when adding/updating the component.
 - For page backgrounds, use the page/workspace resolution from the `get_project_summary` result in `batch_get` unless the user specified another size.
 
-After the image is generated and before calling `create_image_asset`, always run the Skill Python script:
+After the image is generated and before calling `create_image_asset`, resize it to the exact target width and height with the available image tooling. The host UI toolchain resizes cutout packages with sharp and does not execute skill-local scripts:
 
 ```text
-python <this-skill-dir>/scripts/resize-image.py --input-path <absolute-temp-png-path> --width <targetWidth> --height <targetHeight>
+resize <absolute-temp-png-path> to <targetWidth> x <targetHeight> -> <resized-png-path>
 ```
 
-Use the script's returned `imagePath` for `create_image_asset`, even when `resized` is false. If `python` is unavailable, Pillow is missing, or the script fails to run, then and only then resize the PNG yourself with available AI/tool capabilities before calling `create_image_asset`. Do not import a generated image whose final `width` and `height` do not match the required target size.
+Use the resized temporary PNG path as `imagePath` for `create_image_asset`, even when no resize was needed. Do not import a generated image whose final `width` and `height` do not match the required target size.
 
-When creating the asset, pass the absolute temporary PNG file path as `imagePath` and pass the same `targetWidth` and `targetHeight`. Do not pass base64 image content. The MCP layer validates that the file exists, is a legal PNG, has readable dimensions, and exactly matches the target size before copying it into the workspace `assets` directory. If `create_image_asset` returns `IMAGE_SIZE_MISMATCH`, run `<this-skill-dir>/scripts/resize-image.py` and retry with the returned `imagePath`; only resize manually if the Skill script cannot run.
+When creating the asset, pass the absolute temporary PNG file path as `imagePath` and pass the same `targetWidth` and `targetHeight`. Do not pass base64 image content. The MCP layer validates that the file exists, is a legal PNG, has readable dimensions, and exactly matches the target size before copying it into the workspace `assets` directory. If `create_image_asset` returns `IMAGE_SIZE_MISMATCH`, resize the PNG to the exact target size and retry with that `imagePath`.
 
 Generated image names must follow the project asset naming rule:
 
@@ -59,4 +59,4 @@ Prefer changing only `font_size`. Set `font_family` only when needed, and use `m
 
 ## Unsupported Asset Operations
 
-Current MCP tools can list assets, create PNG image assets, and reference assets. The Skill Python script can resize temporary generated PNG files before import. If the user asks to import external files, delete assets, rename assets, or generate non-PNG assets and no MCP tool supports it, explain that the current MCP toolset does not support that operation yet.
+Current MCP tools can list assets, create PNG image assets, and reference assets. Resize temporary generated PNG files to the target dimensions before import (host-tool staging performs 1x resizing with sharp; no skill-local script is executed). If the user asks to import external files, delete assets, rename assets, or generate non-PNG assets and no MCP tool supports it, explain that the current MCP toolset does not support that operation yet.

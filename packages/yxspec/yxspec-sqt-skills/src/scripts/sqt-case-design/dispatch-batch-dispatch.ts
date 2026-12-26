@@ -376,7 +376,7 @@ export const parameters = {
   rulesInline: {
     type: 'string',
     default: 'worker-doc-base,ref-bigfile-io',
-    description: 'Comma-separated inlined slice ids recorded for provenance.',
+    description: 'Comma-separated inlined slice ids recorded as trace fields.',
   },
   force: {
     type: 'boolean',

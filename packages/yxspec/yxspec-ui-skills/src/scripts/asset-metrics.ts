@@ -135,7 +135,10 @@ export interface PyJsonOptions {
   indent?: number
 }
 
-/** Whether a value is a plain JSON object record. */
+/** Whether a value is a plain JSON object record.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -168,7 +171,10 @@ export function isDirectory(path: string): boolean {
   return statOrNull(path)?.isDirectory() === true
 }
 
-/** Read a message from an unknown thrown value. */
+/** Read a message from an unknown thrown value.
+ * @param error - parameter.
+ * @returns result.
+ */
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -188,7 +194,10 @@ export function textOf(value: unknown): string {
   return typeof encoded === 'string' ? encoded : ''
 }
 
-/** Format a value like Python's `str()` for JSON-derived values. */
+/** Format a value like Python's `str()` for JSON-derived values.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function pyStr(value: unknown): string {
   if (value === null || value === undefined) return 'None'
   if (typeof value === 'string') return value
@@ -214,7 +223,10 @@ function pyStringRepr(value: string): string {
   return `${quote}${out}${quote}`
 }
 
-/** Format a value like Python's `repr()`. */
+/** Format a value like Python's `repr()`.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function pyRepr(value: unknown): string {
   if (typeof value === 'string') return pyStringRepr(value)
   if (Array.isArray(value)) return `[${value.map(item => pyRepr(item)).join(', ')}]`
@@ -228,25 +240,38 @@ export function pyRepr(value: unknown): string {
   return textOf(value)
 }
 
-/** Format a list like Python's `repr()` of a list. */
+/** Format a list like Python's `repr()` of a list.
+ * @param items - parameter.
+ * @returns result.
+ */
 export function pyListRepr(items: readonly unknown[]): string {
   return `[${items.map(item => pyRepr(item)).join(', ')}]`
 }
 
-/** Format a float like Python's `repr()` (keeps `.0` for whole numbers). */
+/** Format a float like Python's `repr()` (keeps `.0` for whole numbers).
+ * @param value - parameter.
+ * @returns result.
+ */
 export function pyFloatRepr(value: number): string {
   if (Number.isInteger(value)) return `${value}.0`
   return String(value)
 }
 
-/** Format a date with local time as `YYYY-MM-DD HH:MM:SS`. */
+/** Format a date with local time as `YYYY-MM-DD HH:MM:SS`.
+ * @param date - parameter.
+ * @returns result.
+ */
 export function formatDateTime(date: Date = new Date()): string {
   const pad = (value: number): string => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
     + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-/** Round a number to fixed decimal digits. */
+/** Round a number to fixed decimal digits.
+ * @param value - parameter.
+ * @param digits - parameter.
+ * @returns result.
+ */
 export function roundTo(value: number, digits: number): number {
   const factor = 10 ** digits
   return Math.round(value * factor) / factor
@@ -296,7 +321,11 @@ export function splitext(path: string): [string, string] {
   return [path.slice(0, cut), path.slice(cut)]
 }
 
-/** Expand a glob pattern against a working directory, sorted like Python `glob.glob`. */
+/** Expand a glob pattern against a working directory, sorted like Python `glob.glob`.
+ * @param pattern - parameter.
+ * @param cwd - parameter.
+ * @returns result.
+ */
 export function globPaths(pattern: string, cwd: string): string[] {
   if (pattern.length === 0) return []
   const normalized = pattern.replaceAll('\\', '/')
@@ -312,21 +341,31 @@ export function globPaths(pattern: string, cwd: string): string[] {
   }
 }
 
-/** Write a JSON file with parent directory creation. */
+/** Write a JSON file with parent directory creation.
+ * @param path - parameter.
+ * @param value - parameter.
+ * @param indent - parameter.
+ */
 export function writeJsonFile(path: string, value: unknown, indent = 1): void {
   const parent = dirname(path)
   if (parent.length > 0) mkdirSync(parent, { recursive: true })
   writeFileSync(path, pyJsonDumps(value, { indent }), 'utf8')
 }
 
-/** Decode a PNG (or other sharp-readable image) to RGBA bytes. */
+/** Decode a PNG (or other sharp-readable image) to RGBA bytes.
+ * @param path - parameter.
+ * @returns result.
+ */
 export async function readPngRgba(path: string): Promise<RgbaImage> {
   const { data, info } = await sharp(path).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   if (info.channels !== 4) throw new Error(`expected 4 channels, got ${info.channels}`)
   return { width: info.width, height: info.height, data: new Uint8Array(data) }
 }
 
-/** Decode an image to RGB bytes, dropping alpha like PIL `convert('RGB')`. */
+/** Decode an image to RGB bytes, dropping alpha like PIL `convert('RGB')`.
+ * @param path - parameter.
+ * @returns result.
+ */
 export async function readPngRgb(path: string): Promise<RgbImage> {
   const rgba = await readPngRgba(path)
   const pixels = rgba.width * rgba.height
@@ -341,25 +380,40 @@ export async function readPngRgb(path: string): Promise<RgbImage> {
   return { width: rgba.width, height: rgba.height, data }
 }
 
-/** Encode RGBA bytes as a PNG file. */
+/** Encode RGBA bytes as a PNG file.
+ * @param path - parameter.
+ * @param image - parameter.
+ */
 export async function writePngRgba(path: string, image: RgbaImage): Promise<void> {
   await sharp(Buffer.from(image.data), {
     raw: { width: image.width, height: image.height, channels: 4 },
   }).png().toFile(path)
 }
 
-/** Read image dimensions through sharp metadata. */
+/** Read image dimensions through sharp metadata.
+ * @param path - parameter.
+ * @returns result.
+ */
 export async function readImageSize(path: string): Promise<{ width: number; height: number }> {
   const meta = await sharp(path).metadata()
   return { width: meta.width, height: meta.height }
 }
 
-/** Return the bundled sharp version string. */
+/** Return the bundled sharp version string.
+ * @returns result.
+ */
 export function sharpVersion(): string {
   return sharp.versions.sharp
 }
 
-/** Resize raw RGB bytes with Lanczos to an exact size. */
+/** Resize raw RGB bytes with Lanczos to an exact size.
+ * @param data - parameter.
+ * @param width - parameter.
+ * @param height - parameter.
+ * @param targetWidth - parameter.
+ * @param targetHeight - parameter.
+ * @returns result.
+ */
 export async function resizeRawRgb(
   data: Uint8Array,
   width: number,
@@ -384,7 +438,14 @@ export async function resizeRawRgb(
   return converted
 }
 
-/** Resize a single-channel alpha grid with Lanczos to an exact size. */
+/** Resize a single-channel alpha grid with Lanczos to an exact size.
+ * @param alpha - parameter.
+ * @param width - parameter.
+ * @param height - parameter.
+ * @param targetWidth - parameter.
+ * @param targetHeight - parameter.
+ * @returns result.
+ */
 export async function resizeRawAlpha(
   alpha: Uint8Array,
   width: number,
@@ -408,7 +469,12 @@ export async function resizeRawAlpha(
   return result
 }
 
-/** Resize a source image to an exact size and write it as PNG. */
+/** Resize a source image to an exact size and write it as PNG.
+ * @param source - parameter.
+ * @param target - parameter.
+ * @param width - parameter.
+ * @param height - parameter.
+ */
 export async function resizeImageToPng(
   source: string,
   target: string,
@@ -418,7 +484,10 @@ export async function resizeImageToPng(
   await sharp(source).resize(width, height, { fit: 'fill', kernel: 'lanczos3' }).png().toFile(target)
 }
 
-/** File byte md5 of one file. */
+/** File byte md5 of one file.
+ * @param path - parameter.
+ * @returns result.
+ */
 export function md5Of(path: string): string {
   const digest = createHash('md5')
   digest.update(readFileSync(path))
@@ -534,7 +603,9 @@ export class Asset {
     return cropToBbox(this.rgb, this.alpha, this.w, this.h)
   }
 
-  /** Human-readable snapshot, matching the Python `__repr__`. */
+  /** Human-readable snapshot, matching the Python `__repr__`.
+ * @returns result.
+ */
   toString(): string {
     return `<Asset ${this.name} ${this.w}x${this.h} ink=${this.ink}>`
   }

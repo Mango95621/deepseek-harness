@@ -498,7 +498,7 @@ self_check_detail: |
 
 ### 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后删除（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **多行逻辑不内嵌 heredoc**：需要临时脚本时统一用 Write 落工作仓内临时文件（如 `project/tests/unit/.spawn/_tmp_*.sh`）再执行，用后删除（不纳入版本控制）。原因：heredoc 与中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
 - **跨平台临时目录**：脚本中间产物 / probe 输出一律用工作仓内目录（本流程 `project/tests/unit/.spawn`），禁止系统 `/tmp/*`。
 
 ### 备份策略
@@ -508,7 +508,7 @@ self_check_detail: |
 ### 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间命令：`date +'%Y-%m-%d %H:%M:%S'`
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断
 
 ### 模板协议

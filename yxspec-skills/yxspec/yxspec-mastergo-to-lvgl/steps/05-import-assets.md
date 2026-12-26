@@ -18,7 +18,7 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：mcp（Designer 环境预检 + 素材入库）** —— 四条子命令。MCP 配置、WSL 适配与错误对照见 `project/traceability/mounts/references/mcp-setup.md`；实测踩坑处置见 `project/traceability/mounts/references/asset-import-mcp-troubleshooting.md`。**本策略不调 MCP**：脚本做环境预检与结果落盘，MCP 握手与调用由主 agent 的 MCP 客户端完成。
+**策略：mcp（Designer 环境预检 + 素材入库）** —— 四条子命令。MCP 配置、WSL 适配与错误对照见 `project/traceability/mounts/references/mcp-setup.md`；实测踩坑处置见 `project/traceability/mounts/references/asset-import-mcp-troubleshooting.md`。**本策略不调 MCP**：宿主工具做环境预检与结果落盘，MCP 握手与调用由主 agent 的 MCP 客户端完成。
 
 **① 环境预检（每次开工先跑；只探测不代启动）**：
 
@@ -26,7 +26,7 @@ echo "gate: 输入就绪（2 项）"
 yxspec_mastergo_asset_import_mcp { op: 'check-env', designerHome: '', bridgePort: 39001, bridgeTimeout: 2.0, resizeScript: '', snapshot: 'project/traceability/invocations/mastergo-to-lvgl/preflight.json', json: true }
 ```
 
-逐项：Designer 安装目录（显式 → `LVGL_DESIGNER_HOME` → 常见盘位/目录名）、**bridge 端口 `39001` 是否 LISTENING**、Python + Pillow、官方 `resize-image.py`、WSL 场景下 `WSLENV`/`ELECTRON_RUN_AS_NODE`/`LVGL_DESIGNER_BRIDGE` 三个变量是否到位。`rc=3` = bridge 不可达 → **停步提示用户启动 Designer，禁止盲试 MCP**；`rc=1` = 缺 Pillow 或 resize 脚本（按 hints 处置）。
+逐项：Designer 安装目录（显式 → `LVGL_DESIGNER_HOME` → 常见盘位/目录名）、**bridge 端口 `39001` 是否 LISTENING**、图像能力（sharp）、官方 `resize-image.py` 诊断探测（仅诊断，缩放由宿主工具内建完成）、WSL 场景下 `WSLENV`/`ELECTRON_RUN_AS_NODE`/`LVGL_DESIGNER_BRIDGE` 三个变量是否到位。`rc=3` = bridge 不可达 → **停步提示用户启动 Designer，禁止盲试 MCP**；`rc=1` = 图像能力不可用（按 hints 处置）。
 
 **② 入库契约（MCP 调用前读一次）**：
 
@@ -56,7 +56,7 @@ yxspec_mastergo_asset_import_mcp { op: 'record', calls: 'project/traceability/in
 
 逐条查：素材名 ASCII 合规（**禁中文**，只允许字母/数字/下划线且非数字起首）、`target` 尺寸与暂存 PNG **完全一致**（否则 `IMAGE_SIZE_MISMATCH`）、`createdCount == 4`、`assetName` 以 `.png` 结尾、**每条唯一素材都有入库记录**；并产 `z → assetName` 映射（去重层指向被复用素材的 assetName）供 build-page 步写 `img_path`。
 
-**停步语义**：`check-env` rc=0 / rc=1（Pillow 或 resize 缺失）/ rc=3（bridge 不可达）；`record` rc=0 全部通过 / rc=1 有不合规条目（逐条在 issues，**逐条修完重跑**，不要带着 issues 进建页）/ rc=2 输入不可读；`extract-dir` rc=2 取不到 Windows 侧可写目录。
+**停步语义**：`check-env` rc=0 / rc=1（图像能力不可用）/ rc=3（bridge 不可达）；`record` rc=0 全部通过 / rc=1 有不合规条目（逐条在 issues，**逐条修完重跑**，不要带着 issues 进建页）/ rc=2 输入不可读；`extract-dir` rc=2 取不到 Windows 侧可写目录。
 
 > 幂等：重复入库会被 Designer 加 `_copy` 后缀而**不是**覆盖——所以入过库的素材重跑前先核 `project/inputs/mastergo-lvgl/asset-import-log.json` 的 `z_to_asset`，已入库的直接复用 `assetName`，**不要重复调用 create_image_asset**。
 

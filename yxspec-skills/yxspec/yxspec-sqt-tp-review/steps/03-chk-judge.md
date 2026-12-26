@@ -47,11 +47,11 @@ echo "gate: 输入就绪（2 项）"
 {"spec_id": "<spec_id>", "chks": {"CHK-SQTP-001": {"verdict": "pass", "severity": "Major", "evidence": "sqt-tp-<spec_id>.md 行N", "stbl": "提取×2 无铁证 收敛 pass"}}}
 ```
 
-- `verdict` ∈ `pass` / `deviation` / `na`；`severity` ∈ `Major` / `Minor`（缺省 Major）——**键名与取值是评分卡 run.py 的读取契约，不得改名**（改名即评分静默失真）。
+- `verdict` ∈ `pass` / `deviation` / `na`；`severity` ∈ `Major` / `Minor`（缺省 Major）——**键名与取值是评分卡宿主工具的读取契约，不得改名**（改名即评分静默失真）。
 - 18 项**逐项**写入（含 pass 与 na），禁只写偏离项。
 - 本步只写 `facts-{spec_id}.json` 与评分卡两件产物；被审产物与上游权威**全程只读**。
 
-**策略：weighted（100 分制评分卡，P1-1）** —— 确定性、无 LLM，**同输入必同输出**（gate JSON + facts JSON 存档即可复现）；评分口径常量在 `project/traceability/mounts/scripts/yxspec_score_weighted` 头部（GATE 扣 40 / CHK Major 40 / Minor 10 / 板块权重 0.5 / 分档 90·80）。GATE 报告取本次 gate-scan 步回显的那条（多份历史报告时取最新 mtime）：
+**策略：weighted（100 分制评分卡，P1-1）** —— 确定性、无 LLM，**同输入必同输出**（gate JSON + facts JSON 存档即可复现）；评分口径常量在 `yxspec_score_weighted` 宿主工具头部（GATE 扣 40 / CHK Major 40 / Minor 10 / 板块权重 0.5 / 分档 90·80）。GATE 报告取本次 gate-scan 步回显的那条（多份历史报告时取最新 mtime）：
 
 ```
 yxspec_score_weighted { gate: '<gate-scan', facts: 'project/specs/sqt-tp/facts-{spec_id}.json', out: 'project/specs/sqt-tp/scorecard-{spec_id}.md', json: true }
@@ -60,7 +60,7 @@ yxspec_score_weighted { gate: '<gate-scan', facts: 'project/specs/sqt-tp/facts-{
 - **stdout = 单个 JSON**：`ok` / `band`（分档）/ `gate_locked`（门控锁）/ `counts.{gate_score,gate_fail,gate_na,chk_score,chk_deviation,chk_major,total}` / `scorecard`（落盘路径）→ 计数抄进本步台账，落盘路径供 report-gen 消费（**禁手拼路径**）。
 - **rc=0** → 评分卡已出；**rc=2** → gate JSON 或 facts JSON 不可读：报 `detail` 后停步（先补齐前序产物，不猜分数）。
 - **门控锁（`gate_locked=true`）**：任一 GATE fail 或任一 Major CHK 偏离 → **分档强制 rejected**，即使总分 ≥80——**评分卡是健康画像，放行管在门控**；`report/template` 写报告时须原样带出该结论。
-- **轻量模式（`mode=light`）**：不传 `--facts` → 仅 GATE 板块机械分（CHK 板块标 N/A）；正式放行必须全量（两板块）。
+- **轻量模式（`mode=light`）**：不传 `facts` → 仅 GATE 板块机械分（CHK 板块标 N/A）；正式放行必须全量（两板块）。
 - **边界**：本策略只读 gate/facts 两件并写评分卡一件；不改被审产物、不改 GATE 报告、不改 facts dump。评分**不覆盖** verdict 推导（verdict 由偏离计数机械推导，见 report-gen）。
 
 **post（后置门控：判定 dump + 评分卡成对落盘，判定齐备）** —— 完成判据三条**全过**才算本步完成：

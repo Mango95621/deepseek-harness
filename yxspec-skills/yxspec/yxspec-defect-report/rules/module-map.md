@@ -1,6 +1,6 @@
 # 模块映射规则（defect-report · 提示词级摘要）
 
-> 可执行权威：`scripts/yxspec_find_module_candidates`（`PATH_TO_MODULE` 路径片段表 + `KEYWORD_TO_MODULE` 关键词兜底
+> 可执行权威：`yxspec_find_module_candidates`（`PATH_TO_MODULE` 路径片段表 + `KEYWORD_TO_MODULE` 关键词兜底
 > + `ARCH_MODULES` 内置只读兜底表 + `load_arch_modules()` 按 SW-ARCH §6 `module_catalog` 块运行时刷新）。
 > 本文件收编源 `README.md` §6「模块映射规则」——**示例基线**，不是本命令的判据；模块表以项目侧 SW-ARCH 为准。
 
@@ -9,8 +9,8 @@
 1. **SW-ARCH §6 运行时解析**（最高）：`{{%strategy.config.arch_doc_dir}}` 下最新 `sw-arch-*.md` 的
    `<!-- yxspec:block:module_catalog -->` 块逐行解析出标准 `MOD-xxx` 模块元数据（名称/动作/责任/父需求）。
 2. **项目侧覆盖表**（可选）：`{{%strategy.config.module_map_override}}`（约定路径
-   `project/config/defect-module-map.json`）存在即优先加载。同形 schema 与合并语义见脚本侧 helper
-   `scripts/yxspec_build_def_context（内置模块映射读取）` 的 docstring；缺表 = 空覆盖，不报错不停摆。
+   `project/config/defect-module-map.json`）存在即优先加载。同形 schema 与合并语义见宿主工具侧 helper
+   `yxspec_build_def_context`（内置模块映射读取）的 docstring；缺表 = 空覆盖，不报错不停摆。
 3. **内置兜底表**：`{{%strategy.assets.module_map}}`（`assets/defect-module-map.json`，由
    `yxspec_find_module_candidates` 的 `PATH_TO_MODULE` / `KEYWORD_TO_MODULE` / `ARCH_MODULES` 导出）
    ——随源项目示例基线（`features/tsp`、`al/c/mqtt` 等 64 条目录片段 + 35 条关键词），**换产品线须以上两级覆盖**。

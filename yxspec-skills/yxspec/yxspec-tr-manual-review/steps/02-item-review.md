@@ -59,7 +59,7 @@ echo "gate: 输入就绪（1 项）"
   —— `observations` 收观察清单（待澄清已登记 / 措辞级 / 能力缺口），供报告 §3 观察节；`counts` 是自报值，机械复核由 verdict-derive 步重算（不一致即「未收敛」）。
 - `project/inputs/tr-review/facts/<file-stem>.facts.json` —— 每被审文件一份**语义事实**（per-TR 二元事实，判据见评分框架 §5 与一锤定音表 §5.1），评分 card 的可复现性来源；与 items.json 一并存档。
 
-**本步无 run.py**（纯语义步）：ledger 的计数从 `project/inputs/tr-review/scope.json` 的 `totals.tr_total`（应审条数）与本步落盘条数机械抄，不凭记忆编；判断字段（mode / 准停原因）一并记录，停步也记一行。
+**本步无宿主工具调用**（纯语义步）：ledger 的计数从 `project/inputs/tr-review/scope.json` 的 `totals.tr_total`（应审条数）与本步落盘条数机械抄，不凭记忆编；判断字段（mode / 准停原因）一并记录，停步也记一行。
 
 **5. 停步、降级与 Fallback（源「异常与 Fallback」）**：
 

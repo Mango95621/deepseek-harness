@@ -36,7 +36,7 @@ echo "gate: 输入就绪（2 项）"
 （源 Step 3 分档依据）；每模块确认 brief 在位：`project/inputs/extracted/swe-ut/sw-ut-brief-mod-{nnn}.md`
 （缺失 → `--goto brief-pack` 补做，不派发）。从队列 `run_parameters`
 节取 `repo_url` / `repo_dir` /
-`app_branch`（**唯一权威来源，禁止在正文或 run.py 里写字面分支名/仓库地址**；
+`app_branch`（**唯一权威来源，禁止在正文或宿主工具调用里写字面分支名/仓库地址**；
 该节由 plan-confirm 步落盘，缺失即上游未配置 → 停步回 plan-confirm）。
 
 > **偏离源登记（源 §2 参数 `--skip-compile`："Worker 仅生成代码不编译（协调器统一编译）"）**——
@@ -47,7 +47,7 @@ echo "gate: 输入就绪（2 项）"
 > 「Worker 不编译 / 协调器统一编译」模式在本命令需改由 report 步 `local_build_verify=true` 表达，
 > 无 per-run 跳过编译参数（此处显式登记为未落位项，不静默丢弃）。
 
-**③ 机械渲染 issue prompt（单次渲染 / 确定性）**——每模块用 `project/traceability/mounts/scripts/yxspec_render_prompt` 把
+**③ 机械渲染 issue prompt（单次渲染 / 确定性）**——每模块用 `yxspec_render_prompt` 把
 `project/traceability/mounts/templates/ut-worker-issue.md` 与 `project/traceability/mounts/prompts/ut-remote-worker.md` 拼装渲染为一份 issue 描述
 落 `project/traceability/dispatch/`（**渲染产物全文不经主 agent 上下文**，主 agent 只消费 stderr 诊断行）：
 
@@ -73,13 +73,10 @@ module_id 的数字段（CMake 宏名前缀）。派发信封另计 `prompt_sha2
 `4`（`0` = 无上限，显式语义非默认）；窗口满时不再新建，等槽位释放
 再补（见 ⑤）。
 
-```python
-mcp__multica-remote__issue_create(
-    title="[UT v1.0] {module_id} {module_name} unit-test",   # 标题形制 = config.issue_title_tpl 逐字
-    description=<③ 的渲染产物全文>,                            # Worker 唯一执行 prompt（role + brief 内嵌）
-    assignee=<② 分档选出的 idle agent.name>,
-    priority="high",
-)
+```
+# 标题形制 = config.issue_title_tpl 逐字
+# description = ③ 的渲染产物全文（Worker 唯一执行 prompt：role + brief 内嵌）
+mcp__multica-remote__issue_create { title: '[UT v1.0] {module_id} {module_name} unit-test', description: '<③ 的渲染产物全文>', assignee: '<② 分档选出的 idle agent.name>', priority: 'high' }
 ```
 
 **Agent 分档（源 §6 tiered 表逐字）**——`model_strategy=tiered`：

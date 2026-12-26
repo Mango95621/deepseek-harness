@@ -1,6 +1,6 @@
 {
   "_schema": "yxspec.plan-aliases/v1",
-  "_description": "plan frontmatter 字段别名与禁字段配置。新增别名/禁字段只需追加此处，无需改 plan_io.py。",
+  "_description": "plan frontmatter 字段别名与禁字段配置。新增别名/禁字段只需追加此处，无需改 yxspec_swe_plan_io。",
   "aliases": {
     "common_task_refs": "common_deps"
   },

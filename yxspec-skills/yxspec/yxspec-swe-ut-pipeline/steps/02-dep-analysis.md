@@ -1,5 +1,5 @@
 
-> **本步原则**：源文件清单完整性是红线：SW-ARCH 已声明 impl .c 时必须全部进入 source_files_impl，禁止以『复杂/子模块/后续补充』静默裁剪；确实无法纳入的必须写 excluded_source_files（exclusion_type=N/A|waiver|blocked + reason/impact/followup_action），且仅平台强绑定、不可构造、外设强耦合且有证据时允许。函数清单 SW-IF 与源码不一致时不静默取其一，必须记 interface_gap；未在 SW-IF 声明的非 static 函数记 undocumented_public_candidate，不自动视为合规对外接口。coverage obligations 必须覆盖 source_files_impl 每一个 .c（无一可测函数时写 function=N/A、function_type=file_level_na）；禁止因 .c 被其他 .c 调用或属『子模块』而省略。可确定性判定（源文件回退/include 分类/函数与注册点扫描/义务骨架）由 run.py 裁决，LLM 只补语义判定（可达路径/追溯映射/N-A 理由），不自评通过。本步与远端执行面无关——分析在协调器侧完成，产物随 brief 注入远端 Worker。
+> **本步原则**：源文件清单完整性是红线：SW-ARCH 已声明 impl .c 时必须全部进入 source_files_impl，禁止以『复杂/子模块/后续补充』静默裁剪；确实无法纳入的必须写 excluded_source_files（exclusion_type=N/A|waiver|blocked + reason/impact/followup_action），且仅平台强绑定、不可构造、外设强耦合且有证据时允许。函数清单 SW-IF 与源码不一致时不静默取其一，必须记 interface_gap；未在 SW-IF 声明的非 static 函数记 undocumented_public_candidate，不自动视为合规对外接口。coverage obligations 必须覆盖 source_files_impl 每一个 .c（无一可测函数时写 function=N/A、function_type=file_level_na）；禁止因 .c 被其他 .c 调用或属『子模块』而省略。可确定性判定（源文件回退/include 分类/函数与注册点扫描/义务骨架）由宿主工具裁决，LLM 只补语义判定（可达路径/追溯映射/N-A 理由），不自评通过。本步与远端执行面无关——分析在协调器侧完成，产物随 brief 注入远端 Worker。
 
 ## 会话台账（Step级）
 
@@ -28,7 +28,7 @@ echo "gate: 输入就绪（4 项）"
 yxspec_dep_scan { queue: 'project/tasks', swArchGlob: 'project/specs/sw-arch/**/sw-arch-*.md', swIfGlob: 'project/specs/sw-arch/sw-if/sw-if-*.md', sourceRoot: 'project/source/app_src', depDir: 'project/inputs/extracted/swe-ut', mockHeaderPats: 'ia_*.h,*_if.h', directHeaderPats: 'base_type.h,base_module.h,*_msg_def.h,module_id_def.h', lifecycleMacros: 'MODULE_CREATE,MODULE_REGISTER', callbackRegistrars: 'msg_bus_register_handler,storage_pp_register_change_cb,timer_install', callbackRegistrarPats: 'reg*cb,register*callback', json: true }
 ```
 
-脚本产物（每模块一份 `dep-mod-{nnn}.json`）：`source_files_impl`（SW-ARCH `source_files` 优先 → `source_hint`/`module_name` 目录 fallback 探测；路径归一化到 `project/source/app_src` 相对；禁止默认只选 `{module_name}.c`）、`excluded_source_files: []`（占位）、`mock_headers/direct_headers/other_headers`、`entries`（四类函数骨架：函数名/原型行号/可见性/注册点/SW-IF 命中）、`swif_funcs`（SW-IF 提取）、`interface_gaps`、`undocumented_public_candidates`、`coverage_obligations` 骨架（逐 .c 一条起底）。
+宿主工具产物（每模块一份 `dep-mod-{nnn}.json`）：`source_files_impl`（SW-ARCH `source_files` 优先 → `source_hint`/`module_name` 目录 fallback 探测；路径归一化到 `project/source/app_src` 相对；禁止默认只选 `{module_name}.c`）、`excluded_source_files: []`（占位）、`mock_headers/direct_headers/other_headers`、`entries`（四类函数骨架：函数名/原型行号/可见性/注册点/SW-IF 命中）、`swif_funcs`（SW-IF 提取）、`interface_gaps`、`undocumented_public_candidates`、`coverage_obligations` 骨架（逐 .c 一条起底）。
 
 **② LLM 语义补全**（读 `project/traceability/mounts/rules/dep-rules.md` 对应节逐条执行，回填 dep json）：
 
@@ -40,7 +40,7 @@ yxspec_dep_scan { queue: 'project/tasks', swArchGlob: 'project/specs/sw-arch/**/
 | ⑤ 义务补全 | 每 .c 的 obligation 需必覆盖路径（zero/non-zero、success/fail、bitmask、状态转换、外部依赖 fail 路径）；只有注册/胶水逻辑的 .c 也必须记 lifecycle/callback/indirect/N/A obligation | rules §5 |
 | ⑥ 增量识别 | changed_api_list（--api 优先，否则比较当前 SW-IF 与 baseline/历史报告）；changed_source_functions（实现函数 + 第一层直接调用 static）；minimal_regression_entries（共享状态/全局/callback 表 → 相关入口 smoke，无法判断时最多加入 init/start 或主 callback）；无法可靠识别 → 回退 full 记 fallback_to_full_reason（同步改队列 effective_test_scope） | rules §6 |
 
-**③ 完整性自检**（逐模块，run.py 复跑 `--module` 校验模式或按 issues 逐条补正后重跑）——`coverage_obligations.source_file` 去重集合 ⊇ `source_files_impl` 每个 .c；`interface_gap` / `undocumented_public_candidate` / `excluded_source_files` 有记录即不得静默清空。计数（source_files_impl 数 / mock_headers 数 / entries 四类计数 / obligations 数）抄进步指标台账。
+**③ 完整性自检**（逐模块，宿主工具复跑 `module` 校验模式或按 issues 逐条补正后重跑）——`coverage_obligations.source_file` 去重集合 ⊇ `source_files_impl` 每个 .c；`interface_gap` / `undocumented_public_candidate` / `excluded_source_files` 有记录即不得静默清空。计数（source_files_impl 数 / mock_headers 数 / entries 四类计数 / obligations 数）抄进步指标台账。
 
 > 幂等：dep-mod-{nnn}.json 已存在且队列行未变 → 跳过；SW-ARCH/SW-IF 或被测源码变更 → 删对应 dep json 重跑。
 

@@ -65,7 +65,7 @@
 | 基本合理⚠️ | {warn_sym_count}（{warn_sym_pct}%） |
 | 存疑❌ | {doubt_count}（{doubt_pct}%，已登记待澄清 {clq_count}） |
 | 冲突🔀 | {conflict_count}（{conflict_pct}%） |
-| **八维总分** | **{score_total}**（分档：{score_band}；由 score-tr-engine.py 确定性计算，同输入必同输出） |
+| **八维总分** | **{score_total}**（分档：{score_band}；由 yxspec_score_tr_engine 确定性计算，同输入必同输出） |
 | **审查结论** | **{verdict}** |
 
 > **评分卡说明**：八维总分 = Σ(维度分 × 0.125)，8 维等权重，每维 0~100；维度内按检查项严重度加权（Blocking=3/Major=2/Minor=1）。**评分管健康画像，门控管放行**——任一 Blocking 门控不过即 rejected，即使总分 ≥90（评分是均值聚合，集中缺陷可能被稀释，由门控兜底）。完整评分卡（含检查项明细）由引擎输出附后。

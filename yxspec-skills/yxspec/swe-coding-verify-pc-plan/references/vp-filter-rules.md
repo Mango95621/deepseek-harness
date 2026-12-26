@@ -19,7 +19,7 @@
 | 重复关键词（跨模块/跨 VP） | 冗余 | 步骤 3 落盘前统一去重（`sort -u` 语义） |
 | Worker 超时/失败无返回 | spawn 异常 | 该模块记失败并继续；**不得**用其它模块 VP 或凭空词兜顶 |
 
-## 3. 空集语义（防漏检，与 pc_log_search 空集守卫同源）
+## 3. 空集语义（防漏检，与 `yxspec_sqt_pc_log_search` 空集守卫同源）
 
 - 全部 new/evolve 模块均无有效 G1 关键词 → `g1_keywords.txt` 允许为空文件落盘，
   但必须在返回摘要中**显式标注**「G1 关键词空集：G1 组将恒 fail（判据缺失），请检查 verify-plan-worker 产出」。
@@ -28,5 +28,5 @@
 ## 4. G1 关键词派生口径
 
 - 关键词优先取 VP 中运行时日志判据：`[模块标签]` 形态、`.c` 源文件名、含空格的日志消息片段
-  （见 `pc_log_search.py: classify_keyword` 的 primary 特征）。
+  （见 `yxspec_sqt_pc_log_search` 的 `classify_keyword` primary 特征）。
 - 纯函数名形态的词归 secondary，落盘不剔除但编排器应知悉其命中不保证（S1/G1 判定以 primary 为主）。

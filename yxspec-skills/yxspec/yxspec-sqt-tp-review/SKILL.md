@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-sqt-tp-review'
 description: '对 sqt-strategy 阶段产物 project/specs/sqt-tp/sqt-tp-{spec_id}.md 执行专用审查：10 项机械 GATE 确定性预扫 → 8 决策点 SOR 逐条 ID 论证 → 18 项检查单语义判定（判定协议：摘录事实→固定词表打标→规则推导；关键 CHK 独立上下文事实提取 ×2 收敛 <5%）+ 100 分制评分卡 → REVIEW 报告 + 偏离项 + 强化 SIGNOFF 稿 + 回环修复策略 → 人工签收校验放行，主 agent 一次一步派发。'
-principle: '第一原则：① 机械先行——A 类判据一律脚本判定，禁 LLM 目测；任一 GATE fail 即阻塞语义阶段（停步等用户书面裁定，AI 不自裁放行）。② 证据锚 raw——协议/SOR 对比一律锚定 project/inputs/raw/ 对应文档（文件 + 行号），parser references 只作 cmd_id 基线，不作证据原文。③ 零臆造——每条 CHK 必须给 `文件:行号` + 逐字原文摘录 + 判定理由；摘录不足即判协议不满足，禁止凭印象补判定。④ 不碰签名栏——人工签名/放行条件区 AI 不得预填，SIGNOFF 人工签收是放行唯一凭证。⑤ 不改上游——修复建议只针对 sqt-tp 产物与流程（先策略后落地），不修模板/常量/检查单本身。⑥ 轻量模式须显式声明——未声明默认全量；正式放行必须全量重跑。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + run.py rc 为唯一完成依据，不确定即停。运行态三分区：流程产物落 project/specs/sqt-tp/、遥测落 project/traceability/sqt-tp-review/、留痕与游标落 project/traceability/——禁 project/ 外路径。'
+principle: '第一原则：① 机械先行——A 类判据一律脚本判定，禁 LLM 目测；任一 GATE fail 即阻塞语义阶段（停步等用户书面裁定，AI 不自裁放行）。② 证据锚 raw——协议/SOR 对比一律锚定 project/inputs/raw/ 对应文档（文件 + 行号），parser references 只作 cmd_id 基线，不作证据原文。③ 零臆造——每条 CHK 必须给 `文件:行号` + 逐字原文摘录 + 判定理由；摘录不足即判协议不满足，禁止凭印象补判定。④ 不碰签名栏——人工签名/放行条件区 AI 不得预填，SIGNOFF 人工签收是放行唯一凭证。⑤ 不改上游——修复建议只针对 sqt-tp 产物与流程（先策略后落地），不修模板/常量/检查单本身。⑥ 轻量模式须显式声明——未声明默认全量；正式放行必须全量重跑。编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据，不确定即停。运行态三分区：流程产物落 project/specs/sqt-tp/、遥测落 project/traceability/sqt-tp-review/、留痕与游标落 project/traceability/——禁 project/ 外路径。'
 inputs: '{"sqt_tp_dir": "project/specs/sqt-tp", "spec_config": "project/config/yxspec.json"}'
 outputs: '{"gate_report_dir": "project/specs/sqt-tp", "decision_args_dir": "project/specs/sqt-tp", "scorecard_dir": "project/specs/sqt-tp", "judgment_dir": "project/specs/sqt-tp", "review_dir": "project/specs/sqt-tp"}'
 disable-model-invocation: true
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

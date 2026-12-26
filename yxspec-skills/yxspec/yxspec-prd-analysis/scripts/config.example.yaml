@@ -4,7 +4,7 @@
 #
 # ⚠️ 本文件**不再是**「复制到项目里用」的模板。
 #    自 chg-config-autogen（2026-09-15）起，项目配置 `prd-pipeline-config.yaml`
-#    由 `pipeline.py gen-config` **自动生成**，人工不再维护它。
+#    由 `yxspec_product_pipeline`（gen-config）**自动生成**，人工不再维护它。
 #
 # 真值来源（按优先级）：
 #   ① 框架基线      : @pkg/scripts/config.base.yaml
@@ -15,8 +15,8 @@
 #   ④ 项目覆盖层    : 生成文件里偏离基线的键（人工可改；下次生成被吸收并原样保留）
 #
 # 生成/校验：
-#   python3 .../pipeline.py gen-config --check   # 漂移检查（rc=0 一致 / 1 漂移 / 2 阻断）
-#   python3 .../pipeline.py gen-config --write   # 生成或覆盖
+#   yxspec_product_pipeline { command: 'gen-config', check: true }   # 漂移检查（rc=0 一致 / 1 漂移 / 2 阻断）
+#   yxspec_product_pipeline { command: 'gen-config', write: true }   # 生成或覆盖
 #
 # 本文件的作用：列出**全部可用键**及其语义/默认值，供人查阅与排查。
 # 新增键时请同时更新 config.base.yaml（若为框架级默认）与本说明。
@@ -61,7 +61,7 @@ extract:
     glm: 550
     claude: 1200
     weak: 300
-  concurrency: 7               # 滑动窗口并发数（**按后端分叉**：deepseek 默认 7 / glm 默认 4 —— config.py 识别 model=glm 时自动下调；0 或省略 = 全批并行）
+  concurrency: 7               # 滑动窗口并发数（**按后端分叉**：deepseek 默认 7 / glm 默认 4 —— 配置识别 model=glm 时自动下调；0 或省略 = 全批并行）
   l1_deterministic: true       # L1 确定性引擎：hit-map 进 brief（任务清单模式）
   skip_data_tables: true       # 协议纯数据表前置剔除（extraction_mode 分派）
   worker_params:               # Worker 可调参数（content-first 增补 split_sub_semantics）

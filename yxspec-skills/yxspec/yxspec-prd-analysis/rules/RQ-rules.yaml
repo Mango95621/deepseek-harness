@@ -144,7 +144,7 @@ rq_rules:
       背景：需求规格书描述常不完整，协议文档是必需的细节来源；但「协议里有」≠「产品要做」。
       本门禁把「无需求源背书」的条目显式暴露强制裁决，而非静默保留（实证：某项目 V1 PRD
       388 条中 205 条无 QR/DVPR 背书，其中 19 条为范围外功能）。
-      **执行方式**：确定性脚本 `pipeline.py verify` 的 `_check_requirement_source`
+      **执行方式**：确定性宿主工具 `yxspec_product_pipeline`（verify）的 `_check_requirement_source`
       （由项目 config `source_corroboration.enabled` 开启；`level=issue` 阻塞 / `warning` 只报）。
       无 source-catalog 或无需求源 globs → fail-open（不判）。
     output_tag: "[NO-REQ-SOURCE]"
@@ -161,7 +161,7 @@ rq_rules:
       背景：协议文档的位域/故障码表是「总线可能带这些位」，不等于「产品要做这些故障」；
       权威 = 产品自己的枚举表（如 故障列表）。实证：某项目 V1 协议 §3.1.1 运行/智能设备故障
       位域共 16 个已定义位，其中 10 个进了 PRD，而权威故障列表只有 4 条。
-      **执行方式**：确定性脚本 `pipeline.py verify` 的 `_check_enum_authority`
+      **执行方式**：确定性宿主工具 `yxspec_product_pipeline`（verify）的 `_check_enum_authority`
       （由项目 config `source_corroboration.enabled` 开启）。无 enum_authority 声明 → fail-open。
     output_tag: "[ENUM-OUT-OF-AUTHORITY]"
 

@@ -1,6 +1,6 @@
 # 产品功能锚点骨架模板（V9.0 GEN-7 / F16 新增）
 # 用途：新品锚点模板的通用骨架基座 + 字段级 schema 契约。
-#   - 由 prd_plan_draft.py --scaffold（从 parse-summary 文件清单 + 模板必需段生成
+#   - 由 流程脚手架工具 --scaffold（从 parse-summary 文件清单 + 模板必需段生成
 #     空骨架+锚点草稿）基于本骨架生成 {product_type}-anchor-template.yaml 初稿
 #     （Plan 阶段显式任务，含时长预算，见 scaffold-report.json）。
 #   - prd_template_slice.validate_skeleton 读取本骨架做必需段存在性校验：
@@ -9,7 +9,7 @@
 #   - 零客户词：本骨架全部为占位/通用描述，产品差异由项目初始化注入（{product} 等占位符）。
 #   - 与成品锚点模板同构：段名/字段名与成品模板保持一致，避免新品迁移偏差（参考实现见 anchor-templates 目录）。
 #   - 字段级 schema 在 anchor_schema / category_schema / nfr_anchor_schema 集中声明，
-#     各段只留空容器 + 结构注释，具体锚点由脚手架（prd_plan_draft.py --scaffold）
+#     各段只留空容器 + 结构注释，具体锚点由脚手架（流程脚手架工具 --scaffold）
 #     按 parse-summary 文件清单生成草稿。
 
 # 必需段清单（数据驱动；validate_skeleton 读到此键则以其为准，缺失段 → [SKELETON-SEGMENT-MISSING] advisory）

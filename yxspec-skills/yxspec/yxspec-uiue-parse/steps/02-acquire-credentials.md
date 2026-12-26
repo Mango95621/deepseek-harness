@@ -9,7 +9,7 @@
 yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'uiue-parse', node: 'acquire-credentials', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
-**策略：pat-link（A2 凭证，脚本 + 一次人工问答）** —— 本步只有一件事：拿到可用的 fileId 与会话。
+**策略：pat-link（A2 凭证，宿主工具 + 一次人工问答）** —— 本步只有一件事：拿到可用的 fileId 与会话。
 
 **第一步（人工，必须做在前）**：用一次提问**同时**索取两件东西（源 A2 逐字口径，勿拆成两轮）：① MasterGo **个人访问令牌（PAT）**；② **文件链接**，形如 `https://mastergo.com/file/<fileId>`。
 - PAT 由你把用户答案**直接写入凭据文件** `project/traceability/uiue-parse/.mg_token`（该文件在 `project/traceability/` 下、已 gitignored）——**不得**把 PAT 打进终端、写进对话、写进任何正文或命令回显；后续步骤一律引用文件路径，不引用值。

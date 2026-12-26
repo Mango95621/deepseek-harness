@@ -28,7 +28,7 @@
 - **JPEG 内容不能起 `.png` 名**：报 `INVALID_PNG`，先真转 PNG。
 - **组件插入顺序 = z 序**：MCP 只能追加到顶层；需插到中间用 `move_component`（newIndex=目标位置）。
 - **Designer 可能被人工同时编辑**（删组件/撤销）：每轮批量改前先 `get_editor_state` 核对组件是否仍在，`delete_component` 报 `COMPONENT_NOT_FOUND` 说明已被人工删/撤销——按最新状态重建，不要重试原操作。
-- **@2x 切片经官方 resize-image.py 缩到 1x**（命名参数 `--input-path/--output-path/--width/--height`），入库 target 必须与最终 PNG 尺寸完全一致。
+- **@2x 切片由宿主工具暂存（`yxspec_mastergo_staging_mastergo` / `yxspec_mastergo_stage_mastergo_assets`）用 sharp 缩到 1x**，入库 target 必须与最终 PNG 尺寸完全一致。
 
 ---
 

@@ -144,12 +144,18 @@ export const parameters = {
 /** Validated arguments for {@link run}. */
 export type Args = InferArgs<typeof parameters>
 
-/** Whether a value is a JSON object record. */
+/** Whether a value is a JSON object record.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** Whether a path exists as a regular file. */
+/** Whether a path exists as a regular file.
+ * @param path - parameter.
+ * @returns result.
+ */
 export function isFile(path: string): boolean {
   try {
     return statSync(path).isFile()
@@ -159,7 +165,10 @@ export function isFile(path: string): boolean {
   }
 }
 
-/** Whether a path exists as a directory. */
+/** Whether a path exists as a directory.
+ * @param path - parameter.
+ * @returns result.
+ */
 export function isDir(path: string): boolean {
   try {
     return statSync(path).isDirectory()
@@ -169,12 +178,19 @@ export function isDir(path: string): boolean {
   }
 }
 
-/** Join a path, discarding the base when the child is absolute (Python `os.path.join`). */
+/** Join a path, discarding the base when the child is absolute (Python `os.path.join`).
+ * @param base - parameter.
+ * @param child - parameter.
+ * @returns result.
+ */
 export function pyJoin(base: string, child: string): string {
   return isAbsolute(child) ? child : join(base, child)
 }
 
-/** Python-style truthiness for JSON values. */
+/** Python-style truthiness for JSON values.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function pyTruthy(value: unknown): boolean {
   if (value === null || value === undefined || value === false || value === 0 || value === '') return false
   if (Array.isArray(value)) return value.length > 0
@@ -182,7 +198,11 @@ export function pyTruthy(value: unknown): boolean {
   return true
 }
 
-/** Python round-half-even rounding. */
+/** Python round-half-even rounding.
+ * @param value - parameter.
+ * @param digits - parameter.
+ * @returns result.
+ */
 export function pyRound(value: number, digits = 0): number {
   if (!Number.isFinite(value)) return value
   const factor = 10 ** digits
@@ -196,19 +216,29 @@ export function pyRound(value: number, digits = 0): number {
   return Math.round(scaled) / factor
 }
 
-/** Format a number like Python `f"{value:.{digits}f}"`. */
+/** Format a number like Python `f"{value:.{digits}f}"`.
+ * @param value - parameter.
+ * @param digits - parameter.
+ * @returns result.
+ */
 export function pyFixed(value: number, digits: number): string {
   return pyRound(value, digits).toFixed(digits)
 }
 
-/** Format a float like Python `str(float)`, preserving a trailing `.0` for integral values. */
+/** Format a float like Python `str(float)`, preserving a trailing `.0` for integral values.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function pyFloat(value: number): string {
   if (!Number.isFinite(value)) return String(value)
   if (Number.isInteger(value)) return `${value}.0`
   return String(value)
 }
 
-/** Python `str()` for scalar and container values used in messages. */
+/** Python `str()` for scalar and container values used in messages.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function pyText(value: unknown): string {
   if (value === null || value === undefined) return 'None'
   if (typeof value === 'boolean') return value ? 'True' : 'False'
@@ -217,7 +247,10 @@ export function pyText(value: unknown): string {
   return pyRepr(value)
 }
 
-/** Python `repr()` for scalar and container values. */
+/** Python `repr()` for scalar and container values.
+ * @param value - parameter.
+ * @returns result.
+ */
 export function pyRepr(value: unknown): string {
   if (value === null || value === undefined) return 'None'
   if (typeof value === 'boolean') return value ? 'True' : 'False'
@@ -235,19 +268,28 @@ export function pyRepr(value: unknown): string {
   return String(value)
 }
 
-/** Python list repr for an array of values. */
+/** Python list repr for an array of values.
+ * @param values - parameter.
+ * @returns result.
+ */
 export function pyListRepr(values: readonly unknown[]): string {
   return `[${values.map(item => pyRepr(item)).join(', ')}]`
 }
 
-/** Format a local timestamp as `YYYY-MM-DD HH:MM:SS`. */
+/** Format a local timestamp as `YYYY-MM-DD HH:MM:SS`.
+ * @param date - parameter.
+ * @returns result.
+ */
 export function formatTimestamp(date: Date): string {
   const pad = (value: number): string => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
     + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-/** Read and parse a JSON file, returning null on missing or unparseable input. */
+/** Read and parse a JSON file, returning null on missing or unparseable input.
+ * @param path - parameter.
+ * @returns result.
+ */
 export function readJsonSafe(path: string): unknown {
   if (!isFile(path)) return null
   try {
@@ -259,7 +301,10 @@ export function readJsonSafe(path: string): unknown {
   }
 }
 
-/** Write UTF-8 text, creating the parent directory when needed. */
+/** Write UTF-8 text, creating the parent directory when needed.
+ * @param path - parameter.
+ * @param content - parameter.
+ */
 export function writeTextFile(path: string, content: string): void {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, content, 'utf8')
@@ -574,7 +619,10 @@ export async function renderTexts(
   return image
 }
 
-/** Convert a composite RGBA image to flat RGB (dropping alpha). */
+/** Convert a composite RGBA image to flat RGB (dropping alpha).
+ * @param image - parameter.
+ * @returns result.
+ */
 export function rgbaToRgb(image: RgbaImage): RgbImage {
   const data = new Uint8Array(image.width * image.height * 3)
   for (let index = 0; index < image.width * image.height; index += 1) {
@@ -721,9 +769,9 @@ export async function diffBlocks(
  * Run document health checks against manifest elements.
  * @param manifest - parsed manifest.
  * @param elements - manifest elements with resolved paths.
- * @param pageDir - page directory.
- * @param uiRoot - UI tree root.
  * @returns list of issue descriptions in check order.
+ * @param _pageDir - parameter.
+ * @param _uiRoot - parameter.
  */
 export async function healthCheck(
   manifest: Manifest,
@@ -968,7 +1016,11 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
   }
 }
 
-/** Trailing non-empty lines for wrapper summaries. */
+/** Trailing non-empty lines for wrapper summaries.
+ * @param output - parameter.
+ * @param limit - parameter.
+ * @returns result.
+ */
 export function tailLines(output: string, limit: number): string[] {
   const lines = nonEmptyLines(output)
   return limit >= 0 ? lines.slice(-limit) : lines

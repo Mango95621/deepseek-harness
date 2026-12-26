@@ -24,7 +24,7 @@
 > - **第一区**：源码中尚未定义、**需要新增**的公共定义（核心产出）。
 > - **第二区**：源码中已定义的共享类型索引，仅记录定义位置与使用方，不重复定义。
 > - **第三区**：上游数据缺口（message_bus 等需 SWE.2 补充的项）。
-> 数据由 `scan_arch.py shared-types-classify` 生成的 classify JSON 渲染，不得手工臆造。
+> 数据由 `yxspec_swe_scan_arch { command: 'shared-types-classify', variant: 'arch-if' }` 生成的 classify JSON 渲染，不得手工臆造。
 
 ---
 

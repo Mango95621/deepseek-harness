@@ -1,7 +1,7 @@
 # [yxspec 副本] 复制自旧仓 yxspec/.claude/skills/swe-coding-do-spawn/scripts/infra_slice_map.json
 # swe-coding-do stage 自包含副本：策略 cell 随迁（单命令独占脚本）；归位/退役随主会话统一裁决。
 {
-  "_doc": "caller_apis 函数名前缀 → 模块 API 速查 ### 章节标题片段。inject_infra_slice.py 据此切片注入 coding-worker。fragment 用于匹配 模块 API 速查 的 ### 标题行（包含即命中）。",
+  "_doc": "caller_apis 函数名前缀 → 模块 API 速查 ### 章节标题片段。yxspec_swe_inject_infra_slice 据此切片注入 coding-worker。fragment 用于匹配 模块 API 速查 的 ### 标题行（包含即命中）。",
   "storage_pp_": ["PP 参数", "C. PP"],
   "storage_rdb_": ["NVM 记录式文件", "C. PP"],
   "core_": ["A. core"],

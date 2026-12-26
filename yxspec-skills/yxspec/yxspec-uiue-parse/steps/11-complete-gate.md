@@ -1,5 +1,5 @@
 
-> **本步原则**：完整性 ≠ 自证（源 §0.8）：`uiue_complete` **禁止**由 AI 或人工「感觉齐了」置位，必须由确定性机检脚本对 ①–④ 逐层算差集/校验项并全绿（或非空项全部登记 `UF` / `out_of_scope` 且可追溯）后才允许置位；**手写状态文件无效且禁止**（无 `checks` 佐证 = 置位不成立）。本轮只有源 node-flow §七 1–8 全部跑完才算完成：任一缺失/未过 → 本轮视为未完成，**补齐后整轮重跑，不得部分放行**（`uiue_complete=false` 会被下游 SWE.1 门禁阻断，缺失则 WARN 降级）。历史复用禁止：本轮产物只许来自本轮 MasterGo 导出，含任何历史/旧产物标记即 fail。不改下游、不自动进入下一阶段：放行是人工裁决，本步只把状态卡写实。
+> **本步原则**：完整性 ≠ 自证（源 §0.8）：`uiue_complete` **禁止**由 AI 或人工「感觉齐了」置位，必须由确定性机检工具对 ①–④ 逐层算差集/校验项并全绿（或非空项全部登记 `UF` / `out_of_scope` 且可追溯）后才允许置位；**手写状态文件无效且禁止**（无 `checks` 佐证 = 置位不成立）。本轮只有源 node-flow §七 1–8 全部跑完才算完成：任一缺失/未过 → 本轮视为未完成，**补齐后整轮重跑，不得部分放行**（`uiue_complete=false` 会被下游 SWE.1 门禁阻断，缺失则 WARN 降级）。历史复用禁止：本轮产物只许来自本轮 MasterGo 导出，含任何历史/旧产物标记即 fail。不改下游、不自动进入下一阶段：放行是人工裁决，本步只把状态卡写实。
 
 ## 会话台账（Step级）
 
@@ -18,7 +18,7 @@ done
 echo "gate: 输入就绪（5 项）"
 ```
 
-**策略：state-card（A8 完成门禁置位，脚本）** —— `uiue_complete` 只有一个生产方，就是这条命令。
+**策略：state-card（A8 完成门禁置位，宿主工具）** —— `uiue_state_card` 是状态卡唯一收口入口（内部调 `uiue_complete`）。
 
 ```
 uiue_state_card { root: 'project/inputs/parsed_ui_ue', stateOut: 'project/inputs/extracted/uiue/.uiue_state.json', tree: 'project/traceability/uiue-parse/corpus/prefix_tree.json', export: 'project/traceability/uiue-parse/export', verifyMd: 'project/inputs/extracted/uiue/uiue-verify.md', verifyJson: 'project/inputs/extracted/uiue/uiue-verify.json', json: true }
@@ -36,10 +36,10 @@ uiue_state_card { root: 'project/inputs/parsed_ui_ue', stateOut: 'project/inputs
 | 6 | 无冗余目录 | 产物只含 `ui/ ue/ 总览.md README` 层级；**禁止 `_meta/` `_work/`、禁止澄清残留目录** |
 | 7 | 历史复用禁止 | 本轮产物只来自本轮 MasterGo 导出+元素树；含历史/旧产物标记即 fail |
 
-机检由脚本确定性完成（① 存在性 ui/ue 双齐 + ④ 占位符残留 / 动态元素铁律 / `UE_P` 唯一 / 空文件），本步只做三件事：跑复验 → 跑置位脚本 → 如实复述。
+机检由宿主工具确定性完成（① 存在性 ui/ue 双齐 + ④ 占位符残留 / 动态元素铁律 / `UE_P` 唯一 / 空文件），本步只做三件事：跑复验 → 跑置位工具 → 如实复述。
 
-- **置位**：rc=0 且状态卡 `uiue_complete=true`（含非空 `checks`）→ 放行；脚本 rc≠0 → 状态卡落 `false` 且逐项列出未过项 → **本轮未完成**：补齐后**整轮重跑**，**不得部分放行**、**不得手写状态卡**（无 `checks` 佐证 = 置位不成立）。
-- **复验**：`project/traceability/mounts/scripts/mg_verify_ui.py` 出 `project/inputs/extracted/uiue/uiue-verify.md`（产物↔本轮枚举树差集，含隐藏变体留痕）；需要现场真值深审时把 `audit_mode` 拨为 `final-audit` 并提供 `live_probe` 快照（`mg_verify_live.js` 现场直连，**读操作**不受只读模式影响）；缺快照时降级为不复验该层并如实标注，**不臆造真值**。
+- **置位**：rc=0 且状态卡 `uiue_complete=true`（含非空 `checks`）→ 放行；工具 rc≠0 → 状态卡落 `false` 且逐项列出未过项 → **本轮未完成**：补齐后**整轮重跑**，**不得部分放行**、**不得手写状态卡**（无 `checks` 佐证 = 置位不成立）。
+- **复验**：`uiue_verify_ui` 出 `project/inputs/extracted/uiue/uiue-verify.md`（产物↔本轮枚举树差集，含隐藏变体留痕）；需要现场真值深审时先用 `uiue_verify_live` 产出 live 快照，再跑 `uiue_final_audit`（`uiue_verify_live` 现场直连，**读操作**不受只读模式影响）；缺快照时降级为不复验该层并如实标注，**不臆造真值**。
 - **不越权**：本步不改下游命令、不自动进入下一阶段（放行由人工裁决）；`false` 时只报告「哪些项未过、怎么补」。
 - 向用户复述：①–④ 逐层结论 + ue 正文〔待确认：<冲突>〕标记数（仅数据冲突，应≈0） + 差集数 + `uiue_complete` 终值 + 状态卡路径与 `checked_at`。
 

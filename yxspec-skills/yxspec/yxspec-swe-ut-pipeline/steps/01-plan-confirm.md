@@ -1,5 +1,5 @@
 
-> **本步原则**：本步是全命令协调器侧 gate：G1（project/source 下存在 .c → 编码未完成先跑 swe-coding-do）与 G2（编码契约任一存在：历史 MDG 路线 `sw-mdg-*-index-simple.md` 或基线路线 coding-plan 批次 `plan/` 产物 → 编码契约未完成）任一不过 → run.py rc≠0 停步上报，不得带病进入清单提取。G3（multica daemon 在线）与 G4（至少 1 个 agent idle）不在本步判定——它们是远端执行面的前提，由 remote-dispatch 步在派发前同批探测。SW-ARCH 是模块清单唯一权威来源：baseline_action ∈ {new,evolve,reuse,delete,deprecated}，缺失标 unknown 且默认不进目标清单（--module 显式指定例外，且必须记 arch_metadata_gap）；status 不作过滤条件。测试范围是契约不是建议——auto 决策结果必须落队列 effective_test_scope，new 模块指定 changed-api-lite 一律自动降级 full 并记录 scope_override_reason，下游步骤只认队列字段不再自行判定。--app-branch 与 --repo-url 基线无默认值（源明文），未配置即视为 Gate 失败：本步必须先向用户取得这两个值并写入队列 run_parameters，不得凭记忆填一个分支名。模块清单向用户展示后必须确认（[Y/n]）才可 --next：确认的是待测模块集与各自测试范围，调整即改队列再确认。
+> **本步原则**：本步是全命令协调器侧 gate：G1（project/source 下存在 .c → 编码未完成先跑 swe-coding-do）与 G2（编码契约任一存在：历史 MDG 路线 `sw-mdg-*-index-simple.md` 或基线路线 coding-plan 批次 `plan/` 产物 → 编码契约未完成）任一不过 → 宿主工具 rc≠0 停步上报，不得带病进入清单提取。G3（multica daemon 在线）与 G4（至少 1 个 agent idle）不在本步判定——它们是远端执行面的前提，由 remote-dispatch 步在派发前同批探测。SW-ARCH 是模块清单唯一权威来源：baseline_action ∈ {new,evolve,reuse,delete,deprecated}，缺失标 unknown 且默认不进目标清单（--module 显式指定例外，且必须记 arch_metadata_gap）；status 不作过滤条件。测试范围是契约不是建议——auto 决策结果必须落队列 effective_test_scope，new 模块指定 changed-api-lite 一律自动降级 full 并记录 scope_override_reason，下游步骤只认队列字段不再自行判定。--app-branch 与 --repo-url 基线无默认值（源明文），未配置即视为 Gate 失败：本步必须先向用户取得这两个值并写入队列 run_parameters，不得凭记忆填一个分支名。模块清单向用户展示后必须确认（[Y/n]）才可 --next：确认的是待测模块集与各自测试范围，调整即改队列再确认。
 
 ## 会话台账（Step级）
 
@@ -18,7 +18,7 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：table-extract（编码契约门 + 模块清单提取 + 测试范围决策 + 用户确认）** —— ① 协调器侧门（G1/G2/G5 + 运行参数门，确定性脚本，rc≠0 停步）→ ② 模块表提取与过滤 → ③ test-scope 决策 → ④ 队列落盘 → ⑤ 清单展示与用户确认。**编排器是事实抄录者不是设计者**——模块清单只认 SW-ARCH，编码契约只认源 §3 两条路线，零臆造。
+**策略：table-extract（编码契约门 + 模块清单提取 + 测试范围决策 + 用户确认）** —— ① 协调器侧门（G1/G2/G5 + 运行参数门，确定性宿主工具，rc≠0 停步）→ ② 模块表提取与过滤 → ③ test-scope 决策 → ④ 队列落盘 → ⑤ 清单展示与用户确认。**编排器是事实抄录者不是设计者**——模块清单只认 SW-ARCH，编码契约只认源 §3 两条路线，零臆造。
 
 > **本步是全命令协调器侧唯一的门**。G3（multica daemon 在线）与 G4（至少 1 个 agent idle）**不在本步**——它们是远端执行面的前提，由 remote-dispatch 步派发前同批探测（源 §3 逐字两张表，判定权随执行面归属）。
 
@@ -71,13 +71,13 @@ evolve/new 模块（默认）」），`--module MOD{NNN}` 单选（源 §2「指
 yxspec_scope_scan { sourceCGlob: 'project/source/**/*.c', swArchGlob: 'project/specs/sw-arch/**/sw-arch-*.md', testsCmake: 'project/tests/CMakeLists.txt', moduleColumns: 'module_id,模块ID,module_name,模块名,baseline_action,module_type,类型,source_files,source_files_impl,实现文件,源文件,source_hint,module_path,interface_doc,接口文档', baselineActions: 'new,evolve,reuse,delete,deprecated', targetActions: 'evolve,new', queueOut: 'project/tasks/task_sw_ut.json', unityRoot: '/opt/test-frameworks/Unity', cmakeMin: '3.16', appBranch: '', repoUrl: '', repoDir: '', probeEnv: false, json: true }
 ```
 
-（可选附加：`--module MOD{NNN}` 单选；`--scope <actions>` 覆盖默认过滤集；
-`--test-scope auto|full|changed-api-lite`；`--api func_name` 可重复。基建探测开关按
-`False` —— 本命令默认 false 传 `--no-probe-env`；置 true 时改传 `--probe-env`。）
+（可选附加：`module: ['MOD{NNN}']` 单选；`scope: '<actions>'` 覆盖默认过滤集；
+`testScope: 'auto|full|changed-api-lite'`；`api: ['func_name']` 可重复。基建探测开关按
+`false` —— 本命令默认 `probeEnv: false`；置 true 时改传 `probeEnv: true`。）
 
-**③ test-scope 决策**（源 §4 Step 1 逐字）——`--test-scope` 缺省 auto：`baseline_action=new → full`、
+**③ test-scope 决策**（源 §4 Step 1 逐字）——`testScope` 缺省 auto：`baseline_action=new → full`、
 `evolve → changed-api-lite`；显式 `full` 强制全量；`new` 且指定 changed-api-lite → **自动降级 full**
-并记录 `scope_override_reason`；`--api` 清单原样落队列行（changed-api-lite 模式手动指定接口，可重复）。
+并记录 `scope_override_reason`；`api` 清单原样落队列行（changed-api-lite 模式手动指定接口，可重复）。
 
 **④ 队列落盘**（旧源 Step 8「更新 `project/task_sw_ut.md`」的台账面 → 本仓 JSON 队列；
 列名逐字保留 module_id / module_name / baseline_action / effective_test_scope / api_list /

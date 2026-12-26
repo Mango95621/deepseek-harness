@@ -60,7 +60,7 @@
 3. **生 manifest**：逐层迁移为元素，字段：`name`（语义化，见 §5 命名规则）/ `type` / `file`=`assets/design/z*.png` / `x,y,w,h,z`（**原样保留包内 1x 坐标**）/ `sem`（语义）/ `base`（基线 rodata 素材 + 代码锚点）/ `dyn`（动态性）/ `src_layer`（原设计图层名，留痕）。顶层：`path_root:"page"`、`exportScale:2`、`canvas`、`variant`（配色帧）、`overlay_note`（浮层归属）。
 4. **生 UI md**：元素表**由 manifest 机读生成**（禁止手写），按 z 序分区分节；表列 = 名称 | 设计图层 | 图片 | 基线资源 | 坐标 | 尺寸 | z | 语义/动态性。配色矛盾、设计稿瑕疵、浮层清单单列小节。
 5. **生/校 UE md**：逐节对齐元素分组（左/右装饰整图、环整图、组内分片），基线动态行为（顶栏/底栏/浮层架构、模式换色、数值刷新、异常降级）写进对应节；每屏末尾附「验证记录」表。
-5.5 **【必做】同步重生成 `state-visibility.json`**（若该屏存在此文件）：兄弟流水线 `gen_composite.py` 用它作「状态白名单」，**匹配键是元素的 `z`**（不读 name/file）。回写做了去重 + z 连续化 → **z 重编号 = 白名单静默失配**（不报错，只是"该显的被滤掉"）。规则：**谁回写 manifest，谁同批重生成白名单**；自检断言：`visible[].z ⊆ manifest.z` 且每条 `name`/`file` 与同 z 元素一致（脚本见 doc-audit 步 `visibility`）。改名不影响；**重编号必失配**。
+5.5 **【必做】同步重生成 `state-visibility.json`**（若该屏存在此文件）：兄弟门控流水线（`yxspec_mastergo_uiue_gate` 等）用它作「状态白名单」，**匹配键是元素的 `z`**（不读 name/file）。回写做了去重 + z 连续化 → **z 重编号 = 白名单静默失配**（不报错，只是"该显的被滤掉"）。规则：**谁回写 manifest，谁同批重生成白名单**；自检断言：`visible[].z ⊆ manifest.z` 且每条 `name`/`file` 与同 z 元素一致（宿主工具 `yxspec_mastergo_element_audit_five_checks` 的 `visibility` 子命令，见 doc-audit 步）。改名不影响；**重编号必失配**。
 6. **回跑门控**（doc-gate 步）→ 目标是拼装 diff 与本包基线一致（≈1.3/255）**且结构区 ≤2/255**；再在 Designer 复现（一次 batch 建页）验收。
 
 ---
@@ -78,7 +78,7 @@
 
 ## 5 元素表示口径与命名（源 §8.13 / §8.16 / §8.21）
 
-1. **图片列一律用设计切片（图片件）**，`text:` 元素仅用于语义标注：`yxspec_mastergo_uiue_verify` 不渲染 `text:` 元素（除 `--font` 近似渲染），若某屏元素表里混用 `text:`，其拼装 diff **结构上不可能收敛**。文字类元素的正确写法：`file = <屏>/assets/design/zNNN_*.png`（设计切片，页内相对）+ `base = "label HS28 / digitalclock（基线锚点）"`。
+1. **图片列一律用设计切片（图片件）**，`text:` 元素仅用于语义标注：`yxspec_mastergo_uiue_verify` 不渲染 `text:` 元素（除 `font` 近似渲染），若某屏元素表里混用 `text:`，其拼装 diff **结构上不可能收敛**。文字类元素的正确写法：`file = <屏>/assets/design/zNNN_*.png`（设计切片，页内相对）+ `base = "label HS28 / digitalclock（基线锚点）"`。
    > **例外（与验证独立性禁令的边界）**：以上**仅适用于该文字有独立设计切片**的情形。若某屏**既无文字切片、又无已验证切图包**（MasterGo 对这几屏只导出了 `text:` 元素），强行改成图片件就只能从**效果图 design-crop**，那正好撞上自证禁令。此时**保留 `text:` 元素**，并在 manifest 补 `render_hint`（`font_size`/`color`/`opa`）——取值来源必须是**基线样式**（`font_hs_*` / `STYLE_*`），**不得按 diff 调参**；拼装器有 `render_hint` 时优先采用，无该字段时行为与旧版一致。该屏的文字区残差按分区口径单列，不计为文档缺陷。
 2. **命名前缀统一**：`bg_ / ico_ / txt_ / lbl_ / bar_ / dial_ / sig_ / seat_ / info_`；切片文件名沿用 `zNNN_<原图层名>.png` 原样拷贝，不改名（溯源用）。同一视觉元素的分片加序号：`sig_bar_1..4`、`wifi_arc1..3`、`seat_path_593`（**保留原图层数字**便于溯源）。
 3. **压平层裁切红线**：**不得整块裁「其下方还压着别的元素」的层**——会把下方元素烘进该层，复叠后二次合成变亮/变暗。判定：裁切前先看该层下方有什么；有内容 → 只裁**本层墨迹**并用`亮度→alpha`抠出（环本体、内部 alpha 全 0），不能整块裁。此类层的 alpha 真值往往 == 基线 rodata 交付件——优先直接字节复制基线交付件。

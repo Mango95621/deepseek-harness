@@ -1,6 +1,6 @@
 {
   "_schema": "yxspec.review-stage-matrix/v1",
-  "_description": "14 个合法审查 stage 的权威映射表（旧 yxspec-review「阶段映射表」+「门控检查·stage 专属补充」+「机械门禁」+「输出文件」+「按模块审查」声明的单一数据源）。stage_router run.py 读本表判定合法性/产物/检查单/门禁；正文与 run.py 逻辑零 stage 硬编码——新增/调整 stage 只改本表。合法 stage 集合 = 旧 SKILL.md「调用方式与合法 stage」段的 14 值清单（swe_detail / swe_mod_develop_guid 已随基线决策移除，不在此表）。",
+  "_description": "14 个合法审查 stage 的权威映射表（旧 yxspec-review「阶段映射表」+「门控检查·stage 专属补充」+「机械门禁」+「输出文件」+「按模块审查」声明的单一数据源）。stage-router 宿主工具读本表判定合法性/产物/检查单/门禁；正文与工具逻辑零 stage 硬编码——新增/调整 stage 只改本表。合法 stage 集合 = 旧 SKILL.md「调用方式与合法 stage」段的 14 值清单（swe_detail / swe_mod_develop_guid 已随基线决策移除，不在此表）。",
   "_key_notes": {
     "target_glob": "被审规格产物 glob（workspace 相对；可含 {spec_id} 占位，运行时替换）",
     "report_dir": "REVIEW/SIGNOFF 报告落盘目录（与被审产物同目录；swe_coding_plan/swe_coding 例外在 project/tasks/coding-do/）",
@@ -8,7 +8,7 @@
     "checklist": "阶段检查单（本策略 references/checklists/ 下文件名；缺失即门控阻塞，不新造）",
     "aspice": "对应 ASPICE 过程域（报告头部字段）",
     "per_module": "true = 模块化审查 stage（走 D0~D5 累加语义，strategy.md 承载）",
-    "mechanical_gates": "机械门禁重跑声明（脚本名 + 用途；执行细节在对应策略 strategy.md/run.py）",
+    "mechanical_gates": "机械门禁重跑声明（脚本名 + 用途；执行细节在对应策略 strategy.md 与宿主工具）",
     "review_token_exception": "报告命名 token 例外（swe_coding 报告在 coding-do 目录，其余与被审产物同目录）"
   },
   "stages": {
@@ -69,25 +69,25 @@
       "mechanical_gates": [
         {
           "id": "GATE-LAYOUT",
-          "script": "scan_arch.py",
+          "script": "yxspec_swe_scan_arch",
           "subcommand": "layout-check",
           "covers": "SW-ARCH 章节/表格/模块编号唯一性"
         },
         {
           "id": "GATE-IF-CONSISTENCY",
-          "script": "scan_arch.py",
+          "script": "yxspec_swe_scan_arch",
           "subcommand": "arch-if-consistency-check",
           "covers": "IF-MOD 1:1 + 溯源 + freeze"
         },
         {
           "id": "GATE-SHARED-TYPES",
-          "script": "scan_arch.py",
+          "script": "yxspec_swe_scan_arch",
           "subcommand": "shared-types-validate",
           "covers": "shared-types 三区分类"
         },
         {
           "id": "GATE-ARCH-COMPLETE",
-          "script": "scan_arch.py",
+          "script": "yxspec_swe_scan_arch",
           "subcommand": "mapping-validate",
           "covers": "quality_decisions 齐全 + new 模块 duty 非空",
           "args": [
@@ -120,19 +120,19 @@
       "mechanical_gates": [
         {
           "id": "GATE-PLAN-VALIDATE",
-          "script": "plan_io.py",
+          "script": "yxspec_swe_plan_io",
           "subcommand": "validate-tasks",
           "covers": "阻塞决议闭环 + SWR 覆盖 + evolve 基线 + 字面黑名单 + 集成装配 + upstream_apis"
         },
         {
           "id": "GATE-PLAN-LINT",
-          "script": "plan_lint.py",
+          "script": "yxspec_product_plan_lint",
           "subcommand": null,
           "covers": "R1 符号存在性 + R2 占位值 + R3 契约防漂移 + R4 委托对照 + R5 粒度 + R6 COMMON 引用 + R7 锚点存在性"
         }
       ],
       "report_dir_batch": "plan",
-      "_note_batch": "批次布局：swe-coding-plan 产物落 project/tasks/coding-{seq}/plan/；report_dir_batch=plan 时由 run.py 解析为 <当前批次>/plan"
+      "_note_batch": "批次布局：swe-coding-plan 产物落 project/tasks/coding-{seq}/plan/；report_dir_batch=plan 时由 stage-router 宿主工具解析为 <当前批次>/plan"
     },
     "swe_coding": {
       "target_glob": "project/source/**/*.c",
@@ -145,27 +145,27 @@
       "mechanical_gates": [
         {
           "id": "GATE-TASKS-STATUS",
-          "script": "coding_review.py",
+          "script": "yxspec_swe_coding_review",
           "subcommand": null,
           "flag": "--check-tasks-status",
           "covers": "plan tasks[] 全 done + 无 open 阻塞"
         },
         {
           "id": "GATE-TBD-SCAN",
-          "script": "coding_review.py",
+          "script": "yxspec_swe_coding_review",
           "subcommand": null,
           "covers": "源文件 TBD/TODO/FIXME 扫描（前 5 条）"
         },
         {
           "id": "GATE-ORPHAN",
-          "script": "coding_review.py",
+          "script": "yxspec_swe_coding_review",
           "subcommand": null,
           "flag": "--check-orphans",
           "covers": "反死代码：新增非 static 业务出口须有调用者"
         },
         {
           "id": "GATE-BASELINE-DIFF",
-          "script": "coding_review.py",
+          "script": "yxspec_swe_coding_review",
           "subcommand": null,
           "flag": "--check-baseline",
           "covers": "evolve baseline_frozen.public_apis 签名级漂移"

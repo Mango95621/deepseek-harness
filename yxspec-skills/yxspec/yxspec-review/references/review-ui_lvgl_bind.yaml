@@ -15,13 +15,13 @@ meta:
   # 复跑而非引用生成期输出——审查须基于产物当前实际状态；门禁 fail 直接记为偏离/阻塞，不进入人工判定。
   mechanical_gates:
     - id: GATE-STALE
-      command: scripts/stale_check.py --root <ws> --spec-id <spec>（yxspec-ui-lvgl 包内）
+      command: yxspec_ui_design_freshness_stale_report { root: '<ws>', specId: '<spec>', json: true }
       covers: 产物与上游指纹一致性（sw-srs / signal-binding / registry / msg_ids.h 变更后未重跑即 fail）
     - id: GATE-BIND-CHECK
-      command: scripts/bind_registry_check.py --root <ws> --spec-id <spec>（不带 --write）
+      command: yxspec_ui_design_binding_registry_anchor { root: '<ws>', specId: '<spec>' }
       covers: 四项绑死校验（swr_id 在 id-map / token 在 signal-binding / msg_id 在 msg_ids.h 且类别相符 / 无残留状态）
     - id: GATE-GATE-BIND
-      command: scripts/gate_ui_lvgl.py --gate bind --root <ws> --spec-id <spec>
+      command: yxspec_ui_design_gatecheck_nine_gates { root: '<ws>', specId: '<spec>', json: true }
       covers: 九项前置输入仍齐备（上游未被回退）
 
 checklist:
@@ -30,20 +30,20 @@ checklist:
     item: 对照表 v2 每一行是否带可解析的 SWR 编号与来源概述
     severity: Major
     automated: true
-    automation_command: bind_registry_check.py
+    automation_command: yxspec_ui_design_binding_registry_anchor
     criteria: >
       动态绑定行的 swr_id 非空、形如 <spec>-SWR-<TYPE>-<NNNN>、且能在 id-map 中解析到；
       行内同时给出 SWR 标题作为来源概述，使读者无须回翻 sw-srs 即可判定该行绑定的语义来源；
       静态装饰行（status=static）与本地交互行（status=ui_local）的 swr_id 允许为空。
       无"有绑定无来源"或"来源编号不存在"的行。
-    evidence: ui-ue-mapping-<page>.md 绑定表；id-map-<spec>.json；bind_registry_check.py 校验①输出
+    evidence: ui-ue-mapping-<page>.md 绑定表；id-map-<spec>.json；yxspec_ui_design_binding_registry_anchor 校验①输出
 
   - id: CHK-UILVGL-002
     category: 触发源闭环
     item: 触发源 token 是否全部可解析并与 signal-binding 接收集一致
     severity: Major
     automated: true
-    automation_command: extract_trigger_map.py
+    automation_command: yxspec_ui_design_triggers_extract
     criteria: >
       每条动态绑定行的 trigger 取值为 BUS/MSG[/SIGNAL] 形态且可在 project/specs/protocols/*.json
       逐字解析（V38 口径）；消费信号集合与 project/config/signal-binding.json 的接收信号集合
@@ -56,7 +56,7 @@ checklist:
     item: 绑定是否落在消息 ID 锚点上，缺口是否走澄清而非杜撰
     severity: Major
     automated: true
-    automation_command: bind_registry_check.py
+    automation_command: yxspec_ui_design_binding_registry_anchor
     criteria: >
       status ∈ {bound, page_switch} 的每行 msg_id 必须是
       project/source/app_src/include/msg_ids.h 中真实存在的枚举名
@@ -84,9 +84,9 @@ checklist:
     item: 上游变更后产物是否已重跑，未重跑的是否标 stale
     severity: Minor
     automated: true
-    automation_command: stale_check.py
+    automation_command: yxspec_ui_design_freshness_stale_report
     criteria: >
       sw-srs / signal-binding 变更后 trigger-map 与全部 v2 对照表已重跑（指纹一致）；
       registry 或 msg_ids.h 变更后 v2 对照表与 registry-diff 已重跑；确未重跑的产物在报告中
       显式标注 stale 并说明影响范围，不得静默交付过期契约。
-    evidence: stale_check.py 输出；产物 frontmatter 指纹行
+    evidence: yxspec_ui_design_freshness_stale_report 输出；产物 frontmatter 指纹行

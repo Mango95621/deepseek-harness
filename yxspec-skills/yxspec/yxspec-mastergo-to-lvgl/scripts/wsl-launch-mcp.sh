@@ -159,19 +159,12 @@ run_check() {
     echo "  bridge :${BRIDGE_PORT}      : 未监听 —— Designer 未就绪"; rc=1
   fi
 
-  echo "── 本 skill 依赖 ─────────────────────────"
-  # Python 侧脚本（暂存 / 验收 / 对照表）在 WSL 内跑
-  if command -v python3 >/dev/null; then
-    echo "  python3            : $(python3 -V 2>&1)"
-    python3 -c 'import PIL' 2>/dev/null \
-      && echo "  Pillow             : OK ($(python3 -c 'import PIL;print(PIL.__version__)'))" \
-      || { echo "  Pillow             : 缺失 —— pip3 install Pillow"; rc=1; }
+  echo "── 运行时依赖 ────────────────────────────"
+  if command -v node >/dev/null; then
+    echo "  node               : $(node -v)"
   else
-    echo "  python3            : 缺失"; rc=1
+    echo "  node               : 缺失 —— 宿主工具运行需要 Node"; rc=1
   fi
-  local resize="$HOME/.claude/skills/beken-lvgl-ui-designer/scripts/resize-image.py"
-  [ -f "$resize" ] && echo "  resize-image.py    : $resize" \
-                   || { echo "  resize-image.py    : 缺失 —— 见 SKILL.md §2.3"; rc=1; }
 
   echo "──────────────────────────────────────────"
   [ "$rc" -eq 0 ] && echo "体检通过。" || echo "体检发现问题（见上）。"

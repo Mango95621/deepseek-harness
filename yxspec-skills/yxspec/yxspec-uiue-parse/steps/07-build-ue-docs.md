@@ -50,7 +50,7 @@ uiue_ue_slim_migrate { classifyOnly: true }
 | 原文保留 | note_join `element_notes` 每条唯一原文以 `〔设计注：原文〕` 留在对应元素行 |
 | 信息来源（硬） | **UE 的一切内容只来自 MasterGo**：设计注/屏旁备注（`note_join.json`）、组件变体状态（manifest `variant`：集合 / 本帧取值 / 全部取值）、文本显示文字（manifest `text`）、元素名与层级。**禁止**整车实现、代码基线、行业常识、几何推导跳转、从元素名猜动态性；没有出处的不写（缺口进覆盖报告）。带 `variant` 的元素，该元素行必须逐字写 `〔变体：<set>｜本帧：<current>｜全部：<all 用 / 连接>〕`（机检核对），另用中文说明状态含义（只写取值名/设计注能支撑的）；集合只定义一态的如实写「设计稿仅提供 X 态」 |
 | 零臆造 | MasterGo 没写的**不写、不放占位**（本技能不设澄清、不提问；缺口由覆盖报告承载）；`〔待确认：<原因>〕` 只用于 MasterGo 数据本身冲突/错挂（如屏旁备注挂到了别的屏）；状态栏公共件问题写入 `ue/_公共/状态栏.md`「未决项」节，由主 agent 汇总）；**禁止**推断补全，禁写「本帧为默认态」类帧描述 |
-| 变体与素材 | `all` 是状态语义，**不是素材清单**：切图按帧按节点导出，未在本包任何帧渲染过的态没有图。写完后主 agent 跑 `scripts/ue_variant_asset_coverage.py` 生成 `extracted/uiue/variant-asset-coverage.json`；该清单报 **variant_foreign**（取值挂在别的元素名下，如 auto ← defrost）的行必须在正文补 `〔待确认：<冲突>〕`，否则 `ue_wave_accept.py` H1 判失败；`current_conflict`（同名同本帧取值但切图不同）由 H2 告警提示人工核对 |
+| 变体与素材 | `all` 是状态语义，**不是素材清单**：切图按帧按节点导出，未在本包任何帧渲染过的态没有图。写完后主 agent 跑 `uiue_ue_variant_asset_coverage {}` 生成 `extracted/uiue/variant-asset-coverage.json`；该清单报 **variant_foreign**（取值挂在别的元素名下，如 auto ← defrost）的行必须在正文补 `〔待确认：<冲突>〕`，否则 `uiue_ue_wave_accept` H1 判失败；`current_conflict`（同名同本帧取值但切图不同）由 H2 告警提示人工核对 |
 | 输出契约 | 返回 `{written: [...], pending_marks: [{screen, item}], failed: [...]}` |
 | 重试 | `retry_max` = `1`，重派带上次失败原因；失败一律上报，**禁止**主 agent 静默代写 |
 | 纪律 | 不执行 git、不写台账、不越界改别人屏 |
@@ -63,7 +63,7 @@ uiue_domain_doc { tree: 'project/traceability/uiue-parse/anno_map.json', nameMap
 
 - **原文照录**；`【NN-NN】` 按 `name_map.anno` 解析为当前大仓内小仓名（映射按大仓限定）；流程分支保持原文；MasterGo 没写的不写。
 - 跳转关系同时进各小仓 UE「§五 界面跳转」（每条落起点屏），大仓文档留完整原文表。
-- 无大仓级内容不生成空文件；rc 非 0 → 停步，**不得**手写 `_大仓说明.md` 顶替脚本。
+- 无大仓级内容不生成空文件；rc 非 0 → 停步，**不得**手写 `_大仓说明.md` 顶替工具。
 
 ### ④ 收口（主 agent 必做）
 
@@ -78,7 +78,7 @@ uiue_ue_wave_accept {}
    检查：五节齐全 / 别名口径、页头 UE_P 与元素数、manifest 元素名全覆盖、设计注原文留存、无骨架占位、动态铁律、UI 链有效、无旧结构残留（ASCII 图 / 元素 id 列 / 溯源节 / 待确认章 / 残留澄清链接）。
 3. 去重：同一事实不在两屏重复承载（同构屏走别名）；越界写入（ui/ue 互串）零容忍。失败屏重派或上报——**不静默吞掉**。
 
-> 存量产物从旧「八节」结构迁移：`uiue_ue_slim_migrate {}`（dry-run，报告与预览落 `project/traceability/uiue-parse/ue-slim/`）→ 确认后 `--apply`。已是新结构时脚本拒绝重跑。
+> 存量产物从旧「八节」结构迁移：`uiue_ue_slim_migrate {}`（dry-run，报告与预览落 `project/traceability/uiue-parse/ue-slim/`）→ 确认后加 `apply: true`。已是新结构时工具拒绝重跑。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

@@ -279,7 +279,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'next', node: 'ne
 
 | # | 步骤 | 产物（名 = 路径） | 完成语义（post） |
 |---|---|---|---|
-| 1 | brief-gen | sys_briefing=`project/inputs/extracted/sys/sys-briefing.yaml` | sys-briefing.yaml 落盘且 run.py rc=0，用户已确认批次方案 |
+| 1 | brief-gen | sys_briefing=`project/inputs/extracted/sys/sys-briefing.yaml` | sys-briefing.yaml 落盘且策略宿主工具 rc=0，用户已确认批次方案 |
 | 2 | worker-spawn | extract_dir=`project/inputs/extracted/sys` | extracted/sys/ 下 sys-extract-batch*-checked.md + quality-report-batch*.md 全部落盘（每 batch 双产物）+ prd-valid-ids.txt 归一去重落盘 |
 | 3 | finalizer-merge | sys_req=`project/specs/sys`<br>extract_dir_out=`project/inputs/extracted/sys` | sys-merged.yaml + sys-partition-*.yaml + sys-section-*.md + sys-section-META.md + sys-req-{spec_id}.md 落盘，附录 A.3 非 RED |
 | 4 | quality-merge | quality_summary=`project/inputs/extracted/sys/quality-summary.md` | 质量汇总报告落盘且四态判定 ∈ {GREEN, YELLOW, RED→回退轮数≤上限}；无 escalated |
@@ -403,7 +403,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'next', node: 'ne
 | # | 步骤 | 产物（名 = 路径） | 完成语义（post） |
 |---|---|---|---|
 | 1 | sandbox-prepare | sandbox_meta=`project/tasks/.it-sandbox-meta.json` | `project/tasks/.it-sandbox-meta.json` 存在（或 --skip-pick 手动模式已确认当前分支为 develop/customer/linux/it-sandbox） |
-| 2 | gate-check | gate_snapshot=`project/traceability/invocations/swe-integration-verify/gate.json` | run.py rc=0（硬门全过；软门可为 warn）且 gate 逐项结论已向用户展示 |
+| 2 | gate-check | gate_snapshot=`project/traceability/invocations/swe-integration-verify/gate.json` | 宿主工具 rc=0（硬门全过；软门可为 warn）且 gate 逐项结论已向用户展示 |
 | 3 | grouping | proposal_dir=`project/inputs/extracted/swe-it` | `project/inputs/extracted/swe-it/it-grouping-proposal.md` 落盘且含 ≥1 分组（逐条含 level/group_id/参与模块/被测接口/理由）且用户已确认 |
 | 4 | brief-pack | brief_dir=`project/inputs/extracted/swe-it` | 提案内每个分组的 `project/inputs/extracted/swe-it/sw-it-brief-{group_id}.md` 落盘且 7 节齐全 |
 | 5 | spawn-it-workers | task_queue=`project/tasks/task_sw_it.json`<br>integration_dir=`project/tests/integration`<br>trace_dir=`project/tests/reports/traceability` | 队列中全部分组状态 ∈ {done, failed}（无一悬空）且每 done 分组的 test_it_{group_id_lower}.c / it-{group_id_lower}_trace.yml / _cmake_snippet_{group_id}.txt 三件落盘 |
@@ -435,7 +435,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'next', node: 'ne
 |---|---|---|---|
 | 1 | fresh-archive | —（纯分析/查询步，无产物） | 无 --fresh 请求（自跳，零产物）或 project/.fresh-archive/{run_id}/sqt-tp-{spec_id}.OLD.md 已就位且 .gitignore 含 .fresh-archive |
 | 2 | gate-check | gate_status=`project/inputs/extracted/sqt-strategy/gate-status.json` | project/inputs/extracted/sqt-strategy/gate-status.json 落盘（rc 语义：0 全过 / 2 带警告过 / 1 阻塞） |
-| 3 | tp-render | audit_report=`project/inputs/extracted/sqt-strategy/tp-structure-audit.json`<br>sqt_tp_dir=`project/specs/sqt-tp`<br>cap_api=`project/specs/sqt-tp/peripheral_skill_capability_api.md`<br>stim_map=`project/specs/sqt-tp/stimulus_observation_map.md`<br>step_cap=`project/specs/sqt-tp/step_capability.md` | project/specs/sqt-tp/sqt-tp-{spec_id}.md 落盘且 structure run.py rc=0（或仅 WARN） |
+| 3 | tp-render | audit_report=`project/inputs/extracted/sqt-strategy/tp-structure-audit.json`<br>sqt_tp_dir=`project/specs/sqt-tp`<br>cap_api=`project/specs/sqt-tp/peripheral_skill_capability_api.md`<br>stim_map=`project/specs/sqt-tp/stimulus_observation_map.md`<br>step_cap=`project/specs/sqt-tp/step_capability.md` | project/specs/sqt-tp/sqt-tp-{spec_id}.md 落盘且 structure 宿主工具 rc=0（或仅 WARN） |
 | 4 | cr-finalize | stub_check=`project/inputs/extracted/sqt-strategy/cr-finalize-status.json` | 无 pending stub（自跳，零产物）或 cr-{id}-impact.md 已回填 + sqt-tp 变更历史行已追加 + cr_index.md 已刷新 |
 
 #### sqt-tr-analysis（7 步）
@@ -509,11 +509,11 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'next', node: 'ne
 
 | # | 步骤 | 产物（名 = 路径） | 完成语义（post） |
 |---|---|---|---|
-| 1 | diff-scan | change_root=`project/changes/cr-active`<br>diff_report=`project/inputs/extracted/change/diff-report.json` | diff-report.json 落盘且每个 input 文件均有比对结论（新增源/修改源/语义待核），策略 run.py rc=0 |
-| 2 | stage-infer | impact=`project/inputs/extracted/change/impact.json` | impact.json 落盘且 affected_stages 非空（或显式记录仅 §4 登记），策略 run.py rc=0 |
-| 3 | cr-doc | cr_doc=`project/changes/cr-active/cr-active.md` | project/changes/cr-{id}/cr-{id}.md 落盘且 frontmatter affected_stages 与 impact.json 一致，策略 run.py rc=0 |
-| 4 | stub-scaffold | specs_root_out=`project/specs` | 每个 specs-owning 受影响阶段的 cr-{id}-impact.md 均落盘（status: pending），策略 run.py rc=0 |
-| 5 | index-rebuild | cr_index_md=`project/changes/cr_index.md`<br>index_json=`project/changes/changes-index.json` | cr_index.md 与 changes-index.json 均重建且含本 CR，validate rc=0，策略 run.py rc=0 |
+| 1 | diff-scan | change_root=`project/changes/cr-active`<br>diff_report=`project/inputs/extracted/change/diff-report.json` | diff-report.json 落盘且每个 input 文件均有比对结论（新增源/修改源/语义待核），策略宿主工具 rc=0 |
+| 2 | stage-infer | impact=`project/inputs/extracted/change/impact.json` | impact.json 落盘且 affected_stages 非空（或显式记录仅 §4 登记），策略宿主工具 rc=0 |
+| 3 | cr-doc | cr_doc=`project/changes/cr-active/cr-active.md` | project/changes/cr-{id}/cr-{id}.md 落盘且 frontmatter affected_stages 与 impact.json 一致，策略宿主工具 rc=0 |
+| 4 | stub-scaffold | specs_root_out=`project/specs` | 每个 specs-owning 受影响阶段的 cr-{id}-impact.md 均落盘（status: pending），策略宿主工具 rc=0 |
+| 5 | index-rebuild | cr_index_md=`project/changes/cr_index.md`<br>index_json=`project/changes/changes-index.json` | cr_index.md 与 changes-index.json 均重建且含本 CR，validate rc=0，策略宿主工具 rc=0 |
 
 #### feedback（4 步）
 
@@ -528,7 +528,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'next', node: 'ne
 
 | # | 步骤 | 产物（名 = 路径） | 完成语义（post） |
 |---|---|---|---|
-| 1 | stage-router | —（纯分析/查询步，无产物） | matrix run.py rc=0（门控全过）且 stats.mechanical_gates 已宣示 |
+| 1 | stage-router | —（纯分析/查询步，无产物） | matrix 宿主工具 rc=0（门控全过）且 stats.mechanical_gates 已宣示 |
 | 2 | artifact-load | —（纯分析/查询步，无产物） | 审查对象路径 + 检查单已加载确认（模块化 stage：选定模块名与产物路径回显） |
 | 3 | item-review | —（纯分析/查询步，无产物） | 逐项判定完成（检查单每条均有结果）且模块化 stage 的累加报告已落盘 |
 | 4 | verdict-derive | —（纯分析/查询步，无产物） | verdict 已推导且回显（rc 语义：approved=0 / conditional=3 / rejected=4） |
@@ -602,8 +602,8 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'next', node: 'ne
 
 | 旧单体内容 | 新架构落位 |
 |---|---|
-| Runtime binding：随包 scripts/ 定位 + package root 不参与 workspace 推导 | **已废除**——单仓基线，宿主 cwd 即仓根；无随包定位、无 marker 探测（旧 resolve_workspace.py 删除理由） |
-| resolve_workspace.py --require project/tasks（零候选/多候选停步报 WORKSPACE_ROOT_NOT_FOUND / AMBIGUOUS） | **已废除**——推荐「续跑/启动」改成读 `project/traceability/<stage>/<stage>.cursor`（宿主注入的步进游标）；工作区不适用时在报告附注如实标注，不再有 resolver JSON envelope |
+| Runtime binding：随包脚本定位 + package root 不参与 workspace 推导 | **已废除**——单仓基线，宿主 cwd 即仓根；无随包定位、无 marker 探测（旧 resolve_workspace 脚本删除理由） |
+| 旧 resolve_workspace 脚本 --require project/tasks（零候选/多候选停步报 WORKSPACE_ROOT_NOT_FOUND / AMBIGUOUS） | **已废除**——推荐「续跑/启动」改成读 `project/traceability/<stage>/<stage>.cursor`（宿主注入的步进游标）；工作区不适用时在报告附注如实标注，不再有 resolver JSON envelope |
 | Authority：V+ 工作流阶段顺序与审查门控（下方权威映射表为单一事实源） | 本注册表（编排图 + 各命令产物声明 + 审查门控与路由节）= 同类单一事实源；重打包再生，运行期零仓依赖 |
 | 权威映射表 26 行｜stage_token 列 | **唯一权威 = review 命令 stage-router 的 stage_matrix.json**（审查门控与路由节全文烘焙）；本命令不另立阶段清单 |
 | 权威映射表｜下一步表达列（能力描述 + 已迁移流程附实指 skill 名） | **本注册表命令清单**（命名 = commands/<目录名>）；stage_token → 本仓命令的对号由「被审产物路径证据」给出，**禁止用 stage token 拼 yxspec-<token>** |

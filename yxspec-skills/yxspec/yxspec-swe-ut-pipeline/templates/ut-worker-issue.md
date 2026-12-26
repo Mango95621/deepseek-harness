@@ -5,8 +5,8 @@
 #   ① `${...}` 与宿主 bash 变量展开歧义，注入正文里直接出现 `${MODULE_ID}` 会被 agent 误当
 #      shell 变量而非「待填锚点」；② 本 cell 的 yxspec_render_prompt（同源拷贝）就是机械锚点渲染器，
 #      统一锚点形制即统一工具）。
-# 渲染方式：由 remote-dispatch 策略用本 cell 的机械锚点渲染器（scripts/yxspec_render_prompt；
-#   strategy.md ③ 给出完整命令行）按 --map 逐锚点替换后，
+# 渲染方式：由 remote-dispatch 策略用本 cell 的机械锚点渲染器（yxspec_render_prompt；
+#   strategy.md ③ 给出完整调用）按 map 逐锚点替换后，
 #   作为 multica issue_create 的 description 全文发出（渲染产物全文不经主 agent 上下文）。
 #   必含锚点（缺失即渲染 rc=3 停步）：<MODULE_ID> <MODULE_NAME> <BASELINE_ACTION> <BRIEFING_PACK>
 #   <BASE_BRANCH> <APP_BRANCH> <REPO_URL> <REPO_DIR> <PIPELINE_VERSION>

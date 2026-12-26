@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-mastergo-to-lvgl'
 description: 'UI-UE UI 还原编排（仅由用户显式调用）：把 MasterGo 切图包（manifest.json 1x 坐标权威 + @2x PNG）按元素表精确还原到 Beken LVGL UI Designer 工程，并先以「已验证切图包」为金标准把 UIUE 元素表重建到作业树 project/inputs/parsed_ui_ue/ui-v4（v4 规范，ui 源树只读）、跑收工门控，再实机入库建页、双验收、素材库去重，最后产出《资源命名对照表.md》交 UE 逻辑层，并落下游 ui-lvgl 硬门⑤⑥ 要的上游交接件（pages/<page>/v1 对照表 + 动态元素登记）。贯穿 UIUE 文档验证闭环（文档→实机→效果图对照→回修）。切图包解析/暂存去重/元素表重建/文档校验/收工门控/素材入库/建页/双验收/素材库去重/对照表与上游交接件全部下放各 step cell，主 agent 一次一步派发。'
-principle: '第一原则：① 坐标权威单一——manifest 的 x/y/w/h 是 1x 逻辑值、PNG 是 @2x，Designer 内一律用 1x；所有改动走 MCP，禁直接编辑 .bkprj 或工程 assets/；② 真值层级——基线实现（代码 + rodata）＞ 设计效果图 ＞ 设计切片/manifest 坐标，冲突按 §8.4 记录不静默；③ 验证独立性——禁止用「来自效果图的补偿层」充当元素（整屏 + 全不透明 + 与效果图逐像素相同的底图判硬门失败），design-crop 是兜底手段且用过必须在验证记录注明「该屏 diff 不构成独立验证」；④ 均值 diff 不作齐全性判据——局部丢元素会被整图平均稀释（实测 8 个元素消失仍只有 3.376/255），必须配白名单/逐元素/覆盖缺口三类元素级校验；⑤ Designer 边界诚实——MCP 无「事件补 UE 行为」能力，Designer 事件只表达「操作控件→改界面状态」，整车状态机归编码阶段实跑验证；⑥ 未决项交人裁决——机器判不了的差异如实报数并给备选，不自行圆场；⑦ 事务性写入——MCP 改动在 Designer 里是「待保存」，每轮改完必须提醒用户点保存（用户放弃则组件全没，按步骤重放即可恢复，素材库不受影响）；⑧ 严格串行——同一时刻只允许一个会话操作同一 Designer 工程，一屏的 add_page + batch_update + switch_page + 截图必须同轮连续完成；遇 NO_PROJECT_OPEN / NOT_IN_WORKSPACE / AI_WORKSPACE_PATH_REQUIRED / AI_WORKSPACE_MISMATCH 立即停下告知用户，不盲试。编排薄壳：主 agent 盲执行、一次一步，每步以落盘产物 + run.py rc 为唯一完成依据。运行态三分区：流程产物落 project/inputs/ 与 project/specs/、遥测落 project/traceability/<stage>/、留痕与游标落 project/traceability/——禁止 /tmp 与 project/ 外路径。'
+principle: '第一原则：① 坐标权威单一——manifest 的 x/y/w/h 是 1x 逻辑值、PNG 是 @2x，Designer 内一律用 1x；所有改动走 MCP，禁直接编辑 .bkprj 或工程 assets/；② 真值层级——基线实现（代码 + rodata）＞ 设计效果图 ＞ 设计切片/manifest 坐标，冲突按 §8.4 记录不静默；③ 验证独立性——禁止用「来自效果图的补偿层」充当元素（整屏 + 全不透明 + 与效果图逐像素相同的底图判硬门失败），design-crop 是兜底手段且用过必须在验证记录注明「该屏 diff 不构成独立验证」；④ 均值 diff 不作齐全性判据——局部丢元素会被整图平均稀释（实测 8 个元素消失仍只有 3.376/255），必须配白名单/逐元素/覆盖缺口三类元素级校验；⑤ Designer 边界诚实——MCP 无「事件补 UE 行为」能力，Designer 事件只表达「操作控件→改界面状态」，整车状态机归编码阶段实跑验证；⑥ 未决项交人裁决——机器判不了的差异如实报数并给备选，不自行圆场；⑦ 事务性写入——MCP 改动在 Designer 里是「待保存」，每轮改完必须提醒用户点保存（用户放弃则组件全没，按步骤重放即可恢复，素材库不受影响）；⑧ 严格串行——同一时刻只允许一个会话操作同一 Designer 工程，一屏的 add_page + batch_update + switch_page + 截图必须同轮连续完成；遇 NO_PROJECT_OPEN / NOT_IN_WORKSPACE / AI_WORKSPACE_PATH_REQUIRED / AI_WORKSPACE_MISMATCH 立即停下告知用户，不盲试。编排薄壳：主 agent 盲执行、一次一步，每步以落盘产物 + 宿主工具 rc 为唯一完成依据。运行态三分区：流程产物落 project/inputs/ 与 project/specs/、遥测落 project/traceability/<stage>/、留痕与游标落 project/traceability/——禁止 /tmp 与 project/ 外路径。'
 inputs: '{"cutout_src": "project/inputs/mastergo-src", "rebuilt_pages": "project/inputs/parsed_ui_ue/ui-v4", "page_docs": "project/inputs/parsed_ui_ue/ui"}'
 outputs: '{"staging": "project/inputs/mastergo-lvgl/staging", "import_list": "project/inputs/mastergo-lvgl/staging/import_list.json", "transition_index": "project/inputs/parsed_ui_ue/transition-index.json", "transition_index_md": "project/inputs/parsed_ui_ue/transition-index.md", "rebuilt_pages": "project/inputs/parsed_ui_ue/ui-v4", "rebuild_report": "project/inputs/mastergo-lvgl/rebuild-report.json", "element_audit": "project/inputs/mastergo-lvgl/audit/element-audit.json", "audit_report": "project/inputs/mastergo-lvgl/audit/audit-report.json", "gate_index": "project/inputs/mastergo-lvgl/gate/gate-index.json", "library_report": "project/inputs/mastergo-lvgl/gate/体检表.json", "asset_import_log": "project/inputs/mastergo-lvgl/asset-import-log.json", "preflight": "project/traceability/invocations/mastergo-to-lvgl/preflight.json", "build_plan": "project/traceability/invocations/mastergo-to-lvgl/build-plan.json", "build_report": "project/inputs/mastergo-lvgl/page-build-report.json", "verify_report": "project/inputs/mastergo-lvgl/verify-render-report.json", "dedup_plan": "project/inputs/mastergo-lvgl/asset-dedup-plan.json", "refine_report": "project/inputs/mastergo-lvgl/asset-refine-report.json", "mapping_table": "project/specs/mastergo-lvgl/资源命名对照表.md", "ui_ue_mapping_v1": "project/specs/ui-lvgl/pages/*/ui-ue-mapping-v1.md", "dynamic_elements": "project/specs/ui-lvgl/pages/*/dynamic-elements.json"}'
 disable-model-invocation: true
@@ -50,14 +50,14 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-mastergo-to-lvgl', stage: 'mastergo-to-lvgl', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
 4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-mastergo-to-lvgl', stage: 'mastergo-to-lvgl', goto: '<目标步名>' }`。
 
-**禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
+**禁止任意跳步/合并**：宿主工具一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。
 
 
 ## 步协议（每步收尾通用纪律）
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

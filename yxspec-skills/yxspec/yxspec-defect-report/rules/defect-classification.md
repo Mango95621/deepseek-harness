@@ -1,8 +1,8 @@
 # 缺陷分类权威摘要（defect-report）
 
-> **单一权威**：本文件是**提示词级摘要**，可执行权威是 `scripts/yxspec_build_def_context::classify_failure()` /
+> **单一权威**：本文件是**提示词级摘要**，可执行权威是 `yxspec_build_def_context::classify_failure()` /
 > `classify_responsibility_class()`（外加 `derive_defect_fields()` / `compute_severity_from_tags()` 的严重度推导）。
-> 若本文件与 Python 代码冲突，**以代码为准**。
+> 若本文件与实现代码冲突，**以代码为准**。
 > 本文件逐字收编源技能 `SKILL.md`「责任归属判定规则（单一权威）」+「严重度与优先级判定规则（两套独立字段）」
 > 两节（源 L45-63 / L316-350），供 agent 判断时阅读；**不得据此另建第二套分类实现**。
 

@@ -18,15 +18,15 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**策略：uiue（文档健康检查 + 拼装预检，脚本）** —— 一条命令两件事：`check`（合法性）与 `assemble/diff`（聚合一致性）。判据、基线数值与踩坑见 `project/traceability/mounts/references/audit-criteria.md`。
+**策略：uiue（文档健康检查 + 拼装预检，宿主工具）** —— 一条命令两件事：`mode: 'check'`（合法性）与 `mode: 'assemble|diff|all'`（聚合一致性）。判据、基线数值与踩坑见 `project/traceability/mounts/references/audit-criteria.md`。
 
 ```
 yxspec_mastergo_docverify_uiue { command: 'verify', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', expect: '效果图', mode: 'all', font: '', out: '', index: 'project/inputs/mastergo-lvgl/audit/audit-report.json', json: true, page: ['project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>'] }
 ```
 
-**① 健康检查（`--mode check`）** —— 逐条列出：**断链**（`file` 在页面目录与 ui 根目录两种基准下都解析不到）、**重名**（LVGL 组件名必须页内唯一）、**尺寸**（声明 w/h vs 实际 PNG 的 1x/2x 对应，容忍 @2x 的 ±1 取整）、**越界**（按 `manifest.canvas` 判，不是硬编码画布）、**z 序**（首项非 1 或存在重复 z）。
+**① 健康检查（`mode: 'check'`）** —— 逐条列出：**断链**（`file` 在页面目录与 ui 根目录两种基准下都解析不到）、**重名**（LVGL 组件名必须页内唯一）、**尺寸**（声明 w/h vs 实际 PNG 的 1x/2x 对应，容忍 @2x 的 ±1 取整）、**越界**（按 `manifest.canvas` 判，不是硬编码画布）、**z 序**（首项非 1 或存在重复 z）。
 
-**② 拼装预检（`--mode assemble|diff|all`）** —— 按 manifest z 序合成期望图，与 `效果图` 做**块级 diff**：差异按 32px 网格归类，**仅文本元素覆盖的热区记「文本预期差异」**，其余记「真实差异」——文本未渲染不污染判定。产物落 `_verify/`（或 ``）：`composite.png` / `diff_heat.png` / `report.md` / `blocks.json`（可机读续处理），并由 `--index` 汇总逐屏判定与计数。
+**② 拼装预检（`mode: 'assemble|diff|all'`）** —— 按 manifest z 序合成期望图，与 `效果图` 做**块级 diff**：差异按 32px 网格归类，**仅文本元素覆盖的热区记「文本预期差异」**，其余记「真实差异」——文本未渲染不污染判定。产物落 `_verify/`（或 ``）：`composite.png` / `diff_heat.png` / `report.md` / `blocks.json`（可机读续处理），并由 `index` 汇总逐屏判定与计数。
 
 - **`stats` 分区口径（必读）**：报告带 `mean_struct`（结构区，**扣掉文字区与排除区**）/ `mean_text` / `text_frac` / `mean_excl` / `excl_frac` / `resample`。**文字区因设计字体与渲染字体字形差必然有残差，单列报数、不设线**；**结构区才是「元素表能否忠实复现设计稿」的判据**。文字（含中文）一律以设计切片交付的屏，文字区为空 → 结构区 ≡ 全图。
 - **排除区**：`manifest.gate.exclude` 与 `annotation_layer[].mask`（设计稿批注圆圈等）的像素**不计入结构区**，单列 `mean_excl` 报数——否则等于拿设计稿自己的批注去判文档缺陷。`mean_all` **不受排除影响**（保持与历史数值可比）。
@@ -35,9 +35,9 @@ yxspec_mastergo_docverify_uiue { command: 'verify', uiRoot: 'project/inputs/pars
 
 **③ 分区报数（素材取自效果图时必须做）**：一旦某屏大量使用 design-crop，其拼装 diff **不构成独立验证**——报告须分区报数（结构装饰区 / 文字区分开），验收线：非文字区 ≤2/255，有中文字体渲染的屏整体 ≤8/255 且文字区单列；并在验证记录里注明「该屏 diff 不构成独立验证」。
 
-**停步语义**：`rc=0` 全部目标屏跑完（**不代表通过**——本策略只报数不判负，通过与否由 doc-gate 步的门控裁决）；`rc=2` 输入不可读（屏目录缺 manifest.json / 效果图不可读 / `--ui-root` 不存在）。**本策略不得向 UI md 或任何交付文档写入"✅/0 热区块"这类无门控证据的结论。**
+**停步语义**：`rc=0` 全部目标屏跑完（**不代表通过**——本策略只报数不判负，通过与否由 doc-gate 步的门控裁决）；`rc=2` 输入不可读（屏目录缺 manifest.json / 效果图不可读 / `uiRoot` 不存在）。**本策略不得向 UI md 或任何交付文档写入"✅/0 热区块"这类无门控证据的结论。**
 
-**策略：five-checks（元素级五类检查，脚本）** —— 一个 CLI 五个子命令。判据、试点基线数值与 v3→v4 踩坑见 `project/traceability/mounts/references/audit-criteria.md`。**判负级别已分层**（源原文口径）：`visibility` / `geometry` 是**硬项**（有发现项 rc=1）；`locate` / `redundancy` / `gap` / `ink` 是**提示项**（rc 恒 0，发现项进 payload，由人裁决）。
+**策略：five-checks（元素级五类检查，宿主工具）** —— 一个宿主工具五个子命令。判据、试点基线数值与 v3→v4 踩坑见 `project/traceability/mounts/references/audit-criteria.md`。**判负级别已分层**（源原文口径）：`visibility` / `geometry` 是**硬项**（有发现项 rc=1）；`locate` / `redundancy` / `gap` / `ink` 是**提示项**（rc 恒 0，发现项进 payload，由人裁决）。
 
 **① 状态白名单一致性（`visibility`）** —— 拼装器用 `state-visibility.json` 的 `visible[].z` 过滤元素（**按 z 不按名**）。凡回写过 manifest 并重编号 z 的屏，白名单必须**同批重生成**，否则静默失配：
 
@@ -49,11 +49,11 @@ yxspec_mastergo_element_audit_five_checks { command: 'visibility', uiRoot: 'proj
 | --- | --- | --- |
 | `OK` | 死编号 0 且快照一致 | — |
 | `DRIFT` | 死编号 0，仅 `name`/`file` 快照过期（文本去重后缀、符号规范化、措辞变更） | **可不改**——过滤行为正确，只是留痕过期 |
-| `BROKEN` | **死编号占比 > `--tol-ratio`** | **必须按当前 manifest 重生成**（回到 build-doc 步，以白名单留存的 `ue_visible_coords` 为语义源、按同一匹配判据重建；整屏底图强制可见并在 `manual_fix` 留痕；旧文件另存 `.v3.bak`） |
+| `BROKEN` | **死编号占比 > `tolRatio`** | **必须按当前 manifest 重生成**（回到 build-doc 步，以白名单留存的 `ue_visible_coords` 为语义源、按同一匹配判据重建；整屏底图强制可见并在 `manual_fix` 留痕；旧文件另存 `.v3.bak`） |
 
 **为何需要它（实测代价）**：某屏白名单停在旧编号（21 条中 18 条死编号），11 个元素**只拼出 3 个**——标题/ETA/电流/功率共 8 个被静默滤掉，而**均值门控仍显示 3.376/255，低于 ≤8 验收线**（丢的是小面积高对比文字，被整图平均稀释）。→ **均值 diff 对「局部元素整块丢失」不敏感**，必须配元素级清单校验。
 
-**② 逐元素坐标（`geometry`：效果图真值模板匹配；`locate`：FFT 定位一致性）** —— `uiue_verify check` 只验坐标的**合法性**（尺寸/越界/z 序/重名），拼装 diff 又是**聚合均值**，都不验**正确性**；这两个子命令做**逐元素**直接校验，真值 = 效果图：
+**② 逐元素坐标（`geometry`：效果图真值模板匹配；`locate`：FFT 定位一致性）** —— `yxspec_mastergo_docverify_uiue` 只验坐标的**合法性**（尺寸/越界/z 序/重名），拼装 diff 又是**聚合均值**，都不验**正确性**；这两个子命令做**逐元素**直接校验，真值 = 效果图：
 
 ```
 yxspec_mastergo_element_audit_five_checks { command: 'geometry', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', expect: '效果图', radius: 40, tolPos: 3.0, minGain: 2.0, maxElemPct: 60, index: 'project/inputs/mastergo-lvgl/audit/element-audit.json', json: true, page: ['project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>'] }
@@ -62,7 +62,7 @@ yxspec_mastergo_element_audit_five_checks { command: 'locate', search: 72, tol: 
 
 检查项（`geometry`）：① **模板匹配定位**（切片在声明位置 ±radius 内粗到细滑动，取 fit 最小处 = 真实落点）——抓声明坐标与设计帧不符；② **ink bbox 复核**（TEXT 元素在效果图声明框内按阈值取墨迹 bbox，与声明框比位置/尺寸）——抓文字框错位/尺寸不符；③ **逐元素残差归属**（拼装 vs 效果图的差异按元素 bbox 归类）——图片元素全 0 而总残差高 ⇒ 问题在文字。
 
-两个必须知道的实现要点：**半透明切片必须按 alpha 合成后再比**（切片的 RGB 是未合成原色，直接比会得到巨大假差异——实测 fit 虚高到 161，按 `expected = bg·(1−a) + rgb·a` 合成后降到 0.25）；**低对比元素要加置信度门控**（仅当 `fit@实测` 比 `fit@声明` 至少好 `--min-gain` 才判定，否则报「低对比，Δ 不可信」而**不判负**）。`Δ=(0,0)` 是**落点被证实**的成功信号，直接判 ✅（旧版把它一并判成「低对比」是错的——52 元素里 50 个报 ⚠，等于把唯一的成功信号也吞了）。
+两个必须知道的实现要点：**半透明切片必须按 alpha 合成后再比**（切片的 RGB 是未合成原色，直接比会得到巨大假差异——实测 fit 虚高到 161，按 `expected = bg·(1−a) + rgb·a` 合成后降到 0.25）；**低对比元素要加置信度门控**（仅当 `fit@实测` 比 `fit@声明` 至少好 `minGain` 才判定，否则报「低对比，Δ 不可信」而**不判负**）。`Δ=(0,0)` 是**落点被证实**的成功信号，直接判 ✅（旧版把它一并判成「低对比」是错的——52 元素里 50 个报 ⚠，等于把唯一的成功信号也吞了）。
 
 **③ 元素表冗余粗筛（`redundancy`，仅提示）** —— 设计稿复制粘贴残留的重复图层渲染即重影：
 

@@ -27,12 +27,12 @@ meta:
   # 审查时复跑（均秒级）才能兜住。任一 fail 记为该模块偏离并定位到具体规则，不进入人工判定。
   mechanical_gates:
     - id: GATE-PLAN-VALIDATE
-      command: plan_io.py validate-tasks {plan_file}  # 位置参数（plan_io.py validate-tasks 子命令用位置 plan_file，非 --plan-file）
+      command: yxspec_swe_plan_io validate-tasks {plan_file}  # 位置参数（yxspec_swe_plan_io validate-tasks 子命令用位置 plan_file，非 --plan-file）
       covers: 阻塞决议闭环(旧CHK-PLAN-001) + SWR覆盖(旧CHK-PLAN-002) + evolve基线(M-X10) + 字面黑名单 + 集成装配 + upstream_apis
     - id: GATE-PLAN-LINT
-      command: plan_lint.py --plan-file {plan_file} --config {PKG}/templates/review-checklist/review-swe_coding_plan.yaml
+      command: "yxspec_product_plan_lint { planFile: {plan_file}, config: {PKG}/templates/review-checklist/review-swe_coding_plan.yaml, pretty: true }"
       covers: done_check符号存在性(R1；白名单范围=declared∪upstream∪系统白名单∪baseline_frozen∪消息总线宏族 MSG_*（*_msg_def.h/msg_bus_if.h 启动收集）∪框架前缀∪族名前缀∪模块名直呼，白名单外先源码 grep 实证→needs_source_verify 不判 violation，实证不到才 violation) + 占位值(R2) + 契约防漂移(R3) + 委托对照表(R4) + 粒度(旧CHK-PLAN-003,R5) + COMMON引用(旧CHK-PLAN-005,R6) + 锚点存在性(旧CHK-PLAN-006,R7)
-  # plan_lint 规则参数（plan_lint.py --config 读取；本文件为唯一规则源，改规则不改代码；
+  # plan_lint 规则参数（宿主工具 --config 读取；本文件为唯一规则源，改规则不改代码；
   # plan_lint 缺任一必填键即 INVALID_ARGS 拒跑，杜绝脚本内第二份默认值）
   lint_rules:
     # R2 占位值正则（done_check 中命中即报，占位值不得作为完成断言）

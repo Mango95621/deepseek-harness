@@ -4,7 +4,7 @@
 > 一线速查在 `SKILL.md` §8.29；**冲突时以本文为准**（§8.29 是速查，本文是展开）。
 > **金标准样例**：某两轮车仪表试点工程（2026-09-11 ~ 09-12，三轮去重，库 184 → 175，终态断链 0）。
 > **数据驱动铁律**：素材件数 / 页面数 / 组件数一律**现场枚举**；本文出现的所有数字都只是
-> 某轮快照，**不得作为断言写进脚本或产出**（对照 `uiue-output-contract.md` 同名铁律）。
+> 某轮快照，**不得作为断言写进宿主工具或产出**（对照 `uiue-output-contract.md` 同名铁律）。
 
 ---
 
@@ -35,7 +35,7 @@
 
 ### 1.1 第一层：逐字节 md5 —— 命中即判，不设任何阈值
 
-```python
+```text
 md5(A) == md5(B)  →  判为同一素材，直接合并
 ```
 
@@ -48,7 +48,7 @@ md5(A) == md5(B)  →  判为同一素材，直接合并
 
 ### 1.2 第二层：像素近似 —— 四条**同时**满足
 
-```python
+```text
 1) 形状同一     : IoU(alpha > 128) > 0.85
 2) 不是撞巧     : 交集(alpha) >= 0.5 * min(A.ink, B.ink)   且  >= 20 px
 3) 颜色同一     : 交集内【三通道平均】RGB 均差 < 2.0
@@ -224,7 +224,7 @@ ECO / NORMAL / SPORT 三种主题下**几何完全一致、只有底色差一点
 
 ```
 ① 组件全部改指向保留件（MCP update_component）
-② shutil.move 到 <工程>/.staging/_deleted/   ← 备份，不硬删
+② 移至 <工程>/.staging/_deleted/            ← 备份，不硬删
 ③ 切页截图比对缩略图均值；回归就搬回来
 ```
 
@@ -265,7 +265,7 @@ ECO / NORMAL / SPORT 三种主题下**几何完全一致、只有底色差一点
                    # 决定「删哪个、要不要改指向」；**不是只扫"已知在用的页"**（§3.2）
 7. 生成改指向清单  yxspec_mastergo_asset_dedup_plan { cluster: '<tmp>/_clusters.json', plans: ['...'] }
 8. 先改指向        update_component{img_path}；逐页核，读回 img_path（组件名不可信，§3.3）
-9. 移走文件        shutil.move → <工程>/.staging/_deleted/          # 不硬删
+9. 移走文件        移至 <工程>/.staging/_deleted/                    # 不硬删
 10. 重出图复核     逐页均值误差，看方向；横比用 300×176 原生口径（§5）
 ```
 
@@ -291,17 +291,17 @@ ECO / NORMAL / SPORT 三种主题下**几何完全一致、只有底色差一点
 
 ## 7. 工具
 
-| 脚本 | 作用 | 关键约束 |
+| 宿主工具 | 作用 | 关键约束 |
 |---|---|---|
-| `yxspec_mastergo_asset_index_regen` | 按 `assets/` 实际内容重建素材索引（md5/size/ink）+ **退化件普查**（§2.4 三类分组） | `--out` 必需，**不默认覆写工程内索引** |
-| `yxspec_mastergo_asset_dedup_scan` | 库内查重：A) md5；B) 同尺寸像素近似 | 阈值 `--md-max`，**默认 2.0** |
+| `yxspec_mastergo_asset_index_regen` | 按 `assets/` 实际内容重建素材索引（md5/size/ink）+ **退化件普查**（§2.4 三类分组） | `out` 必需，**不默认覆写工程内索引** |
+| `yxspec_mastergo_asset_dedup_scan` | 库内查重：A) md5；B) 同尺寸像素近似 | 阈值 `mdMax`，**默认 2.0** |
 | `yxspec_mastergo_asset_dedup_cross` | 跨尺寸**候选**检测 | **仅候选，判等价另见 §2.2** |
 | `yxspec_mastergo_asset_dedup_cluster` | 把重复并成「不同图形簇」+ 每簇引用表 | 输出 JSON，供下游 `usage`/`plan` |
 | `yxspec_mastergo_asset_dedup_usage` | 列出每件重复被哪些页引用 | **决定「删哪个、要不要改指向」** |
 | `yxspec_mastergo_asset_dedup_plan` | 生成「每页要改哪些组件的 `img_path`」清单 | `KEEP` 由 cluster 派生，不写死 |
-| `asset-metrics.ts` | 共用度量：alpha 掩码 / IoU / **三通道平均**均差 / bbox 裁剪 / `degenerate_reason()` 退化判定 | 上列脚本的公共库；**改这里等于改全链路口径** |
+| `asset-metrics.ts` | 共用度量：alpha 掩码 / IoU / **三通道平均**均差 / bbox 裁剪 / `degenerate_reason()` 退化判定 | 上列宿主工具的公共库；**改这里等于改全链路口径** |
 
-> **与既有脚本的分工**：`yxspec_mastergo_stage_mastergo_assets` 做的是**入库前**的暂存去重（像素哈希，
+> **与既有宿主工具的分工**：`yxspec_mastergo_stage_mastergo_assets` 做的是**入库前**的暂存去重（像素哈希，
 > 见 `SKILL.md` 步骤 2）；`yxspec_mastergo_redundancy_audit` 做的是**元素表冗余层**粗筛（§8.22）。
 > 本文这组做的是**入库后**的素材库去重，三者**阶段不同、不可互相替代**。
 

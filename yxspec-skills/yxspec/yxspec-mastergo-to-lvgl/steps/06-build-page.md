@@ -18,7 +18,7 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：mcp-batch（按 z 序建页）** —— 两条子命令：`plan`（脚本产计划，z 序与 `img_path` 定死）与 `record`（脚本对账）；**`batch_update` 的发出由主 agent 的 MCP 客户端完成**。工程规则见 `project/traceability/mounts/references/page-build-spec.md`；直接操作 Designer 的通用规范（页面/组件/布局/样式/事件/动画/i18n/38 类控件）见 `project/traceability/mounts/references/designer-operation-spec.md` 与 `project/traceability/mounts/references`（**按需读**，不要整库加载）。
+**策略：mcp-batch（按 z 序建页）** —— 两条子命令：`plan`（宿主工具产计划，z 序与 `img_path` 定死）与 `record`（宿主工具对账）；**`batch_update` 的发出由主 agent 的 MCP 客户端完成**。工程规则见 `project/traceability/mounts/references/page-build-spec.md`；直接操作 Designer 的通用规范（页面/组件/布局/样式/事件/动画/i18n/38 类控件）见 `project/traceability/mounts/references/designer-operation-spec.md` 与 `project/traceability/mounts/references`（**按需读**，不要整库加载）。
 
 **① 生成建页计划**：
 
@@ -26,7 +26,7 @@ echo "gate: 输入就绪（2 项）"
 yxspec_mastergo_page_build_mcp_batch { op: 'plan', manifest: 'project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>/manifest.json', log: 'project/inputs/mastergo-lvgl/asset-import-log.json', namePrefix: '', maxOps: 40, out: 'project/traceability/invocations/mastergo-to-lvgl/build-plan.json', json: true }
 ```
 
-产出每层一条 `add_component_tree`（`componentType: image`、`name: img_<层名 ASCII 化>`、1x 坐标、`properties.{width,height,img_path}`），**操作数组顺序 = z 序**；`img_path` 取 `project/inputs/mastergo-lvgl/asset-import-log.json` 的 `z_to_asset[z].assetName`（**不许按计划名猜**）；按 `--max-ops` 切批并给每批载荷预估 KB。
+产出每层一条 `add_component_tree`（`componentType: image`、`name: img_<层名 ASCII 化>`、1x 坐标、`properties.{width,height,img_path}`），**操作数组顺序 = z 序**；`img_path` 取 `project/inputs/mastergo-lvgl/asset-import-log.json` 的 `z_to_asset[z].assetName`（**不许按计划名猜**）；按 `maxOps` 切批并给每批载荷预估 KB。
 
 **② 发出（MCP，由主 agent 执行）** —— 定式流程：
 

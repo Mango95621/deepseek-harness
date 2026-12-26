@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 
 /** Timeout wrapper carrying the command and budget. */
 export class SubprocessTimeoutError extends Error {
+  /** Timeout budget in seconds. */
   readonly timeoutSeconds: number
   constructor(cmd: readonly string[], timeoutSeconds: number) {
     super(`subprocess timeout after ${timeoutSeconds}s: cmd=${JSON.stringify(cmd)}`)

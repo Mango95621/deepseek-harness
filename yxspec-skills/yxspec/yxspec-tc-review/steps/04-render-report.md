@@ -1,5 +1,5 @@
 
-> **本步原则**：AI 只判不排版：渲染格式与列序的唯一权威是本步 render 策略 run.py（禁手写 Markdown、禁自造章节）；渲染不回算——score/conclusion/test_value/risk_flags 一律按结果 JSON 原样带出，脚本只做累加与格式化。处理完校验机械可判（守则 12）：每文件原始溯源审查块数 == TC 数、末尾恰好 1 张汇总表、每份块索引都有对应结果文件 → 不满足 rc=2 停步重做，不静默产出残缺报告。核定清单是**可缺件**：原地更新只新增/覆盖「多维度评判」列、不新增行、不臆造目标文件；未定位到就降级留痕（不阻断本步其他产物）。整批重算写覆盖（幂等）。
+> **本步原则**：AI 只判不排版：渲染格式与列序的唯一权威是本步 render 策略宿主工具（禁手写 Markdown、禁自造章节）；渲染不回算——score/conclusion/test_value/risk_flags 一律按结果 JSON 原样带出，宿主工具只做累加与格式化。处理完校验机械可判（守则 12）：每文件原始溯源审查块数 == TC 数、末尾恰好 1 张汇总表、每份块索引都有对应结果文件 → 不满足 rc=2 停步重做，不静默产出残缺报告。核定清单是**可缺件**：原地更新只新增/覆盖「多维度评判」列、不新增行、不臆造目标文件；未定位到就降级留痕（不阻断本步其他产物）。整批重算写覆盖（幂等）。
 
 ## 会话台账（Step级）
 
@@ -24,11 +24,11 @@ echo "gate: 输入就绪（2 项）"
 yxspec_render_json2md { blocksDir: 'project/inputs/extracted/tc-review/blocks', resultsDir: 'project/inputs/extracted/tc-review/results', outDir: 'project/specs/sqt-tc/tc-review', dimensions: 'project/traceability/mounts/assets/judge-graded/dimensions.json', rollupName: 'tc-review-summary.md', rollupMinFiles: 2, selfCheck: 1, logFile: 'project/traceability/invocations/tc-review/render-report.json', json: true }
 ```
 
-1. **逐文件渲染** `project/specs/sqt-tc/tc-review/<rel>/<stem>_rendered.md`（与用例文件同相对结构；**不写回用例源文件**）：每条 TC 一块 = 原始溯源审查（匹配来源 + `> <文件> 行<行号>：<原文剪辑>` + 判定速记 + 说明）→ 强制检查清单表（8 项，`pass/fail/check/n/a` 归一为 ✅/❌/⚠️/—，漏填项渲染为「—」暴露漏判）+ 检查结论（N/适用项 通过）→ 10 维评判表（`# | 维度 | 等级 | 维度得分 | 依据 | risk_flag`）→ 用例总评分 `{score:.2f} / 100` → 质量结论 → 测试价值与 risk_flags → 问题/缺口（JSON `issues`）。**score / conclusion 一律由 JSON 原样带出，脚本不回算。**
-2. **每文件汇总多维评分表**（源阶段 7，追加在该文件 rendered 末尾，恰好 1 张）：列结构按源模板 = `# | 维度 | 权重 wᵢ | 平均分 | 满分`（权重取自 `project/traceability/mounts/assets/judge-graded/dimensions.json` 的机读单源；源脚本旧版缺权重列，本迁移按源模板列结构补齐）+ 合计行总平均分 + 质量结论分布（优秀✅ a 条 · 良好 b 条 · 基本合理⚠️ c 条 · 需改进 d 条 · 问题 e 条）。`平均分` = 该维全部 TC 维度得分之和 ÷ N（1 位小数）；`总平均分` = 全部 TC 用例总评分之和 ÷ N（2 位小数）。
+1. **逐文件渲染** `project/specs/sqt-tc/tc-review/<rel>/<stem>_rendered.md`（与用例文件同相对结构；**不写回用例源文件**）：每条 TC 一块 = 原始溯源审查（匹配来源 + `> <文件> 行<行号>：<原文剪辑>` + 判定速记 + 说明）→ 强制检查清单表（8 项，`pass/fail/check/n/a` 归一为 ✅/❌/⚠️/—，漏填项渲染为「—」暴露漏判）+ 检查结论（N/适用项 通过）→ 10 维评判表（`# | 维度 | 等级 | 维度得分 | 依据 | risk_flag`）→ 用例总评分 `{score:.2f} / 100` → 质量结论 → 测试价值与 risk_flags → 问题/缺口（JSON `issues`）。**score / conclusion 一律由 JSON 原样带出，宿主工具不回算。**
+2. **每文件汇总多维评分表**（源阶段 7，追加在该文件 rendered 末尾，恰好 1 张）：列结构按源模板 = `# | 维度 | 权重 wᵢ | 平均分 | 满分`（权重取自 `project/traceability/mounts/assets/judge-graded/dimensions.json` 的机读单源；源旧版缺权重列，本迁移按源模板列结构补齐）+ 合计行总平均分 + 质量结论分布（优秀✅ a 条 · 良好 b 条 · 基本合理⚠️ c 条 · 需改进 d 条 · 问题 e 条）。`平均分` = 该维全部 TC 维度得分之和 ÷ N（1 位小数）；`总平均分` = 全部 TC 用例总评分之和 ÷ N（2 位小数）。
 3. **跨文件总汇总**（源阶段 9，可选多文件）：文件数 ≥ `2` 时生成 `tc-review-summary.md`（在 `project/specs/sqt-tc/tc-review` 下）= 每行一个文件（TC 数 / 平均分 / 总平均分 / 各质量结论带条数）+ 合计行。**口径显式化**：行内 `平均分` = 该文件 10 维平均分的均值（1 位小数）、行内 `总平均分` = 该文件 TC 总评分均值（2 位小数）；合计行 `总平均分` 按源公式 = Σ(各文件总平均分 × 该文件 TC 数) ÷ 总 TC 数，合计行 `平均分` = 各文件 10 维平均分的均值。
-4. **处理完校验（守则 12，机械可判）**：本策略以 `--self-check` = `1`（1=开）调用，开启后渲染完即自校验——① 每份块索引都有对应结果文件；② 每条 TC 的溯源审查块数 == 该文件 TC 数；③ 每个 rendered 末尾**恰好 1 张**汇总多维评分表；④ 10 维键齐全。任一不满足 → **rc=2 停步**并列出偏差（不得产出残缺报告、不得静默少判）。
-5. **留痕**：`--json` 吐 `{file_count, tc_count, rendered_count, rollup, mismatch_count}` 与各文件渲染计数——抄进台账 metrics；渲染段同时写入 `project/traceability/invocations/tc-review/render-report.json`（`render` 字段），由下一步 checklist 策略 merge 核定清单段（同文件不同字段，互不覆盖）。
+4. **处理完校验（守则 12，机械可判）**：本策略以 `selfCheck: 1`（1=开）调用，开启后渲染完即自校验——① 每份块索引都有对应结果文件；② 每条 TC 的溯源审查块数 == 该文件 TC 数；③ 每个 rendered 末尾**恰好 1 张**汇总多维评分表；④ 10 维键齐全。任一不满足 → **rc=2 停步**并列出偏差（不得产出残缺报告、不得静默少判）。
+5. **留痕**：`json: true` 吐 `{file_count, tc_count, rendered_count, rollup, mismatch_count}` 与各文件渲染计数——抄进台账 metrics；渲染段同时写入 `project/traceability/invocations/tc-review/render-report.json`（`render` 字段），由下一步 checklist 策略 merge 核定清单段（同文件不同字段，互不覆盖）。
 
 **策略：column（核定清单「多维度评判」列更新，旧 阶段 6）** —— 主进程按各 TC 结果 JSON 回填核定清单，**原地更新**：
 

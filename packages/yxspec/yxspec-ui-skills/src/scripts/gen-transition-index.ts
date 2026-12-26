@@ -454,9 +454,9 @@ function dictRepr(entries: ReadonlyMap<string, number>): string {
  * Render the transition index markdown.
  * @param buildResult - built index data.
  * @param rec - reconciliation groups.
- * @param dateStr - fixed generated date.
  * @param _root - library root (unused; retained for signature parity).
  * @returns markdown ending with one newline.
+ * @param _dateStr - parameter.
  */
 export function renderMd(buildResult: BuildResult, rec: ReconcileResult, _dateStr: string, _root: string): string {
   const lines: string[] = []

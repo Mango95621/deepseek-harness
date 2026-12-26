@@ -3,7 +3,7 @@
 # ============================================================================
 #
 # 用法（推荐：自动生成，零人工干预）——gen-config 步策略：
-#   python3 <gen-config 步策略 run.py> --mode gen-config \
+#   yxspec_swe_config_from_prd { mode: 'gen-config', prd: 'project/specs/prd/prd-<spec>.md' } \
 #     --prd project/specs/prd/prd-<spec_id>.md \
 #     --out project/inputs/extracted/swe-swr/swe-swr-config.yaml \
 #     --prd-index-out project/inputs/extracted/swe-swr/prd_index.json \
@@ -23,7 +23,7 @@
 # ============================================================================
 #
 # 用法（推荐：自动生成，零人工干预）：
-#   python3 pipeline.py gen-config --prd project/specs/prd/prd-<spec>.md
+#   yxspec_swe_config_from_prd { mode: 'gen-config', prd: 'project/specs/prd/prd-<spec>.md' }
 #   → 产出 $CFG = project/inputs/extracted/swe-swr/swe-swr-config.yaml（约定路径，
 #     与 prd_index/brief/partial 等中间件同级，后续命令 --config 直接引用此路径）
 #   → domains/prd_ids/docs/project_name 全部从 PRD 派生，直接可用
@@ -32,7 +32,7 @@
 # 或手工编辑：
 #   1. 复制本文件到 `project/inputs/extracted/swe-swr/swe-swr-config.yaml`
 #   2. 把所有 <...> 占位符替换为本项目的真实值
-#   3. 运行 `python3 pipeline.py gate --config <your-config>` 验证
+#   3. 运行 `yxspec_swe_verify_swr_audit { config: '<your-config>' }` 验证
 #   本 example 仅供字段说明与手工精调参考；派生产物以 gen-config 输出为准。
 #
 # 本文件**纯模板**，不绑定任何具体项目。所有项目特定数据（PRD 编号、功能域
@@ -43,7 +43,7 @@
 
 # ── 项目元信息 ────────────────────────────────────────────────────────
 spec_id: SW-SRS-YYYY-NNN          # 最终 SW-SRS 编号，约定格式 SW-SRS-<year>-<seq>
-prd_file: project/specs/prd/prd-yyyy-nnn.md   # canonical 小写路径（yxspec_naming.py）；历史大写 PRD/ 工程 pipeline 会自动兜底解析
+prd_file: project/specs/prd/prd-yyyy-nnn.md   # canonical 小写路径（yxspec_swe_yxspec_naming）；历史大写 PRD/ 工程 pipeline 会自动兜底解析
 project_name: "<项目名称>"
 product_model: "<产品型号>"
 version: "V1.0"                   # 写入 SW-SRS 封面的版本号

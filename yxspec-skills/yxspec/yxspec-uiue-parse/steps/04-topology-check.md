@@ -1,5 +1,5 @@
 
-> **本步原则**：本步只为「UE 编排可读性」服务，**不是命名器的前提**（源 §8：命名器仍按备注取号，qa_ 归位后 name_map 的 domain_code 不变）。核心事实：`qa_N` 的 N 与域号没有任何关系——域号/屏号只来自屏旁备注 `【NN-NN】屏名`（源 §8 背景），所以拓扑不合规也能继续导出，本步**不阻断**下游。只读探针先行：默认 dry-run 只核对「能否找到节点、目标是否存在、改父后坐标是否会变」；真要改父必须用户明确授权后 `--apply`，且**插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下上下文只读，`appendChild` 抛 `Cannot update node property in a read-only file or mode`，且去掉 URL 的 `devMode=true` 无效（插件会话仍在）；处置是让用户关掉 DevMode 面板并运行有编辑权限的插件。读操作（枚举/导出/复验）在只读模式下不受影响。搬迁必须回算 x/y（脚本内已内置并回读校验 Δ=0），否则屏会在画布上跳位。
+> **本步原则**：本步只为「UE 编排可读性」服务，**不是命名器的前提**（源 §8：命名器仍按备注取号，qa_ 归位后 name_map 的 domain_code 不变）。核心事实：`qa_N` 的 N 与域号没有任何关系——域号/屏号只来自屏旁备注 `【NN-NN】屏名`（源 §8 背景），所以拓扑不合规也能继续导出，本步**不阻断**下游。只读探针先行：默认 dry-run 只核对「能否找到节点、目标是否存在、改父后坐标是否会变」；真要改父必须用户明确授权后 `apply: true`，且**插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下上下文只读，`appendChild` 抛 `Cannot update node property in a read-only file or mode`，且去掉 URL 的 `devMode=true` 无效（插件会话仍在）；处置是让用户关掉 DevMode 面板并运行有编辑权限的插件。读操作（枚举/导出/复验）在只读模式下不受影响。搬迁必须回算 x/y（工具内已内置并回读校验 Δ=0），否则屏会在画布上跳位。
 
 ## 会话台账（Step级）
 
@@ -9,7 +9,7 @@
 yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'uiue-parse', node: 'topology-check', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
-**策略：qa-one-to-one（A3.6 拓扑自检 + 搬迁，脚本）** —— 一趟只读探针 + 清单派生；写操作单独授权。
+**策略：qa-one-to-one（A3.6 拓扑自检 + 搬迁，宿主工具）** —— 一趟只读探针 + 清单派生；写操作单独授权。
 
 ```
 uiue_topo_qa { topology: 'project/traceability/uiue-parse/topology.json', moves: 'project/traceability/uiue-parse/moves.json', cdpPort: 9334, json: true }
@@ -24,7 +24,7 @@ uiue_topo_qa { topology: 'project/traceability/uiue-parse/topology.json', moves:
 | `qa_` 框重叠 / `qa_` 重名 | 0 | 只有报告，**无机械处置**——交设计侧改结构（重名 `qa_` 无法自动判定归属） |
 | **`qa_` ↔ 域 是否 1:1** | 是 | 非 1:1 → 输出搬迁清单 `project/traceability/uiue-parse/moves.json`（哪个 `qb_` 从哪个 `qa_` 迁到哪个），交设计侧执行 |
 
-- 搬迁清单由探针输出确定性派生（哪个 `qb_` 的几何宿主与祖先 `qa_` 不一致就迁到几何宿主）——源把生成器写成未随包的 `<生成搬迁清单>.py`，本 cell 由 `topology.json` 补上，不引入新事实（迁移报告 §2.4）。
+- 搬迁清单由探针输出确定性派生（哪个 `qb_` 的几何宿主与祖先 `qa_` 不一致就迁到几何宿主）——源生成器未随包提供，本 cell 由 `topology.json` 补上，不引入新事实（迁移报告 §2.4）。
 - 设计侧规约（本步对上游的要求，只报告不改设计稿）：一个域 = 一个 `qa_` 大容器且该域全部 `qb_` 挂其下；`qa_` 不重叠不重名。
 
 **执行搬迁（可选，需两道人工前置）**：
@@ -34,9 +34,9 @@ uiue_topo_fix { moves: 'project/traceability/uiue-parse/moves.json', cdp: '9334'
 uiue_topo_fix { moves: 'project/traceability/uiue-parse/moves.json', cdp: '9334', apply: true }
 ```
 
-① **先向用户展示 dry-run 结论并取得明确授权**（改的是设计稿结构，不可逆性由设计侧承担）；② **插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下 `appendChild` 抛 `Cannot update node property in a read-only file or mode`，**去掉 URL 的 `devMode=true` 无效**；让用户关掉 DevMode 面板并运行有编辑权限的插件后重试。改父后脚本内置回算 x/y 并回读校验 Δ=0（不做就会在画布上跳位）。`--apply` 任一失败 → rc=3 停步报告，**不半途批量重试**。
+① **先向用户展示 dry-run 结论并取得明确授权**（改的是设计稿结构，不可逆性由设计侧承担）；② **插件须处于可写模式**——`mg.mode === 'snippetgen'`（DevMode / 代码片段插件）下 `appendChild` 抛 `Cannot update node property in a read-only file or mode`，**去掉 URL 的 `devMode=true` 无效**；让用户关掉 DevMode 面板并运行有编辑权限的插件后重试。改父后工具内置回算 x/y 并回读校验 Δ=0（不做就会在画布上跳位）。`apply: true` 任一失败 → rc=3 停步报告，**不半途批量重试**。
 
-> 幂等：探针覆盖写 `topology.json`；搬迁清单随探针重算。`--apply` 后重跑本步复验归零。
+> 幂等：探针覆盖写 `topology.json`；搬迁清单随探针重算。`apply: true` 后重跑本步复验归零。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

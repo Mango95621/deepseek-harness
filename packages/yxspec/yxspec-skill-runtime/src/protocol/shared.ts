@@ -46,28 +46,41 @@ export function isFile(path: string): boolean {
   }
 }
 
-/** Format a local timestamp as `YYYY-MM-DDTHH:mm:ss`. */
+/** Format a local timestamp as `YYYY-MM-DDTHH:mm:ss`.
+ * @param date - parameter.
+ * @returns result.
+ */
 export function localIsoSeconds(date: Date = new Date()): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
     + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-/** Format a local timestamp as `YYYY-MM-DD HH:mm:ss`. */
+/** Format a local timestamp as `YYYY-MM-DD HH:mm:ss`.
+ * @param date - parameter.
+ * @returns result.
+ */
 export function localDateTime(date: Date = new Date()): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
     + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-/** Format a local run stamp as `YYYYMMDD-HHMMSS`. */
+/** Format a local run stamp as `YYYYMMDD-HHMMSS`.
+ * @param date - parameter.
+ * @returns result.
+ */
 export function runStamp(date: Date = new Date()): string {
   const pad = (n: number): string => String(n).padStart(2, '0')
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`
     + `-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
 }
 
-/** Current trace root for a stage, honouring `YXSPEC_TRACE_DIR`. */
+/** Current trace root for a stage, honouring `YXSPEC_TRACE_DIR`.
+ * @param workspace - parameter.
+ * @param stage - parameter.
+ * @returns result.
+ */
 export function stageDir(workspace: string, stage: string): string {
   const base = process.env.YXSPEC_TRACE_DIR
   return base !== undefined && base.length > 0

@@ -1,10 +1,10 @@
 ---
 name: swe-coding-verify-pc-run
 description: >-
-  【swe-coding-verify-pc 专属·阶段2/3】PC 运行时验证+收敛：pc-env 就绪、PC 编译(G0, pc_build_check)、
+  【swe-coding-verify-pc 专属·阶段2/3】PC 运行时验证+收敛：pc-env 就绪、PC 编译(G0, yxspec_sqt_pc_build_check)、
   进程启动 + G1 启动组关键词 + S1 进程级看门狗、G2 冒烟用例 + G3 注入断言 +
   V 像素断言（pc-verify 六组架构）、gdb 崩溃定位、失败修复循环
-  （委托 coding-fix-loop，hard_cap 默认 8）、收官确认门。仅当 g1_keywords.txt（阶段1产物）存在时执行。
+  （委托 yxspec_fix_loop，hard_cap 默认 8）、收官确认门。仅当 g1_keywords.txt（阶段1产物）存在时执行。
   内部阶段 skill，仅由 /yxspec:swe-coding-verify-pc-v2 编排调用，不直接面向用户。
 allowed-tools: Read, Write, Glob, Grep, Bash, Agent, Skill
 ---
@@ -29,18 +29,19 @@ allowed-tools: Read, Write, Glob, Grep, Bash, Agent, Skill
 > `out_of_pc_scope`（判定按 root cause 类型，见 references/scope-classify-pc.md）。
 
 ## 角色
-PC 运行时验证执行者 + 修复收敛者。pc-env/编译/进程运行/退出码分流；失败修复委托 coding-fix-loop。
+PC 运行时验证执行者 + 修复收敛者。pc-env/编译/进程运行/退出码分流；失败修复委托 `yxspec_fix_loop`。
 
-## 前置产物（编排门禁 `--gate run`）
+## 前置产物（编排门禁 `yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: 'run' }`）
 - `g1_keywords.txt`（plan 阶段产物）。缺失 → 编排 rc=2 即停。
 
 ## 变量
-批次定位（v4.1 §4.3）：反查 coding_batch current-batch 扫描；PC verify 产物入 `$BDIR/verify-pc`。
-```bash
-BDIR=project/tasks/coding-$(python3 .claude/skills/yxspec-swe-coding-verify-pc/scripts/coding_batch.py current-batch --root .)
+批次定位（v4.1 §4.3）：反查 `yxspec_swe_coding_batch` current-batch 扫描；PC verify 产物入 `$BDIR/verify-pc`。
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
+BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 PCDIR=$BDIR/verify-pc
-PCV_ROOT="${PCV_ROOT:-}"    # 由编排器注入（= 已安装 pc-verify 技能的 scripts/，teamai 拍平分发）；为空则中止：提示先跑 /yxspec:swe-coding-verify-pc-v2
+# 宿主工具：yxspec_sqt_pc_*（编译 / 运行 / 位置门禁 / 冒烟+断言 / 快照 / 像素 / Req-Trace）
 ```
 
 ---
@@ -48,15 +49,14 @@ PCV_ROOT="${PCV_ROOT:-}"    # 由编排器注入（= 已安装 pc-verify 技能�
 ## 步骤 1：pc-env 就绪 + init run_state
 调 `Skill(pc-env)`，传 `platform`、`project_root={effective_path}`、`source_branch=develop/platform/{win,linux}`。
 > submodule 当前分支通常不含 `develop/platform/{win,linux}` 本地引用，须用 `origin/` 远程引用 checkout。
-```bash
-T0=$(python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))")
-python3 .claude/skills/coding-fix-loop/scripts/fix_loop.py --action init-run-state \
-  --mode verify_fix --result-dir "$PCDIR/" --t-verify-start "$T0"
 ```
-run_state 承载 `hard_cap`（默认 8）/`current_round`；用户授权后 `--action authorize-override --what hard_cap --override <N>`。
+T0=$(date '+%Y-%m-%d %H:%M:%S')
+yxspec_fix_loop { action: 'init-run-state', mode: 'verify_fix', resultDir: '$PCDIR/', tVerifyStart: '$T0' }
+```
+run_state 承载 `hard_cap`（默认 8）/`current_round`；用户授权后 `yxspec_fix_loop { action: 'authorize-override', what: 'hard_cap', override: '<N>' }`。
 
-## 步骤 2：编译 G0（pc_build_check.py）
-调 pc-verify `compile` 子流程（`"${PCV_ROOT}/pc_build_check.py" --platform {win|linux} --json`）：
+## 步骤 2：编译 G0（`yxspec_sqt_pc_build_check`）
+调 pc-verify 编译门宿主工具（`yxspec_sqt_pc_build_check { platform: '{win|linux}', projectRoot: '{effective_path}', json: true }`）：
 
 | BUILD_RC | 动作 |
 |----------|------|
@@ -81,30 +81,28 @@ run_state 承载 `hard_cap`（默认 8）/`current_round`；用户授权后 `--a
 > 载体在位而运行时解析 0 条 = 环境故障（env 未生效/格式漂移），维持"空集=失败"原语义进 fix。
 逐模块写 `verify_start`。启动进程（后台，stdout→run.log）。**运行环境**：先读 `project/params.yaml` 的
 `pc_sim.run_env`（示例项目 配置 `SIM_GEAR:"1"` → 走 gear 档位界面启动序列，G1 验证 gear 而非标准世界；
-pc_run.py 透传 os.environ，`run_env` 存在则启动前 export，否则用默认环境）：
+`yxspec_sqt_pc_run` 透传宿主进程环境，`run_env` 存在则启动前 export，否则用默认环境）：
 ```
 G1(30s): 检查 new/evolve 模块 [tag] 是否出现在日志
   → 进程保持在线 → S1 进程级看门狗(存活+退出码) → 停止进程
 ```
-S1 窗口默认 120s（`VERIFY_S1_DURATION` 可覆盖），pc-verify `--monitor --duration 120 --check-interval 10`。
+S1 窗口默认 120s（`VERIFY_S1_DURATION` 可覆盖），`yxspec_sqt_pc_run { monitor: true, duration: 120, checkInterval: 10 }`。
 
 **S1 判定**：进程窗口内未退出（或仅被 timeout 终止）且 run.log 无 fatal → `stable`；存活但命中 fatal/assert → `unstable`。
 > `stable` 仅表示被动空跑未观测硬故障，不等于"不会崩"（语义边界见 references/scope-classify-pc.md）。
 
 **G1 启动组仅验证 new/evolve 模块**（关键词清单由 plan `g1_keywords.txt` 派生，其它模块报告标 `n/a`）。
 
-### 步骤 3a：U 位置门禁（pc_pos_gate.py）
+### 步骤 3a：U 位置门禁（`yxspec_sqt_pc_pos_gate`）
 **前置门控**：G0 ✅ 且 G1 ✅ 且 S1 verdict==stable。任一 ❌ → `⏭️ skipped_precondition_failed`（不跑，直接步骤 3b）。
 **开关**：`project/params.yaml: pc_pos_gate.enabled`（false → 跳过，报告标 `n/a`，不阻断功能链）。
 **语义**：**U 不过（任一屏未收敛）→ G2 冒烟 / G3 注入断言 / V 像素整段不执行**，全部标 `skipped_precondition_failed`（U 是功能链统一前置硬门禁；G2 与 G3 用例集仍相互独立，但都以 U 放行为前置）。
-```bash
-python3 "${PCV_ROOT}/pc_pos_gate.py" \
-  --project-root {effective_path} --report-dir "$PCDIR/pos_gate" --json \
-  > "$PCDIR/u_pos_gate.json"
-U_RC=$?
 ```
-> 进度：门禁默认向 **stderr** 实时打印进度（`i/N` 屏序、当前迭代、OK/SHIFTED/MISSING、耗时；终端 tty 下 `\r` 就地刷新，非 tty 打事件行），stdout JSON 重定向不受影响、无需 `--serve`；浏览器实时看板可 `--serve [port]` 单独开启（完成后保持 10 分钟供回看）。
-**判定**：`pc_pos_gate.py` 逐屏跑 `ui_pos_loop.sh`（WSL 内执行），收敛判定 = SHIFTED=0 且非 optional MISSING=0；SHIFTED 自动 patch（fixmap）→ 重编译 → 重检测，至收敛或耗尽 `iters`/`timeout_s`。
+yxspec_sqt_pc_pos_gate { projectRoot: '{effective_path}', reportDir: '$PCDIR/pos_gate', out: '$PCDIR/u_pos_gate.json', json: true }
+# U_RC = 宿主工具 rc；结果 JSON 落 $PCDIR/u_pos_gate.json
+```
+> 进度：门禁默认向 **stderr** 实时打印进度（`i/N` 屏序、当前迭代、OK/SHIFTED/MISSING、耗时；终端 tty 下 `\r` 就地刷新，非 tty 打事件行），stdout JSON 落盘不受影响、无需 `serve`；浏览器实时看板可传 `serve: <port>` 单独开启（完成后保持 10 分钟供回看）。
+**判定**：`yxspec_sqt_pc_pos_gate` 逐屏驱动自动调优闭环（WSL 内执行），收敛判定 = SHIFTED=0 且非 optional MISSING=0；SHIFTED 自动 patch（fixmap）→ 重编译 → 重检测，至收敛或耗尽 `iters`/`timeout_s`。
 
 | U_RC | result | 动作 |
 |------|--------|------|
@@ -112,14 +110,12 @@ U_RC=$?
 | 1 | failed | U ❌ → **G2 / G3 / V 整段不执行（`skipped_precondition_failed`）**；SHIFTED 已自动修回，剩余 MISSING/不可修 SHIFTED 仅 `escalation.enabled==true` 时构造 failure_records 进步骤 5 fix loop，否则报告"人工介入点"并停（见步骤 4） |
 | 2 | config_error | engine/adapter/specs_dir/spec 缺失 → 报告并停（不进 fix；先修配置） |
 
-### 步骤 3b：G2 冒烟用例（pc_smoke_run.py --mode smoke）
+### 步骤 3b：G2 冒烟用例（`yxspec_sqt_pc_smoke_run { mode: 'smoke' }`）
 **前置门控**：G0 ✅ 且 G1 ✅ 且 S1 verdict==stable **且 U ✅**（pos_gate passed 或 skipped）。任一 ❌ → `⏭️ skipped_precondition_failed`（不跑，直接步骤 4 判定）。
 **开关**：`project/params.yaml: pc_sim.func_suites.smoke.enabled`（false → 跳过，报告标 `n/a`，cache-only 验收）。
-```bash
-python3 "${PCV_ROOT}/pc_smoke_run.py" --mode smoke \
-  --project-root {effective_path} --json \
-  > "$PCDIR/g2_result.json"
-G2_RC=$?
+```
+yxspec_sqt_pc_smoke_run { mode: 'smoke', projectRoot: '{effective_path}', out: '$PCDIR/g2_result.json', json: true }
+# G2_RC = 宿主工具 rc；结果 JSON 落 $PCDIR/g2_result.json
 ```
 **判定（三者取严，任一指示失败即判失败）**：sim 退出码 ≠ 0（= 失败用例数）、日志汇总 `failed>0`、解析到 0 条用例（空集恒真漏检）、日志含 SIGSEGV/SIGABRT/0xC0000005 等 fatal。
 
@@ -130,34 +126,28 @@ G2_RC=$?
 | 2 | config_error | exe 缺失 / sim 目录不存在 → 报告并停（不进 fix；先确认 G0 已产出 exe） |
 | 3 | timeout | 用例集未在 `timeout_s`（默认 600s）内跑完 → 报告并停（不进 fix） |
 
-### 步骤 3c：G3 注入断言（pc_smoke_run.py --mode assert）
+### 步骤 3c：G3 注入断言（`yxspec_sqt_pc_smoke_run { mode: 'assert' }`）
 **前置门控**：G0 ✅ 且 G1 ✅ 且 S1 stable **且 U ✅**（pos_gate passed 或 skipped）。U ❌ → `⏭️ skipped_precondition_failed`（U 是功能链前置硬门禁，U 不过则 G3 不执行）。G2 失败**不阻塞** G3（两套独立用例集，同一轮收集两组失败进 fix loop 更高效）。
 **开关**：`project/params.yaml: pc_sim.func_suites.inject_assert.enabled`（false → 跳过，报告标 `n/a`）。
-```bash
-python3 "${PCV_ROOT}/pc_smoke_run.py" --mode assert \
-  --project-root {effective_path} --json \
-  > "$PCDIR/g3_result.json"
-G3_RC=$?
+```
+yxspec_sqt_pc_smoke_run { mode: 'assert', projectRoot: '{effective_path}', out: '$PCDIR/g3_result.json', json: true }
+# G3_RC = 宿主工具 rc；结果 JSON 落 $PCDIR/g3_result.json
 ```
 **判定与退出码表同 G2**；failure_records type `assert_fail`。断言类型 6 类：`cache:N=V / speed / battery / top:N=V / pixel:x:y:R:G:B[:tol] / page`（`sim/inject_assert.txt` 文本驱动）。
 
-### 步骤 3d-0：V 快照产制（pc_snapshot_run.py —— V 的图片入口，禁止静默复用旧图）
+### 步骤 3d-0：V 快照产制（`yxspec_sqt_pc_snapshot_run` —— V 的图片入口，禁止静默复用旧图）
 **前置门控**：同 V（G0/G1/S1 ✅；U ✅ 由 V 前置透传）。
-**为什么必须先产图**：`pc_visual_check.py` 只做比对不产图——快照侧图片由本步骤负责。
+**为什么必须先产图**：`yxspec_sqt_pc_visual_check` 只做比对不产图——快照侧图片由本步骤负责。
 **开关**：`project/params.yaml: pc_visual.enabled`（false → 连同 V 一起跳过，标 `n/a`）。
 **两条路径（必须显式选一条并在 `$PCDIR/v_snapshot_source.txt` 留痕，编排审查读它）**：
 
 - **路径 A · 现产（默认）**：跑框架批跑入口，按 scenes × themes 循环产图归档到
   `<snapshot_dir>/<theme>/<exe>__<scene>__<n>.ppm`：
-```bash
-# scenes/themes 目录全部来自 params.yaml（pc_visual.themes / project/scenes/）；脚本详细契约见
+```
+# scenes/themes 目录全部来自 params.yaml（pc_visual.themes / project/scenes/）；宿主工具详细契约见
 # pc-verify SKILL references/sim-contract.md §4
-python3 "${PCV_ROOT}/pc_snapshot_run.py" \
-  --project-root {effective_path} \
-  --scenes-dir project/scenes --themes default theme_1 theme_2 \
-  --out-dir pc_verify_out/snap --json \
-  > "$PCDIR/snapshot_run.json"
-SNAP_RC=$?
+yxspec_sqt_pc_snapshot_run { projectRoot: '{effective_path}', scenesDir: 'project/scenes', themes: ['default', 'theme_1', 'theme_2'], outDir: 'pc_verify_out/snap', out: '$PCDIR/snapshot_run.json', json: true }
+# SNAP_RC = 宿主工具 rc；结果 JSON 落 $PCDIR/snapshot_run.json
 ```
   | SNAP_RC | 动作 |
   |---------|------|
@@ -171,16 +161,16 @@ SNAP_RC=$?
   `echo "reused: <理由+快照 mtime+核验的文件清单>" > "$PCDIR/v_snapshot_source.txt"` 直接进 3d；
   **不满足仍复用 → V 结果无效**（比的是旧渲染，报告必须标 `stale_snapshot` 并视同 V 未执行）。
 
-### 步骤 3d：V 像素断言（pc_visual_check.py）
+### 步骤 3d：V 像素断言（`yxspec_sqt_pc_visual_check`）
 **前置门控**：U ✅ 且 G2 ✅ 且 G3 ✅（任一 ❌ → `⏭️ skipped_precondition_failed`；U 为功能链前置硬门禁，已由 G2/G3 前置透传）。
 **开关**：`project/params.yaml: pc_visual.enabled`（false → 跳过，报告标 `n/a`；cache-only 验收 profile，见 pc-verify SKILL §A.7）。
-**参数来源（全部 params.yaml 数据驱动）**：`pc_visual.spec.files`（**逐文件**调用——脚本 `--spec` 单值）、`pc_visual.snapshot_dir`、`pc_visual.baseline_dir`、`pc_visual.baseline_strategy`、`pc_visual.themes`；sha-lock 经 `pc_visual_pitfalls.baseline_manifest.path`（`--baseline-manifest`，脚本读同目录 `.sha` sidecar 硬校验）。
+**参数来源（全部 params.yaml 数据驱动）**：`pc_visual.spec.files`（**逐文件**调用——宿主工具 `spec` 单值）、`pc_visual.snapshot_dir`、`pc_visual.baseline_dir`、`pc_visual.baseline_strategy`、`pc_visual.themes`；sha-lock 经 `pc_visual_pitfalls.baseline_manifest.path`（`baselineManifest`，宿主工具读同目录 `.sha` sidecar 硬校验）。
 
 > 快照前置：由**步骤 3d-0** 保障（现产或显式声明复用，`v_snapshot_source.txt` 留痕）；本步骤只消费。
-> `--snapshot-dir` 统一传 `pc_visual.snapshot_dir` **快照根**（图按 `<root>/<theme>/` 归档，
-> `pc_visual_check.py` 顶层未命中自动下钻一级主题子目录——两种传法均可工作，统一传根口径）。
+> `snapshotDir` 统一传 `pc_visual.snapshot_dir` **快照根**（图按 `<root>/<theme>/` 归档，
+> `yxspec_sqt_pc_visual_check` 顶层未命中自动下钻一级主题子目录——两种传法均可工作，统一传根口径）。
 > 快照与基线均无命中 → NO_BASELINE（rc=1）→ 走基线受控更新路径。
-```bash
+```
 # spec/snapshot/baseline/themes 全部从 project/params.yaml 读入（pc_visual.* 键），
 # 禁止从旧项目或本文示例抄值——以下均为 params 键占位符，非具体值：
 : "${PC_VISUAL_SPEC_FILES:?设置 PC_VISUAL_SPEC_FILES（params pc_visual.spec.files，空格分隔）}"
@@ -193,16 +183,9 @@ SPEC_FILES=($PC_VISUAL_SPEC_FILES)                       # 例形如 project/vis
 SNAPDIR="$PC_VISUAL_SNAPSHOT_DIR"                         # 相对 platform_dir
 BASEDIR="$PC_VISUAL_BASELINE_DIR"                         # 相对项目根
 THEMES=($PC_VISUAL_THEMES)                               # 例形如 default theme_1 ...
-V_RC_ALL=0
-for spec in "${SPEC_FILES[@]}"; do
-  python3 "${PCV_ROOT}/pc_visual_check.py" \
-    --spec "$spec" --snapshot-dir "$SNAPDIR" --baseline-dir "$BASEDIR" \
-    --baseline-strategy "$PC_VISUAL_BASELINE_STRATEGY" --themes "${THEMES[@]}" \
-    --baseline-manifest "$PC_VISUAL_BASELINE_MANIFEST" \
-    --out "$PCDIR/v_$(basename "$spec" .yaml).json"
-  rc=$?; [ $rc -ne 0 ] && V_RC_ALL=$rc
-done
-# V verdict = 所有 spec 文件 rc 的 AND；聚合产物 v_result.json 供报告读取
+# 逐 spec 调用（宿主工具 spec 单值）：
+yxspec_sqt_pc_visual_check { spec: '<SPEC_FILES 逐项>', snapshotDir: '$SNAPDIR', baselineDir: '$BASEDIR', baselineStrategy: '$PC_VISUAL_BASELINE_STRATEGY', themes: ['<THEMES 逐项>'], baselineManifest: '$PC_VISUAL_BASELINE_MANIFEST', out: '$PCDIR/v_<spec-stem>.json' }
+# 每个 spec 的 rc 取宿主工具退出码；V verdict = 所有 spec 文件 rc 的 AND；聚合产物 v_result.json 供报告读取
 ```
 **判定**：
 
@@ -214,27 +197,22 @@ done
 
 **V 失败分流（非所有 V 失败都进 fix loop）**：
 - `deviation_class == real_bug`（color/dominant 断言失败，代码逻辑变）→ 构造 failure_records（type `visual_fail`，visual_spec id + scene + 采样证据）进步骤 5 fix loop。
-- `deviation_class == accepted`（text/字体演进）或 `sha_lock_fail` / `NO_BASELINE`（基线缺失/过期，坑 #22）→ **不进 fix loop**，标 `baseline_update`，走 baseline 受控更新（`pc_visual_check.py --refresh-manifest-sha` + PR review），报告标 V 待人工。
+- `deviation_class == accepted`（text/字体演进）或 `sha_lock_fail` / `NO_BASELINE`（基线缺失/过期，坑 #22）→ **不进 fix loop**，标 `baseline_update`，走 baseline 受控更新（`yxspec_sqt_pc_visual_check { ..., refreshManifestSha: true }` + PR review），报告标 V 待人工。
 - `CAPTURE_FAILED`（截图为空/全黑/全粉，坑 #29）→ 截图链路故障，重跑 V；连续失败报告并停。
 
-### 步骤 3e：Req-Trace 三向追溯（pc_req_trace.py）
+### 步骤 3e：Req-Trace 三向追溯（`yxspec_sqt_pc_req_trace`）
 **前置门控**：V ✅（全部 spec 文件通过）。V ❌ → `⏭️ skipped_precondition_failed`。
 **开关**：`project/params.yaml: pc_visual.enabled` 且 `pc_visual.trace_3way`（false → 跳过，报告标 `n/a`）。
-```bash
-# spec 逐文件调用（脚本 --spec 单值；req/scene/snapshot/baseline 目录与 V 同源 params）
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+# spec 逐文件调用（宿主工具 spec 单值；req/scene/snapshot/baseline 目录与 V 同源 params）
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 : "${PC_VISUAL_SPEC_FILES:?设置 PC_VISUAL_SPEC_FILES（params pc_visual.spec.files，空格分隔）}"
 SPEC_FILES=($PC_VISUAL_SPEC_FILES)
 SNAPDIR="${PC_VISUAL_SNAPSHOT_DIR:?设置 PC_VISUAL_SNAPSHOT_DIR（params pc_visual.snapshot_dir）}"
 BASEDIR="${PC_VISUAL_BASELINE_DIR:?设置 PC_VISUAL_BASELINE_DIR（params pc_visual.baseline_dir）}"
-for spec in "${SPEC_FILES[@]}"; do
-  python3 "${PCV_ROOT}/pc_req_trace.py" \
-    --req-dir project/specs/sw-srs/ --scene-dir project/scenes/ \
-    --spec "$spec" \
-    --snapshot-dir "$SNAPDIR" --baseline-dir "$BASEDIR" \
-    --out "$PCDIR/req_trace_$(basename "$spec" .yaml).json"
-done
+# 逐 spec 调用：
+yxspec_sqt_pc_req_trace { reqDir: 'project/specs/sw-srs/', sceneDir: 'project/scenes/', spec: '<SPEC_FILES 逐项>', snapshotDir: '$SNAPDIR', baselineDir: '$BASEDIR', out: '$PCDIR/req_trace_<spec-stem>.json' }
 ```
 **判定**：
 
@@ -257,23 +235,20 @@ done
 （gdb 不可用或非可调试目标则跳过，不重跑、不阻塞）。Crash/链接失败根因分类见 references/crash-linker-triage-pc.md。
 `out_of_pc_scope` 列报告不阻塞。
 
-## 步骤 5：修复循环（委托 coding-fix-loop，hard_cap 默认 8）
-```bash
-python3 .claude/skills/coding-fix-loop/scripts/fix_loop.py --action build-spawn-params \
-  --mode verify_fix --failure-records-json "$PCDIR/failures_round${N}.json" --round ${N} \
-  --result-dir "$PCDIR/" > "$PCDIR/spawn_round${N}.json"
+## 步骤 5：修复循环（委托 `yxspec_fix_loop`，hard_cap 默认 8）
+```
+yxspec_fix_loop { action: 'build-spawn-params', mode: 'verify_fix', failureRecordsJson: '$PCDIR/failures_round${N}.json', round: ${N}, resultDir: '$PCDIR/' }
+# 输出落盘 $PCDIR/spawn_round${N}.json
 # spawn yxspec-coding-worker（必加载 编码规则，修复范围限 verify_scope.dirs）
-python3 .claude/skills/coding-fix-loop/scripts/fix_loop.py --action process-results \
-  --mode verify_fix --failure-records-json "$PCDIR/failures_round${N}.json" \
-  --worker-results-json "$PCDIR/worker_results_round${N}.json" --round ${N} \
-  --result-dir "$PCDIR/" > "$PCDIR/round${N}_result.json"
+yxspec_fix_loop { action: 'process-results', mode: 'verify_fix', failureRecordsJson: '$PCDIR/failures_round${N}.json', workerResultsJson: '$PCDIR/worker_results_round${N}.json', round: ${N}, resultDir: '$PCDIR/' }
+# 输出落盘 $PCDIR/round${N}_result.json
 ```
 failure_records 构造（compile_error / crash / G2 smoke_fail / G3 assert_fail / V visual_fail 等 type）见 references/scope-classify-pc.md；G2/G3 用例失败以 `failed_cases` 为证据，V 仅 `deviation_class==real_bug` 才入队（accepted / sha_lock / NO_BASELINE 走 baseline 受控更新，不入 fix loop）。
 读 `round${N}_result.json.next_action`：
-`all_passed`→步骤 6；`halt_*`→report 失败；`continue`→收口 passed（`transition --mark-success` + submodule_commit Fixed）+ 回步骤 2。
+`all_passed`→步骤 6；`halt_*`→report 失败；`continue`→收口 passed（`yxspec_swe_transition { ..., markSuccess: true }` + `yxspec_swe_submodule_commit { ..., prefix: 'Fixed' }`）+ 回步骤 2。
 
 ## 步骤 6：收官确认门（all_passed 强制重编重验）
-重编 G0（`"${PCV_ROOT}/pc_build_check.py" --rebuild`）+ 重跑 G1/S1 + U/G2/G3/V/Req-Trace 对收口模块全量重验。任一 ❌（G1/S1/G2/G3/V）回步骤 5；U ❌ 按步骤 4 处置（escalation=false → 人工介入，不空转）；V `baseline_update` / Req-Trace `broken` 走 review/triage 不阻塞；全 ✅ → 完成。
+重编 G0（`yxspec_sqt_pc_build_check { platform: '{win|linux}', projectRoot: '{effective_path}', json: true }` 全量重编）+ 重跑 G1/S1 + U/G2/G3/V/Req-Trace 对收口模块全量重验。任一 ❌（G1/S1/G2/G3/V）回步骤 5；U ❌ 按步骤 4 处置（escalation=false → 人工介入，不空转）；V `baseline_update` / Req-Trace `broken` 走 review/triage 不阻塞；全 ✅ → 完成。
 
 ## 完成条件
 - 编译通过（`verify_scope.dirs` 范围内）+ G1 启动组（new/evolve）全通过 + S1 verdict==stable
@@ -284,4 +259,4 @@ failure_records 构造（compile_error / crash / G2 smoke_fail / G3 assert_fail 
 - Req-Trace（若开）：`req_trace_*.json` 无 broken（broken 项标 review/triage 不阻塞）
 - 收官门全 ✅ 或达 hard_cap / verify_stuck
 
-> 完成后由编排门禁 `--gate report` 放行，衔接 swe-coding-verify-pc-report。
+> 完成后由编排门禁 `yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: 'report' }` 放行，衔接 swe-coding-verify-pc-report。

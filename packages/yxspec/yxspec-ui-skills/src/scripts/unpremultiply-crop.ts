@@ -80,6 +80,7 @@ export function unpremultiply(
  * @param B - background RGB floats.
  * @param rgba - recovered RGBA image.
  * @returns mean absolute composite error rounded to four decimals.
+ * @param _name - parameter.
  */
 export function checkRoundtrip(
   P: Float32Array | Float64Array,
