@@ -13,33 +13,32 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **双目标派发（双芯片项目；单目标项目跳过本段沿用默认链）**：批次内含 MCU 目标模块（plan frontmatter `project_path` 落 `source/mcu/`）时，MCU 侧编译走宿主技能 `编译验证技能` **诊断档**（`--mode build --target <diag_target>`，项目诊断 target 如 `cortex-m4-diag`，Define 注入 `EN_DEBUG=1`——设备级 G1/G2 关键词判定的前置，无诊断档则 MCU 日志静默全 silence）；结果落 `$VDIR/build_result_mcu.json`，必含 `target`/`build_profile(diag|release)` 字段；rc 三分支语义与下表一致（编译器错误=fix loop；工具链/工程缺位=toolchain_error 停步）。**出厂档产物不得被诊断档覆盖**（产物名/目录隔离）；无 MCU 模块的批次不空跑双链。
 
-**宿主依赖（声明不搬，宿主技能库按名加载）**：`编译验证技能`（`scripts/build_check.py`，宿主 编译验证技能 skill scripts/build_check.py）。**运行环境**：WSL2 + riscv gcc/cmake/ninja（源「运行环境需求」节；`CROSS_TOOLCHAIN_ROOT` / `wsl_toolchain_sync` 幂等同步，host 无 WSL 退回本机工具链；工程 build.py 在 `project/source/app_src/`）——工具链缺位显式报 BUILD_RC=2，不静默通过。
+**宿主依赖（声明不搬，宿主技能库按名加载）**：`编译验证技能`（宿主工具 `yxspec_swe_build_check` / `yxspec_swe_build_mcu_check`）。**运行环境**：WSL2 + riscv gcc/cmake/ninja（源「运行环境需求」节；`CROSS_TOOLCHAIN_ROOT` / `yxspec_swe_wsl_toolchain_sync` 幂等同步，host 无 WSL 退回本机工具链；工程构建脚本位于 `project/source/app_src/`）——工具链缺位显式报 BUILD_RC=2，不静默通过。
 
 **① 批次定位 + 入口判定**（源「--gate run」继承位：前置 plan 阶段产物缺失即停步，不空跑编译）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 VDIR=$BDIR/verify
-[ -f "$VDIR/coding-verify-plan.md" ] || { echo "前置产物缺失：无 $VDIR/coding-verify-plan.md（先完成本命令 verify-plan 步）"; exit 1; }
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+# $VDIR/coding-verify-plan.md 不存在 → 停步：前置产物缺失（先完成本命令 verify-plan 步）
+yxspec_swe_track_env { index: '$INDEX' }
 ```
 
 **② 编译**（每轮 `--rebuild` = 先 clean-all 再 build-all——保证干净基线；跨 Bash 块环境变量不持久，统一 rebuild，不增量）——**按轨分流编译入口**（`track_env` 给出 `BUILD_ROUTE` / `BUILD_PLATFORM`）；**MPU 必须显式传 `--platform "$BUILD_PLATFORM"`**，不传会默认锚定 c-platform，编不到 `project/source/mpu/app`：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 VDIR=$BDIR/verify
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
-if [ "$BUILD_ROUTE" = "keil_remote" ]; then
-  python3 project/traceability/mounts/scripts/build_mcu_check.py --src-root "$PROJECT_PATH" --json > "$VDIR/build_result.json"
-else
-  python3 scripts/build_check.py --rebuild --json ${BUILD_PLATFORM:+--platform "$BUILD_PLATFORM"} > "$VDIR/build_result.json"
-fi
-BUILD_RC=$?; echo "BUILD_RC=$BUILD_RC（route=$BUILD_ROUTE platform=${BUILD_PLATFORM:-auto}）"
+yxspec_swe_track_env { index: '$INDEX' }
+# BUILD_ROUTE=keil_remote：
+yxspec_swe_build_mcu_check { srcRoot: '$PROJECT_PATH', json: true }   # 输出落盘 $VDIR/build_result.json
+# 否则：
+yxspec_swe_build_check { mode: '--rebuild', json: true, platform: '$BUILD_PLATFORM' }   # 输出落盘 $VDIR/build_result.json
+# BUILD_RC = 工具退出码；复述 BUILD_RC=$BUILD_RC（route=$BUILD_ROUTE platform=${BUILD_PLATFORM:-auto}）
 ```
 
 **③ BUILD_RC 三分支**（rc 语义判定表）：

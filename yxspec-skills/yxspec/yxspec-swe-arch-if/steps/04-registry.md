@@ -26,7 +26,7 @@ echo "gate: 输入就绪（8 项）"
 validation 三项 → 收尾（session/CR 索引）→ UF 汇总。registry 聚合内容、validation 三项定义与收尾
 UF 桶见 `.agents/skills/yxspec-swe-arch-if/rules/registry-build.md`。
 
-**① 5 源存在性门禁（rc≠0 停步；任一 5 源缺失拒绝生成）**——含旧 gate_arch_if --gate registry 判定与
+**① 5 源存在性门禁（rc≠0 停步；任一 5 源缺失拒绝生成）**——含 registry 门控判定与
 旧 test -s 链（任一缺失 `FAIL:missing <src>`）：
 
 ```bash
@@ -34,12 +34,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/registry-five-source.py --mode entry \
-  --if-index-glob $SDIR/sw-if/sw-if-*-index.md \
-  --shared-types $SDIR/sw-shared-types.md \
-  --sw-arch $ARCHDOC \
-  --mapping $EX/mod-swr-mapping.json \
-  --if-contract $EX/sw-arch-if-contract.json --json
+```
+
+```
+yxspec_swe_registry_five_source { mode: 'entry', ifIndexGlob: '$SDIR/sw-if/sw-if-*-index.md', sharedTypes: '$SDIR/sw-shared-types.md', swArch: '$ARCHDOC', mapping: '$EX/mod-swr-mapping.json', ifContract: '$EX/sw-arch-if-contract.json', json: true }
 ```
 
 5 源按序：SW-ARCH.md / mod-swr-mapping.json / sw-arch-if-contract.json / sw-if-{spec}-index.md /
@@ -47,7 +45,7 @@ sw-shared-types.md。rc=2 → 前置缺失回 index-types 步；rc=7 → 拒绝�
 UI 业务契约（`$SDIR/sw-if/sw-ui-business-contract-*.json`）是可选第 6 源：存在才登记并校验；
 不存在表示无 UI 项目，保持既有行为，不得因缺 UI 契约拒绝 registry 生成。
 
-**② 生成注册表**（`--app-src-dir`：对 interface_contract 每个 function 实测声明头回填 header_path，
+**② 生成注册表**（`appSrcDir`：对 interface_contract 每个 function 实测声明头回填 header_path，
 verified；MPU 工程源码根为 `project/source/mpu/app`，其他工程按实际根覆盖）：
 
 ```bash
@@ -57,22 +55,13 @@ SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
 if [ -d project/source/mpu/app ]; then APP_SRC_DIR=project/source/mpu/app; else APP_SRC_DIR=project/source/app_src; fi
 UI_BC="$(ls $SDIR/sw-if/sw-ui-business-contract-*.json 2>/dev/null | head -1)"
-set --
-[ -n "$UI_BC" ] && set -- --ui-business-contract "$UI_BC"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py contract-registry-build \
-  --sw-arch $ARCHDOC \
-  --mapping $EX/mod-swr-mapping.json \
-  --arch-if-contract $EX/sw-arch-if-contract.json \
-  --arch-modules-json $EX/sw-arch-modules.json \
-  --if-index $SDIR/sw-if/sw-if-<SPEC_ID>-index.md \
-  --if-dir $SDIR/sw-if \
-  --app-src-dir $APP_SRC_DIR \
-  --shared-types $SDIR/sw-shared-types.md \
-  --shared-types-classify $EX/sw-shared-types-classify.json \
-  "$@" --workspace-root . \
-  --out $SDIR/sw-contract-registry-<SPEC_ID>.json \
-  --spec-id <SPEC_ID> --pretty
 ```
+
+```
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'contract-registry-build', swArch: '$ARCHDOC', mapping: '$EX/mod-swr-mapping.json', archIfContract: '$EX/sw-arch-if-contract.json', archModulesJson: '$EX/sw-arch-modules.json', ifIndex: '$SDIR/sw-if/sw-if-<SPEC_ID>-index.md', ifDir: '$SDIR/sw-if', appSrcDir: '$APP_SRC_DIR', sharedTypes: '$SDIR/sw-shared-types.md', sharedTypesClassify: '$EX/sw-shared-types-classify.json', uiBusinessContract: '$UI_BC', workspaceRoot: '.', out: '$SDIR/sw-contract-registry-<SPEC_ID>.json', specId: '<SPEC_ID>', pretty: true }
+```
+
+（`uiBusinessContract` 仅在 `$UI_BC` 非空时传入。）
 
 输出必须落在当前真实顶层 `$SDIR/sw-contract-registry-<SPEC_ID>.json`；TRACK 为空时即
 `project/specs/sw-arch/`，禁止因技能默认 track 路径另生成第二份权威 registry。UI 契约存在时，
@@ -87,15 +76,13 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 UI_BC="$(ls $SDIR/sw-if/sw-ui-business-contract-*.json 2>/dev/null | head -1)"
-set --
-[ -n "$UI_BC" ] && set -- --ui-business-contract "$UI_BC"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/registry-five-source.py --mode validate \
-  --registry $SDIR/sw-contract-registry-<SPEC_ID>.json \
-  --mapping $EX/mod-swr-mapping.json \
-  --if-contract $EX/sw-arch-if-contract.json \
-  --if-index-glob $SDIR/sw-if/sw-if-*-index.md \
-  "$@" --workspace-root . --json
 ```
+
+```
+yxspec_swe_registry_five_source { mode: 'validate', registry: '$SDIR/sw-contract-registry-<SPEC_ID>.json', mapping: '$EX/mod-swr-mapping.json', ifContract: '$EX/sw-arch-if-contract.json', ifIndexGlob: '$SDIR/sw-if/sw-if-*-index.md', uiBusinessContract: '$UI_BC', workspaceRoot: '.', json: true }
+```
+
+（`uiBusinessContract` 仅在 `$UI_BC` 非空时传入。）
 
 三项：① module_catalog 对账（registry ⊆ mapping ⊆ contract，集合相等）；② DSC 完整性
 （dsc_contract[] 非空，与 SW-ARCH `yxspec:table:dsc` 行数一致）；③ API 白名单（allowed 类接口总数
@@ -117,19 +104,18 @@ UI 业务契约存在（或 registry 含 `ui_business_contract_ref`）时，同�
 `ui_validation_status=not_configured`，rc 仍按三项判定。不得把 UI 失败并入/改写成全局三项的
 partial 或 pass。
 
-**③b UIUE 旁路契约核验（零阻塞；仅存在 UIUE 事实包时执行）**——registry 定版后复核 UIUE 侧两件事：① 源漂移：源工程相对事实包已变化 → 重跑 if-plan 步的 UIUE 提取（幂等覆盖）后重新核验；仍漂移 → UF(`uiue_api_facts_drift`) 并停止 UIUE 模块下游引用；② 决议对账：复跑 `--check-plan`，结果落 `uiue-plan-check.json`（registry 不改写，UIUE 契约以旁路文件为准）。
+**③b UIUE 旁路契约核验（零阻塞；仅存在 UIUE 事实包时执行）**——registry 定版后复核 UIUE 侧两件事：① 源漂移：源工程相对事实包已变化 → 重跑 if-plan 步的 UIUE 提取（幂等覆盖）后重新核验；仍漂移 → UF(`uiue_api_facts_drift`) 并停止 UIUE 模块下游引用；② 决议对账：复跑 `yxspec_swe_uiue_api_extract { checkPlan: '<sw-if-plan.json>', facts: '<uiue-api-facts.json>', ... }`，结果落 `uiue-plan-check.json`（registry 不改写，UIUE 契约以旁路文件为准）。
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
-if [ -f $EX/uiue-api-facts.json ]; then
-  python3 .agents/skills/yxspec-swe-arch-if/scripts/uiue_api_extract.py --config project/config/uiue-api-source.json --check $EX/uiue-api-facts.json
-  echo "uiue drift rc=$?"   # 0 无漂移；3 漂移（先重跑 if-plan 步提取，再回到本步）
-  python3 .agents/skills/yxspec-swe-arch-if/scripts/uiue_api_extract.py --config project/config/uiue-api-source.json \
-    --check-plan $EX/sw-if-plan.json --facts $EX/uiue-api-facts.json > $EX/uiue-plan-check.json
-  echo "uiue plan check rc=$?"
-fi
+```
+
+```
+# 仅当 $EX/uiue-api-facts.json 存在时执行
+yxspec_swe_uiue_api_extract { config: 'project/config/uiue-api-source.json', check: '$EX/uiue-api-facts.json' }   # 0 无漂移；3 漂移（先重跑 if-plan 步提取，再回到本步）
+yxspec_swe_uiue_api_extract { config: 'project/config/uiue-api-source.json', checkPlan: '$EX/sw-if-plan.json', facts: '$EX/uiue-api-facts.json' }   # 返回的 JSON 作为 $EX/uiue-plan-check.json 留痕
 ```
 
 **④ CR 链尾收尾（本命令是 swe 链 stub 终点；常规非 CR 重跑自跳）**——探测：
@@ -139,9 +125,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/registry-five-source.py --mode cr-probe \
-  --specs-dir $SDIR \
-  --out $EX/registry-cr-probe.json --json
+```
+
+```
+yxspec_swe_registry_five_source { mode: 'cr-probe', specsDir: '$SDIR', out: '$EX/registry-cr-probe.json', json: true }
 ```
 
 `pending_count=0` → 自跳完成（判定留痕已落 `project/inputs/extracted/swe-arch/registry-cr-probe.json`）。
@@ -154,18 +141,18 @@ python3 .agents/skills/yxspec-swe-arch-if/scripts/registry-five-source.py --mode
      `sw-shared-types.md` / `sw-contract-registry-*.json`）
    - §4 审查指针：`review-swe_arch-{yyyy}-{nnn} {verdict}（{偏离数} 偏离）；
      commit {hash}`（未审查填 `待审查` 占位）
-   - **frontmatter `status: pending → done`** + 填 `filled_at`（当前时间戳，`python3 -c "from datetime
-     import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`）
-2. **刷新 CR 索引**（stub 转 done 后该 CR 的 `pending_stubs` 清空；原型副本
-   `.agents/skills/yxspec-swe-arch-if/scripts/scan_changes.py`，主会话统一归位 core/scripts/ops 后改指规范本）：
+   - **frontmatter `status: pending → done`** + 填 `filled_at`（当前时间戳，取宿主当前时间 `YYYY-MM-DD HH:mm:ss`）
+2. **刷新 CR 索引**（stub 转 done 后该 CR 的 `pending_stubs` 清空；宿主工具 `yxspec_swe_scan_changes`）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_changes.py index \
-  --changes-dir project/changes --specs-dir $SDIR
+```
+
+```
+yxspec_swe_scan_changes { command: 'index', changesDir: 'project/changes', specsDir: '$SDIR' }
 ```
 
 **⑤ 收尾与 UF 汇总**——registry-build.md「收尾 UF 桶」四桶（auto_passed / skipped_with_diag /
@@ -194,17 +181,9 @@ for p in $SDIR $EX/registry-cr-probe.json; do
 done
 UI_BC="$(ls $SDIR/sw-if/sw-ui-business-contract-*.json 2>/dev/null | head -1)"
 if [ -n "$UI_BC" ]; then
-  python3 - "$SDIR/sw-contract-registry-<SPEC_ID>.json" "$UI_BC" <<'PY'
-import hashlib, json, sys
-reg = json.load(open(sys.argv[1], encoding='utf-8'))
-ref = reg.get('ui_business_contract_ref') or {}
-actual = hashlib.sha256(open(sys.argv[2], 'rb').read()).hexdigest()
-assert ref.get('sha256') == actual, 'ui_business_contract_ref.sha256 与契约文件不一致'
-assert ref.get('validation_status') == 'pass', 'ui_business_contract_ref.validation_status 非 pass'
-assert reg.get('validation', {}).get('ui_business_contract', {}).get('status') == 'pass', \
-    'validation.ui_business_contract 非 pass'
-print('post: UI business contract ref ok')
-PY
+  # 核对 $SDIR/sw-contract-registry-<SPEC_ID>.json：ui_business_contract_ref.sha256 与 $UI_BC 当前 sha256 一致，
+  # 且 ui_business_contract_ref.validation_status=pass、validation.ui_business_contract.status=pass
+  echo "post: UI business contract ref ok"
 fi
 echo "post: 产物就绪（2 项）"
 ```

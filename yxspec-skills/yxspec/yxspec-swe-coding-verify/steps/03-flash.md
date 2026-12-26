@@ -11,44 +11,44 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **策略：hil（烧录 + firmware_stale 连锁门控）** —— 批次反查定位 `$BDIR` → 前置判定（上游编译产物 + rc）→ 停日志采集器（烧录与日志共用 COM）→ 按轨烧录（`$TRACK`：mpu 走 adb 部署 / mcu 走 J-Link / 单轨走 C 工程 串口）→ 失败走人工确认分支。
 
-**宿主依赖（声明不搬，宿主技能库按名加载，按轨分派）**：MPU 轨 `设备烧录技能`（`scripts/mpu-adb/deploy_adb_wsl.sh`）、单轨 C 工程 `设备烧录技能`（`scripts/flash_device.py`）、MCU 轨 `设备烧录技能`（`scripts/flash_jlink.py`）；烧录前停采集用 `设备日志采集技能`（`log_wsl.sh --stop`，WSL 必须走包装脚本）或 `设备日志采集技能`（`cat_log.py --stop`）。**运行环境**：DownloadShell.exe / RDDownload.exe（源「运行环境需求」节——`resolve_tool` 在 WS 树搜索并写回 `tools/device_config.json`，首跑缺失自动探测；`all.mimgx` 由 WS 编译生成）。**需台架**：目标板在位 + 烧录串口可用——无台架本步必停（硬人工确认点）。
+**宿主依赖（声明不搬，宿主技能库按名加载，按轨分派）**：MPU 轨 `设备烧录技能`（`scripts/mpu-adb/deploy_adb_wsl.sh`）、单轨 C 工程 `设备烧录技能`（串口烧录）、MCU 轨 `设备烧录技能`（J-Link 烧录 `--json`）；烧录前停采集用 `设备日志采集技能`（`log_wsl.sh --stop`，WSL 必须走包装脚本）或 `设备日志采集技能`（`cat_log --stop`）。**运行环境**：DownloadShell.exe / RDDownload.exe（源「运行环境需求」节——`resolve_tool` 在 WS 树搜索并写回 `tools/device_config.json`，首跑缺失自动探测；`all.mimgx` 由 WS 编译生成）。**需台架**：目标板在位 + 烧录串口可用——无台架本步必停（硬人工确认点）。
 
 **① 批次定位 + 前置判定**：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 VDIR=$BDIR/verify
 RS=$VDIR/.spawn/run_state.json
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
-[ -f "$VDIR/build_result.json" ] || { echo "前置产物缺失：无 $VDIR/build_result.json（先完成 g0-build 步）"; exit 1; }
+yxspec_swe_track_env { index: '$INDEX' }
+# $VDIR/build_result.json 不存在 → 停步：前置产物缺失（先完成 g0-build 步）
 ```
 
-BUILD_RC≠0（读 `build_result.json`）→ 停步：rc=1 先经 fix-loop 步修复重编，**不得带编译失败烧录**。（`RS` 尚未初始化时（首轮首烧）由下游 log-verify 步 ① `fix_loop.py --action init-run-state` 创建；本步跳过分支需先补 init-run-state 再写 firmware_stale。）
+BUILD_RC≠0（读 `build_result.json`）→ 停步：rc=1 先经 fix-loop 步修复重编，**不得带编译失败烧录**。（`RS` 尚未初始化时（首轮首烧）由下游 log-verify 步 ① `yxspec_fix_loop { action: 'init-run-state', ... }` 创建；本步跳过分支需先补 init-run-state 再写 firmware_stale。）
 
 **② 停采集器 + 烧录**：
 
 **烧录档位记录（双档固件项目强制）**：诊断档（diag，如 EN_DEBUG=1 构建）与出厂档（release）镜像并存时，烧录成功后落 `$VDIR/flash_record.json`：`{target, build_profile: diag|release, image, image_md5, auto_build_time}`——**档位标识只认烧录记录**（诊断档版本号与出厂同源，设备侧无法区分；禁止为验证往产品代码加档位打印），report 步与 firmware_stale 判定消费本文件。跳过烧录分支的 `firmware_stale` 按 target 分位写（`firmware_stale_<target>`，单目标项目保持原单字段），只连锁同目标模块的 mark-verified，不误伤另一目标。
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 INDEX=project/tasks/coding-$BATCH/coding-plan-index.md
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+yxspec_swe_track_env { index: '$INDEX' }
 case "$TRACK" in
   mcu)
-    python3 scripts/cat_log.py --stop
-    python3 scripts/flash_jlink.py --json ;;
+    # 设备日志采集技能：cat_log --stop
+    # 设备烧录技能：J-Link 烧录（--json） ;;
   mpu)
     bash scripts/log_wsl.sh --stop
     bash scripts/mpu-adb/deploy_adb_wsl.sh ;;
   *)
     bash scripts/log_wsl.sh --stop
-    python3 scripts/flash_device.py . ;;
+    # 设备烧录技能：串口烧录（工作区根） ;;
 esac
 ```
 
-> 分支说明：`mpu` = MPU（adb 部署，约 15 秒，参数见 设备烧录技能 SKILL「一句话用法」，无需传工程路径）；`mcu` = MCU（J-Link，无参即自动定位镜像）；单轨（TRACK 为空，C 工程）= `flash_device.py <project_root>`，project_root 取工作区根（其配置 `tools/device_config.json` 位于工作区根）。
+> 分支说明：`mpu` = MPU（adb 部署，约 15 秒，参数见 设备烧录技能 SKILL「一句话用法」，无需传工程路径）；`mcu` = MCU（J-Link，无参即自动定位镜像）；单轨（TRACK 为空，C 工程）= 设备烧录技能串口烧录 `<project_root>`，project_root 取工作区根（其配置 `tools/device_config.json` 位于工作区根）。
 
 **③ rc 分支**（烧录脚本退出码语义 + 人工确认点）：
 
@@ -60,7 +60,7 @@ esac
 
 **④ 用户选「跳过烧录」→ firmware_stale 连锁门控**（防作弊设计，不可省）：
 
-1. `$RS` 不存在则先 `fix_loop.py --action init-run-state --mode verify_fix --result-dir "$VDIR/" --t-verify-start <T0>`（宿主 coding-fix-loop）。
+1. `$RS` 不存在则先 `yxspec_fix_loop { action: 'init-run-state', mode: 'verify_fix', resultDir: '$VDIR/', tVerifyStart: '<T0>' }`（宿主 coding-fix-loop）。
 2. 写 `run_state.firmware_stale=true`（jq/等价原子改写，保留其余字段）。
 3. 效力：本轮 G1/G2/C4/S1 全部标 `firmware_stale`（log-verify 步读取该位）；report 步**禁止**对任何模块 mark-verified（全部改标 verify_stuck，见 report 步 references/rules/mark-verified-gates.md「firmware_stale 门控」）。任何 VP 全 ✅ 都不能豁免此门控。
 

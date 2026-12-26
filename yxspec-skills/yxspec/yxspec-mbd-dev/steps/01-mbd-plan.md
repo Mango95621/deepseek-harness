@@ -24,29 +24,32 @@ echo "gate: 输入就绪（2 项）"
 
 > **Gate Check 前必须加载门控规则正文**：`project/traceability/mounts/rules/mbd-gate-skill.md`（L1~L5 五层闭环门控项 / 三重防幻觉锁止 / 切片收敛 / 量化门槛 / 实施核对清单 7.1~7.9）。需求条目化与绑定锚点口径见 `project/traceability/mounts/rules/mbd-req-skill.md`（任务书 `swr` 字段与 `scope_items[].swr` 的取值依据）。
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
-BDIR=project/tasks/coding-$BATCH
-ARCH=$BDIR/plan/.arch_modules.json
-SPEC_ID=$(python3 project/traceability/mounts/scripts/plan_io.py read-index $BDIR/coding-plan-index.md --field spec_id)
-
-python3 project/traceability/mounts/scripts/mbd_gate.py --gate plan --phase pre \
-  --arch-modules "$ARCH" --plan-dir project/tasks/mbd-dev/plan \
-  --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json --rte-file project/source/app_src/rte/ASW_RTE.h \
-  --gen-root project/source/app_src/mbd_gen --sw-if-dir project/specs/sw-arch/sw-if \
-  --skill-load project/tasks/mbd-dev/.spawn/skill-load.json --scope-rules project/config/mbd-scope-rules.yaml \
-  --json
+```
+yxspec_swe_coding_batch { command: 'current-batch', root: '.' }   # → 取 batch 赋给 BATCH
 ```
 
-- `--gate plan --phase pre` 对「空目录首次执行」放行（否则会自锁）；**post 相**在 ④ 之后复核（任务书齐全 + scope 可表达性）。
-- 缺 `.arch_modules.json` / 缺批次 INDEX → `mbd_gate` 以 rc=2 阻断，提示**先完成 swe-coding-plan**（本命令不代跑上游）。
-- `SPEC_ID` 唯一来源 = 当前批次 INDEX frontmatter（`plan_io read-index --field spec_id`）；**禁止从文件名 glob 推断、禁止硬编码 legacy 固定路径**（旧批次/多批次场景会读错）。
+```bash
+BDIR=project/tasks/coding-$BATCH
+ARCH=$BDIR/plan/.arch_modules.json
+```
+
+```
+yxspec_swe_plan_io { command: 'read-index', indexFile: '$BDIR/coding-plan-index.md', field: ['spec_id'] }   # → SPEC_ID
+```
+
+```
+yxspec_swe_mbd_gate { gate: 'plan', phase: 'pre', archModules: '$ARCH', planDir: 'project/tasks/mbd-dev/plan', rteContract: 'project/tasks/mbd-dev/.spawn/rte_contract.json', rteFile: 'project/source/app_src/rte/ASW_RTE.h', genRoot: 'project/source/app_src/mbd_gen', swIfDir: 'project/specs/sw-arch/sw-if', skillLoad: 'project/tasks/mbd-dev/.spawn/skill-load.json', scopeRules: 'project/config/mbd-scope-rules.yaml', json: true }
+```
+
+- `gate: 'plan', phase: 'pre'` 对「空目录首次执行」放行（否则会自锁）；**post 相**在 ④ 之后复核（任务书齐全 + scope 可表达性）。
+- 缺 `.arch_modules.json` / 缺批次 INDEX → `yxspec_swe_mbd_gate` 以 rc=2 阻断，提示**先完成 swe-coding-plan**（本命令不代跑上游）。
+- `SPEC_ID` 唯一来源 = 当前批次 INDEX frontmatter（`yxspec_swe_plan_io` 的 `read-index` + `field: ['spec_id']`）；**禁止从文件名 glob 推断、禁止硬编码 legacy 固定路径**（旧批次/多批次场景会读错）。
 
 ## ② MBD 模块清单（1.1）
 
-从 `$ARCH` 取 `mode==mbd` 的模块（`mbd_contract.mbd_modules_from_arch`；供脚本消费，不在正文重推口径）。
+从 `$ARCH` 取 `mode==mbd` 的模块（由宿主工具内部消费，不在正文重推口径）。
 
-- **无 mbd 模块 → 报告 no-op 收口**：本步直接收口并在报告中写明「无 MBD 模块（纯 C 轨）」，后续步按空模块集自跳（`mbd_gate`/`check_mbd_ready` 对空模块集均 no-op rc=0）。
+- **无 mbd 模块 → 报告 no-op 收口**：本步直接收口并在报告中写明「无 MBD 模块（纯 C 轨）」，后续步按空模块集自跳（`yxspec_swe_mbd_gate`/`yxspec_swe_check_mbd_ready` 对空模块集均 no-op rc=0）。
 - 有 mbd 模块 → 逐模块走 ③ ④。
 
 ## ③ 逐模块建模任务书（1.2 + 1.2a scope_items 行为分工契约，R2 强制）
@@ -66,7 +69,7 @@ scope_items:
      model_element: none, wrapper_note: "nvm_* 经 wrapper"}
 ```
 
-字段硬规则（本步自检 + `gen_rte_contract` fail-closed 共同把守）：
+字段硬规则（本步自检 + `yxspec_swe_gen_rte_contract` fail-closed 共同把守）：
 
 - `model_element` 枚举：`state / transition / timer / port / subsystem / none`；`in_model: true` 时不得为 `none`，`in_model: false` 时必须为 `none` 且 `wrapper_note` 非空。
 - **三方一致性（违反即本阶段 fail，禁止带病进阶段 2）**：
@@ -77,23 +80,20 @@ scope_items:
 
 ## ④ 聚合 rte_contract（1.3；确定性收口，R3 §7 fail-closed）
 
-```bash
-python3 project/traceability/mounts/scripts/gen_rte_contract.py --arch-modules "$ARCH" \
-  --plan-dir project/tasks/mbd-dev/plan --out project/tasks/mbd-dev/.spawn/rte_contract.json --spec-id "$SPEC_ID" \
-  --signal-map project/specs/mbd-swe/rte-signal-map.json --sw-if-dir project/specs/sw-arch/sw-if \
-  --registry-glob "project/specs/sw-arch/sw-contract-registry-*.json"
+```
+yxspec_swe_gen_rte_contract { archModules: '$ARCH', planDir: 'project/tasks/mbd-dev/plan', out: 'project/tasks/mbd-dev/.spawn/rte_contract.json', specId: '$SPEC_ID', signalMap: 'project/specs/mbd-swe/rte-signal-map.json', swIfDir: 'project/specs/sw-arch/sw-if', registryGlob: 'project/specs/sw-arch/sw-contract-registry-*.json' }
 ```
 
-产 schema `yxspec.rte-contract/v1`（v2 含 scope 段）；是 `gen_rte_stub` / `check_rte_contract` / `check_mbd_scope` 的输入。幂等。成功行（`[gen_rte_contract] N modules / M signals → <out>`）即本步台账计数来源；rc≠0（ArchError/读写失败）→ 停步按 ④ 口径处置。
+产 schema `yxspec.rte-contract/v1`（v2 含 scope 段）；是 `yxspec_swe_gen_rte_stub` / `yxspec_swe_check_mbd_scope` / `yxspec_swe_mbd_gate`（RTE 一致性校验）的输入。幂等。成功行（`[gen_rte_contract] N modules / M signals → <out>`）即本步台账计数来源；rc≠0（ArchError/读写失败）→ 停步按 ④ 口径处置。
 
-**路径协同（A① 单一权威）**：`project/tasks/mbd-dev/.spawn/rte_contract.json` 即 `project/tasks/mbd-dev/.spawn/rte_contract.json`（**固定目录，非批次目录**）——swe-coding-do-freeze 预生成同一份文件，本步幂等重生成**覆盖之**（重跑 swe-coding-plan 后契约可能更新，以本步为最终版）；全部校验点（`mbd_gate` / `check_mbd_ready` / `verify_pc_mbd`）默认值均指向此路径，**任何调用方禁止改传批次副本路径**。
+**路径协同（A① 单一权威）**：`project/tasks/mbd-dev/.spawn/rte_contract.json` 即 `project/tasks/mbd-dev/.spawn/rte_contract.json`（**固定目录，非批次目录**）——swe-coding-do-freeze 预生成同一份文件，本步幂等重生成**覆盖之**（重跑 swe-coding-plan 后契约可能更新，以本步为最终版）；全部校验点（`yxspec_swe_mbd_gate` / `yxspec_swe_check_mbd_ready` / `yxspec_swe_verify_pc_mbd`）默认值均指向此路径，**任何调用方禁止改传批次副本路径**。
 
 **R3 口径（fail-closed，逐条判定，不留静默分支）**：
 
 - `project/specs/mbd-swe/rte-signal-map.json` 是显式映射**主源**（interface_id→rte_name→model_port→wrapper setter/getter）；**存在但损坏 → raise**；
-- **路径不存在 → raise**（不再静默回退旧启发式）；显式逃生仅经 `--allow-fallback`（本 cell 默认 `allow_fallback: false`，交付不建议开）：回退启发式且输出 `contract_src: "fallback"` 标记——`mbd_gate` 见标记即 rc=2，**不允许作为门禁通过依据**；
+- **路径不存在 → raise**（不再静默回退旧启发式）；显式逃生仅经 `allowFallback: true`（本 cell 默认 `allow_fallback: false`，交付不建议开）：回退启发式且输出 `contract_src: "fallback"` 标记——`yxspec_swe_mbd_gate` 见标记即 rc=2，**不允许作为门禁通过依据**；
 - 生成后自检：任一 mbd 模块 `signals==0` → raise（MBD 模块 RTE 契约不得为空——灯效等经 C 轨 API 输入的模块须在 signal-map 以 wrapper glue 信号显式声明）；
-- 覆盖度门（`mbd_gate` pre-model / pre-codegen / post-codegen）：每 mbd 模块 signals≥1 + sw-if 提取基线非空（提取 0 → 阻断）；
+- 覆盖度门（`yxspec_swe_mbd_gate` pre-model / pre-codegen / post-codegen）：每 mbd 模块 signals≥1 + sw-if 提取基线非空（提取 0 → 阻断）；
 - SW-IF 文档命名统一单 mod `sw-if-{spec}-if-mod-{nnn}.md`；双 mod 仅历史读侧兜底。
 
 ## ⑤ 完成条件与收口自检
@@ -101,8 +101,8 @@ python3 project/traceability/mounts/scripts/gen_rte_contract.py --arch-modules "
 - 每 mbd 模块一份任务书（frontmatter 含 `rte_signals` / `tasks` / **`scope_items`**）；
 - 建模范围正文 ↔ scope_items 一一映射，三方一致性自检通过（3a）；
 - `project/tasks/mbd-dev/.spawn/rte_contract.json` 聚合成功且 modules 非空（v2 含 scope 段）；`contract_src` 不得为 `fallback`；
-- 复核门（post 相）：`python3 project/traceability/mounts/scripts/mbd_gate.py --gate plan --phase post --arch-modules "$ARCH" --plan-dir project/tasks/mbd-dev/plan --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json --rte-file project/source/app_src/rte/ASW_RTE.h --gen-root project/source/app_src/mbd_gen --sw-if-dir project/specs/sw-arch/sw-if --scope-rules project/config/mbd-scope-rules.yaml --json` → rc=0 才算本步完成；
-- 判据不满足 → **停步重做本步**，不得 `--next`；失败计数与判断按台账口径记一行（计数抄本步命令的 `--json` 输出）。
+- 复核门（post 相）：`yxspec_swe_mbd_gate { gate: 'plan', phase: 'post', archModules: '$ARCH', planDir: 'project/tasks/mbd-dev/plan', rteContract: 'project/tasks/mbd-dev/.spawn/rte_contract.json', rteFile: 'project/source/app_src/rte/ASW_RTE.h', genRoot: 'project/source/app_src/mbd_gen', swIfDir: 'project/specs/sw-arch/sw-if', scopeRules: 'project/config/mbd-scope-rules.yaml', json: true }` → rc=0 才算本步完成；
+- 判据不满足 → **停步重做本步**，不得 `--next`；失败计数与判断按台账口径记一行（计数抄本步宿主工具返回的 JSON）。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

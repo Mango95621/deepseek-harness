@@ -16,7 +16,7 @@
 | 6 | `[CAT_LOG][RECONNECT]` / `[CAT_LOG][STALE]` | 采集器重连 / 静默（LogviewCmd） |
 
 ## 与 S1 stability-check 的关系
-复位证据由 S1 `search_log.py --stability-check` 统一捕获（fw main start ≥ 2 / USB 重枚举 /
+复位证据由 S1 设备日志采集技能 `search_log --stability-check` 统一捕获（fw main start ≥ 2 / USB 重枚举 /
 RECONNECT / STALE + Assert / fatal）。本硬门是判定前置——G1/G2/C4 判 pass 前必须确认未命中。
 
 ## Assert 证据携带

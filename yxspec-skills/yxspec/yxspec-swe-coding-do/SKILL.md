@@ -14,9 +14,9 @@ metadata:
 > **定位**：编排薄壳。把 gate 校验/接口冻结/自愈重建/滑窗派发/共享文件互斥/收口状态机/重试波次/编译修复循环/最终报告全部下放给各 step cell（worker prompt 与收口/重试规则随策略 assets 自包含），自身只负责流程契约 + 滑窗调度 + 零阻塞推进。追溯链：coding-plan-index.md → freeze_result.json → coding-result-MOD-*.md → build_result.json → 最终报告。
 
 > **双轨（MCU/MPU）承接约定**：
-> - **轨与路径以批次为权威**：`coding_batch current-batch` 定位批次后，各步序幕 `TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"` 从 INDEX（coding-plan 步 01 ⑧ 固化的 `arch_file` / `project_path`）反推轨、工程源码根、编码域与编译路由；运行态 `project/runtime/swe-coding/track_current` 与批次轨不一致即停步（current-batch 取全局最新批次——**同轨 plan → do → verify 闭环后再换轨**）。
+> - **轨与路径以批次为权威**：`yxspec_swe_coding_batch { command: 'current-batch', root: '.' }` 定位批次后，各步序幕调 `yxspec_swe_track_env { index: '$INDEX' }` 从 INDEX（coding-plan 步 01 ⑧ 固化的 `arch_file` / `project_path`）反推轨、工程源码根、编码域与编译路由；运行态 `project/runtime/swe-coding/track_current` 与批次轨不一致即停步（current-batch 取全局最新批次——**同轨 plan → do → verify 闭环后再换轨**）。
 > - **接口冻结按编码域分流**：freeze-interfaces 的 stub 模板与装配锚点是 C 模块框架口径，仅 `CODE_DOMAIN=c-basic`（C 工程）执行； cpp-mpu / c-mcu 轨落 `skipped` 结果，接口由 coding-worker 按 编码规则 §0 域文档直接落码、装配走 plan 的 M-X13「集成装配」task。
-> - **编译按轨路由**：MPU 轨 `build_check.py --platform mpu`（不传会默认锚定 c-platform）；MCU 轨 `build_mcu_check.py` → 宿主 `编译验证技能` 远程 Keil，结果规整为同构 JSON 进同一修复循环。
+> - **编译按轨路由**：MPU 轨 `yxspec_swe_build_check { platform: 'mpu' }`（不传会默认锚定 c-platform）；MCU 轨 `yxspec_swe_build_mcu_check { srcRoot: '$PROJECT_PATH' }` → 宿主 `编译验证技能` 远程 Keil，结果规整为同构 JSON 进同一修复循环。
 > - **子模块就绪门只看本批次工程路径**：无关子模块（如 `project/source/mpu/sdk`）未检出不拦本轨。
 > - coding-worker 并发窗口 = **8**（③ 主派发 / ⑥ rebake / ⑦ 二波补码）；fix-worker 并发沿宿主 coding-fix-loop 口径。
 
@@ -64,7 +64,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的结构化统计（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

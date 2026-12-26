@@ -98,7 +98,7 @@ baseline/source public API + public_api_decisions
 1. 文件头部（元信息）
 2. **§1 模块标识块必须包含以下三行（`sw-if-mod.md.tpl` 用粗体键值行，不是表格——不得改写为表格）：**
    - `**模块名称：** <module_name>`
-   - `**头文件：** <header_path>` — 格式 `{source_dir}{module_name}_if.h`，如 `features/tsp/tsp_mqtt/tsp_mqtt_if.h`。**【强制】header_path 必须相对 source_root（以 `features/`/`common/`/`al/`/`srv/` 等模块顶层目录起始），严禁含 `project/source/app_src/` 前缀或绝对路径**——freeze_interfaces.py 会对含 source_root 冗余前缀的 header_path fail-fast 报错。**【零阻塞】** 若 freeze 因前缀 fail，编排器自动 strip 前缀 + retry freeze 1 次；仍 fail → 该接口 `header_path_invalid` + 降级 `provider_only` + UF（`header_path_source_root_prefix`）；Worker 仍应正确生成 header_path
+   - `**头文件：** <header_path>` — 格式 `{source_dir}{module_name}_if.h`，如 `features/tsp/tsp_mqtt/tsp_mqtt_if.h`。**【强制】header_path 必须相对 source_root（以 `features/`/`common/`/`al/`/`srv/` 等模块顶层目录起始），严禁含 `project/source/app_src/` 前缀或绝对路径**——宿主工具 `yxspec_swe_freeze_interfaces` 会对含 source_root 冗余前缀的 header_path fail-fast 报错。**【零阻塞】** 若 freeze 因前缀 fail，编排器自动 strip 前缀 + retry freeze 1 次；仍 fail → 该接口 `header_path_invalid` + 降级 `provider_only` + UF（`header_path_source_root_prefix`）；Worker 仍应正确生成 header_path
    - `**源码目录：** <source_dir>` — 如 `features/tsp/tsp_mqtt/`（同样相对 source_root，无 `project/source/app_src/` 前缀）
 3. public API 列表，必须包含 `interface_action`，**覆盖 public_api_decisions 全部条目（含 retain/evolve/new）**——旧口径 changed 模块的 IF-MOD 需全量展开该模块对外接口（保留接口逐条列原型+参数+derived_from，不得缩略回"基线自证"）。
 4. 每个 public API 的函数原型、参数、返回值、调用约束、interface_action、derived_from
@@ -201,7 +201,7 @@ Worker **不执行 git commit**（并发≤5 下多 worker 并行 commit 会撞 
 
 ## 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **禁止用多行解释器 heredoc / 临时脚本改写产物**：结构化数据用 Write 直接落盘 JSON，或调用宿主 `yxspec_swe_*` 工具；不得在仓库内保留临时脚本。
 
 ## 备份策略
 
@@ -210,13 +210,13 @@ Worker **不执行 git commit**（并发≤5 下多 worker 并行 commit 会撞 
 ## 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间：取宿主环境当前时间（`date +'%Y-%m-%d %H:%M:%S'`），按 `YYYY-MM-DD HH:mm:ss` 输出
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断；模板中 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即指此
-- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- duration 格式 Xh Ym Zs（省略为零的高位）；耗时由 `$T_START` 与 `$T_END` 两个时间戳的差值换算（`s = T_END - T_START`，再按 `s//3600`、`s%3600//60`、`s%60` 得 h/m/sec），无需解释器
 
 ## 任务字段规范
 
-适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以 `plan_io.py` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
+适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以宿主工具 `yxspec_swe_plan_io` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
 
 ## SPEC_ID 消费（worker 侧）
 

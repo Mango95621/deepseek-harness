@@ -11,7 +11,7 @@
 
 ### 8.1 中断恢复
 
-若主循环中途中断，重新运行时先扫描 `$DO_DIR/coding-result-MOD-*.md`。对每个结果文件先调 `validate_result.py` 校验 schema（不通过视为 failed），通过后再按以下规则判定：
+若主循环中途中断，重新运行时先扫描 `$DO_DIR/coding-result-MOD-*.md`。对每个结果文件先调 `yxspec_swe_validate_result { resultFile: '<result>' }` 校验 schema（不通过视为 failed），通过后再按以下规则判定：
 
 - `self_check: passed` 且 `next_task` 为空/不存在 → 直接更新索引为 `done`
 - `self_check: passed` 且 `next_task` 非空 → 更新索引为 `partial_done`，notes 写 `next_task={result.next_task}`，入 pending 队尾待续跑
@@ -22,7 +22,7 @@
 读取其结果文件：
 - 结果文件存在且 `self_check: passed` → 走正常收口（含 10.5 partial_done 判定）
 - 结果文件存在但 `self_check: failed/partial` → 走 10.4 / 10.5
-- 结果文件不存在 → **零阻塞**：`transition --to failed`（notes=worker 超时无结果），落 UF 候选（避免回滚 planned 卡中间态，后续可经步骤 9 rebake 一轮）；其余模块继续
+- 结果文件不存在 → **零阻塞**：`yxspec_swe_transition { module: '<module_id>', to: 'failed', extraField: ['notes=worker 超时无结果'] }`，落 UF 候选（避免回滚 planned 卡中间态，后续可经步骤 9 rebake 一轮）；其余模块继续
 
 ## rebake（步骤 9，主循环结束后触发一轮）
 
@@ -31,7 +31,7 @@
 取步骤 6 执行清单中 mode=normal 的模块（本轮首次尝试），筛选最终 `status=failed` 的。**排除 review_failed 粘性模块**（review-gate 拦截属代码质量问题，rebake 同代码无意义，步骤 10.3 已保持 failed + UF，不进 rebake）。
 
 - **优先**：从主路径 `coding-result-{module_id}.md` 读（worker 刚写入但 reconcile 尚未触达）
-- **兜底**：主路径无 result（reconcile 已移到归档）→ 扫 `$DO_DIR/archive/coding-result-{module_id}.failed-*.md`，按文件名时间戳降序取最新：`ls -1t $DO_DIR/archive/coding-result-{module_id}.failed-*.md 2>/dev/null | head -1`（失败 result 由 pipeline_state.py archive_result_checkpoint 归档，每模块保留最近 3 份）
+- **兜底**：主路径无 result（reconcile 已移到归档）→ 扫 `$DO_DIR/archive/coding-result-{module_id}.failed-*.md`，按文件名时间戳降序取最新：`ls -1t $DO_DIR/archive/coding-result-{module_id}.failed-*.md 2>/dev/null | head -1`（失败 result 由 `yxspec_swe_pipeline_state` 归档，每模块保留最近 3 份）
 - **排除**：主路径与归档均无 result 的模块（无上下文，无法构造 previous_failures）
 - 收集为空 → 直接进步骤 9.5（或 build 阶段）
 

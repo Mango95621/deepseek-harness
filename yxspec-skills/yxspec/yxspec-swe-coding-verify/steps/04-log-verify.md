@@ -13,35 +13,34 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **参数（源参数表 → config 显式默认）**：M1 = `mqtt_check`（源 --mqtt-check，缺省 false）/ `mqtt_base_url` / `mqtt_imei`（开关开启后必填，空 = 缺失）；M2 = `rs485_check`（源 --rs485-check，缺省 false）/ `rs485_port`（同上必填）/ `rs485_sim_addr`（默认 `0x30` BMS 域）。源 `--path` 退役（单仓基线，宿主 cwd 即仓根）。
 
-**宿主依赖（声明不搬，宿主技能库按名加载）**：`设备日志采集技能`（`scripts/` 下 search_log.py / cat_log.py / diagnose_reset.py；MPU/单轨采集经 `log_wsl.sh`）；MCU 轨采集用 `设备日志采集技能`（`cat_log.py`），检索仍用 `设备日志采集技能` 的 `search_log.py`，经 `--file` 指向 `设备日志采集技能/logs/trace.txt`（该脚本平台无关；MCU 检索未在实机验证）；`mqtt-check`（M1）/ `rs485-check`（M2）按 skill 名加载其「verify 闭环用法」；`coding-fix-loop`（`.claude/skills/coding-fix-loop/scripts/fix_loop.py`，run_state init）。`verify_sequence.py` 用本 cell ops 副本（`project/traceability/mounts/scripts/verify_sequence.py`，日志目录按轨经 `YXSPEC_DEVICE_LOG_DIR` 覆盖：mpu→`logs`，mcu→`logs`）。**运行环境**（源「运行环境需求」节）：pyserial（port_detector 探测串口，可选带守卫；列可用串口供用户确认用）、tasklist/taskkill（cat_log 停进程）——缺失按各脚本失败路径显式报告。**需台架**：目标板串口日志流可用（cat_log 采得到 trace）；M1 另需 MQTT broker 可达 + 设备端真实 IMEI；M2 另需 USB-485 串口 + 模拟从机地址与真实从机域无冲突（冲突需物理断开）。
+**宿主依赖（声明不搬，宿主技能库按名加载）**：`设备日志采集技能`（`search_log` / `cat_log` / `diagnose_reset`；MPU/单轨采集经 `log_wsl.sh`）；MCU 轨采集用 `设备日志采集技能`（`cat_log`），检索仍用 `设备日志采集技能` 的 `search_log`，经 `--file` 指向 `设备日志采集技能/logs/trace.txt`（该脚本平台无关；MCU 检索未在实机验证）；`mqtt-check`（M1）/ `rs485-check`（M2）按 skill 名加载其「verify 闭环用法」；`coding-fix-loop`（宿主 `yxspec_fix_loop`，run_state init）。`yxspec_swe_verify_sequence` 由宿主工具提供，日志目录按轨经 `YXSPEC_DEVICE_LOG_DIR` 覆盖：mpu→`logs`，mcu→`logs`。**运行环境**（源「运行环境需求」节）：pyserial（port_detector 探测串口，可选带守卫；列可用串口供用户确认用）、tasklist/taskkill（cat_log 停进程）——缺失按各脚本失败路径显式报告。**需台架**：目标板串口日志流可用（cat_log 采得到 trace）；M1 另需 MQTT broker 可达 + 设备端真实 IMEI；M2 另需 USB-485 串口 + 模拟从机地址与真实从机域无冲突（冲突需物理断开）。
 
 **① 入口判定 + init run_state + 全局打点**（源「--gate run」继承位：plan 阶段产物缺失即停步；首轮 init，重入已有 run_state 则跳过，`current_round` 由 fix-loop 步自管）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 VDIR=$BDIR/verify
 SEQ=$VDIR/sequence
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
-[ -f "$VDIR/coding-verify-plan.md" ] || { echo "前置产物缺失：无 $VDIR/coding-verify-plan.md（先完成本命令 verify-plan 步）"; exit 1; }
-T0=$(python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))")
-python3 .claude/skills/coding-fix-loop/scripts/fix_loop.py --action init-run-state \
-  --mode verify_fix --result-dir "$VDIR/" --t-verify-start "$T0"
+yxspec_swe_track_env { index: '$INDEX' }
+# $VDIR/coding-verify-plan.md 不存在 → 停步：前置产物缺失（先完成本命令 verify-plan 步）
+T0=$(date '+%Y-%m-%d %H:%M:%S')
+yxspec_fix_loop { action: 'init-run-state', mode: 'verify_fix', resultDir: '$VDIR/', tVerifyStart: '$T0' }
 ```
 
-run_state 承载 `t_verify_start` / `hard_cap`（fix 轮上限默认 8，见 fix-loop 步 config）/ `current_round` / `firmware_stale`。放宽轮次须用户授权：`--action authorize-override --what hard_cap --override <N> --reason "<原因>"`（留痕 user_overrides）。
+run_state 承载 `t_verify_start` / `hard_cap`（fix 轮上限默认 8，见 fix-loop 步 config）/ `current_round` / `firmware_stale`。放宽轮次须用户授权：`yxspec_fix_loop { action: 'authorize-override', what: 'hard_cap', override: '<N>', reason: '<原因>' }`（留痕 user_overrides）。
 
 **② verify_start 首打点 + 启动采集**（逐 done 模块；首次打点，修复重试不覆盖）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 INDEX=project/tasks/coding-$BATCH/coding-plan-index.md
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+yxspec_swe_track_env { index: '$INDEX' }
 MID="${MID:?设置本轮模块 MID=MOD-xxx（逐 done 模块调用）}"
-python3 project/traceability/mounts/scripts/plan_io.py write-index-row "$INDEX" "$MID" --field "verify_start=$(date '+%Y-%m-%d %H:%M:%S')"
+yxspec_swe_plan_io { command: 'write-index-row', indexFile: '$INDEX', moduleId: '$MID', field: ["verify_start=$(date '+%Y-%m-%d %H:%M:%S')"] }
 case "$TRACK" in
-  mcu) python3 scripts/cat_log.py --start ;;
+  mcu) # 设备日志采集技能：cat_log --start ;;
   *)   bash scripts/log_wsl.sh --start ;;
 esac
 ```
@@ -50,14 +49,14 @@ esac
 
 **④ G1 / G2 关键词等待**（keywords 文件来自 plan.md 各模块关键词合并去重；G1 init 全 miss 走 USB DIAG 行为等价判定，见 root-cause-classify.md「USB DIAG」——非缺陷不进 fix）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 INDEX=project/tasks/coding-$BATCH/coding-plan-index.md
 VDIR=project/tasks/coding-$BATCH/verify
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+yxspec_swe_track_env { index: '$INDEX' }
 if [ "$TRACK" = "mcu" ]; then SEL="--file logs/trace.txt"; else SEL="--latest"; fi
-python3 scripts/search_log.py $SEL --wait --keywords-file g1_keywords.txt \
-  --timeout 60 --silence 3 --json > "$VDIR/g1_wait.json"
+# 调设备日志采集技能 search_log：$SEL --wait --keywords-file g1_keywords.txt --timeout 60 --silence 3 --json
+# 输出落盘 $VDIR/g1_wait.json
 ```
 
 | wait_rc | 判定 | 动作 |
@@ -70,14 +69,14 @@ python3 scripts/search_log.py $SEL --wait --keywords-file g1_keywords.txt \
 
 **⑤ C4 序列校验**（规约 `$SEQ/{module}_handshake.json`，归档 `$SEQ/{module}_result.json`）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 INDEX=project/tasks/coding-$BATCH/coding-plan-index.md
 SEQ=project/tasks/coding-$BATCH/verify/sequence
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+yxspec_swe_track_env { index: '$INDEX' }
 if [ "$TRACK" = "mcu" ]; then LOGDIR=logs; else LOGDIR=logs; fi
-YXSPEC_DEVICE_LOG_DIR="$LOGDIR" python3 project/traceability/mounts/scripts/verify_sequence.py \
-  --latest --spec "$SEQ/{module}_handshake.json" --json | tee "$SEQ/{module}_result.json"
+yxspec_swe_verify_sequence { latest: true, spec: '$SEQ/{module}_handshake.json', json: true }
+# 输出落盘 $SEQ/{module}_result.json（日志目录由 YXSPEC_DEVICE_LOG_DIR=$LOGDIR 覆盖）
 ```
 
 | exit | 判定 | 动作 |
@@ -93,27 +92,27 @@ C4 非 pass 必须按 root-cause-classify.md「C4 根因追查」定位断点区
 
 **⑥ S1 稳定窗口**（前置 G0/G1/G2/C4 全 ✅ 才完整跑 120s 窗口；任一失败 → 标 `⏭️ skipped_precondition_failed` 只做快速复位扫描；判定细则与语义边界见 `project/traceability/mounts/rules/stability-semantics.md`——业务空闲不算 unstable，`heap.trend` 仅提示入人工介入点，不自动 fail）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 INDEX=project/tasks/coding-$BATCH/coding-plan-index.md
 VDIR=project/tasks/coding-$BATCH/verify
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+yxspec_swe_track_env { index: '$INDEX' }
 if [ "$TRACK" = "mcu" ]; then SEL="--file logs/trace.txt"; else SEL="--latest"; fi
-python3 scripts/search_log.py $SEL --stability-check \
-  --duration 120 --silence 10 --json > "$VDIR/s1_stability.json"
+# 调设备日志采集技能 search_log：$SEL --stability-check --duration 120 --silence 10 --json
+# 输出落盘 $VDIR/s1_stability.json
 ```
 
 | STAB_RC | 判定 | 动作 |
 |---------|------|------|
 | 0 | stable → S1 VP ✅ | — |
-| 1 | unstable ❌ | `diagnose_reset.py --input s1_stability.json` 生成 diagnosis，`s1_unstable` 进 fix（reset_detected 首轮 confidence=high，连续 2 轮降 low） |
+| 1 | unstable ❌ | 设备日志采集技能 `diagnose_reset --input s1_stability.json` 生成 diagnosis，`s1_unstable` 进 fix（reset_detected 首轮 confidence=high，连续 2 轮降 low） |
 | 4 | 参数错 | 记录询用户 |
 
 **⑦ M1（仅 config `mqtt_check` 开关开启时；缺省关）——硬人工确认点：IMEI 必填禁默认**。config `mqtt_imei` 为空 → **停止，向用户询问实际设备 IMEI**（真机 HIL：mqtt-check 默认 IMEI 仅对应某台测试设备，换台真机会验证错误设备却报告通过；不得自行默认或猜测）。用户给出后按宿主 `mqtt-check` 的「verify 闭环用法」执行：IMEI=<用户提供>、base-url=config `mqtt_base_url`（可空则不带）、产物目录 `$VDIR/mqtt/`、子集过滤无（设备端全量）。判定：rc 0=无 fixable（pass/env_blocked）；1=有 fixable → `protocol_compliance` 进 fix（stage=`M1_mqtt_compliance`）；2=result.json 缺损 → env_blocked。重验用 `-k "{retest_k}"` 定向（取自 fix_context），收官全量。**宿主能力缺件 BLOCK 三要素**（对齐 verify-pc ISS-032；VC-2 声明宿主能力引用不迁移）：条件 = 宿主侧 mqtt-check 工具缺失；动作 = M1 项 BLOCK 并在报告标注 `env_blocked`，**不静默跳过、不降级为 pass**；提示 = 「宿主缺 mqtt-check 能力，请安装后重试或显式关闭对应 M 项」。
 
 **⑧ M2（仅 config `rs485_check` 开关开启时；缺省关）——硬人工确认点：485 端口必填**。config `rs485_port` 为空 → **停止，向用户询问实际串口**（USB-485 如 COM15；可先列可用串口供用户确认，不得自行猜测）。从机模拟地址取 config `rs485_sim_addr`（默认 `0x30`，与真实从机地址冲突需物理断开）。按宿主 `rs485-check`「verify 闭环用法」执行，产物 `$VDIR/rs485/`。判定与 rc 语义同 M1（stage=`M2_rs485_compliance`，锚点 `proto_485.c`/`comm_rs485.c`；ADDR-MAP 等观察项仅报告不驱动修复）。**宿主能力缺件 BLOCK 三要素**同 ⑦（条件 = 宿主侧 rs485-check 工具缺失；动作 = M2 项 BLOCK + 报告 `env_blocked`，不静默跳过不降级 pass；提示 = 「宿主缺 rs485-check 能力，请安装后重试或显式关闭对应 M 项」）。
 
-**⑨ 收尾**：`cat_log.py --stop` → 结果汇总追加 plan.md「验证执行记录」。失败模块先按 root-cause-classify.md「诊断推理」产出 `fix_hypothesis[]`（missing_call/init_order HIGH、wrong_pattern/resource_timeout MEDIUM、race_condition/unresolved LOW——HIGH/MEDIUM 进 fix，LOW 仅入报告）再进 fix-loop 步；`failure_records` 十种 failure_type 的数据来源与必填字段按 root-cause-classify.md「failure_records 构造」写 `$VDIR/failures_round{n}.json`。BLOCKED VP 不进任何判定与 fix。
+**⑨ 收尾**：设备日志采集技能 `cat_log --stop` → 结果汇总追加 plan.md「验证执行记录」。失败模块先按 root-cause-classify.md「诊断推理」产出 `fix_hypothesis[]`（missing_call/init_order HIGH、wrong_pattern/resource_timeout MEDIUM、race_condition/unresolved LOW——HIGH/MEDIUM 进 fix，LOW 仅入报告）再进 fix-loop 步；`failure_records` 十种 failure_type 的数据来源与必填字段按 root-cause-classify.md「failure_records 构造」写 `$VDIR/failures_round{n}.json`。BLOCKED VP 不进任何判定与 fix。
 
 **⑩ 日志门控排查序 + 出厂冒烟轮（双档固件项目）**：
 - **日志门控排查序**（诊断固件上电 5~10s 无业务输出时，按序排查，禁止直接归因"死机"）：① 编译期门——烧录档位核对（flash_record.json 的 build_profile 必须=diag；release 档业务日志编译期静默属设计行为）→ ② 串口物理（`printf_test` 类不受门控通道有输出=物理通+固件在跑）→ ③ 启动路径调用点（模块 init 日志的代码路径是否到达）。**运行时门（如 `MMI_GetLogFlag`）只存在于 `EN_DEBUG=0` 的构建**——诊断档（EN_DEBUG=1）编译期即跳过运行时门检查，排查序不含该项；仅出厂档需要临时日志时才经 MMI 协议远程开启（注意：该开关持久化 flash，会污染被测设备状态，验证流程内不默认使用）。

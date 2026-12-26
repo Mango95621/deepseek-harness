@@ -29,14 +29,17 @@ echo "gate: 输入就绪（6 项）"
 `.agents/skills/yxspec-swe-arch-if/rules/rollback-matrix.md`；needs_review 升级矩阵见
 `.agents/skills/yxspec-swe-arch-if/rules/needs-review-matrix.md`。
 
-**① 前置门禁（rc≠0 停步——含旧 gate_arch_if --gate index-types 判定）**：
+**① 前置门禁（rc≠0 停步——含 index-types 门控判定）**：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/index-types-aggregate.py --mode entry --if-dir $SDIR/sw-if --json
+```
+
+```
+yxspec_swe_index_types_aggregate { mode: 'entry', ifDir: '$SDIR/sw-if', json: true }
 ```
 
 **② api-id-plan（首次必跑）**——if_index_aggregate 依赖 `project/inputs/extracted/swe-arch/api-id-allocation.json`，首次生成
@@ -47,10 +50,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py api-id-plan \
-  --if-index $SDIR/sw-if/sw-if-<SPEC_ID>-index.md \
-  --modules <delta=changed 模块 MOD-NNN:name 逗号分隔> --start 1 \
-  --out $EX/api-id-allocation.json --pretty
+```
+
+```
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'api-id-plan', ifIndex: '$SDIR/sw-if/sw-if-<SPEC_ID>-index.md', modules: '<delta=changed 模块 MOD-NNN:name 逗号分隔>', start: 1, out: '$EX/api-id-allocation.json', pretty: true }
 ```
 
 **③ IF-INDEX 机械聚合（单源；rc=1 → 某模块缺 api-id range，补跑 ② 后重聚合）**：
@@ -60,12 +63,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/if_index_aggregate.py \
-  --if-dir $SDIR/sw-if \
-  --plan $EX/sw-if-plan.json \
-  --contract $EX/sw-arch-if-contract.json \
-  --allocation $EX/api-id-allocation.json \
-  --spec <SPEC_ID> --out $SDIR/sw-if/sw-if-<SPEC_ID>-index.md
+```
+
+```
+yxspec_swe_if_index_aggregate { ifDir: '$SDIR/sw-if', plan: '$EX/sw-if-plan.json', contract: '$EX/sw-arch-if-contract.json', allocation: '$EX/api-id-allocation.json', spec: '<SPEC_ID>', out: '$SDIR/sw-if/sw-if-<SPEC_ID>-index.md' }
 ```
 
 §1.1/§1.2/§2 由落盘 IF-MOD md（单一事实源）机械渲染——**聚合区禁止手改**（消除 AI 重读全部 IF-MOD
@@ -81,7 +82,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/if_index_check.py --if-index $SDIR/sw-if/sw-if-<SPEC_ID>-index.md
+```
+
+```
+yxspec_swe_if_index_check { ifIndex: '$SDIR/sw-if/sw-if-<SPEC_ID>-index.md' }
 ```
 
 rc=1 → IG3 fail_action：re-spawn 缺追溯的模块 worker 限 1 轮；超限 →
@@ -95,19 +99,13 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py shared-types-classify \
-  --plan $EX/sw-if-plan.json \
-  --contract $EX/sw-arch-if-contract.json \
-  --src-root project/source/app_src \
-  --out $EX/sw-shared-types-classify.json --spec-id <SPEC_ID> --pretty
-python3 .agents/skills/yxspec-swe-arch-if/scripts/index-types-aggregate.py --mode shared-types \
-  --classify-json $EX/sw-shared-types-classify.json \
-  --template .agents/skills/yxspec-swe-arch-if/templates/sw-shared-types.md.tpl \
-  --out $SDIR/sw-shared-types.md --json
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py shared-types-validate \
-  --sw-shared-types $SDIR/sw-shared-types.md \
-  --sw-shared-types-classify $EX/sw-shared-types-classify.json
-python3 .agents/skills/yxspec-swe-arch-if/scripts/if_zone_assert.py --classify-json $EX/sw-shared-types-classify.json
+```
+
+```
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'shared-types-classify', plan: '$EX/sw-if-plan.json', contract: '$EX/sw-arch-if-contract.json', srcRoot: 'project/source/app_src', out: '$EX/sw-shared-types-classify.json', specId: '<SPEC_ID>', pretty: true }
+yxspec_swe_index_types_aggregate { mode: 'shared-types', classifyJson: '$EX/sw-shared-types-classify.json', template: '.agents/skills/yxspec-swe-arch-if/templates/sw-shared-types.md.tpl', out: '$SDIR/sw-shared-types.md', json: true }
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'shared-types-validate', swSharedTypes: '$SDIR/sw-shared-types.md', swSharedTypesClassify: '$EX/sw-shared-types-classify.json' }
+yxspec_swe_if_zone_assert { classifyJson: '$EX/sw-shared-types-classify.json' }
 ```
 
 三区：`new_definitions[]`（源码未定义需新增，核心产出）/ `existing_shared_types[]`（已定义仅索引）/
@@ -123,18 +121,13 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py sw-if-plan-validate --plan $EX/sw-if-plan.json --pretty
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py api-id-validate --if-index $SDIR/sw-if/sw-if-<SPEC_ID>-index.md \
-  --if-dir $SDIR/sw-if --sw-if-plan $EX/sw-if-plan.json --pretty
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py gate-check \
-  --sw-arch $ARCHDOC \
-  --sw-srs "project/specs/sw-srs/sw-srs-*.md" \
-  --swe-review "project/specs/sw-srs/review-swe_analysis-*.md" \
-  --if-index $SDIR/sw-if/sw-if-<SPEC_ID>-index.md --if-dir $SDIR/sw-if \
-  --framework-preview $EX/sw-arch-framework-preview.md \
-  --mapping $EX/mod-swr-mapping.json \
-  --arch-if-contract $EX/sw-arch-if-contract.json --pretty
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py layout-check --spec <SPEC_ID> --phase post-if --strict --pretty
+```
+
+```
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'sw-if-plan-validate', plan: '$EX/sw-if-plan.json', pretty: true }
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'api-id-validate', ifIndex: '$SDIR/sw-if/sw-if-<SPEC_ID>-index.md', ifDir: '$SDIR/sw-if', swIfPlan: '$EX/sw-if-plan.json', pretty: true }
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'gate-check', swArch: '$ARCHDOC', swSrs: 'project/specs/sw-srs/sw-srs-*.md', sweReview: 'project/specs/sw-srs/review-swe_analysis-*.md', ifIndex: '$SDIR/sw-if/sw-if-<SPEC_ID>-index.md', ifDir: '$SDIR/sw-if', frameworkPreview: '$EX/sw-arch-framework-preview.md', mapping: '$EX/mod-swr-mapping.json', archIfContract: '$EX/sw-arch-if-contract.json', pretty: true }
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'layout-check', spec: '<SPEC_ID>', phase: 'post-if', strict: true, pretty: true }
 ```
 
 部分失败禁止整体回滚（fix-once 两段式）；超 1 轮未过 → 失败子集 `ig_persistent_fail=true` +

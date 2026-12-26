@@ -36,5 +36,5 @@
 
 - 临时文件（脚本中间产物、探针结果）一律用**工作台内 `temp/`**（或仓库内约定目录），**禁止 `/tmp/*`**——
   Windows / Linux 均生效。
-- MATLAB 落盘调用（`verify_layout` / `audit_model`）前后必须走全机互斥锁 `verify_lock.py`；
+- MATLAB 落盘调用（`verify_layout` / `audit_model`）前后必须走全机互斥锁 `yxspec_swe_verify_lock`；
   锁不可得时如实标 `blocked` 排队重试，**禁止无锁裸跑**。

@@ -15,7 +15,7 @@
   - `swr_id`
   - `public_api_impact`：`none`
   - `reason`
-- `shared_type_candidates[]`（元素为 object；schema 与 scan_arch `_collect_plan_candidates` 对齐）
+- `shared_type_candidates[]`（元素为 object；schema 与 `yxspec_swe_scan_arch`（`variant: 'arch-if'`）的 `_collect_plan_candidates` 对齐）
   - `type_name`（必填，如 `bms_info_t`）。**格式约束（ISSUE-12，sw-if-plan-validate 强校验）**：
     必须是 C 标识符（`^[A-Za-z_][A-Za-z0-9_]*$`，推荐以 `_t` 结尾）；禁止中文、括号
     注记与长描述（如 `tl_config_para_t（暂定名，…长描述…）`）——解释性内容放

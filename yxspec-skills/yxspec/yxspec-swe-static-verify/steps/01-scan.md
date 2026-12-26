@@ -1,5 +1,5 @@
 
-> **本步原则**：外部工具链缺失即停：cppcheck / misra.py / cppcheck-htmlreport 任一不可用 → 本步 rc≠0 停步（不降级不跳过）。--src 是用户参数（默认见策略 config，用户覆盖），非上游产物——缺失即问，不做文件门控。--src 只读，扫描在临时副本上做编码转换后即清理。每轮扫描幂等重跑（重扫只新开 round 目录，不改历史轮产物）。执行计划与报告路径须向用户展示，展示后自动继续（非签署门）。
+> **本步原则**：外部工具链缺失即停：cppcheck / MISRA addon / cppcheck-htmlreport 任一不可用 → 本步 rc≠0 停步（不降级不跳过）。--src 是用户参数（默认见策略 config，用户覆盖），非上游产物——缺失即问，不做文件门控。--src 只读，扫描在临时副本上做编码转换后即清理。每轮扫描幂等重跑（重扫只新开 round 目录，不改历史轮产物）。执行计划与报告路径须向用户展示，展示后自动继续（非签署门）。
 
 ## 会话台账（Step级）
 
@@ -9,7 +9,7 @@
 yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-static-verify', node: 'scan', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
-**策略：cppcheck（Cppcheck + MISRA C 2012 静态扫描）** —— 需外部工具链 **cppcheck**（含 addons/misra.py 与 htmlreport）+ Python 包 **chardet**（缺失仅降级为原样复制）+ **beautifulsoup4**（中文报告步用，本步不依赖）。
+**策略：cppcheck（Cppcheck + MISRA C 2012 静态扫描）** —— 需外部工具链 **cppcheck**（含 MISRA addon 与 htmlreport）。
 
 **① 备料（一轮一条 bash 完成，零派发回合）** —— 解析参数、定会话与轮目录：
 
@@ -41,8 +41,6 @@ echo "SESSION_DIR=$SESSION_DIR"; echo "ROUND_DIR=$ROUND_DIR"
 
 ```bash
 command -v cppcheck >/dev/null 2>&1 || { echo "错误: 未找到 cppcheck，请安装（Windows: C:\Program Files\Cppcheck；Linux: sudo apt install cppcheck）"; exit 1; }
-[ -f "project/traceability/mounts/scripts/misra.py" ] || echo "警告: 离线 misra.py 缺失，将回退 cppcheck 安装目录 addons/"
-[ -f "project/traceability/mounts/scripts/cppcheck-htmlreport" ] || echo "警告: 离线 cppcheck-htmlreport 缺失，将回退安装目录 htmlreport/"
 ```
 
 **③ 扫描** —— deps/configs 相对路径可解析的前提是 yxspec_runner 按其所在 assets 根定位（`SKILL_DIR = ops/ 的上级`，即本 cell assets/，其下 `configs/`、`deps/` 原样随迁）：
@@ -51,10 +49,10 @@ command -v cppcheck >/dev/null 2>&1 || { echo "错误: 未找到 cppcheck，请�
 yxspec_runner { src: '$SRC', inc: '$INC', roundDir: '$ROUND_DIR', title: 'STATIC CHECK REPORT（第{ROUND}轮）' }
 ```
 
-- `python` 不可用改 `python3`。从输出末尾解析标准行：`ROUND_DIR=` / `ANALYSIS_XML=` / `FILE_COUNT=`。
+- 从输出末尾解析标准行：`ROUND_DIR=` / `ANALYSIS_XML=` / `FILE_COUNT=`。
 - **rc≠0 且输出含「错误:」→ 停步**，把错误原文告知用户。源规定的三条停止语义逐条落在这里：
   - 「未找到 cppcheck」→ 检查 cppcheck 安装完整性（Windows: `C:\Program Files\Cppcheck`；Linux: `sudo apt install cppcheck`）。
-  - 「未找到 misra.py（cppcheck MISRA addon）」→ 确认 addons 目录存在（Windows: `C:\Program Files\Cppcheck\addons\misra.py`；Linux: `/usr/share/cppcheck/addons/misra.py`）。
+  - 「未找到 MISRA addon」→ 确认 cppcheck addons 目录存在（Windows: `C:\Program Files\Cppcheck\addons\`；Linux: `/usr/share/cppcheck/addons/`）。
   - 「未找到 cppcheck-htmlreport」→ 确认 htmlreport 目录存在（Windows: `C:\Program Files\Cppcheck\htmlreport\`；Linux: `sudo apt install cppcheck` 或 `pip install cppcheck-htmlreport`）。
   - 「未找到任何 .c/.cpp 文件」→ 提示检查 `--src` 路径（本仓源目录是否为空或路径写错）。
 - runner 自管临时目录：非 UTF-8 源文件先转码到 `round-N/.tmp/` 副本，扫描结束（含失败）自动清理，不落残留。

@@ -20,12 +20,12 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：sliding-window（plan-worker 并发派发，通用 subagent）** —— 批次反查定位 `$BDIR` → ① 备料（LD-018 渲染 + 打点 + sha256，零派发回合）→ ② 盲派发（同一条消息 N 个 invoke）→ ③ mailbox 收口（watchdog/schema/category）→ ④ assemble-plan 机械组装。worker 的 role prompt 与输出契约见 `project/traceability/mounts/prompts/spawn-prompt.md`；decision.json schema 见 `project/traceability/mounts/rules/decision-schema.md`；watchdog 分档阈值见 `project/traceability/mounts/rules/watchdog-tiers.md`。
 
-**宿主依赖（声明不搬，宿主技能库按名加载）**：`编码规则`（worker 必读前置，`工程编码规则文档`，缺失即 BLOCK 上报）；`coding-state-transition`（收口状态落 INDEX，**随包 vendored** `project/traceability/mounts/scripts/transition.py`，env `YXSPEC_TRANSITION_SCRIPT` 可覆盖；旧宿主路径 `.claude/skills/coding-state-transition/` 不存在）。worker 方法论模板 `plan-worker-mod-prompt.md` 已随本 cell 资产化（`project/traceability/mounts/prompts/plan-worker-mod-prompt.md`，原宿主技能 `swe-coding-pipeline` 模板——该技能已删，RUN-20260909-102225 env_dep）。
+**宿主依赖（声明不搬，宿主技能库按名加载）**：`编码规则`（worker 必读前置，`工程编码规则文档`，缺失即 BLOCK 上报）；`coding-state-transition`（收口状态落 INDEX，经宿主工具 `yxspec_swe_transition`；旧宿主路径 `.claude/skills/coding-state-transition/` 不存在）。worker 方法论模板 `plan-worker-mod-prompt.md` 已随本 cell 资产化（`project/traceability/mounts/prompts/plan-worker-mod-prompt.md`，原宿主技能 `swe-coding-pipeline` 模板——该技能已删，RUN-20260909-102225 env_dep）。
 
 **批次定位**（批次隔离，不依赖跨步环境变量）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 PLAN_DIR=$BDIR/plan
@@ -36,22 +36,25 @@ SPAWN=$PLAN_DIR/.spawn
 
 **① 备料（零派发回合，LD-018 机械渲染）**：一条命令出齐本窗口全部备料事实——打点 + 渲染 + 落盘 + 计 hash + 留痕全 script 机械完成，**渲染产物全文不进 controller 上下文**：
 
-> **轨上下文（步 01 已定，本步以批次 INDEX 为权威复用）**：本步 bash 块序幕
-> `TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"`——
+> **轨上下文（步 01 已定，本步以批次 INDEX 为权威复用）**：本步工具调用序幕
+> `yxspec_swe_track_env { index: '$INDEX' }`——
 > `$SRS_FILE` / `$PROJECT_PATH` / `$TRACK` 取自 INDEX frontmatter（步 01 ⑧ 写入的确定路径），与步 01 同口径；
 > 运行态承接轨与批次轨不一致即 rc=2 停步（防取到别轨批次）。
 
-```bash
-PREP=$(python3 project/traceability/mounts/scripts/dispatch-sliding-window.py \
-  --coding-batch project/traceability/mounts/scripts/coding_batch.py --tasks-root project/tasks \
-  --plan-io project/traceability/mounts/scripts/plan_io.py \
-  --prompt-template project/traceability/mounts/prompts/spawn-prompt.md \
-  --plan-worker-prompt project/traceability/mounts/prompts/plan-worker-mod-prompt.md \
-  --coding-guide "$CODING_RULES_DOC" \
-  --dispatch-root project/traceability/dispatch/swe-coding-plan \
-  --invocations-root project/traceability/invocations/swe-coding-plan \
-  --concurrency 8 \
-  --inline-threshold-kb 4 --json) || exit $?
+```
+PREP = yxspec_swe_dispatch_sliding_window {
+  codingBatch: 'native',
+  tasksRoot: 'project/tasks',
+  planIo: 'native',
+  promptTemplate: 'project/traceability/mounts/prompts/spawn-prompt.md',
+  planWorkerPrompt: 'project/traceability/mounts/prompts/plan-worker-mod-prompt.md',
+  codingGuide: '$CODING_RULES_DOC',
+  dispatchRoot: 'project/traceability/dispatch/swe-coding-plan',
+  invocationsRoot: 'project/traceability/invocations/swe-coding-plan',
+  concurrency: 8,
+  inlineThresholdKb: 4,
+  json: true
+}
 ```
 
 读 stdout JSON：`prompts[]` 每项给 `module_id` / `module_name` / `baseline_action` / `epoch` / `prompt_file`（渲染产物落盘副本，`project/traceability/dispatch/swe-coding-plan/plan-worker-{module_id}.md`）/ `prompt_sha256`（64 hex）。rc 语义：`0` 备料完成；`2` 门控不过（无批次 / INDEX 缺失）；`3` 必需锚点缺失（**不得带残留派发**，补模板锚点后重跑）；`1` 其它错误。
@@ -98,86 +101,78 @@ retry_fix_context: <仅当 source 存在重试语义时承载差异；本 flow �
 - **瘦回报（LD-027）**：worker 终局回报仅限状态词 + 统计计数 + 产物路径清单 + 失败原因（如有）；产物全文一律落盘禁止回传，controller 需要核对时按产物路径定点 Read 片段。worker 按 role prompt 状态词返回（decision.json 落盘 + YAML 摘要：状态/计数），controller 在边界映射为 INDEX 行状态。
 - **超裁升级**：需架构决策/上下文不足/连续无进展读取时，worker 应停下以 BLOCKED/NEEDS_CONTEXT 上报，不猜测。单消息 tool_calls ≤100 为 API 物理总控（滑窗并发受此总控：spawn worker 数 + 同消息其它工具调用合计不得越界）。
 
-**③ 逐模块收口**（每收到一个 worker 返回/发现 decision.json 落盘，先打进度 `[n/total] module_name(module_id)`，再走三分支；`project/traceability/mounts/scripts/collect_check.py` 三合一，`--json` 计数抄步指标台账；状态落 INDEX 走 `project/traceability/mounts/scripts/transition.py`（包内 vendored）`--index-file "$INDEX"`）：
+**③ 逐模块收口**（每收到一个 worker 返回/发现 decision.json 落盘，先打进度 `[n/total] module_name(module_id)`，再走三分支；`yxspec_swe_collect_check` 三合一，结构化计数抄步指标台账；状态落 INDEX 走 `yxspec_swe_transition { ..., indexFile: '$INDEX' }`）：
 
-- **超时**（rc=1；decision.json 已落盘则 watchdog 自动 defer 不误杀长时 worker）→ transition `--to failed --extra-field "notes=worker watchdog timeout"`，追加 end 记录到 worker_runtime.jsonl，释放槽位。
+- **超时**（rc=1；decision.json 已落盘则 watchdog 自动 defer 不误杀长时 worker）→ `yxspec_swe_transition { module: '$mid', to: 'failed', extraField: ['notes=worker watchdog timeout'], indexFile: '$INDEX' }`，追加 end 记录到 worker_runtime.jsonl，释放槽位。
 
-```bash
-  python3 project/traceability/mounts/scripts/collect_check.py --check watchdog --module-id "$mid" \
-    --spawn-dir "$SPAWN" --timeouts-file project/traceability/invocations/swe-coding-plan/worker_timeouts.jsonl
-  ```
+```
+yxspec_swe_collect_check {
+  check: 'watchdog',
+  moduleId: '$mid',
+  spawnDir: '$SPAWN',
+  timeoutsFile: 'project/traceability/invocations/swe-coding-plan/worker_timeouts.jsonl'
+}
+```
 
-- **成功**（decision.json 存在 + schema 通过，7 必填字段见 decision-schema.md）→ transition `--to planned --extra-field "task_count=N" --extra-field "blocking_unresolved=X" --extra-field "advisory_unresolved=Y"`。
+- **成功**（decision.json 存在 + schema 通过，7 必填字段见 decision-schema.md）→ `yxspec_swe_transition { module: '$mid', to: 'planned', extraField: ['task_count=N', 'blocking_unresolved=X', 'advisory_unresolved=Y'], indexFile: '$INDEX' }`。
 
-```bash
-  python3 project/traceability/mounts/scripts/collect_check.py --check schema --decision-file "$SPAWN/$mid.decision.json"
-  ```
+```
+yxspec_swe_collect_check { check: 'schema', decisionFile: '$SPAWN/$mid.decision.json' }
+```
 
-- **失败**（schema 不合 / worker 报错）→ 取 `failure_reason.category`（UF 分类，越界回落 `local_error`）→ transition `--to failed --extra-field "notes=category=<CATEGORY> | <failure_reason>"`。
+- **失败**（schema 不合 / worker 报错）→ 取 `failure_reason.category`（UF 分类，越界回落 `local_error`）→ `yxspec_swe_transition { module: '$mid', to: 'failed', extraField: ['notes=category=<CATEGORY> | <failure_reason>'], indexFile: '$INDEX' }`。
 
-```bash
-  CATEGORY=$(python3 project/traceability/mounts/scripts/collect_check.py --check category --decision-file "$SPAWN/$mid.decision.json")
+```
+CATEGORY = yxspec_swe_collect_check { check: 'category', decisionFile: '$SPAWN/$mid.decision.json' }
 ```
 
 失败只隔离该模块，不阻塞其他模块；每槽位释放立刻补一个 pending 模块进窗口（补位同样先备料、再随下一批成批发起），直到 `pending` 与 `in_flight` 同空。
 
 **④ 机械组装**（worker 只产 decision.json，plan 由 `assemble-plan` 生成——worker 写的机械字段被忽略；rc=4 decision schema 不合 → 标 failed 重派该 worker，rc≠0 → 标 failed 并读 validation.gates 详情）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH; INDEX=$BDIR/coding-plan-index.md; PLAN_DIR=$BDIR/plan; SPAWN=$PLAN_DIR/.spawn
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+yxspec_swe_track_env { index: '$INDEX' }
 mid="${mid:?设置本轮模块 mid=MOD-xxx}"
-NNN=$(python3 -c "import re,sys;m=re.search(r'\d+',sys.argv[1]);print(m.group().zfill(3))" "$mid")
-python3 project/traceability/mounts/scripts/scan_arch.py assemble-plan \
-  --decision-file "$SPAWN/$mid.decision.json" --params-file "$SPAWN/$mid.params.json" \
-  --source-root "$PROJECT_PATH" \
-  --srs-file "$SRS_FILE" \
-  --out "$PLAN_DIR/coding-plan-mod-$NNN.md" --pretty
+NNN=$(printf '%03d' "${mid#MOD-}")
+yxspec_swe_scan_arch {
+  command: 'assemble-plan',
+  decisionFile: '$SPAWN/$mid.decision.json',
+  paramsFile: '$SPAWN/$mid.params.json',
+  sourceRoot: '$PROJECT_PATH',
+  srsFile: '$SRS_FILE',
+  out: '$PLAN_DIR/coding-plan-mod-$NNN.md',
+  pretty: true
+}
 # repo-interfaces（W4 用 Registry 也必须产：coding-worker declared_symbols 回退索引）
-python3 project/traceability/mounts/scripts/probe_interfaces.py --params-file "$SPAWN/$mid.params.json" \
-  --module-id "$mid" --source-root "$PROJECT_PATH" \
-  --out "$PLAN_DIR/repo-interfaces-mod-$NNN.json"
+yxspec_swe_probe_interfaces {
+  paramsFile: '$SPAWN/$mid.params.json',
+  moduleId: '$mid',
+  sourceRoot: '$PROJECT_PATH',
+  out: '$PLAN_DIR/repo-interfaces-mod-$NNN.json'
+}
 # 回写 INDEX.plan_file（重规划场景修正过期指针）
-python3 project/traceability/mounts/scripts/plan_io.py write-index-row "$INDEX" "$mid" --field "plan_file=$PLAN_DIR/coding-plan-mod-$NNN.md"
+yxspec_swe_plan_io {
+  command: 'write-index-row',
+  indexFile: '$INDEX',
+  moduleId: '$mid',
+  field: ['plan_file=$PLAN_DIR/coding-plan-mod-$NNN.md']
+}
 ```
 
 > 旧仓「每模块 `git add` plan+repo-interfaces 后 commit」不再由本步执行：产物入库统一由步级快照（core `snapshot` 策略，本步 post 判定后自动提交本步产物）与命令级收口（master `close`）承担——提交时机语义不变，执行者归机制。
 
-**收尾自检**（post 判据，rc≠0 本步未完成）：INDEX 全模块 status ∈ {planned, failed, blocked}（无 pending 残留）；每个 planned 模块 plan_file 指向的文件 + `repo-interfaces-mod-{nnn}.json` 均已落盘；failed 模块 notes 含 `category=`。**权威判据 = INDEX YAML frontmatter `modules[]`**（经 `plan_io.py read-index` 读取；17 列表格是人读视图，列序会漂移，禁止按列位 regex 取 status）：
+**收尾自检**（post 判据，rc≠0 本步未完成）：INDEX 全模块 status ∈ {planned, failed, blocked}（无 pending 残留）；每个 planned 模块 plan_file 指向的文件 + `repo-interfaces-mod-{nnn}.json` 均已落盘；failed 模块 notes 含 `category=`。**权威判据 = INDEX YAML frontmatter `modules[]`**（经 `yxspec_swe_plan_io { command: 'read-index', indexFile: '$INDEX' }` 读取；17 列表格是人读视图，列序会漂移，禁止按列位 regex 取 status）：
 
-```bash
-python3 - "$INDEX" "$PLAN_DIR" <<'PY'
-import json, re, subprocess, sys
-from pathlib import Path
-index, plan_dir = Path(sys.argv[1]), Path(sys.argv[2])
-r = subprocess.run([sys.executable, "project/traceability/mounts/scripts/plan_io.py",
-                    "read-index", str(index)], capture_output=True, text=True)
-if r.returncode != 0:
-    print("plan-dispatch 自检失败: read-index rc=%d %s" % (r.returncode, r.stderr.strip()[:200]))
-    sys.exit(1)
-modules = (json.loads(r.stdout or "{}")).get("modules") or []
-problems = []
-for m in modules:
-    mid, status = str(m.get("module_id") or ""), str(m.get("status") or "")
-    if status not in ("planned", "failed", "blocked"):
-        problems.append(f"{mid} status={status or '-'} 未收口（残留 pending）")
-        continue
-    if status == "planned":
-        pf = str(m.get("plan_file") or "")
-        if not pf or not Path(pf).is_file():
-            problems.append(f"{mid} planned 但 plan 缺失: {pf or '<空>'}")
-        nnn = re.search(r"\d+", mid)
-        if nnn and not (plan_dir / f"repo-interfaces-mod-{nnn.group().zfill(3)}.json").is_file():
-            problems.append(f"{mid} planned 但 repo-interfaces 缺失")
-    if status == "failed" and "category=" not in str(m.get("notes") or ""):
-        problems.append(f"{mid} failed 无 category（resolve 阶段 UF 分类依赖）")
-if not modules:
-    problems.append("INDEX 无模块记录")
-print("plan-dispatch 自检失败: " + "; ".join(problems[:5]) if problems
-      else f"plan-dispatch 自检通过: {len(modules)} 模块收口完成")
-sys.exit(1 if problems else 0)
-PY
+```
+yxspec_swe_plan_io { command: 'read-index', indexFile: '$INDEX' }
+# 按 modules[] 逐项核对：
+#   - status ∈ {planned, failed, blocked}（无残留 pending）
+#   - planned：plan_file 指向文件存在，且 $PLAN_DIR/repo-interfaces-mod-{nnn}.json 存在
+#   - failed：notes 含 category=
+#   - INDEX 至少有一条模块记录
+# 通过 → 复述 plan-dispatch 自检通过: {N} 模块收口完成；否则报 plan-dispatch 自检失败并停步
 ```
 
 > 幂等：decision.json 已落盘的模块不重派（① 自动剔除）；plan 文件已存在且 INDEX.plan_file 指向有效 → ④ 跳过组装；强制重规划删除对应 decision.json/plan 文件后重跑该模块即可（重派复用原 `{epoch}`，同 prompt_sha256）。

@@ -22,13 +22,16 @@ echo "gate: 输入就绪（2 项）"
 
 ## ⓪ 批次变量（本步 Bash 的前置取值，先跑）
 
+```
+yxspec_swe_coding_batch { command: 'current-batch', root: '.' }   # → 取 batch 赋给 BATCH
+```
+
 ```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
 BDIR=project/tasks/coding-$BATCH
 ARCH=$BDIR/plan/.arch_modules.json
 ```
 
-> 执行环境纪律：**Bash 中禁止 heredoc 内嵌多行 Python**（引号/f-string/中文/yaml 混合易触发 shell 转义冲突）——需多行脚本时统一用 Write 落 `project/tasks/mbd-dev/.spawn/_tmp_*.py` 再执行，用后删除（不纳入版本控制）。下面是本步唯一需要落盘的小 JSON，直接用 Write 工具写，不经 Bash。
+> 执行环境纪律：**禁止用 Bash 内嵌多行脚本处理数据**（引号/中文/yaml 混合易触发 shell 转义冲突）——需临时落盘时统一用 Write 工具写 `project/tasks/mbd-dev/.spawn/_tmp_*.json`，用后删除（不纳入版本控制）。下面是本步唯一需要落盘的小 JSON，直接用 Write 工具写，不经 Bash。
 
 ## ① 规范强制加载 + 加载证据落盘（未加载不得建模）
 
@@ -46,17 +49,13 @@ ARCH=$BDIR/plan/.arch_modules.json
 
 ## ② 前置门禁（rc=2 即停）
 
-```bash
-python3 project/traceability/mounts/scripts/mbd_gate.py --gate model --phase pre \
-  --arch-modules "$ARCH" --plan-dir project/tasks/mbd-dev/plan --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json \
-  --rte-file project/source/app_src/rte/ASW_RTE.h --gen-root project/source/app_src/mbd_gen \
-  --sw-if-dir project/specs/sw-arch/sw-if --skill-load project/tasks/mbd-dev/.spawn/skill-load.json \
-  --scope-rules project/config/mbd-scope-rules.yaml --json
+```
+yxspec_swe_mbd_gate { gate: 'model', phase: 'pre', archModules: '$ARCH', planDir: 'project/tasks/mbd-dev/plan', rteContract: 'project/tasks/mbd-dev/.spawn/rte_contract.json', rteFile: 'project/source/app_src/rte/ASW_RTE.h', genRoot: 'project/source/app_src/mbd_gen', swIfDir: 'project/specs/sw-arch/sw-if', skillLoad: 'project/tasks/mbd-dev/.spawn/skill-load.json', scopeRules: 'project/config/mbd-scope-rules.yaml', json: true }
 ```
 
 门禁内含 5 项（全过才可进 ③）：任务书目录 + 每 mbd 模块任务书就绪 → `rte_contract.json` 就绪且 schema 为 v2（v1 旧契约阻断）→ **RTE 契约覆盖度**（每 mbd 模块 signals≥1 + sw-if 提取基线非空 + 无 `contract_src=fallback` 标记）→ **scope 可表达性门**（规则包外置，R4/R6）→ **skill 加载证据门**。任一不过 → 停步并按失败原因回上游修复（任务书/契约问题回阶段 1；缺件回 swe-coding-plan）。
 
-> `false` 为显式逃生（旧 `--skip-skill-check` 的布尔显式默认，交付不建议开）：仅调试/兼容时置 `true` 跳过 skill 加载证据门，其余四项仍全查。
+> `false` 为显式逃生（旧 `skipSkillCheck` 的布尔显式默认，交付不建议开）：仅调试/兼容时置 `skipSkillCheck: true` 跳过 skill 加载证据门，其余四项仍全查。
 
 ## ③ MATLAB 环境探测（fail-closed）
 
@@ -66,7 +65,7 @@ mcp__matlab__detect_matlab_toolboxes
 
 - R2025b + **Simulink / Stateflow / Simulink Coder / Embedded Coder** 均须就绪；
 - 会话 attach 失败 / 探测异常 → **停止**，向用户呈报（MATLAB 不可用属外部依赖问题，由用户决定启用/修复环境）——**不得**回退 mock 或 XML 直写；
-- MATLAB 落盘调用互斥：本步的 ModelAdvisor 校核等落盘调用前后必须走全机互斥锁 `project/traceability/mounts/scripts/matlab_lock.py`（`matlab_locked()` 上下文或 `probe` 自检）；锁不可得时如实标 BLOCKED 排队重试，**禁止无锁裸跑**（与 verify_layout / audit_model / run_mil_batch 同一把锁）。
+- MATLAB 落盘调用互斥：本步的 ModelAdvisor 校核等落盘调用前后必须走全机互斥锁 `yxspec_swe_matlab_lock`（`command: 'probe'` 自检）；锁不可得时如实标 BLOCKED 排队重试，**禁止无锁裸跑**（与 verify_layout / audit_model / run_mil_batch 同一把锁）。
 
 ## ④ Stateflow 原生断言绕行探地实验（UF-20260901-006；每批次建模前先做）
 
@@ -94,7 +93,7 @@ mcp__matlab__detect_matlab_toolboxes
    setDataDefault(cm,'Outports','StorageClass','ExportedGlobal');
    ```
 
-   默认值以契约字段为准：IN=ImportedExtern / OUT=ExportedGlobal → 生成裸全局符号，wrapper 桥接面稳定；不配置则 ERT 落 `ExtU/ExtY` 结构体，wrapper 数据通路断裂且编译不报错（历史事故 P0）。配置结果由 ⑨ 的符号桥接门（`check_port_bridge`）兜底验证。
+   默认值以契约字段为准：IN=ImportedExtern / OUT=ExportedGlobal → 生成裸全局符号，wrapper 桥接面稳定；不配置则 ERT 落 `ExtU/ExtY` 结构体，wrapper 数据通路断裂且编译不报错（历史事故 P0）。配置结果由 ⑨ 的符号桥接门（`yxspec_swe_check_port_bridge`）兜底验证。
 7. **assertion / crash 触发** → 停止呈报（同 ④）。
 
 ## ⑥ ERT codegen（Simulink Coder）
@@ -114,35 +113,30 @@ mcp__matlab__detect_matlab_toolboxes
  "derived_from": ["<yaml 相对路径>/…任务书…"]}
 ```
 
-字段名与 `mbd_contract.load_codegen_manifest` 消费一致（`model_c`/`model_h`/`rtwtypes_h` 必声明且文件存在非空）。**`origin` 为 MCP 真实性链标记（本阶段唯一写入点）**：本阶段（MATLAB MCP 真实建模+codegen）产出必须写 `"origin": "matlab-mcp"`，供下游阶段（codegen 步产物真实性守门）消费；非 MCP 真实链（stub/mock/XML 直写降级）**不得填该值**（填了即造假）。
+字段名与宿主工具消费口径一致（`model_c`/`model_h`/`rtwtypes_h` 必声明且文件存在非空）。**`origin` 为 MCP 真实性链标记（本阶段唯一写入点）**：本阶段（MATLAB MCP 真实建模+codegen）产出必须写 `"origin": "matlab-mcp"`，供下游阶段（codegen 步产物真实性守门）消费；非 MCP 真实链（stub/mock/XML 直写降级）**不得填该值**（填了即造假）。
 
 ## ⑧ 校核报告（结构 + scope 推导 + MAB + RTE + wrapper 五节）
 
 每模块产 `project/source/app_src/mbd_gen/<module>/mbd-model-check-report.md`：
 
-1. **生成结构**：manifest + `model_c`/`model_h`/`rtwtypes_h` 存在性（`check_mbd_generated`）；
-2. **scope 逐项推导表（R7 强制）**：引用 `check_mbd_scope.py` 输出的推导表 JSON（scope_items 逐条 → 模型元素证据：状态名/迁移条件/计时算子/端口符号），逐条给 pass/fail；**禁止无推导表写「任务书语义 1:1」类总结论**（历史教训：报告曾写「状态数 5｜灯光状态机+故障双频+刹车｜1:1」而实际 5 态中无故障双频——overstated 结论按证据失实处理）：
+1. **生成结构**：manifest + `model_c`/`model_h`/`rtwtypes_h` 存在性（由 `yxspec_swe_check_mbd_ready` / `yxspec_swe_mbd_gate` 内部校验）；
+2. **scope 逐项推导表（R7 强制）**：引用 `yxspec_swe_check_mbd_scope` 输出的推导表 JSON（scope_items 逐条 → 模型元素证据：状态名/迁移条件/计时算子/端口符号），逐条给 pass/fail；**禁止无推导表写「任务书语义 1:1」类总结论**（历史教训：报告曾写「状态数 5｜灯光状态机+故障双频+刹车｜1:1」而实际 5 态中无故障双频——overstated 结论按证据失实处理）：
 
-```bash
-   # 主通道：先经 MATLAB 提取模型事实（project/tasks/mbd-dev/.spawn/<module>_scope_facts.json），再跑推导
-   python3 project/traceability/mounts/scripts/check_mbd_scope.py --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json \
-     --gen-root project/source/app_src/mbd_gen --mode facts-file --facts-dir project/tasks/mbd-dev/.spawn \
-     --pattern-pack project/config/mbd-scope-codegen-patterns.json --out project/tasks/mbd-dev/.spawn/scope-derivation.json
-   ```
+```
+# 主通道：先经 MATLAB 提取模型事实（project/tasks/mbd-dev/.spawn/<module>_scope_facts.json），再跑推导
+yxspec_swe_check_mbd_scope { rteContract: 'project/tasks/mbd-dev/.spawn/rte_contract.json', genRoot: 'project/source/app_src/mbd_gen', mode: 'facts-file', factsDir: 'project/tasks/mbd-dev/.spawn', patternPack: 'project/config/mbd-scope-codegen-patterns.json', out: 'project/tasks/mbd-dev/.spawn/scope-derivation.json' }
+```
 
 3. **MAB 合规复核**（按 ① 加载的规则逐项打勾）：布局网格（100/60）、端口顺序、布线（无交叉/无斜线/反馈绕行）、块约束（Switch 上下分流/运算块≤2 输入）、变量命名构件表（`<模块名> <单位类型> <标识符>_<扩展说明>` 三段式核对）；偏离项列出 {项, 理由, 是否修正}，未修正的偏离登记为「已知偏离（待合规复核轮收敛）」；
-4. **RTE 一致**：rte_contract 该模块信号在 ASW_RTE.h 对应 extern（`check_rte_contract`）；
+4. **RTE 一致**：rte_contract 该模块信号在 ASW_RTE.h 对应 extern（由 `yxspec_swe_mbd_gate` / `yxspec_swe_check_mbd_ready` 的 RTE 一致性校验兜底）；
 5. **wrapper 集成**：`mbd_wrapper/*.c` 桥接 step() 与 RTE 信号；**并核对 `in_model=false` 的 scope 项在 wrapper 有对应承载、`in_model=true` 的项 wrapper 无重复实现**。
 
 > MAB 复核偏离 → 定版前修正优先；暂不修正的必须显式登记，不得无痕跳过。**scope 推导任一项 fail → 结论不得为 pass（fail-closed）**。若某模块因断言阻塞未建 → 全链路报告「未完成（阻塞）」并呈报用户，**不**作通过结论。
 
 ## ⑨ 复核门与完成条件
 
-```bash
-python3 project/traceability/mounts/scripts/mbd_gate.py --gate model --phase post \
-  --arch-modules "$ARCH" --plan-dir project/tasks/mbd-dev/plan --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json \
-  --rte-file project/source/app_src/rte/ASW_RTE.h --gen-root project/source/app_src/mbd_gen \
-  --sw-if-dir project/specs/sw-arch/sw-if --scope-rules project/config/mbd-scope-rules.yaml --json
+```
+yxspec_swe_mbd_gate { gate: 'model', phase: 'post', archModules: '$ARCH', planDir: 'project/tasks/mbd-dev/plan', rteContract: 'project/tasks/mbd-dev/.spawn/rte_contract.json', rteFile: 'project/source/app_src/rte/ASW_RTE.h', genRoot: 'project/source/app_src/mbd_gen', swIfDir: 'project/specs/sw-arch/sw-if', scopeRules: 'project/config/mbd-scope-rules.yaml', json: true }
 ```
 
 - 每 mbd 模块：真实 `.slx` + ERT 生成结构 + manifest + 校核报告（生成结构 / **scope 推导表** / MAB 复核 / RTE 一致 / wrapper 集成 五节齐备，结论 pass 或已知偏离显式登记；scope 推导无 fail 项）；

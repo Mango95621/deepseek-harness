@@ -18,54 +18,40 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：agent-parallel（阶段 4 · 布局优化旁路 + 子流程确认报告）** —— 阶段 3 完成后**逐模型**执行：工作台初始化（确定性脚本）→ 并行派发 `slx-layout-optimizer` 实例（每模型 1 个）→ 审阅返回摘要、audit 结论登记进确认报告「布局优化（目检旁路）」节。**本阶段为旁路目检：fail / 超时 / agent 异常一律仅登记报告，不阻断**（布局结果只供目检，**不回写 `project/source/app_src/mbd_gen/`**）。顺序硬约束仅一条：本步必须在阶段 3 之后（工作台 baseline 取自 codegen 后的冻结 slx）。门控规则正文在 `project/traceability/mounts/rules/mbd-gate-skill.md`——Gate Check 前必须加载。幂等：工作台已存在且 `temp/exec_log.md` 末行为通过 → 该模型跳过。
+**策略：agent-parallel（阶段 4 · 布局优化旁路 + 子流程确认报告）** —— 阶段 3 完成后**逐模型**执行：工作台初始化（确定性工具）→ 并行派发 `slx-layout-optimizer` 实例（每模型 1 个）→ 审阅返回摘要、audit 结论登记进确认报告「布局优化（目检旁路）」节。**本阶段为旁路目检：fail / 超时 / agent 异常一律仅登记报告，不阻断**（布局结果只供目检，**不回写 `project/source/app_src/mbd_gen/`**）。顺序硬约束仅一条：本步必须在阶段 3 之后（工作台 baseline 取自 codegen 后的冻结 slx）。门控规则正文在 `project/traceability/mounts/rules/mbd-gate-skill.md`——Gate Check 前必须加载。幂等：工作台已存在且 `temp/exec_log.md` 末行为通过 → 该模型跳过。
 
 ## ⓪ 前置门禁（rc=2 即停）
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
-ARCH=project/tasks/coding-$BATCH/plan/.arch_modules.json
+```
+yxspec_swe_coding_batch { command: 'current-batch', root: '.' }   # → 取 batch 赋给 BATCH
+```
 
-python3 project/traceability/mounts/scripts/mbd_gate.py --gate layout --phase pre \
-  --arch-modules "$ARCH" --plan-dir project/tasks/mbd-dev/plan \
-  --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json \
-  --rte-file project/source/app_src/rte/ASW_RTE.h --gen-root project/source/app_src/mbd_gen \
-  --sw-if-dir project/specs/sw-arch/sw-if --repo-root . --json
+```bash
+ARCH=project/tasks/coding-$BATCH/plan/.arch_modules.json
+```
+
+```
+yxspec_swe_mbd_gate { gate: 'layout', phase: 'pre', archModules: '$ARCH', planDir: 'project/tasks/mbd-dev/plan', rteContract: 'project/tasks/mbd-dev/.spawn/rte_contract.json', rteFile: 'project/source/app_src/rte/ASW_RTE.h', genRoot: 'project/source/app_src/mbd_gen', swIfDir: 'project/specs/sw-arch/sw-if', repoRoot: '.', json: true }
 ```
 
 本门语义 = 「**必跑免阻**」：只判**阶段有没有被进入**（pre 相要求 codegen 产物就绪），不判布局质量；机器落地顺序硬约束（layout 依赖 post-codegen rc=0）。
 
 ## ① 备料 · 宿主技能包幂等实体化（工作台 baseline 与规则正文的公共来源）
 
-工作台的 `.claude/skills/slx-layout-optimizer/` 需要「规则正文 + 工具集」两条形状同时在场（`verify_layout.m` / `slx_layout.py` 靠「从 scripts/ 上溯 4 级」定位工作台根）：
+工作台的 `.claude/skills/slx-layout-optimizer/` 需要「规则正文 + 工具集」两条形状同时在场（`verify_layout.m` 靠「从 scripts/ 上溯 4 级」定位工作台根）；宿主铺设已关闭（`host_supply=off`），仅保留依赖存在性校验。
 
-```bash
-HOST=.claude/skills/slx-layout-optimizer
-# （host_supply=off：原铺设行撤除，改为依赖存在性校验）
-# （host_supply=off：原铺设行撤除，改为依赖存在性校验）
-# （host_supply=off：原铺设行撤除，改为依赖存在性校验）
-# （host_supply=off：原铺设行撤除，改为依赖存在性校验）
-# （host_supply=off：原铺设行撤除，改为依赖存在性校验）
-# （host_supply=off：原铺设行撤除，改为依赖存在性校验）
-```
-
-- 幂等：重复执行只是覆盖铺设，无副作用；模板工程 BodyCtrl.slx（4.9MB，只读参考，随 mbd-plan 布局工具集的 assets 目录）**默认不拷**（运行时无脚本加载它，`init_workspace --with-assets` 才补）。
-- `.claude/agents` 空目录是 `init_workspace` 的宿主形状检查项，缺则 rc=2。
+- 幂等：重复执行只是覆盖铺设，无副作用；模板工程 BodyCtrl.slx（4.9MB，只读参考，随 mbd-plan 布局工具集的 assets 目录）**默认不拷**（运行时无脚本加载它，`withAssets` 才补）。
+- `.claude/agents` 空目录是 `yxspec_swe_plan_from_arch_init_workspace` 的宿主形状检查项，缺则 rc=2。
 
 ## ② 逐模型工作台初始化（确定性脚本；工作台位置/规范由布局技能包契约定义，编排侧不重复定义）
 
-```bash
-for MF in $(ls project/source/app_src/mbd_gen/*/mbd_codegen_manifest.json 2>/dev/null | tr -d '\r'); do
-  MODULE=$(basename $(dirname "$MF"))
-  MODEL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('model','').removesuffix('.slx'))" "$MF")
-  WS=project/source/app_src/mbd_gen/$MODULE/$MODEL_layout_optimizer
-  [ -f "$WS/temp/exec_log.md" ] && { echo "skip(幂等): $WS"; continue; }
-  python3 project/traceability/mounts/scripts/plan_from_arch_init_workspace.py --model "$MODEL" \
-    --src-dir project/source/app_src/mbd_gen/$MODULE --skill-src .claude
-done
+对每个 `project/source/app_src/mbd_gen/<module>/`（用 Read 读取 `mbd_codegen_manifest.json`，取 `model` 去 `.slx` 后缀为 `$MODEL`；`WS=project/source/app_src/mbd_gen/$MODULE/${MODEL}_layout_optimizer`；`temp/exec_log.md` 已存在则幂等跳过），调用：
+
+```
+yxspec_swe_plan_from_arch_init_workspace { model: '$MODEL', srcDir: 'project/source/app_src/mbd_gen/$MODULE', skillSrc: '.claude' }
 ```
 
-工作台初始化内容：`tools/` + `temp/` → 实体复制技能包到 `<ws>/.claude/skills/slx-layout-optimizer/` → 复制 `<model>.slx` 与 `temp/<model>_baseline.slx` → `gen_layout_units.py` 生成 `tools/` 四件与图表骨架 → 引擎版本防呆 → 打印后续执行剧本。无 `mbd_gen/<module>/` 的模块（无 manifest）跳过并登记报告。
+工作台初始化内容：`tools/` + `temp/` → 实体复制技能包到 `<ws>/.claude/skills/slx-layout-optimizer/` → 复制 `<model>.slx` 与 `temp/<model>_baseline.slx` → `yxspec_swe_gen_layout_units` 生成 `tools/` 四件与图表骨架 → 引擎版本防呆 → 打印后续执行剧本。无 `mbd_gen/<module>/` 的模块（无 manifest）跳过并登记报告。
 
 ## ③ 盲派发（LD-027：渲染 → 落盘 → 计 hash → 派发，四步全由 shell 机械完成）
 
@@ -76,32 +62,18 @@ done
 ```bash
 DISP=project/traceability/invocations/mbd-dev/prompts
 mkdir -p "$DISP" project/traceability/invocations/mbd-dev
-for MF in $(ls project/source/app_src/mbd_gen/*/mbd_codegen_manifest.json 2>/dev/null | tr -d '\r'); do
-  MODULE=$(basename $(dirname "$MF"))
-  MODEL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('model','').removesuffix('.slx'))" "$MF")
-  WS=project/source/app_src/mbd_gen/$MODULE/$MODEL_layout_optimizer
-  OUT="$DISP/slx-layout-optimizer-$MODEL.brief.md"
-  # 渲染 brief（stdout=渲染产物，直接落盘；stderr 的一行诊断 JSON 是编排器唯一需要看的渲染信息）
-  python3 project/traceability/mounts/scripts/render_prompt.py --prompt project/traceability/mounts/prompts/layout-dispatch-brief.md.tpl \
-    --map "{model}=$MODEL" --map "{workbench}=$WS" \
-    --map "{src_slx}=project/source/app_src/mbd_gen/$MODULE/$MODEL.slx" \
-    --map "{skill_root}=$WS/.claude/skills/slx-layout-optimizer" \
-    --map "{exec_log}=$WS/temp/exec_log.md" \
-    --map "{output_contract}=ok|failed + 单元计数 + 产物路径（<model>_layout.slx / audit 结论 JSON）" \
-    --map "{rules_inline}=project/traceability/mounts/rules/worker-boundary.md" \
-    --map "{retry_fix_context}=$([ -f "$WS/temp/exec_log.md" ] && echo "工作台已有断点，从 exec_log 最后一条继续，勿从 baseline 重跑" || echo "")" \
-    --map "{attempt}=1" \
-    --require "{model}" > "$OUT"
-  # 拼装唯一 role 依据：role 正文逐字（原件 byte-faithful，不写回）+ brief
-  cat project/traceability/mounts/prompts/slx-layout-optimizer.md "$OUT" > "$DISP/slx-layout-optimizer-$MODEL.md"
-  sha256sum "$DISP/slx-layout-optimizer-$MODEL.md" | awk '{print $1}' \
-    > project/traceability/invocations/mbd-dev/$MODEL.prompt_sha256
-  rm -f "$OUT"
-done
 ```
 
+对每个待派模型（`MODULE`/`MODEL`/`WS` 同上；`RETRY_CONTEXT` 在有断点时为「工作台已有断点，从 exec_log 最后一条继续，勿从 baseline 重跑」，否则为空），用 `yxspec_render_prompt` 渲染 brief：
+
+```
+yxspec_render_prompt { prompt: 'project/traceability/mounts/prompts/layout-dispatch-brief.md.tpl', map: ['{model}=$MODEL', '{workbench}=$WS', '{src_slx}=project/source/app_src/mbd_gen/$MODULE/$MODEL.slx', '{skill_root}=$WS/.claude/skills/slx-layout-optimizer', '{exec_log}=$WS/temp/exec_log.md', '{output_contract}=ok|failed + 单元计数 + 产物路径（<model>_layout.slx / audit 结论 JSON）', '{rules_inline}=project/traceability/mounts/rules/worker-boundary.md', '{retry_fix_context}=$RETRY_CONTEXT', '{attempt}=1'], require: ['{model}'] }
+```
+
+将返回的 `output` 写入 `$DISP/slx-layout-optimizer-$MODEL.brief.md`，与 role 原件 `project/traceability/mounts/prompts/slx-layout-optimizer.md` 拼装为 `$DISP/slx-layout-optimizer-$MODEL.md`（role 正文逐字，原件 byte-faithful 不写回），再用 `sha256sum` 计哈希写入 `project/traceability/invocations/mbd-dev/$MODEL.prompt_sha256` 后删除 brief 文件。
+
 - 渲染输入只含 cell 内常量与本轮参数；**同模型同参数重渲染逐字节一致**（同 sha256）。
-- 渲染后残留锚点非零 = 渲染失败（`--require` 已兜 `{model}`；自查 `grep -nE '\{[a-z_]+\}'` 命中即停，不带残留派发）。
+- 渲染后残留锚点非零 = 渲染失败（`require` 已兜 `{model}`；自查 `grep -nE '\{[a-z_]+\}'` 命中即停，不带残留派发）。
 - 渲染产物**只进** `project/traceability/invocations/mbd-dev/prompts`，不写回模板目录（prompts 原件 byte-faithful，见 strategy.yaml config）。
 
 **阶段 B · 派发（全部模型在**同一条 assistant 消息**里一次性发出）**
@@ -131,18 +103,7 @@ Agent(description="布局优化 MOD-007", prompt=<payload MOD-007>, run_in_backg
 
 （宿主 subagent 原语支持后台模式时，各 invoke 用 `run_in_background` 发起后**统一等待/轮询**等价；`max_inflight=0` 为 `0` 时不限流=全并行，需限流才分批补位——补位同样先走阶段 A 备料、再阶段 B 成批发起。）
 
-派发后一条 bash 批量写全模型调用留痕（不必逐模型开回合）：
-
-```bash
-for MF in $(ls project/source/app_src/mbd_gen/*/mbd_codegen_manifest.json 2>/dev/null | tr -d '\r'); do
-  MODULE=$(basename $(dirname "$MF"))
-  MODEL=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1],encoding='utf-8')).get('model','').removesuffix('.slx'))" "$MF")
-  python3 -c "import json,sys,os;p=sys.argv[1];d={'model':sys.argv[2],'module':sys.argv[3],'worker_role':'slx-layout-optimizer','prompt_file':sys.argv[4],'prompt_sha256':open(sys.argv[5],encoding='utf-8').read().strip(),'status':'dispatched'};open(p,'w',encoding='utf-8').write(json.dumps(d,ensure_ascii=False,indent=2))" \
-    project/traceability/invocations/mbd-dev/$MODEL.json "$MODEL" "$MODULE" \
-    "$PWD/project/traceability/invocations/mbd-dev/prompts/slx-layout-optimizer-$MODEL.md" \
-    project/traceability/invocations/mbd-dev/$MODEL.prompt_sha256
-done
-```
+派发后用 Write 为每个模型批量写调用留痕 `project/traceability/invocations/mbd-dev/$MODEL.json`（字段 `model` / `module` / `worker_role: 'slx-layout-optimizer'` / `prompt_file` / `prompt_sha256` / `status: 'dispatched'`；不必逐模型开回合）。
 
 ## ④ 回收与异常处置（两级断点续跑，不整跑重跑）
 
@@ -153,12 +114,8 @@ done
 
 ## ⑤ 收尾自检 + 复核门
 
-```bash
-python3 project/traceability/mounts/scripts/mbd_gate.py --gate layout --phase post \
-  --arch-modules "$ARCH" --plan-dir project/tasks/mbd-dev/plan \
-  --rte-contract project/tasks/mbd-dev/.spawn/rte_contract.json \
-  --rte-file project/source/app_src/rte/ASW_RTE.h --gen-root project/source/app_src/mbd_gen \
-  --sw-if-dir project/specs/sw-arch/sw-if --repo-root . --json
+```
+yxspec_swe_mbd_gate { gate: 'layout', phase: 'post', archModules: '$ARCH', planDir: 'project/tasks/mbd-dev/plan', rteContract: 'project/tasks/mbd-dev/.spawn/rte_contract.json', rteFile: 'project/source/app_src/rte/ASW_RTE.h', genRoot: 'project/source/app_src/mbd_gen', swIfDir: 'project/specs/sw-arch/sw-if', repoRoot: '.', json: true }
 ```
 
 post 相逐模型判：工作台 `<mbd_gen>/<module>/<model>_layout_optimizer/` 存在 + 交付产物 `<model>_layout.slx` 存在 + `temp/exec_log.md` 留痕存在。**本步不因失败阻断**：缺件模型在 ⑥ 报告中逐条列 `failed` + 原因；`temp/exec_log.md` 末行非通过同样登记，不判本步失败（旁路语义）。
@@ -171,7 +128,7 @@ post 相逐模型判：工作台 `<mbd_gen>/<module>/<model>_layout_optimizer/` 
 - **布局优化（目检旁路）节**：逐模型状态 `done` / `failed`（含超时 / 异常原因）+ 工作台产物 `<model>_layout.slx` 路径 + audit 结论（`audit_model` 的 `r.pass` 与摘要）+ `temp/exec_log.md` 位置；
 - **真实性与遗留**：降级交付 / UF 停机 / 已知偏离 / 未修正的 MAB 偏离逐条列出（不静默丢弃）；
 - **完成条件（门槛语义）**：三阶段产物就绪（各阶段门禁 rc=0）+ 每 mbd 模块（任务书 + `mbd_gen/<module>/` + RTE 契约一致）+ 追溯链闭合（`derived_from` 每步可回溯）；**布局优化旁路已执行（成功/失败均登记报告；不作为完成门槛）**；
-- **不自动执行下一步**——后续命令路由由 `commands/command-flow.yaml` 出边经 advise 动态渲染（build 汇合由 `check_mbd_ready` 放行）。
+- **不自动执行下一步**——后续命令路由由 `commands/command-flow.yaml` 出边经 advise 动态渲染（build 汇合由 `yxspec_swe_check_mbd_ready` 放行）。
 
 **失败埋点（on-failure 协议）** —— 本步**任何失败先记 fault 再停步**（不记就停 = 丢现场；severity/字段纪律与可选参数见总纲 §步协议）：
 

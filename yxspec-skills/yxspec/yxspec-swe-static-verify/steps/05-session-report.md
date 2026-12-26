@@ -25,7 +25,7 @@ echo "gate: 输入就绪（1 项）"
 ```bash
 STATIC_ROOT="project/tests/static"
 SESSION_DIR=$(ls -d "$STATIC_ROOT"/*/ 2>/dev/null | sort | tail -1); SESSION_DIR="${SESSION_DIR%/}"
-for d in "$SESSION_DIR"/round-*/; do [ -f "$d/fix-plan.json" ] && python3 -c "import json;s=json.load(open('$d/fix-plan.json',encoding='utf-8'))['stats'];print('$d',s)" | tr -d '\r'; done
+# 用 Read/宿主 JSON 解析读各轮 $SESSION_DIR/round-*/fix-plan.json 的 stats 字段
 [ -f "$SESSION_DIR/fix-log.md" ] && grep -E "^## 第[0-9]+轮修复" "$SESSION_DIR/fix-log.md"
 ```
 

@@ -271,6 +271,12 @@
       name: '@deepseek-ai/dsh-yxspec-ui-skills'
       disabled: true
 
+    # YXSpec SWE-skill tools. Disabled on the host plane; presets enable them
+    # for sessions in a YXSpec project.
+    - id: yxspec-swe-skills
+      name: '@deepseek-ai/dsh-yxspec-swe-skills'
+      disabled: true
+
     # Ordinary provider for the parsed Web flags. Its plugin-level injection
     # waits for cmdlineArgs; no launcher metadata or special row kind is needed.
     - id: web-startup
@@ -751,6 +757,9 @@
   disabled: true
 
 - id: yxspec-ui-skills
+  disabled: true
+
+- id: yxspec-swe-skills
   disabled: true
 
 # The preset selection registry. The shipped preset declarations follow as

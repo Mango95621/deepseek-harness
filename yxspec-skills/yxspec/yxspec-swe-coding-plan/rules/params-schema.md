@@ -17,7 +17,7 @@
 | `protocol_doc_candidates` | array | ✘(key 必须存在) | 协议文档候选，值可空 |
 
 > 必填 8 项 key 必须存在（值可空）；optional 1 项 key 必须存在。
-> 校验由 `check_params_schema.py` 执行（独占脚本）。
+> 校验由 `yxspec_swe_check_params_schema` 执行（独占工具）。
 
 params 另含 worker/assemble-plan 消费的元字段（非 schema 必填）：
 `module_name` / `baseline_action` / `module_type` / `layer` / `swrs_coimpl[]` / `assembly_hint` /
@@ -38,7 +38,7 @@ SWR ID 用 `SWR-FUN-<id>`；unresolved ID 用 `U-<id>`。禁止示例中出现�
 - `{nnn}` = module_id 三位数字（MOD-004 → 004）
 - plan 产物文件名一律用**小写 slug**：`coding-plan-mod-{nnn}.md` / `repo-interfaces-mod-{nnn}.json`
 - `project/traceability/spawn/{module_id}.params.json` / `.decision.json` 保持 module_id **原样大写**（脚本硬约定，不走 slug）
-- 与下游 `resolution_dialog.py` canonical 命名一致
+- 与下游 `yxspec_swe_resolution_dialog` canonical 命名一致
 
 ## plan frontmatter 格式
 

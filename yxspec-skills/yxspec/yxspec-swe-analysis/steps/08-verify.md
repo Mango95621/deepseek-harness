@@ -21,23 +21,25 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：swr-audit（V1~V39 终验 + 失败分诊路由，脚本）** —— 对 `${SRS}` 跑约 50 项确定性校验（结构与完整性 / 追溯与覆盖 / 反臆造与证据 / 章节与归类 / 输出健康 / 章节真实性 / 跳转治理 / 文档全名 / UI+UE+协议 三源挂钩 V36 / 触发源闭环 V38·V39），报告落盘 `${SRS}/verify-<spec_id 小写>.md`。本命令不信任 worker 摘要与 merge 自评——**fail == 0 才允许收口**（禁止跳过 verify 直接 git commit，旧反例黑名单 #1/#5）。
+**策略：swr-audit（V1~V39 终验 + 失败分诊路由，宿主工具）** —— 对 `${SRS}` 跑约 50 项确定性校验（结构与完整性 / 追溯与覆盖 / 反臆造与证据 / 章节与归类 / 输出健康 / 章节真实性 / 跳转治理 / 文档全名 / UI+UE+协议 三源挂钩 V36 / 触发源闭环 V38·V39），报告落盘 `${SRS}/verify-<spec_id 小写>.md`。本命令不信任 worker 摘要与 merge 自评——**fail == 0 才允许收口**（禁止跳过 verify 直接 git commit，旧反例黑名单 #1/#5）。
 
 可选前置（V39 分母载体；`project/specs/protocols/*.json` 存在时执行，产出含人工决策字段的绑定表落 `project/config/signal-binding.json`，重跑幂等保留 `unused_reason`）：
 
-```bash
-python3 scripts/gen-signal-binding.py   # 无 protocols JSON 时 rc=1，跳过即可（V38/V39 降级 warn skip）
+```
+yxspec_swe_gen_signal_binding {}   # 无 protocols JSON 时 rc=1，跳过即可（V38/V39 降级 warn skip）
 ```
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/verify-swr-audit.py --config ${SWR}/swe-swr-config.yaml --prd-index ${SWR}/prd_index.json \
-  --output ${SRS}
 ```
 
-（可选 `--signal-binding <path>`；缺省 `project/config/signal-binding.json`，缺失则 V38/V39 降级 warn skip 不阻断。）
+```
+yxspec_swe_verify_swr_audit { config: '${SWR}/swe-swr-config.yaml', prdIndex: '${SWR}/prd_index.json', output: '${SRS}' }
+```
+
+（可选 `signalBinding: '<path>'`；缺省 `project/config/signal-binding.json`，缺失则 V38/V39 降级 warn skip 不阻断。）
 
 **结果判定**（读 JSON stats/route）：
 
@@ -54,30 +56,30 @@ python3 project/traceability/mounts/scripts/verify-swr-audit.py --config ${SWR}/
 
 - 同一失败项既不能归 merge 也不能归 worker（配置类）→ 修 config 后从 `--goto shard-plan` 起重跑（分片变更会传导到 brief/worker）
 
-**策略：cross-track（双轨归属终验 V2.19，脚本，只读）** —— 两轨 swr-audit 均 fail==0 后执行：越侧标记须有可解析的对侧裁决指向（X1–X3，fail 阻断）；商业指标 / PRD 不符标记计数（X4，info）；同一 PRD-ID 被两轨未标记 SWR 同时认领（W1，warn 汇总，人工确认双轨分工）。
+**策略：cross-track（双轨归属终验 V2.19，宿主工具，只读）** —— 两轨 swr-audit 均 fail==0 后执行：越侧标记须有可解析的对侧裁决指向（X1–X3，fail 阻断）；商业指标 / PRD 不符标记计数（X4，info）；同一 PRD-ID 被两轨未标记 SWR 同时认领（W1，warn 汇总，人工确认双轨分工）。
 
-```bash
-python3 .agents/skills/yxspec-swe-analysis/scripts/cross_track_gate.py \
-  --srs-mcu project/specs/sw-srs/mcu/sw-srs-<spec_id>-mcu.md \
-  --srs-mpu project/specs/sw-srs/mpu/sw-srs-<spec_id>-mpu.md \
-  --out project/traceability/swe-analysis/cross-track-gate.json
+```
+yxspec_swe_cross_track_gate { srsMcu: 'project/specs/sw-srs/mcu/sw-srs-<spec_id>-mcu.md', srsMpu: 'project/specs/sw-srs/mpu/sw-srs-<spec_id>-mpu.md', out: 'project/traceability/swe-analysis/cross-track-gate.json' }
 ```
 
 - `rc=0` → 本策略完成（warn 按 `dup_req_count` 复核：写明「双轨分工」或补越侧标记后再进 SWE.2）。
 - `rc=1` → 按 `fail` 项回 `--goto worker-spawn`（补裁决指向 / 修正标记格式 / 对侧补派生）。
 
-**策略：display-api-closure（显示层接口闭环 V40/V41，swr-audit fail==0 后执行）** —— 显示层（`project/uiue-display`）是已实现代码 + 冻结对外接口（清单单源 `project/config/uiue-display.json` 的 `display_layer.api_public`，解析模块随包 `scripts/uiue_display.py`）。SW-SRS 写错接口名要到 SWE.4 编译或台架才炸——本策略把它提前到 SWE.1 机械发现：
+**策略：display-api-closure（显示层接口闭环 V40/V41，swr-audit fail==0 后执行）** —— 显示层（`project/uiue-display`）是已实现代码 + 冻结对外接口（清单单源 `project/config/uiue-display.json` 的 `display_layer.api_public`，解析由宿主 `yxspec_swe_display_api_closure` 内置）。SW-SRS 写错接口名要到 SWE.4 编译或台架才炸——本策略把它提前到 SWE.1 机械发现：
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 scripts/display-api-closure.py --root . --srs "${SRS}/sw-srs-<spec_id 裸值小写，含 -<track> 后缀>.md" --report "${SRS}/display-api-closure-<spec_id 小写>.md"
+```
+
+```
+yxspec_swe_display_api_closure { root: '.', srs: '${SRS}/sw-srs-<spec_id 裸值小写，含 -<track> 后缀>.md', report: '${SRS}/display-api-closure-<spec_id 小写>.md' }
 ```
 
 | 检查 | 判据 | 失败处置 |
 |---|---|---|
-| **V40** 正向封闭 | SW-SRS 中出现的每个 `*` 必须 ∈ `api_public ∪ api_internal`（脚本内 `NOT_DISPLAY_API` 白名单除外：消息总线宏与真机框架侧调用方） | 改引 `api_public` 中的真实接口；确需新接口 → 先在显示层补齐并同步清单（属上游变更，走上游反馈或 CR），**不在 SW-SRS 里臆造** |
+| **V40** 正向封闭 | SW-SRS 中出现的每个 `*` 必须 ∈ `api_public ∪ api_internal`（工具内置 `NOT_DISPLAY_API` 白名单除外：消息总线宏与真机框架侧调用方） | 改引 `api_public` 中的真实接口；确需新接口 → 先在显示层补齐并同步清单（属上游变更，走上游反馈或 CR），**不在 SW-SRS 里臆造** |
 | **V41** 反向覆盖 | `api_public` 每条必须被 ≥1 条 SWR 引用，或在清单 `display_layer.api_unused_reason` 显式登记原因 | 补一条消费该接口的 SWR（`--goto worker-spawn` → 重跑 merge + verify）；确不使用 → 在清单登记 `unused_reason` |
 | WARN | SW-SRS 引用了 `api_internal`（导航/控件查找/字体/叠层按键拦截等） | 提示不阻断：确认是需求写成了实现细节，或该接口应升格为 `api_public` |
 

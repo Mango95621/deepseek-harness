@@ -22,9 +22,8 @@ echo "gate: 输入就绪（3 项）"
 
 **① 解析提案**（零派发回合；rc≠0 停步——提案缺失/零分组行 = 回 grouping 步确认）：
 
-```bash
-python3 project/traceability/mounts/scripts/brief_io.py list --proposal project/inputs/extracted/swe-it/it-grouping-proposal.md \
-  --out project/inputs/extracted/swe-it/brief-groups.json --json
+```
+yxspec_swe_integration_brief_io { command: 'list', proposal: 'project/inputs/extracted/swe-it/it-grouping-proposal.md', out: 'project/inputs/extracted/swe-it/brief-groups.json', json: true }
 ```
 
 **② 逐分组填包**（幂等过滤：`check` 子命令判 brief 在位且提案行指纹一致 → 跳过重写；结构 = 模板 `project/traceability/mounts/templates/sw-it-brief.md.tpl` 逐节填充，7 节齐全）：

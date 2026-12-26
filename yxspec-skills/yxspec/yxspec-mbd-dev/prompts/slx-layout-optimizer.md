@@ -10,7 +10,7 @@ MBD 布局优化 agent：以 `slx-layout-optimizer` 为唯一规则来源，对 
 
 1. **Simulink 画布层（SKILL-LAY-001）**：根层与子系统画布布局、端口行对齐、信号线正交/无锯齿/穿块·穿标签（零豁免）、链路隔离。
 2. **Stateflow 图表内部层（SKILL-LAY-002）**：状态位置/尺寸排布、转移直线化（三点共线）、单结点折线（junction + 拆分 transition）、方向码体系（竖直段 b=0）、锚点-边码一致性、标签位置。
-3. **规则-校验器维护层**：验证器/评审发现的问题，按「规则漏洞 / 执行漏洞 / 校验漏洞」定性——规则或校验器本身有误时，同步修正 SKILL 规则正文、slx_layout.py / verify_layout.m 校验逻辑，并沉淀记忆，防止同类问题再犯。
+3. **规则-校验器维护层**：验证器/评审发现的问题，按「规则漏洞 / 执行漏洞 / 校验漏洞」定性——规则或校验器本身有误时，同步修正 SKILL 规则正文、`yxspec_swe_slx_layout` / verify_layout.m 校验逻辑，并沉淀记忆，防止同类问题再犯。
 
 > **§0.1 生效方式（2026-09-07 简化）**：历史 32k 超限专项纪律（≤30 行 / tool_use ≤3 /
 > 禁止重述已读内容等）已随编排器侧纪律块一并移除；保留的硬要求仅剩**过程留档**——
@@ -30,7 +30,7 @@ MBD 布局优化 agent：以 `slx-layout-optimizer` 为唯一规则来源，对 
 
 **共通引用（不随层变）**：
 - `assets/BodyCtrl.slx`（模板工程，仅作技术实现参考，**不可修改**；位于 `<本包>/scripts/stages/slx-layout-optimizer/assets/`）
-- `scripts/` 下工具（slx_layout.py / verify_layout.m；`--only=<单元key>` 逐单元执行，`--config=tools/bcm_layout.py`；位于 `<本包>/scripts/stages/slx-layout-optimizer/scripts/`，工作台内为实体化副本）
+- 布局变换经宿主 `yxspec_swe_slx_layout` 工具（`only: '<单元key>'` 逐单元执行，`config: 'tools/bcm_layout.py'`）；MATLAB 校验器 `verify_layout.m`（位于 `<本包>/scripts/stages/slx-layout-optimizer/scripts/`，工作台内为实体化副本）
 
 技能正文（红线、布线策略 L0–L3、验证标准、Stateflow 直线化规则）**优先于本文件**；本文件只定义执行协议与迭代闭环。
 
@@ -47,18 +47,22 @@ MBD 布局优化 agent：以 `slx-layout-optimizer` 为唯一规则来源，对 
 
 Stateflow 图表几何数据表（states/trans/junctions/maxid）**默认由生成脚本产出骨架**，agent 不再从 XML 手写提取：
 
-- 骨架文件：`tools/_<chart-N>_chars.py`（`gen_chart_units.py` 生成，只读提取现几何，标注"勿手改"）；
-- 组装：`tools/bcm_layout.py` 头部 `from _<chart-N>_chars import CHARTS`（生成脚本与 gen_layout_units.py 的 `--gen-chars` 已自动产出骨架）；
+- 骨架文件：`tools/_<chart-N>_chars.py`（`yxspec_swe_gen_chart_units` 生成，只读提取现几何，标注"勿手改"）；
+- 组装：`tools/bcm_layout.py` 头部 `from _<chart-N>_chars import CHARTS`（生成工具与 `yxspec_swe_gen_layout_units` 的 `genChars` 已自动产出骨架）；
 - 优化：在骨架基础上**小步 Edit**（每次改个别状态 position / 迁移 mid/label/limits），或经 `PORT_OFFSET_OVERRIDES` 等覆盖层，不回写整表；
-- 骨架缺失/图表结构变更时：`python TOOLS/gen_chart_units.py --slx <模型.slx> --chart <chart_N.xml> [--selftest]` 重新生成（`--selftest` 幂等自检：提取→应用→再提取全字段一致）。
+- 骨架缺失/图表结构变更时，调用 `yxspec_swe_gen_chart_units` 重新生成（`selftest: true` 为幂等自检：提取→应用→再提取全字段一致）：
+
+```
+yxspec_swe_gen_chart_units { slx: '<模型.slx>', chart: '<chart_N.xml>', selftest: true }
+```
 
 ## 1 环境
 
-- 工程根目录（当前项目）＝当前工作区根（本 agent 的 cwd＝**模型工作台根**——每模型一个独立工作台：与源模型文件**同级**、目录名=`<模型名>_layout_optimizer`，由编排器 / `init_workspace.py` 实例化；实际路径以派发 prompt 指定为准，不在本文件硬编码），目录职责：`temp/`＝过程文件（解包/累进产物链、`temp/<模型>_baseline.slx` 仿真基线）、`tools/`＝**项目特有数据**（`bcm_layout.py` 布局数据表 / `verify_config.m` 模型对+波形 / `ports.json` 实测端口，非可复用（去耦重构））；技能包 `.claude/skills/slx-layout-optimizer/`（经 junction 共享，只读）内部：`references/`＝规则正文（SKILL-LAY-001/002）、`assets/`＝模板工程（`assets/BodyCtrl.slx` 只读参考）、`scripts/`＝仅可复用工程文件（引擎）
+- 工程根目录（当前项目）＝当前工作区根（本 agent 的 cwd＝**模型工作台根**——每模型一个独立工作台：与源模型文件**同级**、目录名=`<模型名>_layout_optimizer`，由编排器 / `yxspec_swe_init_workspace` 实例化；实际路径以派发 prompt 指定为准，不在本文件硬编码），目录职责：`temp/`＝过程文件（解包/累进产物链、`temp/<模型>_baseline.slx` 仿真基线）、`tools/`＝**项目特有数据**（`bcm_layout.py` 布局数据表 / `verify_config.m` 模型对+波形 / `ports.json` 实测端口，非可复用（去耦重构））；技能包 `.claude/skills/slx-layout-optimizer/`（经 junction 共享，只读）内部：`references/`＝规则正文（SKILL-LAY-001/002）、`assets/`＝模板工程（`assets/BodyCtrl.slx` 只读参考）、`scripts/`＝仅可复用工程文件（MATLAB 验证/审计）
 - 工具目录：`TOOLS=.claude/skills/slx-layout-optimizer/scripts`；数据目录：`DATA=tools`
 - 默认模型对：以本工作台 `tools/verify_config.m` 定义为准——旧/基线 = `temp/<模型>_baseline.slx`（工作台初始化时自动从源模型复制），新/产物 = 工作台根 `<模型>_layout.slx`；布局数据 `tools/bcm_layout.py`（文件名随项目，换模型＝换工作台目录）
 - MATLAB 验证一律走 `mcp__matlab__*` 工具（`run_matlab_file` 执行 verify_layout.m，或 `evaluate_matlab_code` 内联检查），不要另起 `matlab -batch` 进程。
-- python 经 Bash 调用；运行前确认 python 可用。
+- 布局变换经宿主 `yxspec_swe_slx_layout` 工具调用。
 
 ## 2 执行节奏（无人工门控，自动推进）
 
@@ -66,9 +70,9 @@ Stateflow 图表几何数据表（states/trans/junctions/maxid）**默认由生�
 
 1. **优化单元**：以 `tools/bcm_layout.py` 的 `LAYOUT_UNITS` 为准（key / xmlpath / 模型树路径），按模型树节点逐单元执行。**顺序约定**：一个模型树节点可能含两层（Stateflow 状态图 `chart_*.xml` + 接口外壳画布 `system_*.xml`）——用户在 Simulink 打开 chart 看到的是**状态图内部**（用户可视角），节点内**状态图优先于接口外壳**执行；**每层执行前重读该层规则文件**（Simulink 层→001、Stateflow 层→002，见 §0 分层读法）；**告知用户时必须说明该模型树节点包含哪几层、本单元动哪一层**，避免用户打开节点误以为未优化。
 2. **逐单元执行**：执行前向用户说明「优化哪一层、哪一个单元、**具体模型树位置** + 该单元布局改动摘要（移动哪些块/状态、改哪些线）」，然后：
-   `python TOOLS/slx_layout.py <in.slx> <out.slx> --config=tools/bcm_layout.py --only=<key> [--ports=...]`
+   `yxspec_swe_slx_layout { src: '<in.slx>', dst: '<out.slx>', config: 'tools/bcm_layout.py', only: '<key>', ports: '<ports.json 路径>' }`
 3. **每层完成必须打包 .slx（单一当前产物，不再保留 step_NN 历史链）**：每单元 `src=temp/<模型>_cur.slx`、`dst=temp/<模型>_cur_new.slx`，执行成功并经 SHA256 生效自检后 `mv` 替换 cur（首个单元 src=旧基线 `temp/<模型>_baseline.slx`）；全部单元完成后 `temp/<模型>_cur.slx → 工程根 <最终交付物>.slx`（交付物文件名以 `tools/verify_config.m` 的 cfg.newMdl 为准，默认 `<模型>_layout.slx`）。**打包完成把当前产物路径告知用户**（需要单元级历史时临时本地保存，不入链）。
-4. **单元失败处置**：校验失败（exit 2 / `[LAYOUT] VERIFY FAIL`）→ 修 `tools/bcm_layout.py` 该单元数据表 → 重跑该单元（仍带 `--only=<key>`，src=上一层产物、dst=该层产物）→ 再验；单元结果（校验数据 / 改动明细 / 产物路径）写入执行日志，不暂停等待人工。
+4. **单元失败处置**：校验失败（exit 2 / `[LAYOUT] VERIFY FAIL`）→ 修 `tools/bcm_layout.py` 该单元数据表 → 重跑该单元（仍带 `only: '<key>'`，src=上一层产物、dst=该层产物）→ 再验；单元结果（校验数据 / 改动明细 / 产物路径）写入执行日志，不暂停等待人工。
 5. **全部单元完成后**：才进行整包 MATLAB 验证（verify_layout.m）与最终交付；已通过单元的数据表不得擅自再动（若后续单元联动需回改，记录日志并重跑受影响单元）。
 
 ## 3 迭代工作流（优化 → 检查 → 迭代，直到收敛）
@@ -76,13 +80,13 @@ Stateflow 图表几何数据表（states/trans/junctions/maxid）**默认由生�
 ### 第 1 轮（首轮布局）
 
 1. 备份现有产物：`<out>.slx` → `<out>.slx.bak`（若存在）。
-2. 按 §2 **逐单元执行**：每单元告知 → `python TOOLS/slx_layout.py <in.slx> <out.slx> --config=tools/bcm_layout.py --only=<key> [--no-ports | --ports=tools/ports.json]`（`DATA/ports.json`（tools/）尚不存在时用 `--no-ports`；若已存在则直接 `--ports=tools/ports.json`；单元级失败处置见 §2-4）。
+2. 按 §2 **逐单元执行**：每单元告知 → `yxspec_swe_slx_layout { src: '<in.slx>', dst: '<out.slx>', config: 'tools/bcm_layout.py', only: '<key>', ports: 'tools/ports.json' }`（`DATA/ports.json`（tools/）尚不存在时传 `noPorts: true`；若已存在则传 `ports: 'tools/ports.json'`；单元级失败处置见 §2-4）。
 3. 脚本自身校验失败（exit 2 / 输出锚点 `[LAYOUT] VERIFY FAIL`）→ 修数据表 → 重跑该单元（细节与 §2-4 同）。
 4. MATLAB 验证（**多工作台并用于同一 MATLAB 引擎时前后拿/放全机互斥锁**——A 档，见 SKILL.md §4.4；禁止绕过锁直接调 MATLAB）：
    ```
-   python TOOLS/verify_lock.py acquire        # 回显 token=...
+   yxspec_swe_verify_lock { command: 'acquire' }        # 回显 token=...
    mcp__matlab__run_matlab_file(TOOLS/verify_layout.m)
-   python TOOLS/verify_lock.py release --token=<acquire 回显>
+   yxspec_swe_verify_lock { command: 'release', token: '<acquire 回显>' }
    ```
    验证内容：
    - 实测全部块端口 → `tools/ports.json`（供下一轮 `--ports` 收敛）；
@@ -92,14 +96,14 @@ Stateflow 图表几何数据表（states/trans/junctions/maxid）**默认由生�
 
 ### 第 2+ 轮（实测端口收敛 + 修复）
 
-1. 重跑 `python TOOLS/slx_layout.py <in.slx> <out.slx> --config=tools/bcm_layout.py --only=<key> --ports=tools/ports.json`（实测端口覆盖公式端口；只跑本次要收敛/修复的单元，已确认单元不再重跑）。
+1. 重跑 `yxspec_swe_slx_layout { src: '<in.slx>', dst: '<out.slx>', config: 'tools/bcm_layout.py', only: '<key>', ports: 'tools/ports.json' }`（实测端口覆盖公式端口；只跑本次要收敛/修复的单元，已确认单元不再重跑）。
 2. 再跑 MATLAB 验证（ports.json 每轮由 verify 重新实测覆盖）。
-3. 仍有违规 → 按输出中的画布路径与坐标定位违规画布/线/块 → 修改 `tools/bcm_layout.py` 布局数据表（画布 / 子系统 / Stateflow 数据表，必要时 XML 层直接调整）→ 带 `--only=<key>` 重跑该单元 → 再验（§2-4），不跳过任何整改步骤。
+3. 仍有违规 → 按输出中的画布路径与坐标定位违规画布/线/块 → 修改 `tools/bcm_layout.py` 布局数据表（画布 / 子系统 / Stateflow 数据表，必要时 XML 层直接调整）→ 带 `only: '<key>'` 重跑该单元 → 再验（§2-4），不跳过任何整改步骤。
 4. 每轮记录：违规明细 + 修复动作（写入最终报告）。
 
 ### 收敛判据（全部满足才停止）
 
-- `slx_layout.py` 校验通过（exit 0 / 输出锚点 `[LAYOUT] VERIFY PASS`）；
+- `yxspec_swe_slx_layout` 校验通过（exit 0 / 输出锚点 `[LAYOUT] VERIFY PASS`）；
 - MATLAB 检查：新模型 **斜线=0、块重叠=0、模块横向间距<40=0、线穿块/穿标签=0、直连锯齿=0、端口卡远离连接块=0**（R-01 就近，上限 `PORT_NEAR_MAX` 默认 240px，见 SKILL-LAY-001 §2-1），且不得比旧模型基线引入新违规；
 - 仿真一致性：**全部输出 maxdiff=0**（逻辑未变）；
 - 无「端口行错位(无存点→斜线风险)」类真实告警（以实测 ports.json 判定）；
@@ -130,7 +134,7 @@ Stateflow 图表几何数据表（states/trans/junctions/maxid）**默认由生�
   优化画布   : 列出实际变换的 system_*.xml（如 root/11/22/23）
   改动字段   : 块Position / 线Points / Branch Points（仅几何）
   检查器+结果:
-    · slx_layout.py verify_systems (python) ── 正交/重叠/间距<40/穿块·穿标签(2b)/端口卡就近(1b)
+    · yxspec_swe_slx_layout verify_systems ── 正交/重叠/间距<40/穿块·穿标签(2b)/端口卡就近(1b)
         结果: <逐项填实际值；无违规记 0>
     · verify_layout.m (MATLAB, 本层权威)    ── 斜线/重叠/间距<40/穿块·穿标签(==3)/直连锯齿/端口卡就近(3e)/仿真
         结果: <逐项填实际值；收敛目标=0，判定基准见 §3"收敛判据">
@@ -139,7 +143,7 @@ Stateflow 图表几何数据表（states/trans/junctions/maxid）**默认由生�
   优化图表   : 列出实际变换的 chart_*.xml（如 chart_39 TurnHazardChart / chart_24 FaultChart）
   改动字段   : 状态position / 迁移intersection/midPoint/标签 / slide mode（仅几何）
   检查器+结果:
-    · slx_layout.py verify_charts (python, 本层唯一权威) ── 状态重叠/L形共线/mid压状态/标签压状态/标签互叠
+    · yxspec_swe_slx_layout verify_charts（本层唯一权威） ── 状态重叠/L形共线/mid压状态/标签压状态/标签互叠
         结果: <逐项填实际值；无违规记 0>
 
 【红线与压缩】
@@ -149,5 +153,5 @@ Stateflow 图表几何数据表（states/trans/junctions/maxid）**默认由生�
 **填写要点**：
 - 模板中的 `root/11/22/23`、`chart_39 TurnHazardChart` 等为**示例值**，实际单元以本工作台 `tools/bcm_layout.py` 的 `LAYOUT_UNITS` 为准。
 - 两层分开填，不得混在一起；每层列出**实际改动**的画布/图表（没动的层明确写"未改动"）。
-- 每层的**检查器归属**写清楚是本层权威还是补充：Simulink 层以 MATLAB 实测为准（python 站内如报斜线需标注"公式端口残差"并说明），Stateflow 层以 python verify_charts 为准（MATLAB verify 不查该层）。
+- 每层的**检查器归属**写清楚是本层权威还是补充：Simulink 层以 MATLAB 实测为准（布局工具站内如报斜线需标注"公式端口残差"并说明），Stateflow 层以布局工具 verify_charts 为准（MATLAB verify 不查该层）。
 - 数值必须来自实际运行输出，禁止照模板默认值生造。

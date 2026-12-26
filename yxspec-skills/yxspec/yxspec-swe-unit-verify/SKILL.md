@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-swe-unit-verify'
 description: 'SWE.4 单元测试编排：模块清单确认/依赖分析/场景推导/Briefing Pack/批次派发 worker/编译运行与覆盖率门控/逐模块报告与 TS-UT 汇总，主 agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。覆盖驱动——coverage obligations 与场景矩阵由编排器预扫进 brief、Worker 只消费不发明，最低场景门与覆盖率门控行 ≥ 阈值、分支 ≥ 阈值由确定性脚本裁决，不自评通过；任一 Worker 失败只隔离该模块，不阻塞其他模块；修复轮次超限停步人工裁决。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据。覆盖驱动——coverage obligations 与场景矩阵由编排器预扫进 brief、Worker 只消费不发明，最低场景门与覆盖率门控行 ≥ 阈值、分支 ≥ 阈值由确定性工具裁决，不自评通过；任一 Worker 失败只隔离该模块，不阻塞其他模块；修复轮次超限停步人工裁决。'
 inputs: '{"sw_arch": "project/specs/sw-arch", "source_dir": "project/source/app_src", "tests_dir": "project/tests/unit", "sw_if": "project/specs/sw-arch/sw-if", "trace_dir": "project/tests/reports/traceability"}'
 outputs: '{"task_queue": "project/tasks", "dep_dir": "project/inputs/extracted/swe-ut", "scenario_dir": "project/inputs/extracted/swe-ut", "brief_dir": "project/inputs/extracted/swe-ut", "tests_dir": "project/tests/unit", "trace_dir": "project/tests/reports/traceability", "reports_dir": "project/tests/reports", "coverage_dir": "project/tests/reports/coverage", "specs_dir": "project/specs"}'
 disable-model-invocation: true
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的 JSON（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

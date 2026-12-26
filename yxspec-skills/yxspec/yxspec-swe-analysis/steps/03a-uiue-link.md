@@ -15,7 +15,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-analysis', n
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-UIUE_TRACKS="$(python3 -c "import json;print(' '.join(json.load(open('project/config/swe-track-map.json')).get('uiue_tracks') or []))")"
+UIUE_TRACKS="$(jq -r '(.uiue_tracks // [])[]' project/config/swe-track-map.json 2>/dev/null | tr -d '\r')"
 if [ -n "$TRACK" ] && ! echo " $UIUE_TRACKS " | grep -q " $TRACK "; then echo "gate: skip（轨 $TRACK 不在 uiue_tracks）"; exit 0; fi
 [ -d project/inputs/parsed_ui_ue/ue ] || [ -d project/specs/parsed_ui_ue/ue ] || { echo "gate: skip（无 UI/UE 双树）"; exit 0; }
 for p in ${SWR}/swe-swr-config.yaml ${SWR}/prd_index.json project/config/uiue-screen-map.json project/specs/protocols; do
@@ -24,24 +24,29 @@ done
 echo "gate: 输入就绪（4 项）"
 ```
 
-**策略 ①：fact-extract（交互事实抽取 + UXU 聚类 + 归域，确定性脚本）** —— UE 树的用户操作 / 事件 / 可交互元素 / 显示条件 / 界面跳转 / 设计稿未覆盖逻辑逐行成事实（UXF），跨屏同一交互聚为 UXU；as-built 界面树（`project/inputs/raw/06_ui_ue界面树/uiue-tree.json`，可缺）按帧号挂证据：
+**策略 ①：fact-extract（交互事实抽取 + UXU 聚类 + 归域，确定性宿主工具）** —— UE 树的用户操作 / 事件 / 可交互元素 / 显示条件 / 界面跳转 / 设计稿未覆盖逻辑逐行成事实（UXF），跨屏同一交互聚为 UXU；as-built 界面树（`project/inputs/raw/06_ui_ue界面树/uiue-tree.json`，可缺）按帧号挂证据：
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/uiue-fact-extract.py --config ${SWR}/swe-swr-config.yaml --out ${SWR}/uiue_facts.json
+```
+
+```
+yxspec_swe_uiue_fact_extract { config: '${SWR}/swe-swr-config.yaml', out: '${SWR}/uiue_facts.json' }
 ```
 
 - rc=0 → `units` / `facts_by_kind` / `units_by_domain` 抄进台账
 - rc=1（`unassigned_units>0`）→ 有单屏未被屏域映射命中：按 `unassigned_sample` 补 `project/config/uiue-screen-map.json`（键 = PRD §3.2.x 功能域名，值可写 `<目录glob>/<单屏glob>`）后重跑本策略；**禁止带未归域单元继续**
 
-**策略 ②：link-brief（挂接派工，确定性脚本）** —— UXU 按主归属域分组、每任务 ≤40 个，产出任务 brief + 共享通道目录 / PRD 目录 / as-built 目录：
+**策略 ②：link-brief（挂接派工，确定性宿主工具）** —— UXU 按主归属域分组、每任务 ≤40 个，产出任务 brief + 共享通道目录 / PRD 目录 / as-built 目录：
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/uiue-link-brief.py --facts ${SWR}/uiue_facts.json \
-  --prd-index ${SWR}/prd_index.json --out-dir ${SWR}/uiue-link
+```
+
+```
+yxspec_swe_uiue_link_brief { facts: '${SWR}/uiue_facts.json', prdIndex: '${SWR}/prd_index.json', outDir: '${SWR}/uiue-link' }
 ```
 
 **策略 ③：link-dispatch（挂接 worker sliding-window 派发，通用 subagent）** —— 遍历 `${SWR}/uiue-link/tasks.json` 的 `tasks[]`（幂等：`output` 文件已存在且非空的任务跳过；重派轮只派 merge 列出的 `redispatch`）。worker 完整 role 定义 = `project/traceability/mounts/prompts/uiue-link-worker.md` 全文；每任务一个 invoke，prompt = role 全文 + 绑参：
@@ -60,22 +65,27 @@ retry_fix_context: <仅重派时携带：merge 输出 issues 中该任务的原�
 - 并发窗口 4（每条 assistant 消息 ≤4 个 invoke，窗口内一次性发出，回收一个补派一个）；worker 回报一行 `task=… units=… link=… …` 即视为完成，以落盘 JSON 为准
 - 单任务 worker 失败 / 超时 → 记 fault 后重派 1 次；仍败 → 该任务留空，交 ④ 机检统一列入 redispatch
 
-**策略 ④：link-merge（挂接机检 M1~M5 + 矩阵渲染，确定性脚本）**：
+**策略 ④：link-merge（挂接机检 M1~M5 + 矩阵渲染，确定性宿主工具）**：
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-SPEC_BARE="$(python3 -c "import json;print(json.load(open('project/config/yxspec.json'))['spec_id'])")"
-python3 project/traceability/mounts/scripts/uiue-link-merge.py --facts ${SWR}/uiue_facts.json \
-  --tasks ${SWR}/uiue-link/tasks.json --prd-index ${SWR}/prd_index.json --config ${SWR}/swe-swr-config.yaml \
-  --out-json ${SWR}/uiue_link_matrix.json \
-  --out-md ${SRS}/uiue-link-matrix-${SPEC_BARE}${TRACK:+-$TRACK}.md --title "${SPEC_BARE} ${TRACK}"
+```
+
+```
+yxspec_swe_yxspec_naming { command: 'spec-id' }
+```
+
+（取返回的 `<spec_id>` 裸值；`<track>` 为 `track_current` 当前轨。）
+
+```
+yxspec_swe_uiue_link_merge { facts: '${SWR}/uiue_facts.json', tasks: '${SWR}/uiue-link/tasks.json', prdIndex: '${SWR}/prd_index.json', config: '${SWR}/swe-swr-config.yaml', outJson: '${SWR}/uiue_link_matrix.json', outMd: '${SRS}/uiue-link-matrix-<spec_id>[-<track>].md', title: '<spec_id> [<track>]' }
 ```
 
 - rc=0（`redispatch` 空）→ 进入 ⑤
 - rc=1 → 只把 `redispatch` 任务连同 `issues_sample` 中该任务原文回 ③ 重派（`attempt+1`），再跑本策略；**最多 3 轮**，仍有 redispatch → 停步上报（列任务与 issues），不得放行
-- token 单项预检：`uiue-link-merge.py --resolve "<token>"`（worker 自检同此命令）
+- token 单项预检：`yxspec_swe_uiue_link_merge { resolve: '<token>' }`（worker 自检同此调用）
 
 **策略 ⑤：人工过目门（确认后才放行 shard-plan）** —— 向用户展示：矩阵 MD 全路径、`stats.by_disposition`、`by_owner_domain`、PRD 缺口数、TBD 数、纯视觉数、重复合并数，并提示过目重点（PRD 挂得对不对 / 通道字段取值是否真实 / 缺口与 TBD 是否需上游澄清 / 纯视觉是否误杀）。
 
@@ -88,12 +98,12 @@ python3 project/traceability/mounts/scripts/uiue-link-merge.py --facts ${SWR}/ui
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
-UIUE_TRACKS="$(python3 -c "import json;print(' '.join(json.load(open('project/config/swe-track-map.json')).get('uiue_tracks') or []))")"
+UIUE_TRACKS="$(jq -r '(.uiue_tracks // [])[]' project/config/swe-track-map.json 2>/dev/null | tr -d '\r')"
 if [ -n "$TRACK" ] && ! echo " $UIUE_TRACKS " | grep -q " $TRACK "; then echo "post: skip"; exit 0; fi
 for p in ${SWR}/uiue_facts.json ${SWR}/uiue_link_matrix.json ${SWR}/uiue-link/gate-approval.md; do
   [ -e "$p" ] || { echo "post: 产物缺失 $p"; exit 1; }
 done
-python3 -c "import json,sys;s=json.load(open('${SWR}/uiue_link_matrix.json'))['stats'];sys.exit(1 if s.get('redispatch') else 0)" \
+jq -e '.stats.redispatch | length == 0' "${SWR}/uiue_link_matrix.json" >/dev/null \
   || { echo "post: 挂接矩阵仍有 redispatch"; exit 1; }
 echo "post: 产物就绪（3 项）"
 ```

@@ -1,5 +1,5 @@
 
-> **本步原则**：报告脚本是 project 仓资产（generate_it_report.py）——只声明调用书不迁实现；逐分组 + 汇总双调用形（--group {group_id} --build-dir / --summary --spec-id）。产物族：sw-it-{group_id}.md（每分组报告）+ ts-it-{spec_id}.md（汇总规格，spec 动态名运行期 bash 取 SPEC_ID，正文零字面 spec 防自锁）。摘要只报事实：分组数（L1/L2/L3 分布）、用例总数与四类分布、通过数/失败数/通过率全部取自 ctest 结果与队列台账，禁止凑 100%。建议下一步只建议不自动执行（review swe_integration_verify；若未做单元测试建议补 swe-unit-verify；审查通过后建议 comp/traceability）。
+> **本步原则**：报告脚本是 project 仓资产（inputs.report_script 指向的 project 仓报告生成器）——只声明调用书不迁实现；逐分组 + 汇总双调用形（--group {group_id} --build-dir / --summary --spec-id）。产物族：sw-it-{group_id}.md（每分组报告）+ ts-it-{spec_id}.md（汇总规格，spec 动态名运行期 bash 取 SPEC_ID，正文零字面 spec 防自锁）。摘要只报事实：分组数（L1/L2/L3 分布）、用例总数与四类分布、通过数/失败数/通过率全部取自 ctest 结果与队列台账，禁止凑 100%。建议下一步只建议不自动执行（review swe_integration_verify；若未做单元测试建议补 swe-unit-verify；审查通过后建议 comp/traceability）。
 
 ## 会话台账（Step级）
 
@@ -28,32 +28,26 @@ for p in project/tests/build; do
 done
 ```
 
-**策略：it-report（报告生成 + 完成摘要）** —— ① spec 动态名取值 → ② 逐分组报告 → ③ 汇总规格 → ④ 队列回填与摘要。报告脚本 = project 仓资产（`project/tests/reports/generate_it_report.py`），本策略只声明调用书。
+**策略：it-report（报告生成 + 完成摘要）** —— ① spec 动态名取值 → ② 逐分组报告 → ③ 汇总规格 → ④ 队列回填与摘要。报告脚本 = project 仓资产（见 `inputs.report_script`），本策略只声明调用书。
 
 **① spec 动态名运行期取值**（防动态名自锁，正文零字面 spec）：
 
-```bash
-SPEC_ID=$(python3 -c "import yaml;print(yaml.safe_load(open('project/config/yxspec.json',encoding='utf-8'))['spec_id'])")
+```
+Read { file_path: 'project/config/yxspec.json' }   # → 取 spec_id 赋给 SPEC_ID
 ```
 
-**② 逐分组报告**（每个 done 分组一次调用；队列取分组清单）：
+**② 逐分组报告**（每个 done 分组一次宿主 Bash 调用 project 仓报告脚本；参数 `--group <group_id> --build-dir project/tests/build`；队列取分组清单）：
 
-```bash
-for group in <project/tasks/task_sw_it.json 中 status=done 的 group_id 列表>; do
-    python3 project/tests/reports/generate_it_report.py \
-        --group "$group" \
-        --build-dir project/tests/build
-done
+```
+Bash { command: '<inputs.report_script> --group <group_id> --build-dir project/tests/build' }
 ```
 
 产物：`project/tests/reports/sw-it-{group_id}.md`（每分组测试报告）；追溯映射族在 `project/tests/reports/traceability`（`it-{group_id_lower}_trace.yml`，Worker 已生成）。
 
 **③ 汇总规格**（双调用形第二支）：
 
-```bash
-python3 project/tests/reports/generate_it_report.py \
-    --summary \
-    --spec-id TS-IT-<SPEC_ID>
+```
+Bash { command: '<inputs.report_script> --summary --spec-id TS-IT-<SPEC_ID>' }
 ```
 
 产物：`project/specs/ts-it-{spec_id}.md` 填入 SPEC_ID（按 ts-it 模板）。**汇总规格结构权威 = `project/traceability/mounts/templates/ts-it.md.tpl`（源包 `templates/ts-it.md.tpl` 逐字迁移，旧文 Authority normative）**——生成汇总规格前按模板核验结构（frontmatter + 变更历史 + §1~§8 章节与表格齐全，不得缺失/合并/重命名），结构不符 → 停步补写并如实声明，不得静默降级。**--skip-build 时**：跳过 ②③ 的执行数据部分，摘要如实标注「未编译运行（--skip-build）——报告仅含代码与追溯生成结果，无用例执行数据」，报告脚本缺席 build 数据的降级行为随脚本本体（不在本策略兜底伪造数据）。
@@ -62,7 +56,7 @@ python3 project/tests/reports/generate_it_report.py \
 
 - 更新 `project/tasks/task_sw_it.json` 顶部状态行（阶段状态 / 完成时间）。
 
-- 向用户输出结构化摘要（计数全部取自 ctest 结果与队列台账，run.py 没吐的字段填 0）：
+- 向用户输出结构化摘要（计数全部取自 ctest 结果与队列台账，未提供的字段填 0）：
 
 ```text
 分组数：N（L1: N1 / L2: N2 / L3: N3）

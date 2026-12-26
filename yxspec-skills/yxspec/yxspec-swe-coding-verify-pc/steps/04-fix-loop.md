@@ -1,5 +1,5 @@
 
-> **本步原则**：目录强隔离：产物只落 $BDIR/verify-pc/，严禁读写 $BDIR/verify/。修复（fix）唯一越出 verify-pc 的写入范围 = 应用源码子模块 project/source/app_src：提交发生在子模块内（Fixed），**不 bump 主仓指针**、不自动 commit/push 远端。禁止骨架化代码——修复必须完整可运行真实实现。M1 fix_context 重验只跑 retest_k 不全量重跑；共享基础设施守卫：分类器拦截存储管理类核心文件不入 candidate_modules（anchor_blocked 仅报告不自动改，需人工 impact 评估）。达 hard_cap 或 verify_stuck → 收敛终止转 report（人工介入点在报告列出）。派发纪律（LD-027 盲派发）：fix-worker 的 spawn 参数由 fix_loop.py --action build-spawn-params 生成，渲染产物落 `.spawn` 并计 hash 后交付，主 agent 禁 Read 渲染产物全文、只收瘦回报；fix-worker role prompt 权威已在编码执行节点收编，本步不重复持有。
+> **本步原则**：目录强隔离：产物只落 $BDIR/verify-pc/，严禁读写 $BDIR/verify/。修复（fix）唯一越出 verify-pc 的写入范围 = 应用源码子模块 project/source/app_src：提交发生在子模块内（Fixed），**不 bump 主仓指针**、不自动 commit/push 远端。禁止骨架化代码——修复必须完整可运行真实实现。M1 fix_context 重验只跑 retest_k 不全量重跑；共享基础设施守卫：分类器拦截存储管理类核心文件不入 candidate_modules（anchor_blocked 仅报告不自动改，需人工 impact 评估）。达 hard_cap 或 verify_stuck → 收敛终止转 report（人工介入点在报告列出）。派发纪律（LD-027 盲派发）：fix-worker 的 spawn 参数由 `yxspec_fix_loop { action: 'build-spawn-params', ... }` 生成，渲染产物落 `.spawn` 并计 hash 后交付，主 agent 禁 Read 渲染产物全文、只收瘦回报；fix-worker role prompt 权威已在编码执行节点收编，本步不重复持有。
 
 ## 会话台账（Step级）
 
@@ -11,8 +11,8 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **gate（前置门控）** —— 本步开始前确认**所需输入**就绪；缺任 → 停步，不得自报完成：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 for p in $PCDIR/verify_results.json $PCDIR/.spawn/run_state.json; do
   [ -e "$p" ] || { echo "gate: 输入缺失 $p"; exit 1; }
@@ -24,25 +24,31 @@ echo "gate: 输入就绪（2 项）"
 
 **宿主资产铺设（幂等，先于循环体）**：工作区根 `.claude/` 自备（清单见 references/host-deps.md）（fix-loop skill + 编码规则 + worker agent 三件；重跑覆盖同源内容）：
 
-```bash
-# （host_supply=off：宿主件由工作区自备，包内不携带，清单见 references/host-deps.md）
-mkdir -p .claude/skills .claude/agents
-for p in project/traceability/mounts/scripts/fix_loop.py "$CODING_RULES_DOC" \
-         project/traceability/mounts/prompts/yxspec-coding-worker.md project/traceability/mounts/prompts/_base.md; do
-  [ -e "$p" ] || { echo "宿主依赖缺失（host_supply=off：工作区自备）: $p"; exit 1; }
-done
+```
+# 宿主工具：yxspec_fix_loop
+# 输入资产：$CODING_RULES_DOC、project/traceability/mounts/prompts/yxspec-coding-worker.md、project/traceability/mounts/prompts/_base.md
 ```
 
 **单轮循环体**（N = `artifact.run_state`.current_round）：
 
-```bash
-python3 project/traceability/mounts/scripts/fix_loop.py --action build-spawn-params \
-  --mode verify_fix --failure-records-json "$PCDIR/failures_round${N}.json" --round ${N} \
-  --result-dir "$PCDIR/" > "$PCDIR/spawn_round${N}.json"
-python3 project/traceability/mounts/scripts/fix_loop.py --action process-results \
-  --mode verify_fix --failure-records-json "$PCDIR/failures_round${N}.json" \
-  --worker-results-json "$PCDIR/worker_results_round${N}.json" --round ${N} \
-  --result-dir "$PCDIR/" > "$PCDIR/round${N}_result.json"
+```
+yxspec_fix_loop {
+  action: 'build-spawn-params',
+  mode: 'verify_fix',
+  failureRecordsJson: '$PCDIR/failures_round${N}.json',
+  round: ${N},
+  resultDir: '$PCDIR/'
+}
+# 输出落盘 $PCDIR/spawn_round${N}.json
+yxspec_fix_loop {
+  action: 'process-results',
+  mode: 'verify_fix',
+  failureRecordsJson: '$PCDIR/failures_round${N}.json',
+  workerResultsJson: '$PCDIR/worker_results_round${N}.json',
+  round: ${N},
+  resultDir: '$PCDIR/'
+}
+# 输出落盘 $PCDIR/round${N}_result.json
 ```
 
 **fix-worker 盲派发（LD-027，与 pc-plan ② 同一契约）**——`build-spawn-params` 产出的 spawn 参数机械渲染成 `project/traceability/spawn/dispatch/` 下落盘副本，计 `prompt_sha256` 后随 payload 交付；worker **首个动作** Read 该文件并核对 sha256，不符立即 `failed/prompt_hash_mismatch`。**渲染产物全文不得经过主 agent 上下文**（禁止为派发 Read 全文）；worker 终局只给瘦回报（状态词 + 统计计数 + 产物路径清单 + 失败原因），产物全文落盘、主 agent 按路径定点 Read 片段。派发通道：默认 spawn-file；仅当渲染产物 ≲4096B **且** 并发=1 才可 inline，并发>1 或 ≳10240B/份 **必须** spawn-file，禁止降级串行。批粒度：同轮多 worker 在**一条 assistant 消息内成批发起**（或 `run_in_background` 后统一等待），**禁止逐个阻塞等待**。worker 须加载 编码规则，修复范围限 `app/ features/ common/`；worker 角色 = `yxspec-coding-worker`，role prompt 权威 = `project/traceability/mounts/prompts/yxspec-coding-worker.md`（已在编码执行节点收编，本步不重复持有）。
@@ -53,11 +59,11 @@ failure_records 构造（compile_error / protocol_compliance / crash / s1_unstab
 
 - `all_passed` → 进收官门
 - `halt_*` → 收敛终止（转下一步 report，失败态如实进报告）
-- `continue` → 收口 passed（状态迁移 `transition --mark-success` + submodule_commit Fixed）→ 重编重验后回循环体（N+1 ≤ `8`；超限或 verify_stuck → 收敛终止转 report）
+- `continue` → 收口 passed（状态迁移 `yxspec_swe_transition { ..., markSuccess: true }` + `yxspec_swe_submodule_commit { ..., prefix: 'Fixed' }`）→ 重编重验后回循环体（N+1 ≤ `8`；超限或 verify_stuck → 收敛终止转 report）
 
 **收官确认门（all_passed 后强制，本步内执行，不回跳）**——对收口模块全量重验：
 
-1. 重编 G0：`pc_build_check --rebuild`（PC 增量编译，无 ARM clean）。
+1. 重编 G0：调宿主 `pc-verify` 技能 `pc_build_check --rebuild`（PC 增量编译，无 ARM clean）。
 2. 重跑 G1/S1（含 M1 收官全量；执行命令书与判定口径同 pc-run-verify 步策略 ①~④，crash/scope 规则同 `project/traceability/mounts/rules/scope-classify-pc.md` 同族 crash-linker 规则）。
 3. 任一 ❌ → 回循环体（消耗轮次）；全 ✅ → 写 `artifact.round_last_result`（即 `$PCDIR/round_last_result.json`，next_action=all_passed），本步完成。
 
@@ -65,8 +71,8 @@ failure_records 构造（compile_error / protocol_compliance / crash / s1_unstab
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 for p in $PCDIR/round_last_result.json; do
   [ -e "$p" ] || { echo "post: 产物缺失 $p"; exit 1; }
@@ -76,8 +82,8 @@ echo "post: 产物就绪（1 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 ```
 

@@ -93,7 +93,7 @@
 1. UXU 数 = brief §0 units 数，无遗漏、无重复。
 2. `link` 的 `prd` 全部存在于 PRD 目录；主 REQ 语义确实覆盖该交互（不是同域随便挑一条）。
 3. 每个协议 token 在通道目录能查到；可本地预检：
-   `python3 project/traceability/mounts/scripts/uiue-link-merge.py --resolve "CAN/MMI_ACCtrl/MMI_BlowModeSet=0x0"`
+   `yxspec_swe_uiue_link_merge { resolve: 'CAN/MMI_ACCtrl/MMI_BlowModeSet=0x0' }`
 4. 控制类链路有反馈闭环与异常处理；显示类链路写清信号/状态来源。
 5. 带〔待确认〕的单元已转 TBD，未推断补全。
 

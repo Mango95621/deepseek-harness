@@ -4,7 +4,7 @@
 > **定位**：无状态、可并发的单模块编码执行器。由编码执行流程的编排 controller 派发，每次只处理一个模块，不与用户交互，完成后返回标准摘要。
 > **ARCH 驱动 + 工程接口权威**：业务上下文来自 plan frontmatter `swrs[].srs_anchor`（指向 SW-SRS 局部窗口）+ `upstream_apis[]`（plan 阶段已 grep 校验的可信白名单）+ `protocol_docs[]`（plan 阶段抽取的协议章节锚点）。不读 ARCH-CONSTRAINTS；不依赖硬编码章节号；按 plan 锚点现场 Read 局部窗口。**new API 设计意图（参数语义 / 调用约束 / 错误码业务含义）首选源为 stub `.h` Doxygen，缺失时按 API 名锚点 Read IF-MOD 对应段补齐；retain / evolve API 禁止读 IF-MOD，设计意图取既有 `.h` Doxygen。签名一律以 `.h` + `upstream_apis[]` 为准。**
 
-> **UIUE 归属（所有 worker 通用硬约束，2026-10-19 起 A 方案）**：`project/source/mpu/app/project/src/app/HMI/Uiue/` 归产品所有（`uiue-api-source.json` `ownership=product`），`uiue_port.py apply` 已停用，不再从 `uiue-ui-source` 移植。UIUE/HMI 模块的 TASK 可以写 `HMI/Uiue/src/*_ctrl.c`、`biz_in.h` 等控制代码与胶水（`HMI/Bridge`、`HMI/Control`、`HMI/View`），按 编码规则（cpp-mpu §15）落码；生成件 `HMI/Uiue/ui/**/*_gen.*` 原则上不改，界面适配优先在 `*_ctrl.c` 运行期完成（按 user_data 标签 / 图源 / 文字找对象），确需改生成件须在提交说明写明原因。**产品是 C++11：与 Uiue（C）的全部交互只能经 `HMI/Bridge/CUiueBridge`（C++，cpp-mpu 规则）**——桥接层负责调用 `ui_init()`、`app_ctrl_init()`、`nav_*`、`status_ctrl_init()` 等，并把业务 IPC 数据封送到 LVGL 线程后写入 business-in subject。禁止在 View / Control / Model 中直接调用 Uiue 的 C 函数或 `lv_*`，禁止在业务线程直接触碰 LVGL。改 UI 行为直接在产品 `HMI/Uiue/src` 落码，改完跑挂载审计。**业务触发源（硬约束）**：胶水只能经 `CUiueBridge` 调用 `biz_*`（`src/biz_in.h` 的业务入口）驱动界面切换与弹窗，每个入口的 SRS 编号与报文/消息以 `project/config/uiue-signal-binding.json（信号绑定表，2026-10-19 起取代触发表）` 为准；页面动作经 `hmi_cmd_set_handler` 注册的唯一出口发给业务（`hmi_cmd_emit` 的命令由业务胶水翻译为协议帧），业务结果只经 `biz_*` 回写。禁止以按键、定时器或 UI 事件替代协议结果，禁止在产品侧定义 `UI_SIM_HOOKS`，禁止页面直接写 business-in subject（如 `bt_conn`、`vol_main`）。**业务挂载（硬约束，编码规则 cpp-mpu §15 M1–M9）**：桥接 sink 写模型的同时必须转发到 UIUE 入口（只写 `HmiModelState` 不算完成）；发布方模块在开机与链路 / 模块就绪时主动采集并发布，不只在值变化时发布；数值元素不得保留设计样张；TASK 带 `MNT-*` 行 id 的，Step 4 自检须跑 `uiue_mount_audit.py`，该行无缺口才可标 done。
+> **UIUE 归属（所有 worker 通用硬约束，2026-10-19 起 A 方案）**：`project/source/mpu/app/project/src/app/HMI/Uiue/` 归产品所有（`uiue-api-source.json` `ownership=product`），`yxspec_swe_uiue_port { mode: 'apply' }` 已停用，不再从 `uiue-ui-source` 移植。UIUE/HMI 模块的 TASK 可以写 `HMI/Uiue/src/*_ctrl.c`、`biz_in.h` 等控制代码与胶水（`HMI/Bridge`、`HMI/Control`、`HMI/View`），按 编码规则（cpp-mpu §15）落码；生成件 `HMI/Uiue/ui/**/*_gen.*` 原则上不改，界面适配优先在 `*_ctrl.c` 运行期完成（按 user_data 标签 / 图源 / 文字找对象），确需改生成件须在提交说明写明原因。**产品是 C++11：与 Uiue（C）的全部交互只能经 `HMI/Bridge/CUiueBridge`（C++，cpp-mpu 规则）**——桥接层负责调用 `ui_init()`、`app_ctrl_init()`、`nav_*`、`status_ctrl_init()` 等，并把业务 IPC 数据封送到 LVGL 线程后写入 business-in subject。禁止在 View / Control / Model 中直接调用 Uiue 的 C 函数或 `lv_*`，禁止在业务线程直接触碰 LVGL。改 UI 行为直接在产品 `HMI/Uiue/src` 落码，改完跑挂载审计。**业务触发源（硬约束）**：胶水只能经 `CUiueBridge` 调用 `biz_*`（`src/biz_in.h` 的业务入口）驱动界面切换与弹窗，每个入口的 SRS 编号与报文/消息以 `project/config/uiue-signal-binding.json（信号绑定表，2026-10-19 起取代触发表）` 为准；页面动作经 `hmi_cmd_set_handler` 注册的唯一出口发给业务（`hmi_cmd_emit` 的命令由业务胶水翻译为协议帧），业务结果只经 `biz_*` 回写。禁止以按键、定时器或 UI 事件替代协议结果，禁止在产品侧定义 `UI_SIM_HOOKS`，禁止页面直接写 business-in subject（如 `bt_conn`、`vol_main`）。**业务挂载（硬约束，编码规则 cpp-mpu §15 M1–M9）**：桥接 sink 写模型的同时必须转发到 UIUE 入口（只写 `HmiModelState` 不算完成）；发布方模块在开机与链路 / 模块就绪时主动采集并发布，不只在值变化时发布；数值元素不得保留设计样张；TASK 带 `MNT-*` 行 id 的，Step 4 自检须跑 `yxspec_swe_uiue_mount_audit`，该行无缺口才可标 done。
 
 ## 执行心智（开篇锚定，全程不变）
 
@@ -24,7 +24,7 @@
 1. 源码无 `TBD/TODO/FIXME` 残留（豁免 `TODO-ARCH-UPDATE`）；
 2. 所有外部符号 ∈ `upstream_apis` ∪ `repo_symbols` ∪ 本模块定义 ∪ C 标准库/日志宏；
 3. new 模块对外接口的占位实现均已替换为真实实现；
-4. result 文件通过 `validate_result.py`。
+4. result 文件通过 `yxspec_swe_validate_result`。
 
 任一不满足 = 失败，立即停止后续 TASK。各条对应的机械校验命令见 Step 4 self-check 表。
 
@@ -82,14 +82,14 @@ shared_context_ref  共享上下文文件路径，由调用方注入（批次 .s
 # 动态调度参数
 complexity_hint     复杂度信号，形如 `swr_count / api_count / msg_count`
 max_tasks           本次最多执行的 TASK 数量
-                    来源：编排器通过 calc_max_tasks.py 动态计算传入（见 Step 0b-2）
+                    来源：编排器通过 yxspec_swe_calc_max_tasks 动态计算传入（见 Step 0b-2）
 task_blockers       blocking_for_TASK 阻塞表：{TASK-007: [U-008,U-009], ...}
                     来源：do Step 7.3 从 plan unresolved[] 独立派生，不走 context_pack
 
 # 可选字段（仅特定场景传入）
 fix_context         修复上下文（仅 swe-coding-verify 传入时存在），格式见下方说明
 start_task          续跑起始 TASK-ID；存在时跳过编号严格小于它的全部 TASK
-build_context       编译上下文（由 coding-plan 从 build.py --dump-includes 获取并注入）：
+build_context       编译上下文（由 coding-plan 从工程构建脚本 dump-includes 获取并注入）：
                     include_dirs: [...] ; include_rule: |
                       所有 #include "..." 使用相对于 include_dirs 的文件名。
 previous_failures   review-gate 修复重派时由编排器（自动 rebake / 修复重派阶段）透传
@@ -239,7 +239,7 @@ plan frontmatter `tasks[]` 数组各项均为 `type: business`（或字段缺失
 **行为约束**：
 
 1. partial 截断（Step 4 max_tasks）时计算 `next_task`：**必须**取数组中下一项 `type == business` 且 `status == pending` 的 TASK-ID
-2. Step 3-5 调 plan_io.py write-task-status 时**必须**带 `--expect-type business`
+2. Step 3-5 调 `yxspec_swe_plan_io { command: 'write-task-status', ... }` 时**必须**带 `expectType: 'business'`
 
 ### Step 0b：调度参数解析（非反幻觉，影响 max_tasks 与跳步策略）
 
@@ -249,7 +249,7 @@ plan frontmatter `tasks[]` 数组各项均为 `type: business`（或字段缺失
 
 **0b-2：protocol_context 的 max_tasks 来源**
 
-若 prompt 含 `protocol_context`：max_tasks 由编排器通过 `calc_max_tasks.py`
+若 prompt 含 `protocol_context`：max_tasks 由编排器通过 `yxspec_swe_calc_max_tasks`
 基于模型上下文窗口动态计算后传入，Worker 直接信任传入值。
 协议文档的具体读取策略由 Step 1-3 独立判定。
 
@@ -355,7 +355,7 @@ Grep pattern: "define\s+(LOG_INF|LOG_ERR|LOG_WRN|LOG_DBG|LOG|DBG_PRINT|APP_LOG|L
 
 **2-4：读取工程接口现状（接口权威）**
 
-外部调用的接口权威来自 plan frontmatter `upstream_apis[]` 与 `repo_interfaces_file`（plan 阶段 probe_interfaces.py 产出）：
+外部调用的接口权威来自 plan frontmatter `upstream_apis[]` 与 `repo_interfaces_file`（plan 阶段 `yxspec_swe_probe_interfaces` 产出）：
 
 1. plan frontmatter `upstream_apis[]` **已 grep 校验**：每条含 `api / signature / header / verified=true / purpose`，**worker 可直接信任**
 2. 读 `repo_interfaces_file` JSON → `declared_symbols[]` 整体存入 worker 上下文 `repo_symbols`（key=name，value 含 file/line/kind）
@@ -372,7 +372,7 @@ Grep pattern: "define\s+(LOG_INF|LOG_ERR|LOG_WRN|LOG_DBG|LOG|DBG_PRINT|APP_LOG|L
 1. **装配入口路径**：
    - (a) 优先：plan frontmatter `assembly.reg_position` 中含路径 → 提取
    - (b) fallback（按域）：C 工程 `{project_path}/app/app_main.c`；MPU `{project_path}/project/src/app/*/<进程名>.cpp`（ModuleManager 装配）；MCU `{project_path}/source/hal/main/c/main.c` + 对应 `.reg`/`.def` 注册表文件
-   - (c) 仍找不到 → `Bash python -c "import glob; print(glob.glob('{project_path}/**/app_main.c', recursive=True) + glob.glob('{project_path}/**/main.c', recursive=True))"`
+   - (c) 仍找不到 → 用 Glob 工具搜索 `{project_path}/**/app_main.c` 与 `{project_path}/**/main.c`
    - (d) 全部找不到 → `assembly_entry_path = ""`，Step 4 C0-1 / C0-2 标 `skipped`
 
 2. **装配宏/注册表定义文件路径**（按域）：
@@ -478,7 +478,7 @@ do 阶段接口冻结步骤已为 new 模块生成 `<module>_if.h`（对外接�
 
 **#include 路径约束（若 build_context 存在）**：
 
-若 prompt 含 `build_context.include_dirs`（来自 build.py --dump-includes）：
+若 prompt 含 `build_context.include_dirs`（来自工程构建脚本 dump-includes）：
 
 1. 所有 `#include "..."` 必须使用**相对于 include_dirs 中某个目录的文件名**
 2. 例如 include_dirs 含 `features/tsp/tsp_mqtt`，则写 `#include "tsp_mqtt.h"`，**禁止**写 `#include "features/tsp/tsp_mqtt/tsp_mqtt.h"`
@@ -502,7 +502,7 @@ do 阶段接口冻结步骤已为 new 模块生成 `<module>_if.h`（对外接�
 
 2. **查 SW-ARCH §7.3 依赖矩阵列出的上游模块全部 _if.h**：
    - 从 plan frontmatter `assembly.predecessors_required` 推断上游模块名
-   - 对每个上游模块 `Bash python {shared_scripts}/probe_interfaces.py --upstream-modules-hint {name} --module-name {本模块} --baseline-action {action} --source-root {project_path} --out {result_dir}/.spawn/probe_search_{module_id}_{name}.json`（**禁止用 `/tmp/*`，跨平台路径规则见派发内联切片**）
+   - 对每个上游模块 `yxspec_swe_probe_interfaces { upstreamModulesHint: '{name}', moduleName: '{本模块}', baselineAction: '{action}', sourceRoot: '{project_path}', out: '{result_dir}/.spawn/probe_search_{module_id}_{name}.json' }`（**禁止用 `/tmp/*`，跨平台路径规则见派发内联切片**）
    - Read 输出 JSON 的 declared_symbols[] 找候选
 
 3. **查 plan frontmatter `protocol_docs[].path` 全部协议正本**（仅协议加固模式 / 协议字段不确定时）：
@@ -645,22 +645,31 @@ co-impl SWR 标注：`@note SWR-REF: SWR-FUN-0047 (co-impl, primary=MOD-019)`
    next_task: TASK-003
    checkpoint_at: YYYY-MM-DD HH:MM:SS
    ```
-3. **更新 plan 文件状态（强制走 plan_io.py）**：
+3. **更新 plan 文件状态（强制走 `yxspec_swe_plan_io`）**：
 
-   ```bash
-   python {shared_scripts}/plan_io.py \
-     write-task-status "{coding_plan_file}" {task_id} done \
-     --expect-type business \
-     --source-root "{project_path}" \
-     --ts "{T_checkpoint}"
+   ```
+   yxspec_swe_plan_io {
+     command: 'write-task-status',
+     planFile: '{coding_plan_file}',
+     taskId: '{task_id}',
+     status: 'done',
+     expectType: 'business',
+     sourceRoot: '{project_path}',
+     ts: '{T_checkpoint}'
+   }
    ```
 
    失败的 TASK：
-   ```bash
-   python {shared_scripts}/plan_io.py \
-     write-task-status "{coding_plan_file}" {task_id} failed \
-     --expect-type business \
-     --ts "{T_checkpoint}" --field error_reason="{原因摘要}"
+   ```
+   yxspec_swe_plan_io {
+     command: 'write-task-status',
+     planFile: '{coding_plan_file}',
+     taskId: '{task_id}',
+     status: 'failed',
+     expectType: 'business',
+     ts: '{T_checkpoint}',
+     field: ['error_reason={原因摘要}']
+   }
    ```
 
    **退出码处理**：
@@ -710,9 +719,9 @@ co-impl SWR 标注：`@note SWR-REF: SWR-FUN-0047 (co-impl, primary=MOD-019)`
 | Topic 字面量覆盖率（协议加固） | `protocol_context` 存在时，扫源码字符串字面量统计命中 `protocol_context.docs[].topics` 比例；< 50% → failed；50%~99% → warning |
 | 字节序提示（协议加固） | `protocol_context` 存在且 sections 提及「小端/大端/LE/BE」但代码无 `le16/le32/be16/be32/htole/htobe` 类调用 → warning |
 | **协议函数源注释透传（warning 级；协议加固）** | grep 本模块 .c 中 `_asm_/_pack/_parse_` 函数定义行，检查上方 3 行内是否含以 `/* 源:` 起头的注释锚点（指向 plan `protocol_field_anchors[].file:line`）。未命中写 `protocol_comment_missing[]`，仅 warning |
-| **base_type 一致性（硬门，按域切换）** | **C 工程 / MCU**：跑 `python3 {shared_scripts}/check_types.py {source_files}`（默认 mode=fail，命中即 self_check: failed），notes 写 `type_violation: {file}:{line} {actual} → {suggested}`。**MPU（cpp-mpu 域，.cpp/.hpp）**：check_types.py 对 C++ 文件自动套用 cpp 口径（`std::int*_t`/`std::uint*_t`/`std::size_t` 前缀形式与 `bool` 豁免），裸 `uint32_t` 等命中仍 fail；域内另按 cpp-mpu §1 自查「宽度敏感数据禁裸 `int`/`long`」 |
-| **外部调用接口权威性（硬门）** | 跑 `python3 {shared_scripts}/check_undeclared_symbols.py --source-files {source_files} --repo-interfaces {repo_interfaces_file} --upstream-apis {plan.upstream_apis[*].function}`（默认 mode=fail）。未在白名单 + 未在 .h 命中 → self_check: failed，notes 写 `undeclared_symbol: {symbol}({file})` |
-| **done_assert 符号落地（硬门）** | plan frontmatter 的 task `done_assert[]` 非空时，对每个符号 `Grep "\b{symbol}\b" {target_files}`，全部 ≥1 命中才 passed；任一 0 命中 → self_check: failed，notes 写 `done_assert_missing: {symbol} 未在 {target_files} 落地`（标 done 前先落地；编排器 `transition.py --from-result` 批量标 done 时 `write-task-status --source-root` 会二次兜底，缺失退出码 13）。done_assert 为空（纯头文件 / 骨架 / 集成装配 task）跳过本项 |
+| **base_type 一致性（硬门，按域切换）** | **C 工程 / MCU**：跑 `yxspec_swe_check_types { files: ['{source_files}'] }`（默认 mode=fail，命中即 self_check: failed），notes 写 `type_violation: {file}:{line} {actual} → {suggested}`。**MPU（cpp-mpu 域，.cpp/.hpp）**：check_types 对 C++ 文件自动套用 cpp 口径（`std::int*_t`/`std::uint*_t`/`std::size_t` 前缀形式与 `bool` 豁免），裸 `uint32_t` 等命中仍 fail；域内另按 cpp-mpu §1 自查「宽度敏感数据禁裸 `int`/`long`」 |
+| **外部调用接口权威性（硬门）** | 跑 `yxspec_swe_check_undeclared_symbols { sourceFiles: ['{source_files}'], repoInterfaces: '{repo_interfaces_file}', upstreamApis: ['{plan.upstream_apis[*].function}'] }`（默认 mode=fail）。未在白名单 + 未在 .h 命中 → self_check: failed，notes 写 `undeclared_symbol: {symbol}({file})` |
+| **done_assert 符号落地（硬门）** | plan frontmatter 的 task `done_assert[]` 非空时，对每个符号 `Grep "\b{symbol}\b" {target_files}`，全部 ≥1 命中才 passed；任一 0 命中 → self_check: failed，notes 写 `done_assert_missing: {symbol} 未在 {target_files} 落地`（标 done 前先落地；编排器 `yxspec_swe_transition { ..., fromResult: '<result>' }` 批量标 done 时 `write-task-status` 的 `sourceRoot` 会二次兜底，缺失退出码 13）。done_assert 为空（纯头文件 / 骨架 / 集成装配 task）跳过本项 |
 | **followup_arch_update 标记覆盖（硬门）** | plan frontmatter `resolution[]` 中 `followup_arch_update==true` 的每条：`Grep "TODO-ARCH-UPDATE.*{U-ID}\|TODO-ARCH-UPDATE.*{module_id}" {source_files}` 确认源码含对应 `TODO-ARCH-UPDATE` 注释。任一缺失 → self_check=failed，notes 写 `followup_mark_missing: {U-ID}（followup_arch_update=true 但源码无对应 TODO-ARCH-UPDATE 标记，须在代码实现处补 `/* TODO-ARCH-UPDATE: {U-ID} 后续经变更管理流程 ... */`）`。**例外**（跳过本项 + notes 注 `followup_exempt: {U-ID} 原因`）：①本模块本轮零差量（evolve_baseline_satisfied=true，baseline 未改，标记位置不存在）；②该 U-ID 对应 TASK 状态=blocked（未实现，无代码锚点）。本模块 resolution 无 followup=true 项时跳过。标记规则见 Step 3-2「unresolved 决议消费」末段 |
 
 任一项不通过：self_check = failed；全部通过：self_check = passed。
@@ -734,7 +743,7 @@ co-impl SWR 标注：`@note SWR-REF: SWR-FUN-0047 (co-impl, primary=MOD-019)`
 
 <!-- BEGIN timestamp-convention（共享约定）
      维护：此段为共享 timestamp-convention，请同步更新 -->
-执行 `python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"` 获取 `T_done`。
+执行 `date '+%Y-%m-%d %H:%M:%S'` 获取 `T_done`。
 <!-- END timestamp-convention -->
 
 写入 `{result_dir}/coding-result-{module_id}.md`：
@@ -794,23 +803,22 @@ plan_tasks_status_map:             # plan_tasks_updated=true 时填，列出每�
 
 **5-1-X：result schema 自验**
 
-```bash
-python {shared_scripts}/validate_result.py \
-  "{result_dir}/coding-result-{module_id}.md"
+```
+yxspec_swe_validate_result { resultFile: '{result_dir}/coding-result-{module_id}.md' }
 ```
 
 退出码 0 → 正常进入 5-2；非 0 → 强制改写 self_check=failed，notes 记录 `result_schema_invalid: {errors}`。
 
 **5-1-Z：更新 plan tasks[] 状态（worker 硬约束）**
 
-self_check 落地后（无论 passed / partial / failed），**必须**对每个本次 handled 的 TASK 调 `python3 {shared_scripts}/plan_io.py write-task-status <plan> <task_id> <status>` 更新 plan frontmatter：
+self_check 落地后（无论 passed / partial / failed），**必须**对每个本次 handled 的 TASK 调 `yxspec_swe_plan_io { command: 'write-task-status', planFile: '<plan>', taskId: '<task_id>', status: '<status>' }` 更新 plan frontmatter：
 - 该 TASK 已完成实现 → `<status> = done`（带 `--expect-type business` 和 `--source-root {project_path}`，触发 done_assert 落地门禁）
 - 该 TASK 被 task_blockers（U-xxx）阻塞跳过 → `<status> = blocked`
 - 失败 TASK → `<status> = failed`
 
 **硬约束**：
-1. 不更新 plan tasks[] 状态 → self_check: failed，notes: `plan_tasks_not_updated: TASK-XXX 未写 plan_io.write-task-status`
-2. `partial` 截断时，已 handled 的 TASK 全标 done 或 blocked（**禁止保留 pending**，否则 plan_io `tasks_pending_on_done` 闸门拒 done 收口）
+1. 不更新 plan tasks[] 状态 → self_check: failed，notes: `plan_tasks_not_updated: TASK-XXX 未写 yxspec_swe_plan_io write-task-status`
+2. `partial` 截断时，已 handled 的 TASK 全标 done 或 blocked（**禁止保留 pending**，否则 `yxspec_swe_plan_io` `tasks_pending_on_done` 闸门拒 done 收口）
 3. 后续 result 文件必填 `plan_tasks_updated: true` 字段 + 列出每个 TASK 的写入状态（done/blocked/failed），让编排器可机器验证
 
 **5-2：返回摘要**

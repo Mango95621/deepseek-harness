@@ -21,13 +21,16 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**策略：from-config（分片方案落盘，确定性脚本）** —— 分片方案完全来自 `${SWR}/swe-swr-config.yaml` `domains[]`，本策略不做任何自动分片决策（跨次执行可复现的根基）。
+**策略：from-config（分片方案落盘，确定性宿主工具）** —— 分片方案完全来自 `${SWR}/swe-swr-config.yaml` `domains[]`，本策略不做任何自动分片决策（跨次执行可复现的根基）。
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/shard-from-config.py --config ${SWR}/swe-swr-config.yaml --out ${SWR}/shard_plan.json
+```
+
+```
+yxspec_swe_shard_from_config { config: '${SWR}/swe-swr-config.yaml', out: '${SWR}/shard_plan.json' }
 ```
 
 **分片摘要确认（本步完成前置，语义纪律见本步原则）** —— 落盘成功后向用户复述：

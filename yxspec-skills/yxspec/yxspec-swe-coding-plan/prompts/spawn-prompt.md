@@ -2,7 +2,7 @@
 
 > 编排器对每个 confirmed 模块按此模板 spawn `general-purpose` subagent（并发≤5）。
 > 占位符 `{module_id}` / `{module_name}` / `{baseline_action}` / `{epoch}` / `{spawn_dir}`
-> 以及共享资源路径 `{shared_worker_prompt}` / `{shared_coding_rules}` / `{implicit_swr_srs}` 由备料 run.py 按锚点映射机械注入
+> 以及共享资源路径 `{shared_worker_prompt}` / `{shared_coding_rules}` / `{implicit_swr_srs}` 由备料阶段按锚点映射机械注入
 > （`{spawn_dir}`=$SPAWN，即本批次 `$BDIR/plan/.spawn` 邮箱目录；v4.1 §4.3 批次隔离；
 > `{implicit_swr_srs}` = 软件级隐性需求路径，**可选**——params 无该字段时渲染为空串）
 

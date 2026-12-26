@@ -477,7 +477,7 @@ self_check_detail: |
 
 ### 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **禁止用 Bash 内嵌多行脚本处理数据**：需要临时落盘时统一用 Write 工具写工作台临时文件（如 `temp/_tmp_*.json`），用后删除（不纳入版本控制）。原因：heredoc 与引号 / 中文 / yaml 嵌套混合易触发 shell 转义冲突。
 - **跨平台临时目录**：脚本中间产物 / 派发文件 / probe 输出一律用 workspace 仓库内目录（本流程 `project/traceability/dispatch/` 与 `project/tests/.../.spawn`），禁止系统 `/tmp/*`（Windows / Linux 均生效）。
 
 ### 备份策略
@@ -487,9 +487,9 @@ self_check_detail: |
 ### 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间命令（跨平台）：`date '+%Y-%m-%d %H:%M:%S'`
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断；模板中 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即指此
-- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- duration 格式 Xh Ym Zs（省略为零的高位）；耗时 = `T_END - T_START`，按秒换算并省略为零的高位
 
 ### 任务字段规范
 

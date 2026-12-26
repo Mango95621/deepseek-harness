@@ -44,7 +44,7 @@ set_source_files_properties(
 add_test(NAME unit_{module_name} COMMAND test_{module_name})
 ```
 
-合并校验要点（本步 ④ / collect_check 消费）：
+合并校验要点（本步 ④ / `yxspec_collect_check` 消费）：
 - `generate_mocks(HEADERS ...)` 必须覆盖 brief §2 mock_headers 全部头文件；
 - `add_executable(test_{module_name} ...)` 的被测源码列表必须覆盖 brief §1 全部非 excluded source_files_impl；
 - `target_link_libraries(... unity cmock_lib)` 与 `add_test(NAME unit_{module_name} ...)` 必须存在；

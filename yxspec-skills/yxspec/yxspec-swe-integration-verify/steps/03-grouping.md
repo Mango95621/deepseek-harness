@@ -22,10 +22,8 @@ echo "gate: 输入就绪（4 项）"
 
 **① 确定性提取**（一条命令；rc≠0 停步——issues 即缺料清单）：
 
-```bash
-python3 project/traceability/mounts/scripts/scan.py extract --sw-arch-glob "project/specs/sw-arch/**/sw-arch-*.md" \
-  --sw-if-globs "project/specs/sw-arch/sw-if/sw-if-*.md,project/specs/sw-arch/sw-if/sw-if-*-index.md" --meta-json project/tasks/.it-sandbox-meta.json \
-  --out project/inputs/extracted/swe-it/derive-inventory.json --json
+```
+yxspec_swe_integration_scan { command: 'extract', swArchGlob: 'project/specs/sw-arch/**/sw-arch-*.md', swIfGlobs: 'project/specs/sw-arch/sw-if/sw-if-*.md,project/specs/sw-arch/sw-if/sw-if-*-index.md', metaJson: 'project/tasks/.it-sandbox-meta.json', out: 'project/inputs/extracted/swe-it/derive-inventory.json', json: true }
 ```
 
 产出**范围接口映射**（2.1 读 sw-arch-*.md 提取模块列表/层级结构/子系统划分 + 2.2 读 sw-if-*-index.md / sw-if-mod-*.md 提取接口 ID 与模块映射 + 2.3 按 `project/tasks/.it-sandbox-meta.json` `pick_log` 过滤本轮沙盒范围）。范围严控：**只保留实际 cherry-pick 进来的模块涉及的接口**——未入沙盒的模块不建分组。
@@ -40,11 +38,8 @@ python3 project/traceability/mounts/scripts/scan.py extract --sw-arch-glob "proj
 
 **③ 提案落盘 + 确认**（机械校验 + 人工裁决；rc≠0 = 分组表不合规，先修证据再 merge）：
 
-```bash
-python3 project/traceability/mounts/scripts/scan.py merge --inventory project/inputs/extracted/swe-it/derive-inventory.json \
-  --derive-glob "project/inputs/extracted/swe-it/derive-*.yaml" --out project/inputs/extracted/swe-it/it-grouping-proposal.md \
-  --levels "L1,L2,L3" --id-seq-width 3 \
-  --proposal-columns "group_id,level,group_name,参与模块,被测接口,理由" --json
+```
+yxspec_swe_integration_scan { command: 'merge', inventory: 'project/inputs/extracted/swe-it/derive-inventory.json', deriveGlob: 'project/inputs/extracted/swe-it/derive-*.yaml', out: 'project/inputs/extracted/swe-it/it-grouping-proposal.md', levels: 'L1,L2,L3', idSeqWidth: 3, proposalColumns: 'group_id,level,group_name,参与模块,被测接口,理由', json: true }
 ```
 
 `project/inputs/extracted/swe-it/it-grouping-proposal.md` 提案表（列 = `group_id,level,group_name,参与模块,被测接口,理由`，旧文 2.5 逐字）：

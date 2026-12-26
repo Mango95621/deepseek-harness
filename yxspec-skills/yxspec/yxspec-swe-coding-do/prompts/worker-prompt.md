@@ -28,7 +28,7 @@ complexity_hint:                  # worker 自检「单 TASK LoC 是否超量」
   msg_count: {msg_count}
 # 引用式传递：context pack（含 upstream_apis / swrs / protocol_context / unresolved / resolution / pp_additions / recsave_additions 等；pp_additions/recsave_additions 为本模块声明的 PP/RECSAVE 持久化配置扩展，coding-worker 据 task target_files 跨 provider 配置文件落码，落点 + 红线以 模块 API 速查 §C / 编码规则 §5 为准）
 context_pack: {spawn_dir}/context_{module_id}.json
-# 基础设施用法切片（inject_infra_slice.py 据 upstream_apis 从 模块 API 速查 切的 ### 章节；空文件=模块未用已映射基础设施，跳过 Read）
+# 基础设施用法切片（yxspec_swe_inject_infra_slice 据 upstream_apis 从 模块 API 速查 切的 ### 章节；空文件=模块未用已映射基础设施，跳过 Read）
 infra_slice_ref: {spawn_dir}/infra_slice_{module_id}.md
 # 执行宪法（worker-doc-base 切片）已由渲染阶段内联进本 prompt 正文，不另设 shared_context 引用
 # 步骤 7.2 动态计算的 max_tasks

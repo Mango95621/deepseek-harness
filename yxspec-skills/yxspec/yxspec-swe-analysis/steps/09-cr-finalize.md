@@ -1,5 +1,5 @@
 
-> **本步原则**：设计内分支：pending stub 存在（本次为某 CR 的 SWE.1 增量重跑）→ 回填三件套（impact 回填 / 变更履历版本行 / 索引刷新）；不存在 → 本步自跳（无产物不空跑）。delta 表只写 sw-srs 维度行（维度列：SWR 增删改 / 属性扩展），每行必须带证据列（源码行号 / commit / review 编号），无证据不通过自检；impact frontmatter 回填后 status pending→done 并填 filled_at；CR stub 处理或索引脚本失败须修复后重试，不得静默通过。
+> **本步原则**：设计内分支：pending stub 存在（本次为某 CR 的 SWE.1 增量重跑）→ 回填三件套（impact 回填 / 变更履历版本行 / 索引刷新）；不存在 → 本步自跳（无产物不空跑）。delta 表只写 sw-srs 维度行（维度列：SWR 增删改 / 属性扩展），每行必须带证据列（源码行号 / commit / review 编号），无证据不通过自检；impact frontmatter 回填后 status pending→done 并填 filled_at；CR stub 处理或索引工具失败须修复后重试，不得静默通过。
 
 ## 会话台账（Step级）
 
@@ -23,13 +23,16 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：stub-refill（CR 变更档案收尾，探测 + 回填）** —— 常规（非 CR）重跑自跳；仅当存在 pending stub（本次为某 CR 的 SWE.1 增量重跑）时执行回填三件套。
 
-**① 探测**（确定性脚本，零产物场景自跳）：
+**① 探测**（确定性宿主工具，零产物场景自跳）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/cr-stub-refill.py --specs-dir ${SRS} --out ${SWR}/cr-finalize-status.json --json
+```
+
+```
+yxspec_swe_cr_stub_refill { specsDir: '${SRS}', out: '${SWR}/cr-finalize-status.json', json: true }
 ```
 
 `pending_count=0` → 本步自跳完成（判定留痕已落 `${SWR}/cr-finalize-status.json`，post 可检）。`pending_count>0` → 逐 stub 执行 ②③④。
@@ -44,16 +47,15 @@ python3 project/traceability/mounts/scripts/cr-stub-refill.py --specs-dir ${SRS}
 
 **③ 主文档变更履历追加版本行**——在 `${SRS}` 下 `sw-srs-*.md` 命中的 SW-SRS 主文档（裸 spec_id 命名，SI-19）「## 变更履历」表追加一行：版本号递增，变更描述列含 CR-ID + 摘要 + 指向 `cr-{id}/cr-{id}-impact.md` 的相对链接。
 
-**④ 刷新 CR 索引**（副本 `project/traceability/mounts/scripts/scan_changes.py`，与 `core/scripts/ops/scan_changes.py` 同源）：
+**④ 刷新 CR 索引**（宿主工具 `yxspec_swe_scan_changes`）：
 
-```bash
-python3 project/traceability/mounts/scripts/scan_changes.py index \
-  --changes-dir project/changes --specs-dir project/specs
+```
+yxspec_swe_scan_changes { command: 'index', changesDir: 'project/changes', specsDir: 'project/specs' }
 ```
 
 **⑤ 台账**：pending_count / 回填 stub 数 / 变更履历追加行数抄进步指标台账；回填摘要（CR-ID 清单）记 `--summary`。
 
-> 幂等：`status != pending` 的 stub 不再回填；④ 的索引刷新可重复执行（全量重建）。CR stub 处理或索引脚本失败 → 修复后重试，不得静默通过。
+> 幂等：`status != pending` 的 stub 不再回填；④ 的索引刷新可重复执行（全量重建）。CR stub 处理或索引工具失败 → 修复后重试，不得静默通过。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

@@ -11,8 +11,8 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **gate（前置门控）** —— 本步开始前确认**所需输入**就绪；缺任 → 停步，不得自报完成：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 for p in $PCDIR/.spawn/run_state.json $PCDIR/g1_keywords.txt; do
   [ -e "$p" ] || { echo "gate: 输入缺失 $p"; exit 1; }
@@ -24,12 +24,9 @@ echo "gate: 输入就绪（2 项）"
 
 **宿主资产铺设（幂等，先于 ①）**：工作区根 `.claude/` 自备（清单见 references/host-deps.md） + `tools/`（pc-verify 工具链 PCV_ROOT 约定落工作区根）：
 
-```bash
-# （host_supply=off：宿主件由工作区自备，包内不携带，清单见 references/host-deps.md）
-mkdir -p .claude/skills tools
-for p in .claude/skills/pc-verify/SKILL.md .claude/skills/mqtt-check/SKILL.md tools/pc-verify/pc_run.py; do
-  [ -e "$p" ] || { echo "宿主依赖缺失（host_supply=off：工作区自备）: $p"; exit 1; }
-done
+```
+# 外部能力：宿主 pc-verify / mqtt-check 技能（见「外部能力在位校验」）
+# 不再校验随包脚本副本
 ```
 
 **外部能力在位校验（ISS-032，先于 ①）**——本步**实际调用** `pc-verify`（运行/监控/崩溃扫描），开启 `--mqtt-check` 时另调 `mqtt-check`。被调用者在本步开跑前于 `<宿主 skills 根>/<能力名>/SKILL.md` 缺件 → **明确 BLOCK**（停在本步、不进修复、不写成功结论、不降级为通过），输出三要素：①**缺失能力名**（pc-verify / mqtt-check 中实际缺失者）②**期望安装位置** `<宿主 skills 根>/<能力名>/SKILL.md`（宿主显式给 skills 根后按名解析校验，禁止猜测路径、禁止以本包位置或 cwd 拼装）③**获取途径**（联系维护人；或从产品线分支完整安装 yxspec 框架后重跑本阶段）。**BLOCK 只针对实际被调用者**：未开 M1 时 mqtt-check 缺件不阻塞本步；pc-env 不属本步调用范围。
@@ -40,10 +37,10 @@ done
 
 **③ S1 看门狗 + 可选 M1（G1 通过且进程在线后）**——S1 窗口 120s（env `VERIFY_S1_DURATION` 可覆盖），判定进程存活 + 退出码：
 
-- **--mqtt-check 开启**：M1 前台运行期进程必须在线，M1 时长决定在线窗口，跑完再停进程；复用 M1 在线期作 S1 观察期，结束后执行 `python3 tools/pc-verify/pc_run.py --crash-check --log-file run.log --output-dir $PCDIR` 扫 fatal，输出 S1 verdict。
+- **--mqtt-check 开启**：M1 前台运行期进程必须在线，M1 时长决定在线窗口，跑完再停进程；复用 M1 在线期作 S1 观察期，结束后调宿主 `pc-verify` 技能 `pc_run --crash-check --log-file run.log --output-dir $PCDIR` 扫 fatal，输出 S1 verdict。
   - **M1 IMEI 显式（禁止默认 IMEI）**：解析链 = `--mqtt-imei` → 环境变量 `MQTT_IMEI`；**两档皆无值 → BLOCK 并提示用户提供**（与设备版 verify「IMEI 必填、执行前询问」纪律对齐，禁止自行补缺省）。取值后**打印并记录** `M1 使用 IMEI=<值>（来源：用户 --mqtt-imei 指定 / MQTT_IMEI 环境变量）` 写入 `$PCDIR/mqtt/imei_used.txt`（report 步读它渲染报告 M1 段）。
   - 执行：调宿主 `mqtt-check` skill 的「verify 闭环用法」——传 IMEI=<实际IMEI>、`--mqtt-base-url`（broker web 基址，无缺省）、产物目录=`$PCDIR/mqtt`、子集过滤（twins 排除式见命令级共享规则 `project/traceability/mounts/rules/m1-preflight.md`）。产物 `result.json` + `fix_context.yaml` 落 `$PCDIR/mqtt/`，留 ④ 判定。
-- **--mqtt-check 未开**：执行 `python3 tools/pc-verify/pc_run.py --monitor --duration 120 --check-interval 10 --output-dir $PCDIR`。
+- **--mqtt-check 未开**：调宿主 `pc-verify` 技能 `pc_run --monitor --duration 120 --check-interval 10 --output-dir $PCDIR`。
 
 观察结束 → 停止进程。**S1 判定**：进程窗口内未退出（或仅被 timeout 终止）且 run.log 无 fatal → `stable`；存活但命中 fatal/assert → `unstable`（verdict 写 `artifact.s1_stability`，即 `$PCDIR/s1_stability.json`）。`stable` 仅表示被动空跑未观测硬故障，不等于"不会崩"（语义边界见 scope-classify 规则）。
 
@@ -64,8 +61,8 @@ gdb 不可用或非可调试目标 → **跳过**（不重跑、不阻塞）。C
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 for p in $PCDIR/verify_results.json $PCDIR/s1_stability.json $PCDIR/run.log; do
   [ -e "$p" ] || { echo "post: 产物缺失 $p"; exit 1; }
@@ -75,8 +72,8 @@ echo "post: 产物就绪（3 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 ```
 

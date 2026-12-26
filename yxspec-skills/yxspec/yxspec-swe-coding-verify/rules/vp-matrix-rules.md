@@ -3,7 +3,7 @@
 
 # VP 矩阵生成规则（plan 阶段下沉）
 
-## reconcile drift 处置（gate_check.py 返回 drift_count>0 时）
+## reconcile drift 处置（`yxspec_swe_gate_check` 返回 drift_count>0 时）
 
 | drift reason | 判定 | 动作 |
 |--------------|------|------|

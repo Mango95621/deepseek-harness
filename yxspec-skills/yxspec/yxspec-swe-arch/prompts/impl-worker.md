@@ -67,7 +67,7 @@
 
 ## 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **禁止用多行解释器 heredoc / 临时脚本改写产物**：结构化数据用 Write 直接落盘 JSON，或调用宿主 `yxspec_swe_*` 工具；不得在仓库内保留临时脚本。
 
 ## 备份策略
 
@@ -76,13 +76,13 @@
 ## 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间：取宿主环境当前时间（`date +'%Y-%m-%d %H:%M:%S'`），按 `YYYY-MM-DD HH:mm:ss` 输出
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断；模板中 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即指此
-- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- duration 格式 Xh Ym Zs（省略为零的高位）；耗时由 `$T_START` 与 `$T_END` 两个时间戳的差值换算（`s = T_END - T_START`，再按 `s//3600`、`s%3600//60`、`s%60` 得 h/m/sec），无需解释器
 
 ## 任务字段规范
 
-适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以 `plan_io.py` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
+适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以宿主工具 `yxspec_swe_plan_io` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
 
 ## SPEC_ID 消费（worker 侧）
 
@@ -122,7 +122,7 @@
 
 入口硬规则：
 - **首步只 Read `brief_file`**，解析全部字段；**禁止从自由文本 prompt 解析入参**（防内联 spawn 的大模型漏替换占位符/数组写成逗号文本导致空 swr_ids 静默 skipped）。
-- 只精判 `swr_ids` 列出的 SWR（C2 分流已收窄）；非 needs_ai_review 的沿用 analyze-impl-status 脚本判定。
+- 只精判 `swr_ids` 列出的 SWR（C2 分流已收窄）；非 needs_ai_review 的沿用 `analyze-impl-status` 操作判定。
 - `swr_ids` 为空（C2 收窄后本模块无 needs_ai_review SWR，如 plain_logic 模块）→ 立即返回 `{"skipped": "no needs_ai_review"}` 且 `self_check: skipped`，编排器据此跳过回写（正常情况编排器已不 spawn 空模块，本规则为防御）。
 - `module_type` 为空（任务 5 阶段 SW-ARCH 未生成）→ 按 `plain_logic` 默认从严判定（不给 protocol 必审豁免）。
 - Worker 不得修改 `mod-swr-mapping.json`（由编排器统一回写）。
@@ -131,10 +131,10 @@
 
 ### Step 1: 加载输入
 
-> **【只读窗口切片·防裸读整 srs_file 截断】** SW-SRS 常超过 2000 行，裸 Read 整文件易被截断或后期上下文丢失，模块 SWR 在文件尾时窗口定位失败误判 partial。**编排器已在 brief 中预切 `srs_window_file`**（`arch_brief_build.py` 按本模块 swr_ids 的条目锚点定位、按条目边界切片），**worker 只 Read 此窗口文件，禁止裸 Read 整个 srs_file**。
+> **【只读窗口切片·防裸读整 srs_file 截断】** SW-SRS 常超过 2000 行，裸 Read 整文件易被截断或后期上下文丢失，模块 SWR 在文件尾时窗口定位失败误判 partial。**编排器已在 brief 中预切 `srs_window_file`**（`yxspec_swe_arch_brief_build` 按本模块 swr_ids 的条目锚点定位、按条目边界切片），**worker 只 Read 此窗口文件，禁止裸 Read 整个 srs_file**。
 
 1. **Read `brief_file`**，解析 `module_id/module_name/module_type/swr_ids/candidates_file/srs_window_file/stored_impl/output_file`（这是唯一入口入参来源）
-2. Read `candidates_file`，取本模块 `swr_ids` 的候选符号（候选由编排器 `scan_arch.py impl-recall` 确定性召回）
+2. Read `candidates_file`，取本模块 `swr_ids` 的候选符号（候选由编排器 `yxspec_swe_scan_arch { command: 'impl-recall', ... }` 确定性召回）
 3. **Read `srs_window_file`**（编排器预切的 SRS 小切片），在各 swr_id 锚点定位 SWR 语义。**禁止 Read 整 srs_file**；若窗口文件缺某 swr_id，记 `notes: "srs_window missing <SWR-ID>"` 并按该 SWR 现有候选符号从严判定（不给 benefit of doubt）。
 4. Read `stored_impl`（已存判定，增量比对用）
 
@@ -155,11 +155,7 @@
 
 对每条 SWR，若 `stored_impl` 含 `impl_srs_version`：
 
-1. 计算 `current_fingerprint` = SRS 窗口文本的 sha256 前 12 位（**唯一权威定义**：`hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]`，**文本非原始字节**）。一行 Bash + python3 就地计算，**不需要任何仓内脚本**（等价于 `scan_arch._srs_fingerprint`，本 stage 已随 cell ops 交付，但就地计算免 import）：
-   ```
-   python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],encoding='utf-8').read()).hexdigest()[:12])" <srs_window_file>
-   ```
-   （`srs_window_file` 已在 brief 中给出，即 Step1 读到的窗口文件，无需另写临时文件。）
+1. 计算 `current_fingerprint` = SRS 窗口文本的 sha256 前 12 位（**唯一权威定义**：对窗口文本按 UTF-8 编码后计算 sha256 并取十六进制前 12 位，**文本非原始字节**）。直接对 `srs_window_file`（Step1 读到的窗口文件）的文本内容计算即可，**不需要任何仓内脚本**（等价于 `yxspec_swe_scan_arch` 的 SRS 窗口指纹算法）；Windows 下须显式按 UTF-8 读文本。
 2. 若该 SWR 的 `impl_srs_version != current_fingerprint`（SRS 锚点变了）→ `impl_status` 强制 `partial`、`impl_stale=true`（交冻结点人工确认）
 3. 未变 → 保留原判定（跳过重判）
 

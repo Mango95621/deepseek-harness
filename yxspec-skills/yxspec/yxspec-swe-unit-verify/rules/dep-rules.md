@@ -1,6 +1,6 @@
 # dep-rules —— 依赖分析六段判定规则（旧单体 swe-unit-verify.md Step 3 规则体逐字迁移）
 
-> 本文件是 dep-analysis 步的**规则数据源**：LLM 语义判定逐条依据；确定性扫描（dep_scan.py）只收编其中
+> 本文件是 dep-analysis 步的**规则数据源**：LLM 语义判定逐条依据；确定性扫描（`yxspec_dep_scan`）只收编其中
 > 可机械化的子集（各节标注【机械】）。任何本文件未写的判定不得引入。
 
 ## §1 解析模块实现源文件清单（强制，SW-ARCH 模块设计驱动）

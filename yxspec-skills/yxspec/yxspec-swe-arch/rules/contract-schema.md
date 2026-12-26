@@ -1,6 +1,6 @@
 # contract-schema — cross_module_contract 数据格式
 
-写入 `mod-swr-mapping.json` 的 `cross_module_contract` 字段，gen_sw_arch.py 从此渲染 §4/§7~§8。
+写入 `mod-swr-mapping.json` 的 `cross_module_contract` 字段，`yxspec_swe_gen_sw_arch` 从此渲染 §4/§7~§8。
 
 ```json
 {

@@ -31,8 +31,10 @@ echo "gate: 输入就绪（3 项）"
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/dispatch-domain-parallel.py --config ${SWR}/swe-swr-config.yaml \
-  --prd-index ${SWR}/prd_index.json --out ${SWR}/worker_prompts.json
+```
+
+```
+yxspec_swe_dispatch_domain_parallel { config: '${SWR}/swe-swr-config.yaml', prdIndex: '${SWR}/prd_index.json', out: '${SWR}/worker_prompts.json' }
 ```
 
 2. 幂等过滤：`${SWR}/swe-swr-partial-<domain>.md` 已存在的域剔除（部分重跑 = 只覆盖不合格域的 partial，其余原地保留，然后重跑 merge/verify 即可，无需全量重派）。
@@ -44,7 +46,7 @@ python3 project/traceability/mounts/scripts/dispatch-domain-parallel.py --config
 worker_role: yxspec-swe-analysis
 workspace_root: <repo 根绝对路径>
 attempt: 1（retry 时递增，上限见 1）
-prompt_source: ${SWR}/worker_prompts.json 内该域条目（role prompt 溯源登记，由 run.py 确定性生成）
+prompt_source: ${SWR}/worker_prompts.json 内该域条目（role prompt 溯源登记，由 yxspec_swe_dispatch_domain_parallel 确定性生成）
 retry_fix_context: <仅 retry 时携带上轮失败项；首轮省略>
 run_parameters:
   shard_id: domain-1
@@ -79,24 +81,15 @@ output_contract: [swe-swr-partial-domain-1.md, swe-swr-partial-domain-1-summary.
 **收尾自检（全部域完成后，rc≠0 停步）**——每个 config 域的 partial 与 summary 均落盘且 `### {temp_id}` 头部行数 > 0：
 
 ```bash
-python3 - <<'PY'
-import json, sys
-from pathlib import Path
-_tp = Path("project/runtime/swe-analysis/track_current")
-track = ("/" + _tp.read_text(encoding="utf-8").strip()) if _tp.exists() else ""
-cfg_dir = Path(f"project/inputs/extracted/swe-swr{track}")
-prompts = json.loads((cfg_dir / "worker_prompts.json").read_text(encoding="utf-8"))
-missing = []
-for p in prompts:
-    sid = p["shard_id"]
-    part = cfg_dir / f"swe-swr-partial-{sid}.md"
-    if not part.exists() or "### " not in part.read_text(encoding="utf-8"):
-        missing.append(sid)
-if missing:
-    print(f"worker 产物自检失败，缺: {missing[:5]}")
-    sys.exit(1)
-print("worker 产物自检通过：全部域 partial 已落盘")
-PY
+TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
+SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
+MISSING=0
+for sid in $(jq -r '.[].shard_id' "${SWR}/worker_prompts.json" | tr -d '\r'); do
+  if [ ! -f "${SWR}/swe-swr-partial-${sid}.md" ] || ! grep -q '^### ' "${SWR}/swe-swr-partial-${sid}.md"; then
+    echo "worker 产物自检失败，缺: $sid"; MISSING=1
+  fi
+done
+[ "$MISSING" -eq 0 ] && echo "worker 产物自检通过：全部域 partial 已落盘"
 ```
 
 > **窗口批量派发**——并发单元 = 窗口（≤ 5 域/消息，域数少即为域数本身）；任何时刻禁止「派一个 → 等返回 → 再派下一个」的串行化变形，也禁止把全部域塞进一条消息（role prompt 注入制下单消息有物理上限）。

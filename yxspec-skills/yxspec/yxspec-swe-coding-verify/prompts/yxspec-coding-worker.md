@@ -21,7 +21,7 @@
 1. 源码无 `TBD/TODO/FIXME` 残留（豁免 `TODO-ARCH-UPDATE`）；
 2. 所有外部符号 ∈ `upstream_apis` ∪ `repo_symbols` ∪ 本模块定义 ∪ C 标准库/日志宏；
 3. new 模块对外接口的占位实现均已替换为真实实现；
-4. result 文件通过 `validate_result.py`。
+4. result 文件通过 `yxspec_swe_validate_result`。
 
 任一不满足 = 失败，立即停止后续 TASK。各条对应的机械校验命令见 Step 4 self-check 表。
 
@@ -85,7 +85,7 @@
 
 ## 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **执行方式**：优先使用宿主工具；如确需临时脚本，统一用 Write 落盘后执行，用后 `git rm`（不纳入版本控制），避免 heredoc 与引号嵌套冲突。
 
 ## 备份策略
 
@@ -94,13 +94,13 @@
 ## 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间命令（宿主 shell）：`date '+%Y-%m-%d %H:%M:%S'`
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断；模板中 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即指此
-- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：以 `date` 取开始/结束时间后按秒差折算
 
 ## 任务字段规范
 
-适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以 `plan_io.py` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
+适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以 `yxspec_swe_plan_io` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
 
 ## SPEC_ID 消费（worker 侧）
 
@@ -150,14 +150,14 @@ shared_context_ref  共享上下文文件路径，由调用方注入（批次 .s
 # 动态调度参数
 complexity_hint     复杂度信号，形如 `swr_count / api_count / msg_count`
 max_tasks           本次最多执行的 TASK 数量
-                    来源：编排器通过 calc_max_tasks.py 动态计算传入（见 Step 0b-2）
+                    来源：编排器通过 yxspec_swe_calc_max_tasks 动态计算传入（见 Step 0b-2）
 task_blockers       blocking_for_TASK 阻塞表：{TASK-007: [U-008,U-009], ...}
                     来源：do Step 7.3 从 plan unresolved[] 独立派生，不走 context_pack
 
 # 可选字段（仅特定场景传入）
 fix_context         修复上下文（仅 swe-coding-verify 传入时存在），格式见下方说明
 start_task          续跑起始 TASK-ID；存在时跳过编号严格小于它的全部 TASK
-build_context       编译上下文（由 coding-plan 从 build.py --dump-includes 获取并注入）：
+build_context       编译上下文（由 coding-plan 从工程构建脚本 dump-includes 获取并注入）：
                     include_dirs: [...] ; include_rule: |
                       所有 #include "..." 使用相对于 include_dirs 的文件名。
 previous_failures   review-gate 修复重派时由编排器（自动 rebake / 修复重派阶段）透传
@@ -307,7 +307,7 @@ plan frontmatter `tasks[]` 数组各项均为 `type: business`（或字段缺失
 **行为约束**：
 
 1. partial 截断（Step 4 max_tasks）时计算 `next_task`：**必须**取数组中下一项 `type == business` 且 `status == pending` 的 TASK-ID
-2. Step 3-5 调 plan_io.py write-task-status 时**必须**带 `--expect-type business`
+2. Step 3-5 调 `yxspec_swe_plan_io { command: 'write-task-status', ... }` 时**必须**带 `expectType: 'business'`
 
 ### Step 0b：调度参数解析（非反幻觉，影响 max_tasks 与跳步策略）
 
@@ -317,7 +317,7 @@ plan frontmatter `tasks[]` 数组各项均为 `type: business`（或字段缺失
 
 **0b-2：protocol_context 的 max_tasks 来源**
 
-若 prompt 含 `protocol_context`：max_tasks 由编排器通过 `calc_max_tasks.py`
+若 prompt 含 `protocol_context`：max_tasks 由编排器通过 `yxspec_swe_calc_max_tasks`
 基于模型上下文窗口动态计算后传入，Worker 直接信任传入值。
 协议文档的具体读取策略由 Step 1-3 独立判定。
 
@@ -423,7 +423,7 @@ Grep pattern: "define\s+(LOG_INF|LOG_ERR|LOG_WRN|LOG_DBG|LOG|DBG_PRINT|APP_LOG|L
 
 **2-4：读取工程接口现状（接口权威）**
 
-外部调用的接口权威来自 plan frontmatter `upstream_apis[]` 与 `repo_interfaces_file`（plan 阶段 probe_interfaces.py 产出）：
+外部调用的接口权威来自 plan frontmatter `upstream_apis[]` 与 `repo_interfaces_file`（plan 阶段 `yxspec_swe_probe_interfaces` 产出）：
 
 1. plan frontmatter `upstream_apis[]` **已 grep 校验**：每条含 `api / signature / header / verified=true / purpose`，**worker 可直接信任**
 2. 读 `repo_interfaces_file` JSON → `declared_symbols[]` 整体存入 worker 上下文 `repo_symbols`（key=name，value 含 file/line/kind）
@@ -440,7 +440,7 @@ Grep pattern: "define\s+(LOG_INF|LOG_ERR|LOG_WRN|LOG_DBG|LOG|DBG_PRINT|APP_LOG|L
 1. **app_main.c 路径**：
    - (a) 优先：plan frontmatter `assembly.reg_position` 中含路径 → 提取
    - (b) fallback：`{project_path}/app/app_main.c`
-   - (c) 仍找不到 → `Bash python -c "import glob; print(glob.glob('{project_path}/**/app_main.c', recursive=True))"`
+   - (c) 仍找不到 → 用 Glob 工具搜索 `{project_path}/**/app_main.c`
    - (d) 全部找不到 → `app_main_path = ""`，Step 4 C0-1 / C0-2 标 `skipped`
 
 2. **装配宏定义文件路径**：
@@ -545,7 +545,7 @@ do 阶段接口冻结步骤已为 new 模块生成 `<module>_if.h`（对外接�
 
 **#include 路径约束（若 build_context 存在）**：
 
-若 prompt 含 `build_context.include_dirs`（来自 build.py --dump-includes）：
+若 prompt 含 `build_context.include_dirs`（来自工程构建脚本 dump-includes）：
 
 1. 所有 `#include "..."` 必须使用**相对于 include_dirs 中某个目录的文件名**
 2. 例如 include_dirs 含 `features/tsp/tsp_mqtt`，则写 `#include "tsp_mqtt.h"`，**禁止**写 `#include "features/tsp/tsp_mqtt/tsp_mqtt.h"`
@@ -569,7 +569,7 @@ do 阶段接口冻结步骤已为 new 模块生成 `<module>_if.h`（对外接�
 
 2. **查 SW-ARCH §7.3 依赖矩阵列出的上游模块全部 _if.h**：
    - 从 plan frontmatter `assembly.predecessors_required` 推断上游模块名
-   - 对每个上游模块 `Bash python $SCRIPT_DIR/probe_interfaces.py --upstream-modules-hint {name} --module-name {本模块} --baseline-action {action} --source-root {project_path} --out {result_dir}/.spawn/probe_search_{module_id}_{name}.json`（**禁止用 `/tmp/*`；路径规则见本 prompt 内联纪律片**）
+   - 对每个上游模块 `yxspec_swe_probe_interfaces { upstreamModulesHint: '{name}', moduleName: '{本模块}', baselineAction: '{action}', sourceRoot: '{project_path}', out: '{result_dir}/.spawn/probe_search_{module_id}_{name}.json' }`（**禁止用 `/tmp/*`；路径规则见本 prompt 内联纪律片**）
    - Read 输出 JSON 的 declared_symbols[] 找候选
 
 3. **查 plan frontmatter `protocol_docs[].path` 全部协议正本**（仅协议加固模式 / 协议字段不确定时）：
@@ -712,22 +712,31 @@ co-impl SWR 标注：`@note SWR-REF: SWR-FUN-0047 (co-impl, primary=MOD-019)`
    next_task: TASK-003
    checkpoint_at: YYYY-MM-DD HH:MM:SS
    ```
-3. **更新 plan 文件状态（强制走 plan_io.py）**：
+3. **更新 plan 文件状态（强制走 `yxspec_swe_plan_io`）**：
 
-   ```bash
-   python $SCRIPT_DIR/plan_io.py \
-     write-task-status "{coding_plan_file}" {task_id} done \
-     --expect-type business \
-     --source-root "{project_path}" \
-     --ts "{T_checkpoint}"
+   ```
+   yxspec_swe_plan_io {
+     command: 'write-task-status',
+     planFile: '{coding_plan_file}',
+     taskId: '{task_id}',
+     status: 'done',
+     expectType: 'business',
+     sourceRoot: '{project_path}',
+     ts: '{T_checkpoint}'
+   }
    ```
 
    失败的 TASK：
-   ```bash
-   python $SCRIPT_DIR/plan_io.py \
-     write-task-status "{coding_plan_file}" {task_id} failed \
-     --expect-type business \
-     --ts "{T_checkpoint}" --field error_reason="{原因摘要}"
+   ```
+   yxspec_swe_plan_io {
+     command: 'write-task-status',
+     planFile: '{coding_plan_file}',
+     taskId: '{task_id}',
+     status: 'failed',
+     expectType: 'business',
+     ts: '{T_checkpoint}',
+     field: ['error_reason={原因摘要}']
+   }
    ```
 
    **退出码处理**：
@@ -777,9 +786,9 @@ co-impl SWR 标注：`@note SWR-REF: SWR-FUN-0047 (co-impl, primary=MOD-019)`
 | Topic 字面量覆盖率（协议加固） | `protocol_context` 存在时，扫源码字符串字面量统计命中 `protocol_context.docs[].topics` 比例；< 50% → failed；50%~99% → warning |
 | 字节序提示（协议加固） | `protocol_context` 存在且 sections 提及「小端/大端/LE/BE」但代码无 `le16/le32/be16/be32/htole/htobe` 类调用 → warning |
 | **协议函数源注释透传（warning 级；协议加固）** | grep 本模块 .c 中 `_asm_/_pack/_parse_` 函数定义行，检查上方 3 行内是否含以 `/* 源:` 起头的注释锚点（指向 plan `protocol_field_anchors[].file:line`）。未命中写 `protocol_comment_missing[]`，仅 warning |
-| **base_type 一致性（硬门）** | 跑 `python3 $SCRIPT_DIR/check_types.py {source_files}`（默认 mode=fail，命中即 self_check: failed）。notes 写 `type_violation: {file}:{line} {actual} → {suggested}` |
-| **外部调用接口权威性（硬门）** | 跑 `python3 $SCRIPT_DIR/check_undeclared_symbols.py --source-files {source_files} --repo-interfaces {repo_interfaces_file} --upstream-apis {plan.upstream_apis[*].function}`（默认 mode=fail）。未在白名单 + 未在 .h 命中 → self_check: failed，notes 写 `undeclared_symbol: {symbol}({file})` |
-| **done_assert 符号落地（硬门）** | plan frontmatter 的 task `done_assert[]` 非空时，对每个符号 `Grep "\b{symbol}\b" {target_files}`，全部 ≥1 命中才 passed；任一 0 命中 → self_check: failed，notes 写 `done_assert_missing: {symbol} 未在 {target_files} 落地`（标 done 前先落地；编排器 `transition.py --from-result` 批量标 done 时 `write-task-status --source-root` 会二次兜底，缺失退出码 13）。done_assert 为空（纯头文件 / 骨架 / 集成装配 task）跳过本项 |
+| **base_type 一致性（硬门）** | 跑 `yxspec_swe_check_types { files: ['{source_files}'] }`（默认 mode=fail，命中即 self_check: failed）。notes 写 `type_violation: {file}:{line} {actual} → {suggested}` |
+| **外部调用接口权威性（硬门）** | 跑 `yxspec_swe_check_undeclared_symbols { sourceFiles: ['{source_files}'], repoInterfaces: '{repo_interfaces_file}', upstreamApis: ['{plan.upstream_apis[*].function}'] }`（默认 mode=fail）。未在白名单 + 未在 .h 命中 → self_check: failed，notes 写 `undeclared_symbol: {symbol}({file})` |
+| **done_assert 符号落地（硬门）** | plan frontmatter 的 task `done_assert[]` 非空时，对每个符号 `Grep "\b{symbol}\b" {target_files}`，全部 ≥1 命中才 passed；任一 0 命中 → self_check: failed，notes 写 `done_assert_missing: {symbol} 未在 {target_files} 落地`（标 done 前先落地；编排器 `yxspec_swe_transition { ..., fromResult: '<result>' }` 批量标 done 时 `write-task-status` 的 `sourceRoot` 会二次兜底，缺失退出码 13）。done_assert 为空（纯头文件 / 骨架 / 集成装配 task）跳过本项 |
 | **followup_arch_update 标记覆盖（硬门）** | plan frontmatter `resolution[]` 中 `followup_arch_update==true` 的每条：`Grep "TODO-ARCH-UPDATE.*{U-ID}\|TODO-ARCH-UPDATE.*{module_id}" {source_files}` 确认源码含对应 `TODO-ARCH-UPDATE` 注释。任一缺失 → self_check=failed，notes 写 `followup_mark_missing: {U-ID}（followup_arch_update=true 但源码无对应 TODO-ARCH-UPDATE 标记，须在代码实现处补 `/* TODO-ARCH-UPDATE: {U-ID} 后续 yxspec:change ... */`）`。**例外**（跳过本项 + notes 注 `followup_exempt: {U-ID} 原因`）：①本模块本轮零差量（evolve_baseline_satisfied=true，baseline 未改，标记位置不存在）；②该 U-ID 对应 TASK 状态=blocked（未实现，无代码锚点）。本模块 resolution 无 followup=true 项时跳过。标记规则见 Step 3-2「unresolved 决议消费」末段 |
 
 任一项不通过：self_check = failed；全部通过：self_check = passed。
@@ -801,7 +810,7 @@ co-impl SWR 标注：`@note SWR-REF: SWR-FUN-0047 (co-impl, primary=MOD-019)`
 
 <!-- BEGIN _shared/timestamp-convention.md
      维护：此段来自共享 timestamp-convention 骨架（已随包内联），请同步更新 -->
-执行 `python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"` 获取 `T_done`。
+执行 `date '+%Y-%m-%d %H:%M:%S'` 获取 `T_done`。
 <!-- END _shared/timestamp-convention.md -->
 
 写入 `{result_dir}/coding-result-{module_id}.md`：
@@ -860,17 +869,16 @@ plan_tasks_status_map:             # plan_tasks_updated=true 时填，列出每�
 
 **5-1-X：result schema 自验**
 
-```bash
-python $SCRIPT_DIR/validate_result.py \
-  "{result_dir}/coding-result-{module_id}.md"
+```
+yxspec_swe_validate_result { resultFile: '{result_dir}/coding-result-{module_id}.md' }
 ```
 
 退出码 0 → 正常进入 5-2；非 0 → 强制改写 self_check=failed，notes 记录 `result_schema_invalid: {errors}`。
 
 **5-1-Z：更新 plan tasks[] 状态（worker 硬约束）**
 
-self_check 落地后（无论 passed / partial / failed），**必须**对每个本次 handled 的 TASK 调 `python3 $SCRIPT_DIR/plan_io.py write-task-status <plan> <task_id> <status>` 更新 plan frontmatter：
-- 该 TASK 已完成实现 → `<status> = done`（带 `--expect-type business` 和 `--source-root {project_path}`，触发 done_assert 落地门禁）
+self_check 落地后（无论 passed / partial / failed），**必须**对每个本次 handled 的 TASK 调 `yxspec_swe_plan_io { command: 'write-task-status', planFile: '<plan>', taskId: '<task_id>', status: '<status>' }` 更新 plan frontmatter：
+- 该 TASK 已完成实现 → `<status> = done`（带 `expectType: 'business'` 和 `sourceRoot: '{project_path}'`，触发 done_assert 落地门禁）
 - 该 TASK 被 task_blockers（U-xxx）阻塞跳过 → `<status> = blocked`
 - 失败 TASK → `<status> = failed`
 

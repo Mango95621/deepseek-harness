@@ -7,10 +7,10 @@
 | 类别 | 范围 | 非 0 处理 |
 |------|------|----------|
 | 门槛（硬停） | 任务 1 Gate Check（SW-SRS 存在 + review verdict + layout-check pre + CLQ blocking 未关闭） | exit 1 / 阻断 / 等用户 |
-| 执行期（零阻塞） | 任务 2~4 任一 SCAN rc≠0 / 校验 FAIL / reject 超限 / 分层违规 | 降级：捕获 rc + 诊断 + 单条隔离 + 标 partial·草稿·unknown + 落 UF 留痕 + continue |
+| 执行期（零阻塞） | 任务 2~4 任一 host 工具 rc≠0 / 校验 FAIL / reject 超限 / 分层违规 | 降级：捕获 rc + 诊断 + 单条隔离 + 标 partial·草稿·unknown + 落 UF 留痕 + continue |
 
 ## 重入守卫（缺陷 B 修正）
-mapping `--force` 会覆盖已冻结映射。本 skill 第一步硬门禁：`mod-swr-mapping.json` 已存在且 preview 含 `freeze_status: confirmed` → **硬停**，提示走变更管理能力或显式 `--rebuild` 授权。命令显式门禁（`gate_arch.py --gate mapping`，rc=2 阻断）同一断言二次兜底。
+mapping 骨架的 `force: true` 会覆盖已冻结映射。本 skill 第一步硬门禁：`mod-swr-mapping.json` 已存在且 preview 含 `freeze_status: confirmed` → **硬停**，提示走变更管理能力或显式重建授权。host 工具门禁（`yxspec_swe_mapping_shard_parallel { mode: 'entry', ... }` 与 `yxspec_swe_scan_arch { command: 'mapping-build-skeleton', force: true, ... }`，rc=2 阻断）对同一断言二次兜底。
 
 ## 本 skill 相关降级点
 | 点 | 触发 | 降级动作 | UF 类别 |
@@ -26,7 +26,7 @@ mapping `--force` 会覆盖已冻结映射。本 skill 第一步硬门禁：`mod
 ARCH-B15 处理的是 worker **启动后**失败；预判式回退处理 worker **启动前**编排器判定 brief 不可用（如 catalog duty 大面积为空、用户临场约束无注入通道、SRS 窗口切片空）。此条款补 ARCH-B15 的盲区：编排器**不得**在判定 brief 不可用后静默放弃 worker 路径直接走主会话串行（既不修数据源、也不落 UF）——必须按下列硬流程处置。
 
 **预判式回退硬流程（按序）**：
-1. **先尝试当场修数据源**（用户约束 8 / [[yxspec-tooling-fix-onsite]]）。典型：catalog duty 空 → 重跑 `mapping-build-skeleton`（修复后 `build_module_catalog` 已自动拷基线 duty）；约束无通道 → 用 `--constraints-file` 注入 `user-constraints.json`。`mapping_shard_build --require-duty` rc=13 即此情形的机器信号（duty 空比例 >30%）。
+1. **先尝试当场修数据源**（用户约束 8 / [[yxspec-tooling-fix-onsite]]）。典型：catalog duty 空 → 重跑 `yxspec_swe_scan_arch { variant: 'mapping-shard', command: 'mapping-build-skeleton', ... }`（修复后 `build_module_catalog` 已自动拷基线 duty）；约束无通道 → 用 `constraintsFile` 注入 `user-constraints.json`。`yxspec_swe_mapping_shard_build { requireDuty: true, ... }` rc=13 即此情形的机器信号（duty 空比例 >30%）。
 2. 修后重试分片；**仍不可用才回退**主会话串行填充。
 3. 回退时**强制落 UF(`mapping_brief_quality_insufficient`)** + continue——禁止静默降级。
 

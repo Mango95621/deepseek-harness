@@ -300,6 +300,11 @@ export default defineConfig({
         // while plugin registration and execution routing stay gated.
         // TODO(yxspec): cover and remove this exemption.
         'packages/yxspec/yxspec-ui-skills/src/scripts/**',
+        // YXSpec SWE-skill converted script and core bodies keep focused fixture
+        // suites while plugin registration and execution routing stay gated.
+        // TODO(yxspec): cover and remove this exemption.
+        'packages/yxspec/yxspec-swe-skills/src/scripts/**',
+        'packages/yxspec/yxspec-swe-skills/src/core/**',
         // Dynamic Host/Client composition is covered by its focused lifecycle
         // tests and assembled application checks rather than per-file coverage.
         'packages/self-modification/*/src/**/*.{ts,tsx}',

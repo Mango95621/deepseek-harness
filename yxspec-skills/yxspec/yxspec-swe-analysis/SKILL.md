@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-swe-analysis'
 description: 'PRD 直达 SWE.1 双轨版（MCU/MPU 两份 SW-SRS）：config 生成+双轨拆分+隐性需求可选注入/PRD 解析/锚点预扫/分片确认/逐域 brief/并发派发 worker/确定性合并/V1~V41 终验（含 UI+UE+协议 三源挂钩·触发源闭环·显示层接口闭环）/CR 收尾，主 agent 一次一步派发、每轨跑满全流程。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 run.py rc 为唯一完成依据。确定性设计——分片/约束/索引全部写在 config 与派生产物中（同 config ⇒ 同 brief ⇒ 同 merge ⇒ 同 verify），AI 自由度仅在 worker 需求分解一步；verify fail==0 才允许收口。双轨机制——gen-config 步产出母版 config（全功能域超集）后按 project/config/swe-track-map.json 拆为 <track>/ 子目录轨 config（域过滤 + 轨文档绑定 + 轨 Scope 约束），后续每步经 bash 序幕的 $SWR/$SRS（由 project/runtime/swe-analysis/track_current 派生）只落本轨目录，spec_id 由 swr_io.load_config 依 config `track` 字段自动追加 -<track> 后缀，两轨产物互不串扰。Gate Check 三项纪律（每阶段执行前完成，禁止跳过）：① 上游产物存在 = 本步 io.inputs 门控自代；② 无 blocking CLQ = gen-config 策略 run.py rc；③ 上游审查已通过 = command-flow 编排图边 when 条件（review verdict ∈ {approved, conditional}）——上游变更后下游产物视为 stale，须重跑到失效点。配置能机械判定非法即直接 block；同层冲突无法机械消解时停步上报（NEEDS_CONTEXT），不猜测。运行态三分区：流程产物落 project/inputs/、遥测落 project/traceability/、留痕与游标落 project/runtime/——禁止 /tmp 与 project/ 外路径。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略宿主工具 rc 为唯一完成依据。确定性设计——分片/约束/索引全部写在 config 与派生产物中（同 config ⇒ 同 brief ⇒ 同 merge ⇒ 同 verify），AI 自由度仅在 worker 需求分解一步；verify fail==0 才允许收口。双轨机制——gen-config 步产出母版 config（全功能域超集）后按 project/config/swe-track-map.json 拆为 <track>/ 子目录轨 config（域过滤 + 轨文档绑定 + 轨 Scope 约束），后续每步经 bash 序幕的 $SWR/$SRS（由 project/runtime/swe-analysis/track_current 派生）只落本轨目录，spec_id 由宿主 config 加载层依 config `track` 字段自动追加 -<track> 后缀，两轨产物互不串扰。Gate Check 三项纪律（每阶段执行前完成，禁止跳过）：① 上游产物存在 = 本步 io.inputs 门控自代；② 无 blocking CLQ = gen-config 策略宿主工具 rc；③ 上游审查已通过 = command-flow 编排图边 when 条件（review verdict ∈ {approved, conditional}）——上游变更后下游产物视为 stale，须重跑到失效点。配置能机械判定非法即直接 block；同层冲突无法机械消解时停步上报（NEEDS_CONTEXT），不猜测。运行态三分区：流程产物落 project/inputs/、遥测落 project/traceability/、留痕与游标落 project/runtime/——禁止 /tmp 与 project/ 外路径。'
 inputs: '{"prd": "project/specs/prd/prd-<spec_id>.md", "protocol": "project/inputs/raw/<协议文档>.md", "hw_alloc_mcu": "project/inputs/baselines/<MCU 资源分配表>.md", "hw_alloc_mpu": "project/inputs/baselines/<SOC 资源分配表>.md", "implicit_prd_mcu": "project/inputs/baselines/mcu-implicit-prd.md（可选，存在才引用：MCU 轨产品级隐性软件需求）", "implicit_prd_mpu": "project/inputs/baselines/mpu-implicit-prd.md（可选，存在才引用：MPU 轨产品级隐性软件需求）", "uiue_tree": "project/inputs/parsed_ui_ue（MPU 轨 UI/UE 双树：ue 界面行为事实源 + ui 外观权威源，uiue_tracks 决定注入轨）", "uiue_screen_map": "project/config/uiue-screen-map.json（屏目录→PRD 功能域映射，UI/UE 挂载单源）", "track_map": "project/config/swe-track-map.json"}'
 outputs: '{"config_base": "project/inputs/extracted/swe-swr/swe-swr-config.base.yaml", "prd_index_base": "project/inputs/extracted/swe-swr/prd_index.json", "config_per_track": "project/inputs/extracted/swe-swr/<track>/swe-swr-config.yaml（mcu/mpu 各一份）", "per_track_extracts": "project/inputs/extracted/swe-swr/<track>/（anchor_index/shard_plan/brief/worker_prompts/partial/cr-finalize-status）", "srs_mcu": "project/specs/sw-srs/mcu/sw-srs-<裸 spec_id>-mcu.md（+id-map+tbd+verify）", "srs_mpu": "project/specs/sw-srs/mpu/sw-srs-<裸 spec_id>-mpu.md（+id-map+tbd+verify）"}'
 disable-model-invocation: true
@@ -50,19 +50,19 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
    - 全轨完成 → 跑「收口（命令级）」→ 清轨标：`rm -f project/runtime/swe-analysis/track_current`
    - 轨内失败停步：只影响当前轨，按失败分诊处理；换轨前当前轨必须 DONE 或用户明示跳过
 1. **启动**：`yxspec_skill_inject { skill: 'yxspec-swe-analysis', stage: 'swe-analysis', reset: true }` → 返回 **Step 0** 正文。
-   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需先找脚本）。
+   ⚠ 首次调用时工具会自动把本 skill 的资产目录链接到 `project/traceability/mounts/`，直接调用即可（无需额外挂载步骤）。
 2. **执行**：只读当前一步正文（每步详情在该步 SKILL 内，本 driver 不展开）；首判输入就绪 → 跑本步逻辑 → 末判产物落盘，未落盘停步重做。gen-config 是唯一同时产出母版与两轨 config 的步骤；其余步骤天然只作用于当前轨（$SWR/$SRS 已轨化）。
 3. **下一步**：`yxspec_skill_inject { skill: 'yxspec-swe-analysis', stage: 'swe-analysis', next: true }` → 按 flow 拓扑序发下一步；末步后给 `=== DONE ===`。
 4. **判定节点**：正文以「设计内跳转 `<目标步名>`」表达意图（不写命令行）→ 统一跑 `yxspec_skill_inject { skill: 'yxspec-swe-analysis', stage: 'swe-analysis', goto: '<目标步名>' }`。
 
-**禁止任意跳步/合并**：脚本一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。**禁止跨轨混合**：同一时刻只有一条轨在跑，禁止两轨步骤交错执行（游标/幂等过滤都按单轨设计）。
+**禁止任意跳步/合并**：工具一次只发一步（纯发纸，不判完成）；本步未完成不得 `--next`，完成判定由 step 自己首尾自判。**禁止跨轨混合**：同一时刻只有一条轨在跑，禁止两轨步骤交错执行（游标/幂等过滤都按单轨设计）。
 
 
 ## 步协议（每步收尾通用纪律）
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `signal: 'other', note: "<停步原因>"`，不得空缺；计数抄本步策略工具返回的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 
@@ -121,6 +121,6 @@ printf '| %s | %s | milestone | 命令收口：产物已提交 | <提交哈希�
 
 ## V2 变更记录（2026-10-08）
 - 新增原则 28「跨轨归属与越侧标记」：越侧 SWR 不删除，标题标 `[跨轨归属 X 轨承载，本轨无需实现]` + 约束条件裁决指向；商业指标 / PRD 不符各有标记。
-- `config-split-tracks.py`：每域 `constraint_focus` 首段写入轨别职责边界（`TRACK_BOUNDARY`）与标记规则。
-- `merger.py`：「无需实现」归档识别覆盖全部标记家族（不再仅 PRD 不符一种）。
-- 新增 `scripts/cross_track_gate.py`，挂入 08-verify「cross-track」策略（X1–X4 fail 阻断，W1/W2 warn）。
+- `yxspec_swe_config_split_tracks`：每域 `constraint_focus` 首段写入轨别职责边界（`TRACK_BOUNDARY`）与标记规则。
+- `yxspec_swe_merge_swr_merge`：「无需实现」归档识别覆盖全部标记家族（不再仅 PRD 不符一种）。
+- 新增 `yxspec_swe_cross_track_gate`，挂入 08-verify「cross-track」策略（X1–X4 fail 阻断，W1/W2 warn）。

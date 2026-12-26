@@ -2,7 +2,7 @@
 name: 'yxspec-swe-arch-if'
 description: 'SWE.3 四阶段：public API 分片规划 / IF-MOD 分支生成 / IF-INDEX+共享类型聚合 / 契约注册表与 CR 链尾收尾，主 agent 一次一步派发。'
 principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 策略 rc 为唯一完成依据；质量门由 worker 自检 + 确定性脚本裁决（IG1~IG7 / validation 三态），编排层只读结果做继续/重试/停步判定。❄ 上游契约（sw-arch-if-contract.json / mod-swr-mapping.json）全程只读，架构未冻结（freeze.confirmed != true）禁止提取接口。'
-inputs: '{"if_contract": "project/inputs/extracted/swe-arch/<track>/sw-arch-if-contract.json", "mapping": "project/inputs/extracted/swe-arch/<track>/mod-swr-mapping.json", "if_plan": "project/inputs/extracted/swe-arch/<track>/sw-if-plan.json", "spawn_dir": "project/inputs/extracted/swe-arch/<track>/.spawn", "if_mod_dir": "project/specs/sw-arch/<track>/sw-if", "sw_arch_doc": "project/specs/sw-arch/<track>/", "if_index": "project/specs/sw-arch/<track>/sw-if", "shared_types": "project/specs/sw-arch/<track>/sw-shared-types.md", "arch_modules": "project/inputs/extracted/swe-arch/<track>/sw-arch-modules.json", "uiue_api_source": "project/config/uiue-api-source.json（可选，UIUE 接口事实源配置：源工程 uiue-ui-source；缺失或源不存在 → UF(uiue_api_source_missing) 零阻塞）", "uiue_api_facts": "project/inputs/extracted/swe-arch/<track>/uiue-api-facts.json（可选，if-plan 步由 uiue_api_extract.py 机械提取；UIUE/HMI 模块接口候选与命名核对源，契约断言 if_contract ❄ 仍为权威）"}'
+inputs: '{"if_contract": "project/inputs/extracted/swe-arch/<track>/sw-arch-if-contract.json", "mapping": "project/inputs/extracted/swe-arch/<track>/mod-swr-mapping.json", "if_plan": "project/inputs/extracted/swe-arch/<track>/sw-if-plan.json", "spawn_dir": "project/inputs/extracted/swe-arch/<track>/.spawn", "if_mod_dir": "project/specs/sw-arch/<track>/sw-if", "sw_arch_doc": "project/specs/sw-arch/<track>/", "if_index": "project/specs/sw-arch/<track>/sw-if", "shared_types": "project/specs/sw-arch/<track>/sw-shared-types.md", "arch_modules": "project/inputs/extracted/swe-arch/<track>/sw-arch-modules.json", "uiue_api_source": "project/config/uiue-api-source.json（可选，UIUE 接口事实源配置：源工程 uiue-ui-source；缺失或源不存在 → UF(uiue_api_source_missing) 零阻塞）", "uiue_api_facts": "project/inputs/extracted/swe-arch/<track>/uiue-api-facts.json（可选，if-plan 步由宿主工具 yxspec_swe_uiue_api_extract 机械提取；UIUE/HMI 模块接口候选与命名核对源，契约断言 if_contract ❄ 仍为权威）"}'
 outputs: '{"if_plan": "project/inputs/extracted/swe-arch/<track>/sw-if-plan.json", "spawn_dir": "project/inputs/extracted/swe-arch/<track>/.spawn", "if_mod_dir": "project/specs/sw-arch/<track>/sw-if", "if_index": "project/specs/sw-arch/<track>/sw-if", "shared_types": "project/specs/sw-arch/<track>/sw-shared-types.md", "registry": "project/specs/sw-arch", "cr_probe": "project/inputs/extracted/swe-arch/<track>/registry-cr-probe.json", "uiue_api_facts": "project/inputs/extracted/swe-arch/<track>/uiue-api-facts.json", "uiue_api_contract": "project/specs/sw-arch/<track>/sw-uiue-api-contract-<spec_id>.json"}'
 disable-model-invocation: true
 metadata:
@@ -59,7 +59,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 host 工具返回的 JSON 输出（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

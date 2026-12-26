@@ -1,5 +1,5 @@
 
-> **本步原则**：本步是全命令 gate：三门判定任一不过 → run.py rc≠0 停步上报，不得带病进入清单提取（.c 缺失=编码未完成先跑 swe-coding-do；SW-ARCH 缺失=先跑 swe-arch；CMakeLists 缺失=测试框架未初始化需手动搭建 project/tests/）。Gate 3 追加基建可用性探测（ISS-033）——「文件在、基建不在」的主机必须在 Gate 阶段 BLOCK，不得放行到编译期才失败：cmake/ctest/Unity 只做「可执行/路径可解析」判定（不编译、不联网、不创建目录），Unity 根解析顺序与业务 project/tests/CMakeLists.txt 同源（-DUNITY_ROOT 注入 > UNITY_ROOT 环境变量 > 默认），任一缺失按「缺什么+装什么+命令」三要素报告后停步；CMock/lcov 属非门禁后段依赖，只记录缺失、沿 Step 6/7 失败路径显式可见。SW-ARCH 是模块清单唯一权威来源：baseline_action ∈ {new,evolve,reuse,delete,deprecated}，缺失标 unknown 且默认不进目标清单（--module 显式指定例外，且必须记 arch_metadata_gap）；status 不作过滤条件。测试范围是契约不是建议——auto 决策结果必须落队列 effective_test_scope，new 模块指定 changed-api-lite 一律自动降级 full 并记录 scope_override_reason，下游步骤只认队列字段不再自行判定。模块清单向用户展示后必须确认（[Y/n]）才可 --next：确认的是待测模块集与各自测试范围，调整即改队列再确认。
+> **本步原则**：本步是全命令 gate：三门判定任一不过 → 本步宿主工具 rc≠0 停步上报，不得带病进入清单提取（.c 缺失=编码未完成先跑 swe-coding-do；SW-ARCH 缺失=先跑 swe-arch；CMakeLists 缺失=测试框架未初始化需手动搭建 project/tests/）。Gate 3 追加基建可用性探测（ISS-033）——「文件在、基建不在」的主机必须在 Gate 阶段 BLOCK，不得放行到编译期才失败：cmake/ctest/Unity 只做「可执行/路径可解析」判定（不编译、不联网、不创建目录），Unity 根解析顺序与业务 project/tests/CMakeLists.txt 同源（-DUNITY_ROOT 注入 > UNITY_ROOT 环境变量 > 默认），任一缺失按「缺什么+装什么+命令」三要素报告后停步；CMock/lcov 属非门禁后段依赖，只记录缺失、沿 Step 6/7 失败路径显式可见。SW-ARCH 是模块清单唯一权威来源：baseline_action ∈ {new,evolve,reuse,delete,deprecated}，缺失标 unknown 且默认不进目标清单（`module` 显式指定例外，且必须记 arch_metadata_gap）；status 不作过滤条件。测试范围是契约不是建议——auto 决策结果必须落队列 effective_test_scope，new 模块指定 changed-api-lite 一律自动降级 full 并记录 scope_override_reason，下游步骤只认队列字段不再自行判定。模块清单向用户展示后必须确认（[Y/n]）才可 --next：确认的是待测模块集与各自测试范围，调整即改队列再确认。
 
 ## 会话台账（Step级）
 
@@ -24,24 +24,20 @@ echo "gate: 输入就绪（3 项）"
 
 **① gate 三门 + Gate 3 基建探测**（旧文 Gate Check 与「环境前提与探测（ISS-033）」逐字收编；任一不过 rc=1 停步上报，issues 即阻塞原因话术）：
 
-```bash
-python3 project/traceability/mounts/scripts/scope_scan.py --source-c-glob "project/source/**/*.c" \
-  --sw-arch-glob "project/specs/sw-arch/**/sw-arch-*.md" --tests-cmake project/tests/CMakeLists.txt \
-  --module-columns "module_id,模块ID,module_name,模块名,baseline_action,module_type,类型,source_files,source_files_impl,实现文件,源文件,source_hint,module_path,interface_doc,接口文档" \
-  --baseline-actions "new,evolve,reuse,delete,deprecated" --target-actions "evolve,new" \
-  --queue-out project/tasks/task_sw_ut.json --unity-root "/opt/test-frameworks/Unity" \
-  --cmake-min 3.16 [--probe-env|--no-probe-env] \
-  [--module MOD-NNN] [--scope <actions>] [--test-scope auto|full|changed-api-lite] [--api func_name ...] --json
+```
+yxspec_swe_scope_scan { sourceCGlob: 'project/source/**/*.c', swArchGlob: 'project/specs/sw-arch/**/sw-arch-*.md', testsCmake: 'project/tests/CMakeLists.txt', moduleColumns: 'module_id,模块ID,module_name,模块名,baseline_action,module_type,类型,source_files,source_files_impl,实现文件,源文件,source_hint,module_path,interface_doc,接口文档', baselineActions: 'new,evolve,reuse,delete,deprecated', targetActions: 'evolve,new', queueOut: 'project/tasks/task_sw_ut.json', unityRoot: '/opt/test-frameworks/Unity', cmakeMin: '3.16', json: true }
 ```
 
+可选参数：`probeEnv: false`（跳过 Gate 3 阻塞但保留缺失提示）、`module: ['MOD-NNN']`、`scope: '<actions>'`、`testScope: 'auto|full|changed-api-lite'`、`api: ['func_name', ...]`。
+
 - `.c` 缺失 → 「编码未完成，请先执行 /yxspec:swe-coding-do」；SW-ARCH 缺失 → 「软件架构设计文档未完成，请先执行 /yxspec:swe-arch」；`project/tests/CMakeLists.txt` 缺失 → 「测试框架未初始化，请先手动搭建 project/tests/ 基础设施」。
-- **Gate 3 基建探测（ISS-033，与文件存在性同批复判、不代替文件存在性）**——只做「可执行 / 路径可解析」判定（**不编译、不联网、不创建目录**）：cmake 可执行（≥ `3.16`）+ ctest 可执行（与 cmake 同源分发，一并探测，避免 Gate 3 过而 Step 7 ctest 才失败）+ Unity 根含 `${UNITY_ROOT}/src/unity.h`。Unity 根解析顺序**与业务 `project/tests/CMakeLists.txt` 一致、不得另立一套**：`-DUNITY_ROOT=<path>` 注入 > 环境变量 `UNITY_ROOT` > 默认 `/opt/test-frameworks/Unity`（本轮拟用注入时须先把同一路径导出为 `UNITY_ROOT` 再探测，保证探测取值与 CMake 实际取值同源）。任一缺失 → `GATE3=BLOCK`，按「缺什么 + 装什么 + 命令」三要素报告后停止，**不进入 ⑤ 清单确认**。开关 `gate3_probe_env=True`：`false` 时（或 `--no-probe-env`）仍打印 OK/MISSING 行 + `GATE3=BLOCK` 结论，但**不阻塞**——缺件绝不静默。
+- **Gate 3 基建探测（ISS-033，与文件存在性同批复判、不代替文件存在性）**——只做「可执行 / 路径可解析」判定（**不编译、不联网、不创建目录**）：cmake 可执行（≥ `3.16`）+ ctest 可执行（与 cmake 同源分发，一并探测，避免 Gate 3 过而 Step 7 ctest 才失败）+ Unity 根含 `${UNITY_ROOT}/src/unity.h`。Unity 根解析顺序**与业务 `project/tests/CMakeLists.txt` 一致、不得另立一套**：`-DUNITY_ROOT=<path>` 注入 > 环境变量 `UNITY_ROOT` > 默认 `/opt/test-frameworks/Unity`（本轮拟用注入时须先把同一路径导出为 `UNITY_ROOT` 再探测，保证探测取值与 CMake 实际取值同源）。任一缺失 → `GATE3=BLOCK`，按「缺什么 + 装什么 + 命令」三要素报告后停止，**不进入 ⑤ 清单确认**。开关 `gate3_probe_env=True`：`false` 时（`probeEnv: false`）仍打印 OK/MISSING 行 + `GATE3=BLOCK` 结论，但**不阻塞**——缺件绝不静默。
 - **非门禁后段依赖**（`cmock,lcov`；ISS-033 明确不加门禁）：CMock（+ Ruby ≥2.7）→ Step 6/7 `generate_mocks` 生成 Mock；lcov → Step 7 覆盖率采集与门槛。缺失只记录（`stats.gate3_probe.non_gate_missing`）；后续按 Step 7 失败路径显式可见，或用 `--skip-coverage`。
-- 三门与基建探测 rc=0 才继续；②~④ 由同一脚本一次完成（`--json` stats：`gate_passed / c_sources / sw_arch_docs / module_total / target_total / full_scope / lite_scope / scope_overrides / arch_metadata_gaps / done_kept / gate3_probe`）。探测结论记入 Gate 3 阻塞报告与队列 `notes`；完整安装指引（安装来源权威）见框架仓 `docs/用户手册/集成和单元测试环境安装手册.md`——本命令只内联探测命令与缺失处置，不复制全文。
+- 三门与基建探测 rc=0 才继续；②~④ 由同一工具一次完成（返回 JSON stats：`gate_passed / c_sources / sw_arch_docs / module_total / target_total / full_scope / lite_scope / scope_overrides / arch_metadata_gaps / done_kept / gate3_probe`）。探测结论记入 Gate 3 阻塞报告与队列 `notes`；完整安装指引（安装来源权威）见框架仓 `docs/用户手册/集成和单元测试环境安装手册.md`——本命令只内联探测命令与缺失处置，不复制全文。
 
-**② 模块表提取与过滤**（旧文 §1 提取规则逐字）——只以 `project/specs/sw-arch/sw-arch-*.md` 为模块清单权威来源：识别 SW-ARCH 模块设计表/软件模块分解表/模块清单（列名命中 `module_id,模块ID,module_name,模块名,baseline_action,module_type,类型,source_files,source_files_impl,实现文件,源文件,source_hint,module_path,interface_doc,接口文档` 词表），提取 module_id / module_name / baseline_action / module_type / source_files(source_hint) / interface_doc。`baseline_action ∈ new,evolve,reuse,delete,deprecated`（缺失标 unknown，默认不进目标清单）；status 不作过滤条件（存在 review/status 仅记 notes）。过滤集 = `--scope`（默认 `evolve,new`）；`--module` 单选例外允许 unknown 进入但必须记 `arch_metadata_gap`。source_files 原样带进队列行（dep-analysis 步按其优先消费；此处不展开文件级判定）。
+**② 模块表提取与过滤**（旧文 §1 提取规则逐字）——只以 `project/specs/sw-arch/sw-arch-*.md` 为模块清单权威来源：识别 SW-ARCH 模块设计表/软件模块分解表/模块清单（列名命中 `module_id,模块ID,module_name,模块名,baseline_action,module_type,类型,source_files,source_files_impl,实现文件,源文件,source_hint,module_path,interface_doc,接口文档` 词表），提取 module_id / module_name / baseline_action / module_type / source_files(source_hint) / interface_doc。`baseline_action ∈ new,evolve,reuse,delete,deprecated`（缺失标 unknown，默认不进目标清单）；status 不作过滤条件（存在 review/status 仅记 notes）。过滤集 = `scope`（默认 `evolve,new`）；`module` 单选例外允许 unknown 进入但必须记 `arch_metadata_gap`。source_files 原样带进队列行（dep-analysis 步按其优先消费；此处不展开文件级判定）。
 
-**③ test-scope 决策**（旧文 §1 逐字）——`--test-scope` 缺省 auto：`baseline_action=new → full`、`evolve → changed-api-lite`；显式 `full` 强制全量；`new` 且指定 changed-api-lite → **自动降级 full** 并记录 `scope_override_reason`；`--api` 清单原样落队列行（changed-api-lite 模式手动指定接口，可重复）。
+**③ test-scope 决策**（旧文 §1 逐字）——`testScope` 缺省 auto：`baseline_action=new → full`、`evolve → changed-api-lite`；显式 `full` 强制全量；`new` 且指定 changed-api-lite → **自动降级 full** 并记录 `scope_override_reason`；`api` 清单原样落队列行（changed-api-lite 模式手动指定接口，可重复）。
 
 **④ 队列落盘**（旧文 Step 2 task_sw_ut.md 列名逐字保留，本仓对齐 task_sw_ddd.json 先例落 JSON）——每行 `module_id / module_name / baseline_action / effective_test_scope / api_list / function_count / status / test_count / ut_start / ut_done_at / duration / done`（function_count=0 占位，dep-analysis 步回填；done 标志 + 各下游步幂等过滤 = 断点续传语义，不立独立 resume 检测步——对账见 step-flow.yaml 头注释）。重入：队列已存在且模块集一致 → 保留 done 行；模块集漂移 → rc=2 停步等用户裁决（重置或合并）。
 

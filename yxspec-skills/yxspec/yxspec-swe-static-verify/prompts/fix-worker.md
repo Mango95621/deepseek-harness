@@ -51,7 +51,7 @@
 
 ## 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **执行方式**：优先使用宿主工具；如确需临时脚本，统一用 Write 落盘后执行，用后 `git rm`（不纳入版本控制），避免 heredoc 与引号嵌套冲突。
 
 ## 备份策略
 

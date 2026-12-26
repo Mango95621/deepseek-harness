@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-swe-skills/README.md
+/:
+  en: 2768e0ef38995bbf
+  zh: 46f18044adad6641
+/deepseek-ai-dsh-yxspec-swe-skills:
+  en: 6f064cd432a8eee9
+  zh: b1262f916333f648
+/deepseek-ai-dsh-yxspec-swe-skills/summary:
+  en: 174abdde7eefe7b6
+  zh: d5b562bf9b19e9ff
+/deepseek-ai-dsh-yxspec-swe-skills/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-swe-skills/use-this-package:
+  en: f8556e02f7208013
+  zh: 52b5659aedda2fd7
+/deepseek-ai-dsh-yxspec-swe-skills/use-this-package/when-to-choose-it:
+  en: d487b1f909cdf737
+  zh: 7f8ec7787f3cf3c9
+/deepseek-ai-dsh-yxspec-swe-skills/use-this-package/minimal-configuration:
+  en: ba89962e8a7a34c4
+  zh: d0db0ab4c37807f2
+/deepseek-ai-dsh-yxspec-swe-skills/use-this-package/tools:
+  en: c9d569d1c2dd708d
+  zh: 4fdd9c48fb40c574
+/deepseek-ai-dsh-yxspec-swe-skills/understand-the-implementation:
+  en: 7def3615fc546253
+  zh: ee77f194c17f8fa0
+/deepseek-ai-dsh-yxspec-swe-skills/understand-the-implementation/source-map:
+  en: ee214849166590db
+  zh: dccf7de18e4198b1
+/deepseek-ai-dsh-yxspec-swe-skills/further-exploration:
+  en: c424858c72955713
+  zh: e61efb1b768a6453
+/deepseek-ai-dsh-yxspec-swe-skills/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-swe-skills/model-experience/yxspec-swe-skill-tool-results:
+  en: defc1826c7124fe2
+  zh: f2baf758d5be8518
+/deepseek-ai-dsh-yxspec-swe-skills/model-experience/yxspec-swe-skill-tool-results/what-the-model-sees:
+  en: decd894d5afb34e0
+  zh: 83c8aa5cffdc9cd2
+/deepseek-ai-dsh-yxspec-swe-skills/model-experience/yxspec-swe-skill-tool-results/token-effect:
+  en: be18f069634bdf46
+  zh: 09826fec7cc9d6d9
+/deepseek-ai-dsh-yxspec-swe-skills/model-experience/yxspec-swe-skill-tool-results/kv-cache-effect:
+  en: f7e85ba95b5d30a9
+  zh: f2b12cbb4c3f0dfe
+/deepseek-ai-dsh-yxspec-swe-skills/known-limitations-and-deferred-work:
+  en: 493bf7c8ecb25b17
+  zh: 91ab6779c1e7f695
+/deepseek-ai-dsh-yxspec-swe-skills/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

@@ -29,14 +29,17 @@ brief schema 与路径硬规则见 `.agents/skills/yxspec-swe-arch-if/rules/brie
 retain 不生成本步任何产物（INDEX 引用基线，index-types 步表达）；这是设计内分支的产物面表达，不是
 两路同归的判定**（changed/none 两路各产不同 generated_by 的 IF-MOD 文件族）。
 
-**① 前置门禁（rc≠0 停步——含旧 gate_arch_if --gate ifmod 判定）**：
+**① 前置门禁（rc≠0 停步——含 ifmod 门控判定）**：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/ifmod-delta-parallel.py --mode entry --plan $EX/sw-if-plan.json --contract $EX/sw-arch-if-contract.json
+```
+
+```
+yxspec_swe_ifmod_delta_parallel { mode: 'entry', plan: '$EX/sw-if-plan.json', contract: '$EX/sw-arch-if-contract.json' }
 ```
 
 **② delta 分流（设计内分支的机械判定，清单落盘留痕）**：
@@ -46,8 +49,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/ifmod-delta-parallel.py --mode plan --plan $EX/sw-if-plan.json --contract $EX/sw-arch-if-contract.json \
-  --out $EX/.spawn/ifmod-dispatch.json --json
+```
+
+```
+yxspec_swe_ifmod_delta_parallel { mode: 'plan', plan: '$EX/sw-if-plan.json', contract: '$EX/sw-arch-if-contract.json', out: '$EX/.spawn/ifmod-dispatch.json', json: true }
 ```
 
 - `spawn`（public_api_delta=changed）→ **必须** worker 派发生成 IF-MOD（`generated_by=yxspec-swe-arch-if` 语义：worker 注入 prompt 的 role 名）；编排器**禁止**直接 Write/Edit IF-MOD（即使只剩 1 个模块）。
@@ -105,14 +110,13 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/gen_if_mod_template.py \
-  --plan $EX/sw-if-plan.json --contract $EX/sw-arch-if-contract.json \
-  --mapping $EX/mod-swr-mapping.json \
-  --template .agents/skills/yxspec-swe-arch-if/templates/sw-if-mod.md.tpl \
-  --spec <SPEC_ID> --out-dir $SDIR/sw-if
 ```
 
-脚本自按 contract 权威集合过滤（changed/非 evolve 跳过；retain 不生成），逐文件打印生成清单抄进台账。
+```
+yxspec_swe_gen_if_mod_template { plan: '$EX/sw-if-plan.json', contract: '$EX/sw-arch-if-contract.json', mapping: '$EX/mod-swr-mapping.json', template: '.agents/skills/yxspec-swe-arch-if/templates/sw-if-mod.md.tpl', spec: '<SPEC_ID>', outDir: '$SDIR/sw-if' }
+```
+
+宿主工具自按 contract 权威集合过滤（changed/非 evolve 跳过；retain 不生成），逐文件打印生成清单抄进台账。
 
 **⑤ 批量提交（全部 worker done 后单次提交，消除并发 git 锁竞争）**——worker 不各自 commit，只在摘要
 回传 `changed_files[]`：

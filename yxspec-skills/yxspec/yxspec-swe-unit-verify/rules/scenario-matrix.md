@@ -1,7 +1,7 @@
 # scenario-matrix —— 场景推导与最低场景门规则（旧单体 swe-unit-verify.md Step 4 规则体逐字迁移）
 
 > 本文件是 scenario-derive 步的**规则数据源**：LLM 推导逐条依据；§6 最低场景门的可机械化子集由
-> scenario_check.py 收编（标注【机械】）。任何本文件未写的判定不得引入。
+> `yxspec_scenario_check` 收编（标注【机械】）。任何本文件未写的判定不得引入。
 
 ## §0 目标与输入事实
 
@@ -56,7 +56,7 @@
 - 已存在相同 scenario_id 且触发条件/预期结果未变时必须保留；新增场景只追加；不再适用的场景标记
   reuse_policy=stale 或 N/A，不静默删除。
 
-## §6 最低场景门（硬约束；可机械部分 scenario_check.py 裁决）
+## §6 最低场景门（硬约束；可机械部分 `yxspec_scenario_check` 裁决）
 
 - full 模式：每个 SW-IF public_api 至少包含 normal + negative，或明确 N/A/waiver 理由。
 - changed-api-lite 模式：仅为 changed_api_list 与 minimal_regression_entries 生成/补充场景；

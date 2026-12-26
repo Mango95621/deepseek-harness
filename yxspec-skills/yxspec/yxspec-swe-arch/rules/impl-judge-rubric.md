@@ -10,8 +10,7 @@
 
 ## 时效性（增量重判，省成本）
 若 stored_impl 含 impl_srs_version：
-1. `current_fingerprint` = SRS 窗口文本的 sha256 前 12 位（**唯一权威定义**：`hashlib.sha256(text.encode('utf-8')).hexdigest()[:12]`，**文本非原始字节**；Windows 下须显式 `encoding='utf-8'` 读文本）。等价于 `scan_arch._srs_fingerprint`（本 stage 已随 cell ops 交付），worker 用一行 python3 就地计算即可，无需 import：
-   `python3 -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],encoding='utf-8').read()).hexdigest()[:12])" <srs_window_file>`
+1. `current_fingerprint` = SRS 窗口文本的 sha256 前 12 位（**唯一权威定义**：对窗口文本按 UTF-8 编码后计算 sha256 并取十六进制前 12 位，**文本非原始字节**；Windows 下须显式按 UTF-8 读文本）。等价于 `yxspec_swe_scan_arch` 的 SRS 窗口指纹算法，worker 直接对 `srs_window_file` 文本计算即可，无需 import 任何脚本。
 2. impl_srs_version != current_fingerprint（SRS 锚点变）→ impl_status 强制 partial、impl_stale=true（交冻结点人工确认）
 3. 未变 → 保留原判定（跳过重判）
 

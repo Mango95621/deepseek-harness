@@ -22,38 +22,31 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**UIUE 接口事实包提取（HMI 模块，机械提取，零阻塞）**——源 = 配置 `project/config/uiue-api-source.json` 的 `lvgl_project_root`（2026-10-19 起 `ownership=product`：产品 `HMI/Uiue` 为唯一源，`uiue-ui-source` 降为视觉参考；产品树无 XML，subject 契约取 `ui/ui_gen.c` 的 `lv_subject_init_*`）由包内脚本 `uiue_api_extract.py` 确定性提取为事实包 `uiue-api-facts.json`，并同步产出旁路契约 `sw-uiue-api-contract-<SPEC_ID>.json` 与审查视图 `sw-uiue-api-facts.md`。本步只提取，不改任何上游契约（❄）：
+**UIUE 接口事实包提取（HMI 模块，机械提取，零阻塞）**——源 = 配置 `project/config/uiue-api-source.json` 的 `lvgl_project_root`（2026-10-19 起 `ownership=product`：产品 `HMI/Uiue` 为唯一源，`uiue-ui-source` 降为视觉参考；产品树无 XML，subject 契约取 `ui/ui_gen.c` 的 `lv_subject_init_*`）由宿主工具 `yxspec_swe_uiue_api_extract` 确定性提取为事实包 `uiue-api-facts.json`，并同步产出旁路契约 `sw-uiue-api-contract-<SPEC_ID>.json` 与审查视图 `sw-uiue-api-facts.md`。本步只提取，不改任何上游契约（❄）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
-rc=2
-if [ -f project/config/uiue-api-source.json ]; then
-  python3 .agents/skills/yxspec-swe-arch-if/scripts/uiue_api_extract.py --config project/config/uiue-api-source.json --spec <SPEC_ID> \
-    --out $EX/uiue-api-facts.json --digest $EX/uiue-api-digest.json --md $SDIR/sw-uiue-api-facts.md \
-    --contract-out $SDIR/sw-uiue-api-contract-<SPEC_ID>.json
-  rc=$?
-fi
-case "$rc" in
-  0) echo "uiue facts: pass" ;;
-  1) echo "UF(uiue_api_facts_invalid): 事实包 validation=fail（错误清单见 $SDIR/sw-uiue-api-facts.md 第九节）——UIUE 模块规划 Gate 将 block，其余模块照常" ;;
-  *) echo "UF(uiue_api_source_missing): UIUE 源工程或配置缺失——UIUE/HMI 模块降级为冻结契约，零阻塞继续" ;;
-esac
 ```
+
+```
+# 仅当 project/config/uiue-api-source.json 存在时执行
+yxspec_swe_uiue_api_extract { config: 'project/config/uiue-api-source.json', spec: '<SPEC_ID>', out: '$EX/uiue-api-facts.json', digest: '$EX/uiue-api-digest.json', md: '$SDIR/sw-uiue-api-facts.md', contractOut: '$SDIR/sw-uiue-api-contract-<SPEC_ID>.json' }
+```
+
+- rc=0 → `uiue facts: pass`
+- rc=1 → UF(`uiue_api_facts_invalid`)：事实包 validation=fail（错误清单见 `$SDIR/sw-uiue-api-facts.md` 第九节）——UIUE 模块规划 Gate 将 block，其余模块照常
+- 其他 rc → UF(`uiue_api_source_missing`)：UIUE 源工程或配置缺失——UIUE/HMI 模块降级为冻结契约，零阻塞继续
 
 **UIUE 业务挂载矩阵（HMI 模块，2026-10-19 起；机械生成 + 人工裁定，零阻塞）**——触发表只到 `biz_*` 接口名，界面元素到底挂到哪条业务链路没有契约，v1 coding-do 产出因此 74% 的桥接 sink 只写模型不转发界面。本步以 UE 文档的动态 / 可交互元素为键生成挂载矩阵（每行：UE 元素 → 页面控件 → subject / 事件 → UIUE 业务入口 → 桥接 sink → IPC 接口 → 发布进程），并读取覆盖文件里的人工裁定（豁免、采集时机 `acquire`、SRS）：
 
-```bash
-if [ -f project/config/uiue-api-source.json ]; then
-  python3 .agents/skills/yxspec-swe-arch-if/scripts/uiue_mount_audit.py --config project/config/uiue-api-source.json \
-    --overlay project/config/uiue-mount-overlay.json --sync-binding \
-    --binding-md $SDIR/sw-uiue-signal-binding.md \
-    --matrix $SDIR/uiue-mount-matrix.json --report $SDIR/sw-uiue-mount-audit.md
-fi
+```
+# 仅当 project/config/uiue-api-source.json 存在时执行
+yxspec_swe_uiue_mount_audit { config: 'project/config/uiue-api-source.json', overlay: 'project/config/uiue-mount-overlay.json', syncBinding: true, bindingMd: '$SDIR/sw-uiue-signal-binding.md', matrix: '$SDIR/uiue-mount-matrix.json', report: '$SDIR/sw-uiue-mount-audit.md' }
 ```
 
-**信号绑定表（`project/config/uiue-signal-binding.json`，唯一权威，取代触发表）**：每行一条链。下行 = 信号源 `source` → 解析 `decode` → 值域变换 `value_map` → 采集时机 `acquire` → IPC 接口 → 发布进程 → 桥接 API `bridge_api` → 界面入口 `ui_entry` → subject → 控件；上行 = 界面动作 `ui_action` → 命令 `command` → 业务处理 `handler` → 下行协议 `downlink` → 回读 `readback`。分工：`--sync-binding` 只重算 `code` 列（IPC、发布方、subject、控件、问题），并为代码里新出现的入口 / sink 补 `todo` 行；**`source / decode / value_map / acquire / srs / status` 由 plan worker 依据通信协议、CAN 矩阵、SRS、`下一阶段补充修正文档.md`（UM 台账、PD 裁决）填写**，查不到的记 U 项、不臆造。plan worker 对 UIUE / HMI 模块：`status=bound` 行人工列须齐全，否则在 brief 记 `binding_spec_incomplete`；`todo` 行须补 SRS 与链路或给出 `waive` 建议；在 IF-MOD 的“依赖 / 被依赖”中写出发布方模块与 IPC 字段。挂载矩阵（UE 元素视角）与信号绑定表（信号视角）互为覆盖校验：矩阵行无绑定表行 = 设计元素没有数据；绑定表行无矩阵元素 = 信号没有落到界面。**第三个来源：基线 IPC 对照**（配置 `baseline_ref`，报告“基线 IPC 对照”节）——基线 HMI 发布 / 订阅、产品对端进程仍在使用、而产品 HMI 未接的接口（`BASE-*`），是设计稿无画面、代码无入口、只有基线有的行为（2026-10-20 手机互联投屏 `IReqECVideo` 即此类）；plan worker 对每个 `BASE-*` 行在信号绑定表补行（status=todo 起步）或给出豁免建议，不得静默忽略。规则与字段见 `project/specs/sw-arch/mpu/sw-uiue-mount-contract.md`。
+**信号绑定表（`project/config/uiue-signal-binding.json`，唯一权威，取代触发表）**：每行一条链。下行 = 信号源 `source` → 解析 `decode` → 值域变换 `value_map` → 采集时机 `acquire` → IPC 接口 → 发布进程 → 桥接 API `bridge_api` → 界面入口 `ui_entry` → subject → 控件；上行 = 界面动作 `ui_action` → 命令 `command` → 业务处理 `handler` → 下行协议 `downlink` → 回读 `readback`。分工：`syncBinding: true` 只重算 `code` 列（IPC、发布方、subject、控件、问题），并为代码里新出现的入口 / sink 补 `todo` 行；**`source / decode / value_map / acquire / srs / status` 由 plan worker 依据通信协议、CAN 矩阵、SRS、`下一阶段补充修正文档.md`（UM 台账、PD 裁决）填写**，查不到的记 U 项、不臆造。plan worker 对 UIUE / HMI 模块：`status=bound` 行人工列须齐全，否则在 brief 记 `binding_spec_incomplete`；`todo` 行须补 SRS 与链路或给出 `waive` 建议；在 IF-MOD 的“依赖 / 被依赖”中写出发布方模块与 IPC 字段。挂载矩阵（UE 元素视角）与信号绑定表（信号视角）互为覆盖校验：矩阵行无绑定表行 = 设计元素没有数据；绑定表行无矩阵元素 = 信号没有落到界面。**第三个来源：基线 IPC 对照**（配置 `baseline_ref`，报告“基线 IPC 对照”节）——基线 HMI 发布 / 订阅、产品对端进程仍在使用、而产品 HMI 未接的接口（`BASE-*`），是设计稿无画面、代码无入口、只有基线有的行为（2026-10-20 手机互联投屏 `IReqECVideo` 即此类）；plan worker 对每个 `BASE-*` 行在信号绑定表补行（status=todo 起步）或给出豁免建议，不得静默忽略。规则与字段见 `project/specs/sw-arch/mpu/sw-uiue-mount-contract.md`。
 
 > **信号绑定表校验（2026-10-09 起为触发表校验，2026-10-19 起读信号绑定表；阻断项）**：`src/biz_in.h` 的每个导出函数必须在 `project/config/uiue-signal-binding.json（信号绑定表，2026-10-19 起取代触发表）` 中至少被一行覆盖（行的 `ui_entry` 或代码列 `code.ui_entries`；多个信号源汇入同一入口允许多行）（`trigger_unmapped` / `trigger_orphan` 阻断；`todo` 行记 `binding_todo` 告警）；绑定引用的 SWR / IMP 编号必须存在于 SRS 源（`trigger_srs_missing` 阻断）。`status=open` 为 UF，记 `trigger_open` 告警；`subject_written_by_ui_and_business`（UI 与业务并写同一状态）为待裁决项，须列入审查视图并逐条裁决。写入者按函数归属，不得按文件粗归属。依据 `project/specs/sw-arch/mpu/sw-uiue-trigger-audit.md`。
 
@@ -64,7 +57,7 @@ fi
 `.agents/skills/yxspec-swe-arch-if/rules/plan-schema.md` 与 `.agents/skills/yxspec-swe-arch-if/rules/api-boundary.md`（worker 产片段按
 schema 校验，禁止占位 API / 禁止每条 SWR 凑一个 API / 禁止 `generated_from_primary_swrs`）。
 
-**① 前置门禁 + 备料**（确定性脚本，rc≠0 停步——含旧 gate_arch_if --gate if-plan 冻结判定与
+**① 前置门禁 + 备料**（host 工具，rc≠0 停步——含 if-plan 冻结判定与
 if_contract_assert 契约语义断言）：
 
 ```bash
@@ -72,11 +65,14 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/plan-shard-parallel.py --contract $EX/sw-arch-if-contract.json --json
+```
+
+```
+yxspec_swe_plan_shard_parallel { contract: '$EX/sw-arch-if-contract.json', json: true }
 ```
 
 rc=2 → 上游 swe-arch 产物缺失/损坏，停步回 swe-arch；rc=1 → 契约未冻结或语义缺失，停步回
-swe-arch 的 freeze/contract 步。`--json` 的 evolve_new/retain 计数抄进本步指标台账，分片按
+swe-arch 的 freeze/contract 步。`json: true` 的 evolve_new/retain 计数抄进本步指标台账，分片按
 evolve/new 模块清单展开（retain 模块不进分片、不生成 IF-MOD，INDEX 引用基线）。
 
 **② 分片备料（每个 evolve/new 模块一份 brief；一条 bash 循环写完全部 brief，禁止逐模块开回合）**——
@@ -132,10 +128,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/plan_shard_merge.py \
-  --fragments-dir $EX/.spawn \
-  --contract $EX/sw-arch-if-contract.json --spec <SPEC_ID> \
-  --out $EX/sw-if-plan.json
+```
+
+```
+yxspec_swe_plan_shard_merge { fragmentsDir: '$EX/.spawn', contract: '$EX/sw-arch-if-contract.json', spec: '<SPEC_ID>', out: '$EX/sw-if-plan.json' }
 ```
 
 rc=1 → 缺模块片段（stderr 列缺谁）→ 回退主会话补齐该模块片段后重跑本命令；无效片段按 stderr 清单修
@@ -146,25 +142,26 @@ rc=1 → 缺模块片段（stderr 列缺谁）→ 回退主会话补齐该模块
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
-if [ -f $EX/uiue-api-facts.json ]; then
-  python3 .agents/skills/yxspec-swe-arch-if/scripts/uiue_api_extract.py --config project/config/uiue-api-source.json \
-    --check-plan $EX/sw-if-plan.json --facts $EX/uiue-api-facts.json > $EX/uiue-plan-check.json
-  echo "uiue plan check rc=$?"
-fi
+```
+
+```
+# 仅当 $EX/uiue-api-facts.json 存在时执行；返回的 JSON 作为 $EX/uiue-plan-check.json 留痕
+yxspec_swe_uiue_api_extract { config: 'project/config/uiue-api-source.json', checkPlan: '$EX/sw-if-plan.json', facts: '$EX/uiue-api-facts.json' }
 ```
 
 rc=1 → 只重派**出错模块**一次（attempt+1，retry_fix_context 附 `uiue-plan-check.json` 的 errors 清单）；重派后仍 rc=1 → `plan_validation=partial` + UF(`uiue_plan_fact_mismatch`) + continue（不硬停；partial 由下游 plan Gate 拦截该模块）。
 
-**⑥ 质量门（sw-if-plan-validate，零阻塞·旧 IF-B2）**——`.agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py` 副本经
-index-types 步 assets 供给（本步不复制；原型标注见该 cell）：
+**⑥ 质量门（sw-if-plan-validate，零阻塞·旧 IF-B2）**——宿主工具 `yxspec_swe_scan_arch`（`variant: 'arch-if'`）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 SDIR="project/specs/sw-arch${TRACK:+/$TRACK}"
 ARCHDOC="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<SPEC_ID>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch-if/scripts/scan_arch.py \
-  sw-if-plan-validate --plan $EX/sw-if-plan.json --pretty
+```
+
+```
+yxspec_swe_scan_arch { variant: 'arch-if', command: 'sw-if-plan-validate', plan: '$EX/sw-if-plan.json', pretty: true }
 ```
 
 rc≠0 → retry 1 轮；仍 rc≠0 → `plan_validation=partial` + UF(`sw_if_plan_validate_persistent_fail`)

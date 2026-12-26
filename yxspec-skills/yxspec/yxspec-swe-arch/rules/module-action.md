@@ -7,9 +7,9 @@
 | evolve | 需功能扩展/修改 | 生成/更新 IF-MOD |
 | new | 全新模块 | 从零设计，生成 IF-MOD |
 
-**判定主体**：`module_action` 由 `scan_arch.py:auto_module_action()`（仅由 `mapping-validate --fix` 调用并就地回填）按 `layer` + MOD 身份（`id_source==baseline` 或 `code_status/code_identity==existing_mod`）+ primary 计数（business=FUN/SAF/PERF/RES，iface=IF，任一>0 即"有 primary"）自动判定。**worker 只填 `primary` + `rationale`，不手填 `module_action`**（分片 brief 的 catalog 摘要只读不写）。
+**判定主体**：`module_action` 由 `yxspec_swe_scan_arch` 的 `auto_module_action()`（仅由 `command: 'mapping-validate'` + `fix: true` 调用并就地回填）按 `layer` + MOD 身份（`id_source==baseline` 或 `code_status/code_identity==existing_mod`）+ primary 计数（business=FUN/SAF/PERF/RES，iface=IF，任一>0 即"有 primary"）自动判定。**worker 只填 `primary` + `rationale`，不手填 `module_action`**（分片 brief 的 catalog 摘要只读不写）。
 
-> ⚠ 载体说明：`scan_arch.py`（含 `auto_module_action()` 与 `mapping-validate --fix`）随 mapping 步 `scripts/ops/` vendored 交付，`--fix` 即本字段的**唯一脚本产者**（swe-arch-if 的 index-types 策略另有独立副本）；字段齐备由 `mapping-validate` 机械门核。下游（freeze 负载/action 计数、`gen_sw_arch.py`、contract→swe-arch-if 契约 modules）对 `module_catalog[*].module_action` 是**硬取用**（`gen_sw_arch.py` 为直接下标 `m['module_action']`，缺失即 KeyError）——字段必须在 mapping 落盘前填齐。
+> ⚠ 载体说明：`yxspec_swe_scan_arch`（含 `auto_module_action()` 与 `mapping-validate` 的 `fix: true`）是宿主工具，`fix: true` 即本字段的**唯一脚本产者**；字段齐备由 `mapping-validate` 机械门核。下游（freeze 负载/action 计数、`yxspec_swe_gen_sw_arch`、contract→swe-arch-if 契约 modules）对 `module_catalog[*].module_action` 是**硬取用**（`yxspec_swe_gen_sw_arch` 为直接下标 `m['module_action']`，缺失即 KeyError）——字段必须在 mapping 落盘前填齐。
 
 ## 灰区教训（LLM 填字段须照此，避免与脚本判定错位）
 - 非 APP 层即便承载 primary，须 `primary_allowed=true` **且** `primary_allowed_rationale` 字段非空才升 `evolve`；**空 rationale 的授权视为不成立，脚本判 `retain`**。

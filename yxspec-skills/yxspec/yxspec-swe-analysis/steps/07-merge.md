@@ -1,5 +1,5 @@
 
-> **本步原则**：正试编号 {SPEC_ID}-SWR-{CAT}-{SEQ:4} 在此唯一分配；合并产物只读——内容问题不直接编辑，修 partial 后重跑本步（TBD 澄清是唯一例外，走策略 --mode apply-tbd 定点回写）；id-map 只读禁止手改；residual_temp_ids==0 才算完成
+> **本步原则**：正试编号 {SPEC_ID}-SWR-{CAT}-{SEQ:4} 在此唯一分配；合并产物只读——内容问题不直接编辑，修 partial 后重跑本步（TBD 澄清是唯一例外，走策略 `mode: 'apply-tbd'` 定点回写）；id-map 只读禁止手改；residual_temp_ids==0 才算完成
 
 ## 会话台账（Step级）
 
@@ -21,7 +21,7 @@ done
 echo "gate: 输入就绪（3 项）"
 ```
 
-**策略：swr-merge（partial 确定性合并 + 正试编号分配，脚本）** —— 按 config 域顺序加载全部 partial，完成清洗/编号/改写/组装/统计九个内部子步（顺序有严格依赖，实现见 `project/traceability/mounts/scripts/merger.py::merge`），落盘四件（`${SRS}/` 下，文件名一律用**裸 spec_id**（小写并剥 `SW-SRS-` 前缀，源 SI-19 统一口径；策略内 `sibling_stem()` 承载；双轨时轨 config 的 spec_id 自带 `-<track>` 后缀 → 裸值形如 `<spec_id>-mcu`，四件自然分轨，merger 按 `--out` 路径自动推导链接深度到 `<track>/` 产物位置）：
+**策略：swr-merge（partial 确定性合并 + 正试编号分配，宿主工具）** —— 按 config 域顺序加载全部 partial，完成清洗/编号/改写/组装/统计九个内部子步（顺序有严格依赖，实现见宿主 `yxspec_swe_merge_swr_merge` 的 merge 逻辑），落盘四件（`${SRS}/` 下，文件名一律用**裸 spec_id**（小写并剥 `SW-SRS-` 前缀，源 SI-19 统一口径；策略内 `sibling_stem()` 承载；双轨时轨 config 的 spec_id 自带 `-<track>` 后缀 → 裸值形如 `<spec_id>-mcu`，四件自然分轨，merger 按 `out` 路径自动推导链接深度到 `<track>/` 产物位置）：
 
 - `sw-srs-{裸 spec_id}.md`——主文档（§1~§3 前言 + §4 FUN / §5 IF 两章 × N 域子节 + RTM + 统计；空子节填「（本类别本域无条目）」）
 - `id-map-{裸 spec_id}.json`——temp_id → formal_id 追溯映射（**只读**，禁止手改——旧反例黑名单 #3）
@@ -32,8 +32,10 @@ echo "gate: 输入就绪（3 项）"
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/merge-swr-merge.py --config ${SWR}/swe-swr-config.yaml --prd-index ${SWR}/prd_index.json \
-  --partial-dir ${SWR} --out ${SRS}/sw-srs-<spec_id 裸值小写（剥 SW-SRS- 前缀）>.md
+```
+
+```
+yxspec_swe_merge_swr_merge { config: '${SWR}/swe-swr-config.yaml', prdIndex: '${SWR}/prd_index.json', partialDir: '${SWR}', out: '${SRS}/sw-srs-<spec_id 裸值小写（剥 SW-SRS- 前缀）>.md' }
 ```
 
 **结果判定**（读 JSON stats/issues，rc≠0 停步）：
@@ -48,18 +50,19 @@ python3 project/traceability/mounts/scripts/merge-swr-merge.py --config ${SWR}/s
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-# 反向抽取：既有 SW-SRS → (重)渲染 tbd-{裸 spec_id}.md（--update-srs 时同时把 §7 收薄为指针）
-python3 project/traceability/mounts/scripts/merge-swr-merge.py --mode extract-tbd --config ${SWR}/swe-swr-config.yaml \
-  --output ${SRS}/sw-srs-<裸 spec_id>.md --update-srs
+```
+
+```
+# 反向抽取：既有 SW-SRS → (重)渲染 tbd-{裸 spec_id}.md（updateSrs: true 时同时把 §7 收薄为指针）
+yxspec_swe_merge_swr_merge { mode: 'extract-tbd', config: '${SWR}/swe-swr-config.yaml', output: '${SRS}/sw-srs-<裸 spec_id>.md', updateSrs: true }
 
 # 回写：tbd 表中 status=resolved 的行按「最终字段内容」整行替换回 SW-SRS 对应字段
-python3 project/traceability/mounts/scripts/merge-swr-merge.py --mode apply-tbd --tbd ${SRS}/tbd-<裸 spec_id>.md \
-  --output ${SRS}/sw-srs-<裸 spec_id>.md
+yxspec_swe_merge_swr_merge { mode: 'apply-tbd', tbd: '${SRS}/tbd-<裸 spec_id>.md', output: '${SRS}/sw-srs-<裸 spec_id>.md' }
 ```
 
 `apply-tbd` 只回写 `status=resolved` 且「最终字段内容」非空的行（`pending`/`wontfix` 原样保留）；字段行未定位 / SWR 锚点缺失逐条进 `errors[]` 且 rc=1。两者都不改主文档结构，只做字段级回写。
 
-> 正试编号 `{SPEC_ID}-SWR-{CAT}-{SEQ:4}` 在此唯一分配（类别内按 (shard_index, temp_seq) 排序，长键优先改写防 D6/D6A 前缀冲突）；历史类别 RES/PERF/SAF 自动并入 FUN。合并产物的任何内容问题都**不直接编辑**（旧反例黑名单 #2）——修 partial 后重跑本步；TBD 澄清是唯一例外，走 `--mode apply-tbd` 定点回写。
+> 正试编号 `{SPEC_ID}-SWR-{CAT}-{SEQ:4}` 在此唯一分配（类别内按 (shard_index, temp_seq) 排序，长键优先改写防 D6/D6A 前缀冲突）；历史类别 RES/PERF/SAF 自动并入 FUN。合并产物的任何内容问题都**不直接编辑**（旧反例黑名单 #2）——修 partial 后重跑本步；TBD 澄清是唯一例外，走 `mode: 'apply-tbd'` 定点回写。
 >
 > 幂等：同 partial 重跑产物确定性再生，覆盖写。
 

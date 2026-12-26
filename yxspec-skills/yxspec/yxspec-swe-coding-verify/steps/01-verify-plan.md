@@ -11,32 +11,33 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **策略：sliding-window（VP / C4 握手 worker 并发盲派发）** —— 批次反查定位 `$BDIR` → gate_check（done>0 内容级判定，收编本策略）→ 逐 done 模块读 plan frontmatter 判定信号 → 滑窗 ≤ 5 盲派发 verify-plan-worker（VP 矩阵，全 done 模块）+ protocol-handshake-worker（C4 握手规约，仅 protocol_related==true，与 VP 并入同一窗口）→ 收集合并 vp_list → 渲染 plan.md → C4 规约节追加。VP 矩阵生成规则（reconcile drift 处置 / plan_incomplete 降级 / worker 返回解析防御 / VP-S1 自动注入 / BLOCKED VP 渲染）见 `project/traceability/mounts/rules/vp-matrix-rules.md`；plan 模板见 `project/traceability/mounts/templates/coding-verify-plan.md.tpl`。
 
-**包内依赖（LD-037 自包含，随包 vendored 于 `scripts/`，运行期经 `project/traceability/mounts/scripts/` 挂载）**：`gate_check.py`（原宿主 `coding-gate-reconcile`，`--command verify` 门控）、`track_env.py`（轨与路径单源，由批次 INDEX 反推）；`review-gate`（review swe_coding 机械门禁，软读取）。**worker role prompt 原文随本 cell `project/traceability/mounts/prompts/`**（`yxspec-verify-plan-worker.md` / `yxspec-protocol-handshake-worker.md`，faithful 正文含内联 worker 纪律切片）；派发载体 = 宿主通用 fresh subagent（**非 named custom agent、无固定 model**，prompt 注入制）；绑参与返回解析契约见 `project/traceability/mounts/prompts/vp-worker-prompt.md`。worker 返回的 `vp_list` 与 handshake.json 是产物，本策略只合并渲染不产 VP。
+**宿主工具（不再随包 vendored）**：`yxspec_swe_gate_check`（原宿主 `coding-gate-reconcile`，`command: 'verify'` 门控）、`yxspec_swe_track_env`（轨与路径单源，由批次 INDEX 反推）；`review-gate`（review swe_coding 机械门禁，软读取）。**worker role prompt 原文随本 cell `project/traceability/mounts/prompts/`**（`yxspec-verify-plan-worker.md` / `yxspec-protocol-handshake-worker.md`，faithful 正文含内联 worker 纪律切片）；派发载体 = 宿主通用 fresh subagent（**非 named custom agent、无固定 model**，prompt 注入制）；绑参与返回解析契约见 `project/traceability/mounts/prompts/vp-worker-prompt.md`。worker 返回的 `vp_list` 与 handshake.json 是产物，本策略只合并渲染不产 VP。
 
 **① 批次定位 + gate_check**（确定性脚本 rc≠0 停步；block = done==0 或 INDEX 必需文件缺——语义门槛 done>0 由本步判定，与上游 swe-coding-do 产物衔接对齐；源「--gate plan」的纯存在性门即此处 INDEX 输入检查，两层不重复）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
-[ -f "$INDEX" ] || { echo "gate: 批次 INDEX 缺失 $INDEX（上游 plan 未完成）"; exit 1; }
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+# $INDEX 不存在 → 停步：gate: 批次 INDEX 缺失（上游 plan 未完成）
+yxspec_swe_track_env { index: '$INDEX' }
 VDIR=$BDIR/verify
 SEQ=$VDIR/sequence
 mkdir -p "$VDIR/.spawn" "$SEQ"
-python3 project/traceability/mounts/scripts/gate_check.py --command verify --index-file "$INDEX" --json > "$VDIR/.spawn/verify_gate.json"
+yxspec_swe_gate_check { command: 'verify', indexFile: '$INDEX', json: true }
+# 输出落盘 $VDIR/.spawn/verify_gate.json
 ```
 
 读 `verify_gate.json`：`status=block` → 报告 + 停步（上游 /yxspec:swe-coding-do 未完成）；`status=pass` → 提取 `project_path` 与 `modules_by_status` 进入 ②。`reconcile_drift` 非空按 reason 决策（self_check=partial / worktree=clean,sha=empty / verdict!=approved 三行处置表见 vp-matrix-rules.md「reconcile drift」——均不硬停，block 才停）。review swe_coding 为**软读取**：`review-swe_coding-*.md` 缺位或 verdict∉{approved,conditional} 不阻塞，在 plan.md 摘要注明「编码完成机械门禁未执行，功能正确性由 verify 运行时验证兜底」。
 
-**② plan frontmatter 信号判定**（对每个 done 模块；路径经 `plan_io.py read-index-module "$INDEX" --module <module_id> --field plan_file` 取 plan_file）：
+**② plan frontmatter 信号判定**（对每个 done 模块；路径经 `yxspec_swe_plan_io { command: 'read-index-module', indexFile: '$INDEX', module: '<module_id>', field: 'plan_file' }` 取 plan_file）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 INDEX=project/tasks/coding-$BATCH/coding-plan-index.md
-TE=$(python3 project/traceability/mounts/scripts/track_env.py --index "$INDEX") || exit $?; eval "$TE"
+yxspec_swe_track_env { index: '$INDEX' }
 MID="${MID:?设置本轮模块 MID=MOD-xxx（取自 verify_gate.json modules_by_status）}"
-python3 project/traceability/mounts/scripts/plan_io.py read-index-module "$INDEX" --module "$MID" --field plan_file
+yxspec_swe_plan_io { command: 'read-index-module', indexFile: '$INDEX', module: '$MID', field: 'plan_file' }
 ```
 
 读其 frontmatter：`protocol_related` / `protocol_docs[]` / `protocol_field_anchors[]` / `source_files`。任一关键字段缺失 → 该模块标 `plan_incomplete` **降级不硬停**（C4 握手跳过、worker 不 spawn；plan.md 人工介入点段登记模块 ID + 缺失字段清单，规则见 vp-matrix-rules.md「plan_incomplete 降级」）。
@@ -51,7 +52,6 @@ prompt_path: <role 原文随包位置（project/traceability/mounts/prompts/<rol
 prompt_file: <$VDIR/.spawn/dispatch/prompt_<role>_<module_id>.md 绝对路径（渲染产物落盘副本）>
 prompt_sha256: <对 prompt_file 计算的 sha256>
 workspace_root: <仓根绝对路径>
-script_dir: <.claude/scripts>
 attempt: 1                       # 源无重试的 worker 固定 1
 run_parameters: {…}              # 见下方 VP / C4 绑参
 output_contract: <role prompt 允许的写路径与 done 判据>

@@ -58,8 +58,7 @@ SWE.1 单域需求分解 Worker（PRD直达版 V2.13.2）。接收编排器生�
 
 ## 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
-  **本 flow 豁免**：Worker prompt Step 5 的 C1~C27 自检脚本为 source 固化脚本（与 partial_io 常量同源对齐的既有事实），按原文照搬执行，不适用本条（但仍禁止新写 heredoc）。
+- **禁止在仓内生成临时脚本**：需要批量校验时使用宿主工具（`yxspec_swe_*`）或纯 shell 检查完成，不得写入 `scripts/_tmp_*` 等临时文件，也不得依赖已下线的内置脚本。Worker 自检（Step 5）按判据逐项核对，不落临时脚本。
 
 ## 备份策略
 
@@ -68,13 +67,13 @@ SWE.1 单域需求分解 Worker（PRD直达版 V2.13.2）。接收编排器生�
 ## 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间命令（宿主 shell）：`date +'%Y-%m-%d %H:%M:%S'`
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断；模板中 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即指此
-- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- duration 格式 Xh Ym Zs（省略为零的高位）；按开始/结束时间差计算（秒数 = 结束 − 开始，再拆成 h/m/s）
 
 ## 任务字段规范
 
-适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以 `plan_io.py` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
+适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以宿主 `yxspec_swe_plan_io` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
 
 ## SPEC_ID 消费（worker 侧）
 
@@ -131,7 +130,7 @@ temp_id_prefix   : d{n}-SWR（临时编号前缀；{n} = shard_id 去除 "domain
 6. **ASIL 只升不降** — SWR ASIL ≥ brief §3 推导的 ASIL；含安全约束的 FUN「ASIL等级」字段须 ≥ ASIL-A。
 
 7. **模板字段完整（2 类统一 16 字段）** — 无论 FUN/IF 哪种类别，每条 SWR 必须包含以下 16 个标准字段；不适用的字段填 `N/A`，缺信息填 `[TBD-UNRESOLVED]`；**禁止自创私有字段名**：
-   > **单一事实源**：字段清单权威定义在 `partial_io.SWR_FIELDS`（16，Worker 侧）+ `SWR_FIELDS_WITH_RELATED`（17，含 merger 注入的「关联需求」，verifier/merger 侧）。本处与 C1 自检脚本须与该常量保持一致；新增/调整字段先改 `partial_io` 再同步本节。
+   > **单一事实源**：字段清单权威定义在宿主校验内核的 `SWR_FIELDS`（16，Worker 侧）+ `SWR_FIELDS_WITH_RELATED`（17，含 merger 注入的「关联需求」，verifier/merger 侧）。本处与 C1 自检须与该常量保持一致；新增/调整字段先改宿主常量再同步本节。
    1. 功能描述  2. 输入信息  3. 前置条件  4. 处理规则  5. 预期输出
    6. 流程逻辑  7. 异常处理  8. 安全要求  9. 接口依赖  10. 约束条件
    11. 性能要求  12. 优先级  13. ASIL等级  14. 上层追溯  15. 需求来源  16. 触发源
@@ -205,7 +204,7 @@ temp_id_prefix   : d{n}-SWR（临时编号前缀；{n} = shard_id 去除 "domain
     - **不承接**：任何未承接的 UXU 必须在 §SUMMARY 写 `uxu_not_carried: [UXU-xxxx: 理由]`，禁止静默遗漏（verify V43 硬 fail）。
     - **与 12b/12c/12e 的关系**：§2.4 存在时，按 12g 承接即满足 12b（UE 出处已随 UXU 引用）、12c（界面显示类 FUN 含 UE）与 12e 的触发链要求；12e 的 UI 外观链接仍需并列。
     - **行内〔待确认〕**：UE 正文行内 `〔待确认…〕`（uiue-parse 新口径，替代旧「【待确认】节」）→ 引用到该事实的 SWR 标 `[UE-GAP]` 并写 `[TBD-UNRESOLVED — UE〔待确认〕<屏名> §章节: <摘要>]`，**禁止推断补全**。
-    - **校验**：C28 自检（见 Step 5）；verify V43（覆盖）/ V44（交互链五段 + ③ token 可解析）/ V45（上层追溯含矩阵主 REQ）终验，均硬 fail。
+    - **校验**：C28 自检（见 Step 5）；verify V43（覆盖）/ V44（交互链五段 + ③ token 可解析）/ V45（上层追溯含矩阵主 REQ）终验，均硬 fail。③ token 可经 `yxspec_swe_uiue_link_merge { resolve: '<token>' }` 预检。
 
 13. **上层追溯到 PRD 编号（V19/V20 强校验）** — 每条 SWR 的 `**上层追溯**` 字段：
     - **必须**含至少 1 个 `{prd_id_pattern}` 格式的 PRD-ID（V20 校验 — 零 orphan）
@@ -518,26 +517,9 @@ LINES=$(wc -l < $OUTPUT)
 SOURCE=$(grep -c "^- \*\*需求来源\*\*" $OUTPUT)
 [ "$SWR_COUNT" -ne "$SOURCE" ] && echo "FAIL_C7"
 
-# C8 上层追溯引用 PRD-ID（V20 前置；python 实现——PRD_PATTERN 可能含 \d 等 Python 正则语法，
-# POSIX awk 不支持 \d，会整列假 FAIL（RUN-20260908-212446 d3/d5/d6/d8/d9 实况））
-ORPHAN=$(python3 -c "
-import os, re
-pat = os.environ.get('PRD_PATTERN') or r'F-\d{6}'
-try:
-    rx = re.compile(pat)
-except re.error:
-    rx = re.compile(r'F-\d{6}')
-bad = []
-try:
-    lines = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read().splitlines()
-except OSError:
-    lines = []
-for i, line in enumerate(lines, 1):
-    if line.startswith('- **上层追溯**') and not rx.search(line):
-        bad.append(f'{i}: {line.strip()}')
-print('\n'.join(bad))
-")
-[ -n "$ORPHAN" ] && echo "FAIL_C8: orphan SWR — 上层追溯未引用 PRD 编号"
+# C8 上层追溯引用 PRD-ID（V20 前置）
+#   按 brief §0 的 prd_id_pattern 正则核对每条 `- **上层追溯**` 行；未命中即 FAIL_C8（orphan SWR）。
+#   prd_id_pattern 可能含 \d 等正则语法，使用支持该语法的校验方式，勿用 POSIX awk。
 
 # C9 禁止 brief 中间产物
 grep -c "brief-domain\|swe-swr-brief" $OUTPUT && echo "FAIL_C9"
@@ -547,308 +529,60 @@ LINKS=$(grep -cE "inputs/parsed|inputs/raw|inputs/baselines|DOC-NOT-FOUND" $OUTP
 [ "$LINKS" -eq 0 ] && [ "$SWR_COUNT" -gt 0 ] && echo "FAIL_C10"
 
 # C11 派生触发覆盖（V2.4：安全进 FUN 安全要求，性能进 FUN 性能要求，接口派 IF）
-python3 << 'PY'
-import re, os
-brief = open(os.environ.get('BRIEF', ''), encoding='utf-8').read()
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-perf_trig = len(re.findall(r'\d+\s*(?:ms|s|秒|min|分钟|Hz|kHz|MHz|km/h|m/s|KB|MB|mA|mAh|V|°C|dB|%)', brief))
-if_trig = len(re.findall(r'CAN|BLE|WIFI|UART|GPIO|SPI|I2C|NFC|Topic|CMD|AT\+|0x[0-9A-F]{2,}', brief))
-saf_trig = len(re.findall(r'安全|加密|鉴权|授权|证书|密钥|防篡改|防重放|失效|降级', brief))
-# V2.4: SAF/PERF 不再独立成类，检查 FUN 内嵌字段
-# 值级 N/A 过滤（RUN-20260908-212446 d13：先行断言版对 N/A 变体——全角Ｎ/Ａ、无、不适用等——失效）
-_NA = re.compile(r'^(N\s*/\s*A|n\s*/\s*a|NA|Na|na|Ｎ/Ａ|不适用|无|暂无|—|--)\s*')
-def _filled(field):
-    vals = re.findall(r'- \*\*' + field + r'\*\*\s*[:：]\s*([^\n]*)', out)
-    return sum(1 for v in vals if v.strip() and not _NA.match(v.strip()))
-perf_field = _filled('性能要求')
-if_field = len(re.findall(r'^### [Dd][0-9A-Za-z]+-SWR-IF-T', out, re.M))
-saf_field = _filled('安全要求')
-warn = []
-if perf_trig > 3 and perf_field == 0: warn.append(f'性能触发 {perf_trig} 但无 FUN 性能要求字段')
-if if_trig > 3 and if_field == 0: warn.append(f'IF 触发 {if_trig} 但无产出')
-if saf_trig > 3 and saf_field == 0: warn.append(f'安全触发 {saf_trig} 但无 FUN 安全要求字段')
-if warn: print('FAIL_C11: ' + ' / '.join(warn))
-PY
+#   在 brief 中统计三类触发数：量化数值（ms/s/Hz/kHz/MHz/km\/h/m\/s/KB/MB/mA/mAh/V/°C/dB/%）、
+#   协议关键词（CAN/BLE/WIFI/UART/GPIO/SPI/I2C/NFC/Topic/CMD/AT+/0x..）、安全词（安全/加密/鉴权/授权/证书/密钥/防篡改/防重放/失效/降级）。
+#   数值触发 >3 且 FUN「性能要求」无非 N/A 填充 → FAIL_C11；接口触发 >3 且无 SWR-IF 条目 → FAIL_C11；
+#   安全触发 >3 且 FUN「安全要求」无非 N/A 填充 → FAIL_C11。
+#   N/A 过滤集合：N/A、n/a、NA、Na、na、Ｎ/Ａ、不适用、无、暂无、—、--。
 
 # C12 FUN 字段填充矩阵（V2.4 反转：性能要求/安全要求允许具体值，接口依赖严格）
-python3 << 'PY'
-import re, os
-text = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-blocks = re.split(r'(?=^### [Dd][0-9A-Za-z]+-SWR-FUN-T)', text, flags=re.M)[1:]
-fail = 0
-for blk in blocks:
-    # 接口依赖 必须 N/A 或 见 d{n}-SWR-IF-T{seq}
-    m = re.search(r'- \*\*接口依赖\*\*\s*[:：]\s*(.+)', blk)
-    if m:
-        val = m.group(1).strip()
-        if not (val.startswith('N/A') or val.startswith('n/a')
-                or re.match(r'见 [Dd][0-9A-Za-z]+-SWR-IF-T\d+', val)
-                or val.startswith('（')):
-            fail += 1
-if fail > 0:
-    print(f'FAIL_C12: FUN 「接口依赖」非 N/A 或交叉引用 {fail} 处')
-PY
+#   每条 FUN 的「接口依赖」只允许：N/A（或 n/a）、`见 d{n}-SWR-IF-T{seq}`、或以「（」开头；
+#   其余写法逐条计 FAIL_C12。
 
 # C13 反臆造关键词（V15）
 NAIVE=$(grep -cE "业界惯例|经验值|典型值|参考值（推断）|参考值\(推断\)|建议默认|按经验|推测|默认参考|应当合理" $OUTPUT || true)
 [ "$NAIVE" -gt 0 ] && echo "FAIL_C13: 臆造关键词 $NAIVE 处"
 
 # C14 参数证据扫描（V21）— 数字+单位字段必须含 §引用/TBD/链接
-# 注：单位表必须与 partial_io.NUMERIC_UNIT_ALTS 保持一致（C14/C18/verifier V21/V28 同源）
-python3 << 'PY'
-import re, os
-text = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-blocks = re.split(r'(?=^### [Dd][0-9A-Za-z]+-SWR-)', text, flags=re.M)[1:]
-NU = re.compile(r'(?<![\w./])(\d+(?:\.\d+)?\s*(?:ms|秒|分钟|min|小时|hour|s|kHz|MHz|GHz|Hz|km/h|m/s|cm|mm|Mb/s|B/s|KB|MB|GB|TB|mAh|mA|mV|A|V|°C|℃|dB|条/分|条/秒|帧/秒|fps|%))(?![\w])')
-FIELDS = ['功能描述', '处理规则', '预期输出', '异常处理', '约束条件', '性能要求', '安全要求']
-fail = 0
-for blk in blocks:
-    hid = re.match(r'### ([Dd][0-9A-Za-z]+-SWR-[A-Z]+-T\d+)', blk)
-    fid = hid.group(1) if hid else '?'
-    for f in FIELDS:
-        fm = re.search(rf'^- \*\*{f}\*\*\s*[:：]\s*(.+?)(?=^- \*\*|\Z)', blk, re.M | re.S)
-        if not fm: continue
-        val = fm.group(1)
-        if val.strip().startswith('N/A'): continue
-        nums = NU.findall(val)
-        if not nums: continue
-        has_cite = bool(re.search(r'§\S+', val)) or 'TBD-UNRESOLVED' in val or bool(re.search(r'\]\([^)]+\)', val))
-        if not has_cite:
-            fail += 1
-            print(f'  {fid} [{f}]: {nums[0]} without citation')
-if fail > 0: print(f'FAIL_C14: 参数证据缺失 {fail} 处')
-PY
+#   扫描 功能描述/处理规则/预期输出/异常处理/约束条件/性能要求/安全要求 中的「数字+单位」：
+#   单位表与宿主校验内核 NUMERIC_UNIT_ALTS 保持一致（C14/C18/verifier V21/V28 同源）。
+#   该字段内必须同时含 §章节号、TBD-UNRESOLVED 或 markdown 链接之一，否则计 FAIL_C14。
 
 # C25 触发源结构化（V2.17 闭环 1，硬 fail）— 界面显示类/信号驱动 FUN 必须填可解析 token
-# 注：与本仓"多行 Python 禁 heredoc"约定的关系——本自检脚本为 prompt 固化脚本（随包源），
-# Worker 按原文照搬执行（与既有自检脚本同一豁免口径）；仍禁止新写 heredoc。
-cat > scripts/_tmp_c25.py <<'C25PY'
-import re, os, sys
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-for _sp in ('.agents/skills/yxspec-swe-analysis/scripts', '.claude/skills/yxspec-swe-analysis/scripts'):
-    if os.path.isdir(_sp):
-        sys.path.insert(0, _sp)
-        break
-try:
-    import signal_index
-    idx = signal_index.load_index()
-except Exception:
-    idx = {}
-if not idx:
-    print('PASS_C25: 无 protocols JSON，跳过')
-    raise SystemExit
-UI_KW = re.compile(r'显示|表|灯|图标|进度条|面板|菜单|界面|提示|弹窗|状态栏|顶栏|底栏|指示灯|电量表|车速表|胎压|里程|倒计时')
-blocks = re.split(r'(?=^### [Dd][0-9A-Za-z]+-SWR-FUN-T)', out, flags=re.M)[1:]
-bad, missing = [], []
-for blk in blocks:
-    hid = re.match(r'### ([Dd][0-9A-Za-z]+-SWR-FUN-T\d+)[:：]?\s*(.*)', blk)
-    fid, title = (hid.group(1), hid.group(2)) if hid else ('?', '')
-    m = re.search(r'^-\s*\*\*触发源\*\*\s*[:：]\s*(.+)$', blk, re.M)
-    if not m:
-        missing.append(fid + ': 缺「触发源」字段')
-        continue
-    val = m.group(1).strip()
-    if val.startswith('N/A'):
-        if UI_KW.search(title) and 'UI-LOCAL' not in blk:
-            missing.append(fid + ': 界面显示类却填 N/A 且未标 [UI-LOCAL]')
-        continue
-    for tok in re.split(r'[；;、,]\s*', val):
-        tok = tok.strip().strip('`')
-        if not tok:
-            continue
-        ok, why = signal_index.resolve_token(tok, idx)
-        if not ok:
-            bad.append(fid + ': ' + tok + ' — ' + why)
-if bad or missing:
-    print('FAIL_C25: 触发源不合格 %d 处 — %s' % (len(bad) + len(missing), (bad + missing)[:4]))
-C25PY
-python3 scripts/_tmp_c25.py; rm -f scripts/_tmp_c25.py
+#   无 protocols JSON 时整体 skip（PASS_C25）。
+#   每条 FUN 缺「触发源」字段 → FAIL_C25；界面显示类（标题含 显示/表/灯/图标/进度条/面板/菜单/界面/
+#   提示/弹窗/状态栏/顶栏/底栏/指示灯/电量表/车速表/胎压/里程/倒计时）填 N/A 且未标 [UI-LOCAL] → FAIL_C25；
+#   其余按 `；,` 分拆 token，逐个在协议 JSON 中解析（与 verify V38 同一 resolver）；不可解析 → FAIL_C25。
 
 # C26 端到端信号链路完整性（V2.18 — 规则 27，硬 fail）— 跨处理器/外部信号 FUN 的
 # 「处理规则」必须五段齐全：①输入源（引脚/报文 ID/业务事件）②协议命令码+§锚+方向
 # ③本侧收/发机制 ④处理逻辑 ⑤输出去向（UI 锚/执行/回执）。
-# 豁免：纯本地行为（触发源 N/A + [UI-LOCAL]）与 IF 条目不查。
-cat > scripts/_tmp_c26.py <<'C26PY'
-import re, os
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-# 跨处理器/信号驱动判定：触发源字段非 N/A（与 C25 同口径），或正文含协议命令语境
-XDEV_KW = re.compile(r'上报|透传|GPIO|CAN|按键|心跳|喂狗|升级|UDS|AD|传感器|收帧|发帧|串口|UART|0x4[0-9A-Fa-f]|0x5[0-9A-Fa-f]|0x0[0-9A-Fa-f]|0x1[0-9A-Fa-f]|0x2[0-9A-Fa-f]|0x3[0-9A-Fa-f]')
-CMD_RE = re.compile(r'0x[0-9A-Fa-f]{2,4}[Hh]?')
-SEC_RE = re.compile(r'§\s?6\.\d|§\s?3(?:\.\d)?|§\s?4(?:\.\d)?')
-SINK_RE = re.compile(r'UE\s|ui/|ue/|显示|界面|图标|播放|执行|输出|回执|应答|上报|GPIO')
-blocks = re.split(r'(?=^### [Dd][0-9A-Za-z]+-SWR-FUN-T)', out, flags=re.M)[1:]
-bad = []
-for blk in blocks:
-    hid = re.match(r'### ([Dd][0-9A-Za-z]+-SWR-FUN-T\d+)[:：]?\s*(.*)', blk)
-    if not hid:
-        continue
-    fid, title = hid.group(1), hid.group(2)
-    if 'IF-T' in fid:
-        continue
-    m = re.search(r'^-\s*\*\*处理规则\*\*\s*[:：]?\s*(.+?)(?=\n- \*\*|\Z)', blk, re.M | re.S)
-    rule = m.group(1) if m else ''
-    trig = re.search(r'^-\s*\*\*触发源\*\*\s*[:：]\s*(.+)$', blk, re.M)
-    trig_val = trig.group(1).strip() if trig else ''
-    if trig_val.startswith('N/A') and 'UI-LOCAL' in blk:
-        continue
-    if not (XDEV_KW.search(title) or XDEV_KW.search(rule) or not trig_val.startswith('N/A')):
-        continue
-    miss = []
-    if not CMD_RE.search(rule):
-        miss.append('②缺协议命令码(0x..)')
-    if not SEC_RE.search(rule):
-        miss.append('②缺协议§章节锚')
-    if not SINK_RE.search(rule):
-        miss.append('⑤缺输出去向锚')
-    if '→' not in rule and '-' not in rule:
-        miss.append('链路无段间衔接(→)')
-    if miss:
-        bad.append(fid + ': ' + '；'.join(miss))
-if bad:
-    print('FAIL_C26: 端到端链路五段不全 %d 处 — %s' % (len(bad), bad[:4]))
-else:
-    print('PASS_C26: 跨处理器/信号驱动 FUN 的处理规则链路五段齐全')
-C26PY
-python3 scripts/_tmp_c26.py; rm -f scripts/_tmp_c26.py
+#   跨处理器/信号驱动判定：标题/处理规则含 上报/透传/GPIO/CAN/按键/心跳/喂狗/升级/UDS/AD/传感器/
+#   收帧/发帧/串口/UART/0x.. 或触发源非 N/A；豁免纯本地行为（触发源 N/A + [UI-LOCAL]）与 IF 条目。
+#   处理规则缺 0x 命令码 / §6.x|§3|§4 章节锚 / 输出去向锚（UE、ui/、显示、界面、执行、输出、回执、上报、GPIO 等）
+#   或段间无 → 衔接 → 计 FAIL_C26。
 
 # C27 产品级隐性需求条目覆盖（V2.19 / 规则 12f，硬 fail）— brief §2 挂了
-# implicit-prd/<track> 时，该文档每条需求型小节（§N.N...）须被本域 ≥1 条 SWR 的
-# 「需求来源」以「§小节号」引用。未挂该文档（隐性需求未产出/未注入）→ 整体 skip，零阻塞。
-cat > scripts/_tmp_c27.py <<'C27PY'
-import re, os, sys
-brief = open(os.environ.get('BRIEF', ''), encoding='utf-8').read()
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-# 隐性需求文档路径（brief §2 索引表 parsed_path 列）
-docs = re.findall(r'`([^`]*implicit-prd[^`]*\.md)`', brief)
-if not docs:
-    print('PASS_C27: brief 未挂载产品级隐性需求文档（未产出/未注入），skip')
-    sys.exit(0)
-# 已引用的小节号：扫全文 §N.N（与 verifier swrs_sec_refs 同口径）
-cited = set()
-for m in re.finditer(r'§\s*(\d+(?:\.\d+)+|表[A-Z]\.\d+)', out):
-    cited.add(m.group(1).rstrip('.'))
-missing = []
-for d in docs:
-    p = d if os.path.exists(d) else None
-    if p is None:
-        alt = os.path.join('project', d.lstrip('./').replace('../', '', 1))
-        p = alt if os.path.exists(alt) else None
-    if p is None:
-        continue
-    txt = open(p, encoding='utf-8').read()
-    for hm in re.finditer(r'^(#{1,4})\s+(.+?)\s*$', txt, re.M):
-        t = hm.group(2).strip()
-        snm = re.match(r'^(\d+(?:\.\d+)+\.?|表[A-Z]\.\d+)', t)
-        if snm and snm.group(1).rstrip('.') not in cited:
-            missing.append(snm.group(1).rstrip('.'))
-if missing:
-    print(f'FAIL_C27: 隐性需求 {len(missing)} 条小节未被本域 SWR 引用 — {sorted(set(missing))[:5]}')
-else:
-    print('PASS_C27: 本域 SWR 已覆盖挂载的产品级隐性需求全部小节')
-C27PY
-python3 scripts/_tmp_c27.py; rm -f scripts/_tmp_c27.py
+# implicit-prd/<track> 时，该文档每条需求型小节（§N.N... / 表A.x）须被本域 ≥1 条 SWR 的
+# 「需求来源」以「§小节号」引用（与 verifier §引用同口径）。未挂该文档（隐性需求未产出/未注入）→ 整体 skip，零阻塞。
 
 # C15 PRD 全覆盖（V19）— 本域所有 PRD-ID 至少有 1 条 SWR 追溯
-# ISS-015①：prd_ids 只采集 brief 权威域清单段（§1「本域 PRD 需求条目」）；
-#   旧实现扫 brief 全文，会被 §2 文档索引表「关联 PRD 条目」列带出的跨域 PRD-ID
-#   污染，导致把跨域 ID 误报为「本域未覆盖」。
-python3 << 'PY'
-import re, os, sys
-brief = open(os.environ.get('BRIEF', ''), encoding='utf-8').read()
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-pat = re.compile(os.environ.get('PRD_PATTERN', r'F-\d{6}'))
-# ISS-015①：定位 §1 标题（真实标题形如 `## §1 本域 PRD 需求条目（共 N 条）`）。
-#   负向断言 (?![\d.]) 用于排除同级小节 `## §1.A ...`，避免误吞约束节。
-_sec1 = re.search(r'^#{1,3}[ \t]*(?:§[ \t]*)?(?:1|一)(?![\d.])[^\n]*$', brief, re.M)
-if _sec1:
-    _lvl = len(_sec1.group(0)) - len(_sec1.group(0).lstrip('#'))
-    _rest = brief[_sec1.end():]
-    # 截取到下一个同级或更高级标题；`#{1,_lvl}` 后必须跟空白，故不会误切更深层标题
-    _nxt = re.search(r'^#{1,%d}[ \t]+\S' % _lvl, _rest, re.M)
-    _scope = _rest[:_nxt.start()] if _nxt else _rest
-else:
-    # ISS-015①：可观测降级 — 未能定位 §1 时回退全文扫描，并打印告警
-    print('FAIL_C15_WARN: 未能定位 §1，已按全文扫描', file=sys.stderr)
-    _scope = brief
-prd_ids = set(pat.findall(_scope))
-traced = set()
-for m in re.finditer(r'^- \*\*上层追溯\*\*\s*[:：]\s*(.+)', out, re.M):
-    traced.update(pat.findall(m.group(1)))
-uncovered = prd_ids - traced
-if uncovered:
-    print(f'FAIL_C15: 本域 {len(uncovered)} 条 PRD-ID 未被任何 SWR 追溯 — {sorted(uncovered)[:5]}')
-PY
+#   prd_ids 只采集 brief 权威域清单段（§1「本域 PRD 需求条目」，不含 §1.A 约束节），
+#   不使用 §2 文档索引表带出的跨域 PRD-ID；与产出所有「上层追溯」中的 PRD-ID 比对。
+#   未能定位 §1 时回退全文扫描并告警 FAIL_C15_WARN；有未覆盖 PRD-ID → FAIL_C15。
 
 # C16 IF「功能描述」非 N/A（V26）— 每个 IF 条目功能描述必须写出接口语义
-python3 << 'PY'
-import re, os
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-blocks = re.split(r'(?=^### [Dd][0-9A-Za-z]+-SWR-IF-T)', out, flags=re.M)[1:]
-bad = []
-for blk in blocks:
-    hid = re.match(r'### ([Dd][0-9A-Za-z]+-SWR-IF-T\d+)', blk)
-    fid = hid.group(1) if hid else '?'
-    m = re.search(r'- \*\*功能描述\*\*\s*[:：]\s*(.+)', blk)
-    if not m:
-        bad.append(f'{fid}: missing 功能描述')
-    elif m.group(1).strip().startswith('N/A') or m.group(1).strip().startswith('n/a') or len(m.group(1).strip()) < 3:
-        bad.append(f'{fid}: 功能描述=N/A or too short')
-if bad:
-    print(f'FAIL_C16: {len(bad)} IF 条目功能描述异常 — {bad[:3]}')
-PY
+#   缺「功能描述」字段、值为 N/A/n/a、或长度 <3 字符 → 计 FAIL_C16。
 
 # C17 章节引用合法（V29 前置）— §章节号必须真实存在于 brief §2.1 锚点表
-# 与 verifier V29 同源：白名单只取 §2.1「章节号」列（不是整个 brief 的数字），避免假绿灯
-python3 << 'PY'
-import re, os
-brief = open(os.environ.get('BRIEF', ''), encoding='utf-8').read()
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
+#   与 verifier V29 同源：白名单只取 brief §2.1「章节号」列（不是整个 brief 的数字），并扩展祖先章节
+#   （§4.1.2 在表内 → §4 / §4.1 也合法）。产出中 §章节号不在白名单 → FAIL_C17；
+#   brief 无 §2.1 锚点表 → 降级 skip。若为真实子章节，先运行 yxspec_swe_index_doc_anchor 刷新锚点表。
 
-# 只切出 brief §2.1 锚点速查节（到下一个 ## 标题为止）；缺失则降级 skip（与 V29 一致）
-m = re.search(r'##\s*§\s*2\.1\b.*?(?=\n##\s|\Z)', brief, re.S)
-if not m:
-    print('PASS_C17: brief 无 §2.1 锚点表，降级 skip（建议运行 build-doc-anchor-index 启用）')
-else:
-    anchor_sec = m.group(0)
-    # 锚点表「章节号」列：取每行首个单元格，过滤表头/分隔行/占位 —
-    raw_secs = set()
-    for cell in re.findall(r'^\|\s*([^|]+?)\s*\|', anchor_sec, re.M):
-        cell = cell.strip()
-        for tok in re.findall(r'\d+(?:\.\d+)+|表[A-Z]\.\d+', cell):
-            raw_secs.add(tok)
-    # 扩展祖先章节：§4.1.2 在表内 → §4 / §4.1 也合法（允许引用最近上层标题）
-    whitelist = set(raw_secs)
-    for s in raw_secs:
-        parts = s.split('.')
-        for i in range(1, len(parts)):
-            whitelist.add('.'.join(parts[:i]))
-    out_secs = set(re.findall(r'§\s*(\d+(?:\.\d+)+|表[A-Z]\.\d+)', out))
-    unmatched = out_secs - whitelist
-    if unmatched:
-        print(f'FAIL_C17: {len(unmatched)} 个 §章节号不在 brief §2.1 锚点表内 — {sorted(unmatched)[:5]}（注：若为真实子章节，请运行 build-doc-anchor-index 刷新锚点表）')
-PY
-
-# C18 数值一致性（V28）— 同 (unit, section) 数值必须一致
-python3 << 'PY'
-import re, os, collections as co
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-NU_RE = re.compile(r'(?<![\w./])(\d+(?:\.\d+)?)\s*(ms|秒|分钟|min|小时|hour|s|kHz|MHz|GHz|Hz|km/h|m/s|cm|mm|Mb/s|B/s|KB|MB|GB|TB|mAh|mA|mV|A|V|°C|℃|dB|条/分|条/秒|帧/秒|fps|%)')
-UNIT_NORM = {'秒':'s','毫秒':'ms','分钟':'min','小时':'hour','S':'s','MS':'ms','MIN':'min','KHZ':'khz','MHZ':'mhz','MV':'mv','MAH':'mah','MA':'ma'}
-buckets = co.defaultdict(set)
-for m in re.finditer(r'(?<=§)(\d+(?:\.\d+)+|表[A-Z]\.\d+)', out):
-    sec = m.group(0)
-    ctx = out[max(0,m.start()-50):m.start()]
-    for nm in NU_RE.finditer(ctx):
-        num, unit = nm.group(1), nm.group(2)
-        unit_norm = UNIT_NORM.get(unit.upper(), unit.lower())
-        buckets[(unit_norm, sec)].add(num)
-conflicts = []
-for (unit, sec), vals in buckets.items():
-    if len(vals) > 1:
-        conflicts.append(f'{unit}@§{sec}: {sorted(vals)}')
-if conflicts:
-    print(f'FAIL_C18: {len(conflicts)} 处数值不一致 — {conflicts[:3]}')
-PY
+# C18 数值一致性（V28）— 同一 (unit, section) 数值必须一致
+#   按产出中 §章节引用前 50 字符内的「数字+单位」聚合；单位做大小写/中文归一
+#   （秒→s、毫秒→ms、分钟→min、小时→hour 等，与 verifier V28 同口径）。
+#   同一 (单位, 章节) 出现多个不同数值 → 计 FAIL_C18。
 
 # C19 body 字段自包含（V30）— 除接口依赖/关联需求/上层追溯/需求来源外禁止跨 SWR 跳转
 SKIP_FIELDS='接口依赖|关联需求|上层追溯|需求来源'
@@ -864,140 +598,23 @@ LEGACY=$(grep -cE "^### [Dd][0-9A-Za-z]+-SWR-(SAF|PERF|RES)-T" $OUTPUT || true)
 [ "$LEGACY" -gt 0 ] && echo "FAIL_C21: 含废弃类别 SAF/PERF/RES 编号 $LEGACY 处"
 
 # C22 pre-clarify 冲突标注（V2.6强制）
-# V2.9 修正：brief §1.A 仅含路径（V2.6.3 起不再注入全文），必须直接 Read pre-clarify 文件
-python3 << 'PY'
-import re, os
-brief = open(os.environ.get('BRIEF', ''), encoding='utf-8').read()
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-pat = re.compile(os.environ.get('PRD_PATTERN', r'F-\d{6}'))
-
-# 1) 从 brief §1.A 提取 pre-clarify 文件路径
-m = re.search(r'§\s*1\.A\b.*?\*\*文件路径\*\*[：:]\s*`([^`]+)`', brief, re.S)
-pc_path = m.group(1).strip() if m else ''
-if not pc_path or not os.path.exists(pc_path):
-    print('PASS_C22: 无 pre-clarify 文件（brief 无 §1.A 或文件不存在）')
-else:
-    pc = open(pc_path, encoding='utf-8').read()
-    # 2) 排除信号清单（与 Agent 第一原则24 对齐）
-    SIG = r'不需要实现|不参与|不发送|不互认|不在裁剪范围内|不支持|推迟实现|无需求'
-    # 按行/按 bullet 精确匹配：排除信号所在行（或其最近上方 PRD-ID bullet）才绑定
-    excluded_prds = set()
-    last_prds_in_bullet = set()
-    for line in pc.splitlines():
-        line_prds = set(pat.findall(line))
-        is_bullet = bool(re.match(r'\s*[-*]\s', line))
-        if is_bullet and line_prds:
-            last_prds_in_bullet = line_prds  # 记录当前 bullet 的 PRD-ID
-        if re.search(SIG, line):
-            # 优先取本行 PRD-ID；本行无则取最近 bullet 的 PRD-ID
-            excluded_prds.update(line_prds or last_prds_in_bullet)
-            last_prds_in_bullet = set()
-        elif line_prds and not is_bullet:
-            last_prds_in_bullet = set()  # 非排除的正文 PRD-ID 行，重置上下文
-
-    if not excluded_prds:
-        print('PASS_C22: pre-clarify 存在但未明确排除任何 PRD-ID')
-    else:
-        # 3) 检查引用被排除 PRD-ID 的 SWR 标题是否已加备注
-        missing = []
-        for sm in re.finditer(r'^### ([Dd][0-9A-Za-z]+-SWR-[A-Z]+-T\d+)[:：]([^\n]+)', out, re.M):
-            swr_id, title = sm.group(1), sm.group(2)
-            blk_end = out.find('\n### ', sm.end())
-            blk = out[sm.end():blk_end if blk_end != -1 else len(out)]
-            for prd_id in excluded_prds:
-                if prd_id in blk and '[PRD描述与实际需求不符，无需实现]' not in title:
-                    missing.append(f'{swr_id} (PRD {prd_id})')
-                    break
-        if missing:
-            print(f'FAIL_C22: {len(missing)} 条冲突 SWR 未标注 — {missing[:5]}')
-        else:
-            print(f'PASS_C22: 所有冲突 SWR 已标注（检测到 {len(excluded_prds)} 个排除 PRD-ID）')
-PY
+#   brief §1.A 仅含路径（从「**文件路径**」后反引号读取），须直接 Read pre-clarify 文件；无文件 → PASS_C22。
+#   排除信号：不需要实现|不参与|不发送|不互认|不在裁剪范围内|不支持|推迟实现|无需求；
+#   按行/bullet 绑定 PRD-ID（优先本行，否则最近 bullet）。
+#   引用被排除 PRD-ID 的 SWR 标题未追加 ` [PRD描述与实际需求不符，无需实现]` → FAIL_C22。
 ```
 
 ```bash
 # C23 UI/UE 挂载文档强制引用（V2.13 / V22 前置 + 界面显示类 SWR 级）+ 音频资源引用（V2.12）
-# (1) 文档级：每个挂载 UE 树文档（parsed_ui_ue/**/ue/*.md）与 UI 树文档（…/ui/…）必须被 ≥1 条 SWR 的「需求来源」链接引用（V22）
-# (2) SWR 级：界面显示类 FUN（标题含 显示/表/灯/图标/进度条/面板/菜单/界面/提示/弹窗/状态栏/顶栏/底栏/指示灯/电量表/车速表/胎压/里程/倒计时，或正文涉 界面坐标/显示条件/用户操作/界面跳转/图标可见性/界面状态切换）必须各自含挂载 UE 链接
-# (3) 音频级（V2.12）：本域挂载 audio-index.md 时，声音报警类 FUN（标题含 声音报警/提示音/音效/音频播放，或正文涉「按音频文件名称播放」）需求来源必须含 audio-index 清单 + raw/05_audio 音频文件链接
-python3 << 'PY'
-import re, os, urllib.parse
-brief = open(os.environ.get('BRIEF', ''), encoding='utf-8').read()
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-
-# 1) 从 brief §2 文档索引表提取 UIUE 挂载文档（purpose 含「UE 界面行为事实源」/「UI 界面外观权威源」）
-#    V2.13.2 修复假绿灯：config name 为无扩展名 stem（inject-ue 写入 p.stem）或 PRD 来源列
-#    文档名，均不以 .md 结尾——旧正则要求首列以 .md 结尾导致 ue_docs/ui_docs 恒空、文档级
-#    检查恒 PASS。现改为：切片到 §2 主表（排除 §2.1/§2.2/§2.3 子表），按 purpose 列判定，
-#    name 统一剥 .md 后与引用比对（与 verify V22 的 basename 语义对齐）。
-sec_m = re.search(r'##\s*§\s*2\s+原始文档路径索引.*?(?=\n##\s|\Z)', brief, re.S)
-ue_docs, ui_docs = set(), set()
-if sec_m:
-    for m in re.finditer(r'^\|\s*([^|\n]+?)\s*\|\s*([^|]*)', sec_m.group(0), re.M):
-        name, purpose = m.group(1).strip(), m.group(2)
-        if 'UE 界面行为事实源' in purpose:
-            ue_docs.add(name[:-3] if name.endswith('.md') else name)
-        elif 'UI 界面外观权威源' in purpose:
-            ui_docs.add(name[:-3] if name.endswith('.md') else name)
-
-fail_msgs = []
-if not ue_docs and not ui_docs:
-    print('PASS_C23: 本域无 UI/UE 挂载文档（纯协议域，跳过）')
-else:
-    # 2) 文档级检查：每个挂载 UI/UE 至少被 1 条 SWR 需求来源链接引用（比对前统一剥 .md）
-    cited_stems = set()
-    for m in re.finditer(r'\]\(<[^)]*(?:inputs|specs)/parsed_ui_ue/([^)>]+)>\)', out):
-        c = urllib.parse.unquote(m.group(1))
-        cited_stems.add(c[:-3] if c.endswith('.md') else c)
-    missing_docs = {d for d in (ue_docs | ui_docs)
-                    if not any(c == d or c.endswith('/' + d) for c in cited_stems)}
-    # 3) SWR 级检查：界面显示类 FUN 必须各自含挂载 UE（ue 树链接）
-    DISPLAY_KW = r'显示|表|灯|图标|进度条|面板|菜单|界面|提示|弹窗|状态栏|顶栏|底栏|指示灯|电量表|车速表|胎压|里程|倒计时'
-    BODY_KW = r'界面坐标|显示条件|用户操作|界面跳转|图标可见性|界面状态切换'
-    missing_swrs = []
-    for m in re.finditer(r'^### ([Dd][0-9A-Za-z]+-SWR-FUN-T\d+)[:：]([^\n]+)', out, re.M):
-        swr_id, title = m.group(1), m.group(2)
-        blk_end = out.find('\n### ', m.end())
-        blk = out[m.end():blk_end if blk_end!=-1 else len(out)]
-        # 界面显示类判定：标题关键词 或 正文涉界面（V2.13 词表精确匹配）
-        is_display = bool(re.search(DISPLAY_KW, title)) or bool(re.search(BODY_KW, blk))
-        if not is_display:
-            continue
-        # 需求来源是否含 UE 树链接
-        srcs = [l for l in blk.split('\n') if '需求来源' in l]
-        src_text = ' '.join(srcs)
-        if not re.search(r'(?:inputs|specs)/parsed_ui_ue/(?:[^)>]*[/])?ue/[^)>]*\.md', src_text):
-            missing_swrs.append(swr_id)
-    if missing_docs:
-        fail_msgs.append(f'FAIL_C23: 文档级缺 {len(missing_docs)} 个挂载 UI/UE 文档（{sorted(missing_docs)[:5]}）')
-    if missing_swrs:
-        fail_msgs.append(f'FAIL_C23: {len(missing_swrs)} 条界面显示类 FUN 缺 UE 需求来源链接 — {missing_swrs[:8]}')
-    if not (missing_docs or missing_swrs):
-        print(f'PASS_C23: {len(ue_docs)} 个 UE + {len(ui_docs)} 个 UI 挂载文档全被引用，界面显示类 FUN 全含 UE 链接')
-# 4) 音频资源检查（V2.12）：本域挂载 audio-index.md 时，声音报警类 FUN 必须引用清单 + raw 音频文件
-if 'audio-index.md' in brief:
-    AUDIO_KW = r'声音报警|提示音|音效|音频播放|按各自音频文件'
-    missing_audio = []
-    for m in re.finditer(r'^### ([Dd][0-9A-Za-z]+-SWR-FUN-T\d+)[:：]([^\n]+)', out, re.M):
-        swr_id, title = m.group(1), m.group(2)
-        blk_end = out.find('\n### ', m.end())
-        blk = out[m.end():blk_end if blk_end!=-1 else len(out)]
-        # 声音报警类判定：标题关键词 或 正文涉「按音频文件名称播放」
-        is_audio = bool(re.search(AUDIO_KW, title)) or bool(
-            re.search(r'按各自音频文件|音频文件名称|播放.*音频|音频.*播放', blk))
-        if not is_audio:
-            continue
-        src_text = ' '.join(l for l in blk.split('\n') if '需求来源' in l)
-        if 'audio-index' not in src_text or 'raw/05_audio' not in src_text:
-            missing_audio.append(swr_id)
-    if missing_audio:
-        fail_msgs.append(f'FAIL_C23: {len(missing_audio)} 条声音报警类 FUN 缺音频资源引用（audio-index 清单/raw 文件）— {missing_audio[:8]}')
-        print('处置：需求来源并列追加 `；[音频资源清单](<../../inputs/parsed/05_audio/audio-index.md>)；[<文件名>.mp3 <场景>提示音](<../../inputs/raw/05_audio/<文件名>.mp3>)`（以 raw 文件为权威，文件名以 audio-index.md 登记为准）')
-    else:
-        print('PASS_C23: 声音报警类 FUN 已引用 audio-index 清单 + raw/05_audio 音频文件')
-for msg in fail_msgs:
-    print(msg)
-PY
+# (1) 文档级：brief §2 中 purpose 含「UE 界面行为事实源」/「UI 界面外观权威源」的每个挂载文档
+#     （parsed_ui_ue/**/ue/*.md 与 …/ui/…）必须被 ≥1 条 SWR 的「需求来源」以 parsed_ui_ue 链接引用（比对剥 .md）。
+# (2) SWR 级：界面显示类 FUN（标题含 显示/表/灯/图标/进度条/面板/菜单/界面/提示/弹窗/状态栏/顶栏/底栏/
+#     指示灯/电量表/车速表/胎压/里程/倒计时，或正文涉 界面坐标/显示条件/用户操作/界面跳转/图标可见性/
+#     界面状态切换）必须各自含挂载 UE 树链接。
+# (3) 音频级（V2.12）：本域挂载 audio-index.md 时，声音报警类 FUN（标题含 声音报警/提示音/音效/音频播放，
+#     或正文涉 按各自音频文件/音频文件名称/播放.*音频/音频.*播放）需求来源必须含 audio-index 清单
+#     + raw/05_audio 音频文件链接（以 raw 文件为权威，文件名以 audio-index.md 登记为准）。
+# 缺项分别记 FAIL_C23（文档级/界面显示类/音频级）。
 ```
 
 ```bash
@@ -1005,53 +622,9 @@ PY
 #   ①需求来源含 UE 树链接（parsed_ui_ue/**/ue/*.md — 界面行为事实）
 #   ②UI 树链接（…/parsed_ui_ue/**/ui/… — 界面外观唯一权威引用）
 #   ③协议来源链接（inputs/parsed|raw|baselines 下非 parsed_ui_ue — 触发信号事实）
-#   ④处理规则含触发链（§引用 + 界面呈现动词：协议信号→UE行为→UI呈现）
-# [UI-LOCAL] 条目不计 fail，但必须登记进 §SUMMARY 的 ui_local 清单（review CHK-UI-LOCAL 人工终审）
-python3 << 'PY'
-import re, os
-out = open(os.environ.get('OUTPUT', ''), encoding='utf-8').read()
-TITLE_KW = r'显示|表|灯|图标|进度条|面板|菜单|界面|提示|弹窗|状态栏|顶栏|底栏|指示灯|电量表|车速表|胎压|里程|倒计时'
-BODY_KW = r'界面坐标|显示条件|用户操作|界面跳转|图标可见性|界面状态切换'
-CHAIN_KW = r'显示|点亮|熄灭|亮起|切换|弹出|隐藏|跳转'
-ue_re = re.compile(r'(?:inputs|specs)/parsed_ui_ue/(?:[^)>]*[/])?ue/[^)>]*\.md')
-ui_re = re.compile(r'(?:inputs|specs)/parsed_ui_ue/(?:[^)>]*[/])?ui/[^)>]*')
-proto_re = re.compile(r'inputs/(?:parsed|raw|baselines)/[^)>]*')
-
-def _field(blk, f):
-    m = re.search(rf'\*\*{f}\*\*\s*[:：]\s*(.+?)(?=\n- \*\*|\Z)', blk, re.S)
-    return m.group(1) if m else ''
-
-fails, ui_local = [], []
-for m in re.finditer(r'^### ([Dd][0-9A-Za-z]+-SWR-FUN-T\d+)[:：]([^\n]+)', out, re.M):
-    fid, title = m.group(1), m.group(2)
-    blk_end = out.find('\n### ', m.end())
-    blk = out[m.end():blk_end if blk_end != -1 else len(out)]
-    if not (re.search(TITLE_KW, title) or re.search(BODY_KW, blk)):
-        continue
-    if '[UI-LOCAL' in _field(blk, '约束条件'):
-        ui_local.append(fid)
-        continue
-    src = _field(blk, '需求来源')
-    missing = []
-    if not ue_re.search(src):
-        missing.append('UE链')
-    if not ui_re.search(src):
-        missing.append('UI链')
-    if not any('parsed_ui_ue' not in x.group(0) for x in proto_re.finditer(src)):
-        missing.append('协议链')
-    rul = _field(blk, '处理规则')
-    if not (re.search(r'§\S+', rul) and re.search(CHAIN_KW, rul)):
-        missing.append('触发链(处理规则)')
-    if missing:
-        fails.append(f'{fid}: 缺 {"+".join(missing)}')
-if fails:
-    print(f'FAIL_C24: {len(fails)} 条界面显示类 FUN 三源挂钩不完整 — {fails[:8]}')
-    print('处置：需求来源并列 UI+UE+协议 三链；处理规则写明 协议信号(§章节)→UE行为(§章节)→UI呈现；'
-          '确无协议触发的标 [UI-LOCAL — 无协议触发] 并登记 §SUMMARY ui_local 清单')
-else:
-    print(f'PASS_C24: 界面显示类 FUN 三源挂钩完整'
-          f'（[UI-LOCAL] 登记 {len(ui_local)} 条，须写入 §SUMMARY ui_local: [...]）')
-PY
+#   ④处理规则含触发链（§引用 + 界面呈现动词：显示/点亮/熄灭/亮起/切换/弹出/隐藏/跳转）
+# 缺任一项 → FAIL_C24。约束条件含 [UI-LOCAL] 的条目不计 fail，但必须登记进 §SUMMARY 的 ui_local 清单
+# （review CHK-UI-LOCAL 人工终审）。
 ```
 
 **失败策略**：
@@ -1130,7 +703,7 @@ self_check:
   C25_trigger_token: pass/fail（V2.17 — 触发源 token 可在协议 JSON 中解析；无 protocols JSON 时 skip）
   C26_signal_chain: pass/fail（V2.18 — 跨处理器/外部信号 FUN 的处理规则五段齐全；无此类 FUN 时 skip）
   C27_implicit_prd_coverage: pass/fail（V2.19 — brief 挂载的 implicit-prd 文档每条需求型小节被本域 ≥1 SWR「需求来源」引用；未挂载时 skip）
-  C28_uxu_closure: pass/fail（V2.20 — brief §2.4 每个 UXU 已承接（需求来源 [UXU-xxxx] + 交互链块五段 + 上层追溯含主 REQ）或登记 uxu_not_carried；③ token 经 uiue-link-merge.py --resolve 预检可解析；无 §2.4 时 skip）
+  C28_uxu_closure: pass/fail（V2.20 — brief §2.4 每个 UXU 已承接（需求来源 [UXU-xxxx] + 交互链块五段 + 上层追溯含主 REQ）或登记 uxu_not_carried；③ token 经 yxspec_swe_uiue_link_merge { resolve: '<token>' } 预检可解析；无 §2.4 时 skip）
 uxu_carried: N（承接的 UXU 数）
 uxu_not_carried: [UXU-xxxx: 理由]
 status: completed / failed_self_check / failed_doc_missing
@@ -1191,6 +764,6 @@ status: completed / failed_self_check / failed_doc_missing
 
 ## 版本
 
-**当前版本**：V2.13.2（2026-09）— 规则 12b~12e（UI+UE 双树挂载强制引用 / 界面显示类 SWR 强制 UE / 音频资源清单强制 / 界面显示类 FUN 三源挂钩）+ 规则 26（V2.17 触发源结构化，闭环 1）+ C23/C24/C25 自检（hard fail）+ 触发源第 16 字段（partial_io.SWR_FIELDS 同步 15→16）+ Read 白名单扩 parsed_ui_ue 与 protocols。
+**当前版本**：V2.13.2（2026-09）— 规则 12b~12e（UI+UE 双树挂载强制引用 / 界面显示类 SWR 强制 UE / 音频资源清单强制 / 界面显示类 FUN 三源挂钩）+ 规则 26（V2.17 触发源结构化，闭环 1）+ C23/C24/C25 自检（hard fail）+ 触发源第 16 字段（宿主 SWR_FIELDS 同步 15→16）+ Read 白名单扩 parsed_ui_ue 与 protocols。
 
 **V2.13** — 规则 12e 界面显示类 FUN 强制 UI+UE+协议 三源挂钩（UI=外观唯一权威 `parsed_ui_ue/**/ui/`、UE=界面行为 `parsed_ui_ue/**/ue/`、协议=触发信号；处理规则须写触发链；[UI-LOCAL] 逃生口登记 §SUMMARY ui_local 并由 review CHK-UI-LOCAL 人工终审）+ C24 自检（硬 fail）+ 12c 词表精确化 + 12b 双树挂载文档强制引用；**V2.12** — B 方案音频资源清单强制（规则 12d + C23 音频级自检）；**V2.11** 界面显示类 SWR 强制 UE 引用（规则 12c）；**V2.10** UE 挂载文档强制引用（规则 12b）；**V2.9** 规则 12a 文档全名强制

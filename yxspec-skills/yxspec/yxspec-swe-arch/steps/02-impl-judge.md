@@ -26,13 +26,16 @@ brief 预写（SRS 条目窗口切片）→ sliding-window 并发派发 impl wor
 判定 rubric（existing/partial/new 标准、从严即默认、时效性 stale 比对、输出 schema、降级点 ARCH-B7/B8/B11）见
 `project/traceability/mounts/rules/impl-judge-rubric.md`。
 
-**① 前置门禁 + 待精判清单**（确定性脚本，rc≠0 停步——含旧 gate_arch --gate impl-judge 判定）：
+**① 前置门禁 + 待精判清单**（host 工具，rc≠0 停步——含 impl-judge 门控判定）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/judge-needs-review.py --mode entry --mapping $EX/mod-swr-mapping.json --json
+```
+
+```
+yxspec_swe_judge_needs_review { mode: 'entry', mapping: '$EX/mod-swr-mapping.json', json: true }
 ```
 
 rc=2（mapping 缺失）→ 停步回 mapping 步。输出 `pending_modules`（primary 非空且含未判定 SWR 的模块）
@@ -45,17 +48,15 @@ rc=2（mapping 缺失）→ 停步回 mapping 步。输出 `pending_modules`（p
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/judge_needs_review_scan_arch.py impl-recall \
-  --mapping $EX/mod-swr-mapping.json --code-inventory $EX/code-module-inventory.json \
-  --out $EX/swr-impl-candidates.json --symbols-out $EX/swr-impl-symbols.json --pretty
-python3 .agents/skills/yxspec-swe-arch/scripts/judge_needs_review_scan_arch.py analyze-impl-status \
-  --mapping $EX/mod-swr-mapping.json --code-inventory $EX/code-module-inventory.json \
-  --symbols-json $EX/swr-impl-symbols.json --pretty
 ```
 
-`--symbols-out`/`--symbols-json` 让 analyze 复用符号索引（同批源码树只 os.walk 一次）。
-`analyze-impl-status` 标 `needs_ai_review`（C2 分流）。候选符号消费面 = `--candidates-file
-project/inputs/extracted/swe-arch/swr-impl-candidates.json`（③ 的 `arch_brief_build.py` 消费该单参，brief 内 `candidates_file` 交给
+```
+yxspec_swe_scan_arch { variant: 'judge', command: 'impl-recall', mapping: '$EX/mod-swr-mapping.json', codeInventory: '$EX/code-module-inventory.json', out: '$EX/swr-impl-candidates.json', symbolsOut: '$EX/swr-impl-symbols.json', pretty: true }
+yxspec_swe_scan_arch { variant: 'judge', command: 'analyze-impl-status', mapping: '$EX/mod-swr-mapping.json', codeInventory: '$EX/code-module-inventory.json', symbolsJson: '$EX/swr-impl-symbols.json', pretty: true }
+```
+
+`symbolsOut`/`symbolsJson` 让 analyze 复用符号索引（同批源码树只扫描一次）。
+`analyze-impl-status` 标 `needs_ai_review`（C2 分流）。候选符号消费面 = `candidatesFile: 'project/inputs/extracted/swe-arch/swr-impl-candidates.json'`（③ 的 `yxspec_swe_arch_brief_build` 消费该单参，brief 内 `candidates_file` 交给
 worker Read）。
 
 **③ brief 预写（每模块，当前窗口全部待派模块一次做完；零派发回合）**——对窗口内每个待精判模块：
@@ -64,13 +65,10 @@ worker Read）。
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/arch_brief_build.py \
-  --module-id MOD-NNN --module-name <名> --module-type <protocol|mixed|plain_logic|> \
-  --swr-ids SWR-FUN-0001,SWR-FUN-0002 \
-  --candidates-file $EX/swr-impl-candidates.json \
-  --srs-file project/specs/sw-srs/{spec_id}.md \
-  --stored-impl-json $EX/mod-swr-mapping.json \
-  --spawn-dir $EX/.spawn
+```
+
+```
+yxspec_swe_arch_brief_build { moduleId: 'MOD-NNN', moduleName: '<名>', moduleType: '<protocol|mixed|plain_logic|>', swrIds: 'SWR-FUN-0001,SWR-FUN-0002', candidatesFile: '$EX/swr-impl-candidates.json', srsFile: 'project/specs/sw-srs/{spec_id}.md', storedImplJson: '$EX/mod-swr-mapping.json', spawnDir: '$EX/.spawn' }
 ```
 
 rc=3（SRS 窗口切片空）→ 该模块 impl_status=unknown + UF(`srs_window_empty`) + 跳过 spawn（ARCH-B7）；
@@ -92,9 +90,10 @@ rc=2 → 停步修参数。brief 内含 `srs_window_file`（真实切片落盘�
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/arch_impl_writeback.py \
-  --output-file $EX/.spawn/impl-judge-MOD-NNN.json \
-  --mapping $EX/mod-swr-mapping.json
+```
+
+```
+yxspec_swe_arch_impl_writeback { outputFile: '$EX/.spawn/impl-judge-MOD-NNN.json', mapping: '$EX/mod-swr-mapping.json' }
 ```
 
 回写每条 SWR：impl_status / impl_confidence / impl_evidence / impl_analyzed_at / impl_srs_version。
@@ -110,7 +109,10 @@ rc=6（回写 0 条：输出非空但无一命中 mapping——SWR-ID 形态/键
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/judge-needs-review.py --mode validate --mapping $EX/mod-swr-mapping.json --json
+```
+
+```
+yxspec_swe_judge_needs_review { mode: 'validate', mapping: '$EX/mod-swr-mapping.json', json: true }
 ```
 
 rc=5 → 重跑 ②候选核对→③brief→④spawn→⑥重校验（1 轮后降级 unknown +

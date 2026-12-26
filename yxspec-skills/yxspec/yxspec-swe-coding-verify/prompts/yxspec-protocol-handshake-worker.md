@@ -1,6 +1,6 @@
 # yxspec-protocol-handshake-worker — 协议握手序列规约 Worker（C4 维度，ARCH 驱动）
 
-> 把模块的协议章节锚点与源码中实际打印的状态切换日志，转换成 verify_sequence.py 可消费的 JSON 规约。
+> 把模块的协议章节锚点与源码中实际打印的状态切换日志，转换成 `yxspec_swe_verify_sequence` 可消费的 JSON 规约。
 > **ARCH 驱动**：数据源来自 plan frontmatter（`protocol_topics` / `protocol_field_anchors` / `protocol_codec_notes`）+ 源码现场 grep。
 
 ## Worker 纪律（内联自宪法 worker 切片）
@@ -48,7 +48,7 @@
 
 ## 执行环境纪律
 
-- **Bash 中执行多行 Python 禁止 heredoc 内嵌**：统一用 Write 写 `scripts/_tmp_*.py` 再执行，用后 `git rm scripts/_tmp_*.py`（不纳入版本控制）。原因：heredoc 与 f-string / 中文 / yaml / 引号嵌套混合易触发 shell 转义冲突。
+- **执行方式**：优先使用宿主工具；如确需临时脚本，统一用 Write 落盘后执行，用后 `git rm`（不纳入版本控制），避免 heredoc 与引号嵌套冲突。
 
 ## 备份策略
 
@@ -57,13 +57,13 @@
 ## 时间戳（强制）
 
 - 所有生成/修改文件的记录时间统一 `YYYY-MM-DD HH:mm:ss` 格式
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间命令（宿主 shell）：`date '+%Y-%m-%d %H:%M:%S'`
 - **判据是来源而非值**：产物 frontmatter `date:` 与文档日期必须来自上述命令实时输出，不得由 AI 推算/猜测/补零/截断；模板中 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即指此
-- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- duration 格式 Xh Ym Zs（省略为零的高位）；耗时计算：以 `date` 取开始/结束时间后按秒差折算
 
 ## 任务字段规范
 
-适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以 `plan_io.py` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
+适用于 `project/tasks/task_<stage>.md` 及索引文件中的任务字段。每条任务必含：`id`（唯一标识如 `INIT-001`）、`name`、`type`（parse/analyse/design/code/test/review）、`module`、`action`、`verify`、`done`（true/false）、`started_at`、`finished_at`（均 `YYYY-MM-DD HH:mm:ss`，任务开始执行/完成时记录）、`duration`（Xh Ym Zs）。任务粒度 15~60 分钟；初始值 `-`。任务级状态枚举以 `yxspec_swe_plan_io` 五态 `{pending, coding, done, failed, blocked}` 为准（LD-016）。
 
 ## SPEC_ID 消费（worker 侧）
 
@@ -220,7 +220,7 @@ S3_apply  pattern="link installed|installed.*linkid|apply link|status\\s*=\\s*AC
 规则：
 - 一个 topic 字面最多合并到 1 个步骤（按上表行优先级）
 - 合并前先 grep 检查源码中是否有该 topic 字符串字面量；无则不合并（避免 pattern 永远不命中）
-- 合并后保证 pattern 内括号配对（完整正则合法性由 verify_sequence.py 消费 spec 时 `re.compile` 强校验，worker 无 Bash 不自行编译）
+- 合并后保证 pattern 内括号配对（完整正则合法性由 `yxspec_swe_verify_sequence` 消费 spec 时 `re.compile` 强校验，worker 无 Bash 不自行编译）
 
 #### 5.4 时间窗调优
 
@@ -333,11 +333,11 @@ reason: 源码中无状态机语义（plain_logic 编解码库）
 
 ## 验证规约（自检 Self-check）
 
-JSON 写入后 worker 必须自验（**工具集仅 Read/Glob/Grep/Write，无 Bash——只做静态核验，禁止创建 `_tmp_*.py` 脚本**，无法执行；完整自检由编排器统一执行）：
+JSON 写入后 worker 必须自验（**工具集仅 Read/Glob/Grep/Write，无 Bash——只做静态核验，禁止创建临时脚本**，无法执行；完整自检由编排器统一执行）：
 
 1. JSON 可被 `json.loads` 成功解析
 2. `required_sequence` 至少含 2 步（S1_init + S2_start）
-3. 每个步骤的 `pattern` 括号必须配对（完整正则合法性由 verify_sequence.py 消费时 `re.compile` 强校验）
+3. 每个步骤的 `pattern` 括号必须配对（完整正则合法性由 `yxspec_swe_verify_sequence` 消费时 `re.compile` 强校验）
 4. `max_wait_ms` 必须升序
 
 任一失败 → 输出 `status: failed, reason: self_check_failed: <项>`。

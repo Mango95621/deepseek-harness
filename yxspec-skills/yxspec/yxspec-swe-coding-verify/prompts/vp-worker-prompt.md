@@ -40,7 +40,7 @@ project_path:   <gate JSON effective_path>
 output_dir:     <$BDIR/verify/sequence>
 ```
 
-worker 把协议章节锚点 + 源码状态切换日志转换成 `verify_sequence.py` 可消费的 JSON 规约，
+worker 把协议章节锚点 + 源码状态切换日志转换成 `yxspec_swe_verify_sequence` 可消费的 JSON 规约，
 直接写 `$OUTPUT_DIR/{module}_handshake.json`（required_sequence / regression_patterns /
 repeat_limit_patterns / device_boot_anchor，字段以宿主定义为准）。**文件落盘即完成信号**，
 无落盘 = `handshake_file_not_landed` 判失败。

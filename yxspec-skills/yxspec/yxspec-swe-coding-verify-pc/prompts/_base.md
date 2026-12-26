@@ -72,7 +72,7 @@
 **使用规范：**
 
 1. **Gate Check 第一步** — `Read project/config/yxspec.json`
-2. **读取 JSON 字段** — 从 `spec_id` 字段取值；若配置不存在，先执行 `python3 yxspec/project/traceability/mounts/scripts/yxspec_naming.py ensure-config` 创建默认配置
+2. **读取 JSON 字段** — 从 `spec_id` 字段取值；若配置不存在，先执行 `yxspec_swe_yxspec_naming { command: 'ensure-config' }` 创建默认配置
 3. **将取到的值绑定到 `{spec_id}` 占位符**，全流程一致使用
 4. **派发 worker 时显式传递** — `prompt` 中包含 `spec_id: tlc25-2026`，worker 不再二次读取配置
 5. **文档示例字面量** — agent / command / template 中出现的 `SW-SRS-2026-001-SWR-FUN-0001`、`SYS-REQ-2026-001-SR-0001` 等具体 ID 均为**示例占位**，实际执行时以 `project/config/yxspec.json` 的 `spec_id` 取值为准
@@ -167,7 +167,7 @@ while round ≤ 3:
         停止并向用户报告剩余 findings    # 人工决策
     else:
         对 severity ∈ {blocker, major} 的 findings 逐条自动修复（Edit 现有产物）
-        每轮修复后重新运行对应阶段的自检脚本（如 scan_mdg.py validate）
+        每轮修复后重新运行对应阶段的宿主自检工具
         round += 1
 ```
 
@@ -279,14 +279,14 @@ while round ≤ 3:
 > 与 CLAUDE.md「时间记录规则」为**双通道冗余**，修改时两处核心规则文字必须同步。
 > 适用于「通用流程 Phase 0」生成的 task 文件及各阶段索引文件中的全部时间字段。
 
-- 获取时间命令（跨平台）：`python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))"`
+- 获取时间命令（宿主 shell）：`date '+%Y-%m-%d %H:%M:%S'`
 - 每个任务开始执行前，执行上述命令记录 started_at
 - 每个任务完成后，执行上述命令记录 finished_at，并计算 duration = finished_at - started_at
 - duration 格式：Xh Ym Zs（省略为零的高位，如 `5m 30s` 而非 `0h 5m 30s`）
-- 耗时计算（跨平台）：`python3 -c "from datetime import datetime; a=datetime.strptime('$T_START','%Y-%m-%d %H:%M:%S'); b=datetime.strptime('$T_END','%Y-%m-%d %H:%M:%S'); s=int((b-a).total_seconds()); h,m,sec=s//3600,s%3600//60,s%60; print((f'{h}h ' if h else '')+(f'{m}m ' if h or m else '')+f'{sec}s')"`
+- 耗时计算：以 `date` 取开始/结束时间后按秒差折算（由宿主 shell 或编排器计算）
 - 批次并行任务：每个 Worker 的 started_at 取 spawn 时间，finished_at 取 Worker 返回时间
 - 索引文件中的时间字段（如 plan_start、coding_start、ut_start 等）统一使用 `YYYY-MM-DD HH:mm:ss` 格式
-- **产物 frontmatter / 文档日期（强制）**：所有产出物（specs/\*.md、inputs/extracted/\*.md 等）的 frontmatter `date:` 字段及文档内「日期」列，**必须通过上述 python datetime 命令获取实时输出后原样填入**。模板中的 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即表示此格式，生成时必须替换为命令的实际输出值。**判据是来源而非值**：值必须来自命令实时输出，不得由 AI 自行推算/猜测/补零/截断；
+- **产物 frontmatter / 文档日期（强制）**：所有产出物（specs/\*.md、inputs/extracted/\*.md 等）的 frontmatter `date:` 字段及文档内「日期」列，**必须通过上述时间命令获取实时输出后原样填入**。模板中的 `{{DATETIME:YYYY-MM-DD HH:mm:ss}}` 占位符即表示此格式，生成时必须替换为命令的实际输出值。**判据是来源而非值**：值必须来自命令实时输出，不得由 AI 自行推算/猜测/补零/截断；
 
 ## 自动提交规则（强制）
 

@@ -21,13 +21,16 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**策略：doc-anchor（原始文档锚点预扫，确定性脚本）** —— 对 `${SWR}/swe-swr-config.yaml` domains[*].docs[*] 声明的每个 .md 文档扫 H1,2,3,4 章节锚点（非需求章节自动过滤），落盘锚点索引。
+**策略：doc-anchor（原始文档锚点预扫，确定性宿主工具）** —— 对 `${SWR}/swe-swr-config.yaml` domains[*].docs[*] 声明的每个 .md 文档扫 H1,2,3,4 章节锚点（非需求章节自动过滤），落盘锚点索引。
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/index-doc-anchor.py --config ${SWR}/swe-swr-config.yaml --out ${SWR}/doc_anchor_index.json
+```
+
+```
+yxspec_swe_index_doc_anchor { config: '${SWR}/swe-swr-config.yaml', out: '${SWR}/doc_anchor_index.json' }
 ```
 
 **结果判定**（读 JSON stats）：

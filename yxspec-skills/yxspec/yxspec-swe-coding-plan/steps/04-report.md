@@ -11,8 +11,8 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-plan'
 
 **完成报告**（编排器直接输出，不下沉 worker；旧命令步骤 14 迁移）——批次反查定位后读产物汇总两部分：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 BDIR=project/tasks/coding-$BATCH
 INDEX=$BDIR/coding-plan-index.md
 SPAWN=$BDIR/plan/.spawn
@@ -24,11 +24,11 @@ SPAWN=$BDIR/plan/.spawn
 
 **③ 隐性需求承载机械门（C-IMP，文档存在时硬门）**：逐条核对每个模块承载的 IMP 是否全部进入其编码计划的 `business_tasks[].swr_ids`，且未挂入非承载模块；rc≠0 → 本批次不得报告完成，列出偏离条目回到对应模块的计划步：
 
-```bash
-TE=$(python3 project/traceability/mounts/scripts/track_env.py) || exit $?; eval "$TE"
+```
+yxspec_swe_track_env { }
 DOC="project/inputs/baselines/${TRACK:+$TRACK-}implicit-swr_srs.md"
-[ -e "$DOC" ] && python3 .agents/skills/yxspec-swe-coding-plan/scripts/implicit_coverage.py check-plan \
-  --doc "$DOC" --plan-dir $BDIR/plan
+# 仅当 $DOC 存在时：
+yxspec_swe_implicit_coverage { command: 'check-plan', doc: '$DOC', planDir: '$BDIR/plan' }
 ```
 
 输出 JSON 的 `errors[]`：`C-IMP 未覆盖`（承载但未落计划）/ `归属偏离`（计划挂入非承载模块）/ `无计划文件`（承载模块缺计划）逐条列出，不得自行豁免。

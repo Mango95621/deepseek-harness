@@ -13,7 +13,7 @@
 - `fatal.hits` 所有关键字均为 0
 
 业务空闲（窗口期无日志增长）不算 unstable。fix loop 重试沿用同一窗口值保持判定一致性。
-S1 不单独管 `cat_log.py`，沿用 run 步骤 4 入口的 `--start` 与收尾的 `--stop`。
+S1 不单独管 `cat_log`，沿用 run 步骤 4 入口的 `--start` 与收尾的 `--stop`。
 
 ## 语义边界（防误读）
 

@@ -54,5 +54,5 @@ UI 业务契约（`sw-ui-business-contract-*.json`）登记 HMI 消息/IPC 回�
 
 ## UIUE 旁路契约（不改 registry）
 
-UIUE 接口事实不写入 `sw-contract-registry-*.json`（该文件由 scan_arch 生成，多副本维护，不增字段）。UIUE 侧契约独立落盘为 `project/specs/sw-arch/<track>/sw-uiue-api-contract-<spec>.json`（schema `uiue-api-contract/v1`：事实路径、`facts_tree_sha256`、`validation.status`、`bindings`、消费规则），决议对账结果在 `project/inputs/extracted/swe-arch/<track>/uiue-plan-check.json`。下游 swe-coding-plan 的 UIUE 模块闸门读取这两份文件（见 coding-plan UIUE 专项）。
-- 契约 `validation.status != pass` → UIUE 模块规划 block；`facts_tree_sha256` 与当前源摘要不一致（`uiue_api_extract.py --check` rc=3）→ block 并要求重跑 arch-if if-plan 步。
+UIUE 接口事实不写入 `sw-contract-registry-*.json`（该文件由宿主工具 `yxspec_swe_scan_arch { variant: 'arch-if', command: 'contract-registry-build', ... }` 生成，不增字段）。UIUE 侧契约独立落盘为 `project/specs/sw-arch/<track>/sw-uiue-api-contract-<spec>.json`（schema `uiue-api-contract/v1`：事实路径、`facts_tree_sha256`、`validation.status`、`bindings`、消费规则），决议对账结果在 `project/inputs/extracted/swe-arch/<track>/uiue-plan-check.json`。下游 swe-coding-plan 的 UIUE 模块闸门读取这两份文件（见 coding-plan UIUE 专项）。
+- 契约 `validation.status != pass` → UIUE 模块规划 block；`facts_tree_sha256` 与当前源摘要不一致（`yxspec_swe_uiue_api_extract { check: '<facts>' }` rc=3）→ block 并要求重跑 arch-if if-plan 步。

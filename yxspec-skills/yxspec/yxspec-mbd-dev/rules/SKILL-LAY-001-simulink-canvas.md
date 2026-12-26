@@ -96,7 +96,7 @@
 2. **② 同边相邻端口行距**：同一侧相邻端口行距（pitch）必须 ≥ 15px（标签最小可读带余量）；<15px 判 R-08 违规。**②-a端口卡同级行距一致**：同一端口卡列（相同 x/y 列）的 Inport/Outport 卡，相邻卡间距必须一致（相互偏差 ≤2px）且 ≥ 卡高+2px；同列卡矩形两两不得重叠。
 3. **端口名来源**：Stateflow 宿主 = 图表接入数据名（Stateflow.Data Scope=Input/Output，按 Port 序）；普通子系统 = 内部端卡名。
 4. **修复路径（仅几何）**：①违约 → 加宽目标块使 `W ≥ lw_in + lw_out + 4`（建议 ≥95px 的整 10~20px 档），并连带重排相邻端口卡保持 §3 间距（模块-端口 ≥40px）；②违约 → 增大块高/重排端口。
-5. **验证器**：verify_layout.m 对全部画布块执行 R-08①（`band_check`，==3c 桶）、R-08②-a（`card_pitch_check`，==3b 桶；同列判据 20px 同带）、**R-08② 同边行距（`port_gap_check`，==3d 桶）**；python verify_systems 同名检查（可用 XML 层端口名时生效）。
+5. **验证器**：verify_layout.m 对全部画布块执行 R-08①（`band_check`，==3c 桶）、R-08②-a（`card_pitch_check`，==3b 桶；同列判据 20px 同带）、**R-08② 同边行距（`port_gap_check`，==3d 桶）**；布局工具 `verify_systems` 同名检查（可用 XML 层端口名时生效）。
 
 > 实例：SceneRun 块边缘 in14(pwrLv1, 6 字符=42px) 与 out3(welcSel, 7 字符=49px) 同行 y=385，块宽 60px < 42+49+4=95px，重叠约 31px → 半径修复：宿主加宽至 110px，Out 卡组右移至 [370,445]，块宽/间距复核 95≤110、端口间距≥40 全部达标。
 

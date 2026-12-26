@@ -39,10 +39,8 @@ echo "gate: 输入就绪（3 项）"
 
 **④ 完整性裁决**（每份生成后逐份跑；rc≠0 按 issues 修正重写，不得带病派发）：
 
-```bash
-python3 project/traceability/mounts/scripts/brief_check.py --brief-dir project/inputs/extracted/swe-ut --queue project/tasks \
-  --dep-dir project/inputs/extracted/swe-ut --prefix sw-ut-brief-mod \
-  --template project/traceability/mounts/templates/sw-ut-brief.md.tpl --json
+```
+yxspec_brief_check { briefDir: 'project/inputs/extracted/swe-ut', queue: 'project/tasks/task_sw_ut.json', depDir: 'project/inputs/extracted/swe-ut', prefix: 'sw-ut-brief-mod', template: 'project/traceability/mounts/templates/sw-ut-brief.md.tpl', json: true }
 ```
 
 裁决四项（`--json` stats：`briefs_total / scope_pass / scenario_rows / obligation_rows / hint_rows`）：① scope_check PASS（§1.1 表格判定列 = PASS）；② 必备章节齐（§1/§1.1/§2/§3.1~§3.5/§4）；③ §3.2 行数 = 场景矩阵行数、§3.3 行数 = obligations 数、§3.4 行数 = hints 数（1:1 抄写计数）；④ §1 source_files_impl 与 dep json 逐字一致。计数抄进步指标台账，spawn-ut-workers 反检同源消费。

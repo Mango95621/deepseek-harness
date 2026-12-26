@@ -20,13 +20,8 @@ echo "gate: 输入就绪（6 项）"
 
 **策略：five-gates（五门前置检查）** —— 一条命令逐项裁决，rc≠0（硬门）停步；逐项结论向用户复述。
 
-```bash
-python3 project/traceability/mounts/scripts/check.py --sw-arch-glob "project/specs/sw-arch/**/sw-arch-*.md" \
-  --sw-if-globs "project/specs/sw-arch/sw-if/sw-if-*.md,project/specs/sw-arch/sw-if/sw-if-*-index.md" --review-glob "project/tasks/coding-do/review-swe_coding-*.md" \
-  --review-pass-verdicts "approved,conditional" \
-  --review-rejected-verdict "rejected" \
-  --g4-required "project/tests/CMakeLists.txt,project/tests/integration/CMakeLists.txt,project/tests/reports/generate_it_report.py" --al-linux-dir project/source/app_src/al/linux \
-  --snapshot project/traceability/invocations/swe-integration-verify/gate.json --json
+```
+yxspec_swe_integration_check { swArchGlob: 'project/specs/sw-arch/**/sw-arch-*.md', swIfGlobs: 'project/specs/sw-arch/sw-if/sw-if-*.md,project/specs/sw-arch/sw-if/sw-if-*-index.md', reviewGlob: 'project/tasks/coding-do/review-swe_coding-*.md', reviewPassVerdicts: 'approved,conditional', reviewRejectedVerdict: 'rejected', g4Required: 'project/tests/CMakeLists.txt,project/tests/integration/CMakeLists.txt,project/tests/reports/generate_it_report.py', alLinuxDir: 'project/source/app_src/al/linux', snapshot: 'project/traceability/invocations/swe-integration-verify/gate.json', json: true }
 ```
 
 五门判定表（旧文 Step 1 逐字；`rc=0` = 硬门全过，warnings 随 JSON 带 soft 门结论）：

@@ -22,17 +22,15 @@ echo "gate: 输入就绪（2 项）"
 
 **① 备料（当前窗口全部待派模块一次做完；零派发回合）**——读 `project/tasks` 取 `done: false` 模块，按 `new,evolve` 优先级排序（new → evolve）；每模块确认 brief 在位：`project/inputs/extracted/swe-ut/sw-ut-brief-mod-{nnn}.md`（缺失 → `--goto brief-pack` 补做，不派发）；打点 `T_ut_start`（bash 取时间戳）写队列行 `ut_start / status=in_progress`；role prompt 原件只读一份，禁止逐模块重读定义文件。
 
-**②a 机械渲染 role prompt（单次渲染 / 确定性 / 边界不变，LD-018 + LD-027）**——派发前用 `project/traceability/mounts/scripts/render_prompt.py` 按锚点映射表把 role prompt 渲染落盘 `project/traceability/dispatch/` 并计 sha256（**渲染产物全文不经主 agent 上下文**；主 agent 只消费 stderr 诊断行）：
+**②a 机械渲染 role prompt（单次渲染 / 确定性 / 边界不变，LD-018 + LD-027）**——派发前用 `yxspec_render_prompt` 按锚点映射表把 role prompt 渲染落盘 `project/traceability/dispatch/` 并计 sha256（**渲染产物全文不经主 agent 上下文**；主 agent 只消费诊断字段 `data`）：
+
+```
+yxspec_render_prompt { prompt: 'project/traceability/mounts/prompts/ut-worker.md', map: ['{module_name}=${MODULE_NAME}', '{nnn}=${MODULE_NUMBER}', '{NNN}=${MODULE_NUMBER}'], require: ['{module_name}', '{nnn}', '{NNN}'] }
+```
+
+将返回的 `output` 写入 `project/traceability/dispatch/prompt_ut_${MODULE_ID}.md` 后计算哈希：
 
 ```bash
-python3 project/traceability/mounts/scripts/render_prompt.py \
-  --prompt project/traceability/mounts/prompts/ut-worker.md \
-  --map "{module_name}=${MODULE_NAME}" \
-  --map "{nnn}=${MODULE_NUMBER}" \
-  --map "{NNN}=${MODULE_NUMBER}" \
-  --require "{module_name}" --require "{nnn}" \
-  --require "{NNN}" \
-  > project/traceability/dispatch/prompt_ut_${MODULE_ID}.md      # stdout=渲染产物，直接落盘
 sha256sum project/traceability/dispatch/prompt_ut_${MODULE_ID}.md    # → prompt_sha256
 ```
 
@@ -74,11 +72,8 @@ retry_fix_context: <仅 retry 时携带上轮失败原因；本流程 source 未
 
 **③ 回收判定（每模块 worker 返回后；不信任摘要口播，先独立反检）**：
 
-```bash
-python3 project/traceability/mounts/scripts/collect_check.py --module-id MOD-{NNN} --queue project/tasks \
-  --tests-dir project/tests/unit --trace-dir project/tests/reports/traceability \
-  --brief project/inputs/extracted/swe-ut/sw-ut-brief-mod-{nnn}.md \
-  --summary-file project/traceability/invocations/swe-ut-worker/MOD-{NNN}.json --json
+```
+yxspec_collect_check { moduleId: 'MOD-{NNN}', queue: 'project/tasks/task_sw_ut.json', testsDir: 'project/tests/unit', traceDir: 'project/tests/reports/traceability', brief: 'project/inputs/extracted/swe-ut/sw-ut-brief-mod-{nnn}.md', summaryFile: 'project/traceability/invocations/swe-ut-worker/MOD-{NNN}.json', json: true }
 ```
 
 - rc=0 → 队列行置 `done=true / status=done / test_count / ut_done_at=T_ut_done / duration`；槽位释放即补派下一模块（补派同样先备料再成批发起）

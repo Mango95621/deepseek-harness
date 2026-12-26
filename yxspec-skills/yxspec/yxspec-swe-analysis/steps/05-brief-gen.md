@@ -21,14 +21,16 @@ done
 echo "gate: 输入就绪（2 项）"
 ```
 
-**策略：domain-brief（逐域 brief 确定性渲染，脚本）** —— 每个 config 域一份 worker brief 落盘 `${SWR}/swe-swr-brief-<domain>.md`（同输入同字节）。
+**策略：domain-brief（逐域 brief 确定性渲染，宿主工具）** —— 每个 config 域一份 worker brief 落盘 `${SWR}/swe-swr-brief-<domain>.md`（同输入同字节）。
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/brief-domain-brief.py --config ${SWR}/swe-swr-config.yaml \
-  --prd-index ${SWR}/prd_index.json --out-dir ${SWR}
+```
+
+```
+yxspec_swe_brief_domain_brief { config: '${SWR}/swe-swr-config.yaml', prdIndex: '${SWR}/prd_index.json', outDir: '${SWR}' }
 ```
 
 brief 结构（旧 V2.9 同构，worker 的唯一调度指南）：§0 manifest（shard_id / 输出路径 / temp_id 前缀 / prd_id_pattern / prd_link_prefix）→ §1 本域 PRD 表（+ §1.A 最高优先级约束段——answered-decisions / pre-clarify 文件存在才注入，只给路径与规则引用）→ §2 原始文档路径索引（+ §2.1 锚点速查——`${SWR}/doc_anchor_index.json` 存在才渲染；+ §2.2/§2.3 跨域协议表——config.protocol_anchors 配置了才有；产品级隐性需求 `implicit-prd/<track>` 经 config-inject-implicit 挂入本域 `docs[]` 后随 §2 索引带出，Worker 据此 Read 吸收隐性条目；+ §2.4 UIUE 交互单元清单——`${SWR}/uiue_link_matrix.json`（uiue-link 步产物）存在才渲染，按 owner_domain 切片列本域必承接 UXU 与通道 token，矩阵仍有 redispatch 时本步 rc=1 拒绝生成）→ §3 ASIL 推导表 → §4 邻域摘要 → §6 输出约束（本域实例化参数 + C1~C28 自检清单指针）。
@@ -39,7 +41,7 @@ brief 结构（旧 V2.9 同构，worker 的唯一调度指南）：§0 manifest�
 - `empty_domains` 非空 → 0 PRD 域已如实渲染（brief §1 为空表）；是否拆并该域属 shard-plan 调整范畴，本步不静默剔除
 - `doc_anchor_index_loaded=false` → §2.1 未注入（防漏机制未启用），提示可回 doc-anchor-index 步补扫
 
-> 通用 worker 规则（25 条第一原则）**不在 brief 重述**——brief 只承载本域实例化参数，规则权威在 `project/traceability/mounts/scripts/` 同源的 worker role prompt（worker-spawn 步注入），避免双份维护漂移。
+> 通用 worker 规则（25 条第一原则）**不在 brief 重述**——brief 只承载本域实例化参数，规则权威在同源的 worker role prompt（`prompts/swe-analysis-worker.md`，worker-spawn 步注入），避免双份维护漂移。
 >
 > 幂等：同 config + 同 prd_index 重跑产物字节相同，覆盖写。
 

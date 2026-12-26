@@ -43,5 +43,5 @@ spawn 前为每个 in_flight 模块预写 `project/inputs/extracted/swe-arch/.sp
 路径无效 → retry 1 次（IF-B8）；仍 fail → `if_mod_status=failed` + UF(`brief_path_invalid`) + 跳过 + continue。
 
 ## UIUE 可选键（仅UIUE/HMI 模块，非 UIUE 模块省略）
-- `uiue_api_facts`：字面须为 `project/inputs/extracted/swe-arch/<track>/uiue-api-facts.json`（UIUE 接口事实包，由 if-plan 步 `uiue_api_extract.py` 提取）。
+- `uiue_api_facts`：字面须为 `project/inputs/extracted/swe-arch/<track>/uiue-api-facts.json`（UIUE 接口事实包，由 if-plan 步 host 工具 `yxspec_swe_uiue_api_extract` 提取）。
 - `uiue_binding`：`HMI-View` | `HMI-Control` | `HMI-Model`，取事实包 `bindings[<binding>]` 作为候选集合；`excluded` 内符号不得进入产品接口。`HMI-Model` 含业务输入 subject、业务入口 `biz_*` 与出站命令 `hmi_cmd_*`（均须在 `uiue-signal-binding.json`（信号绑定表） 中有绑定，见 steps/01）。

@@ -62,7 +62,7 @@ description: MBD 模型合规检查规则库（MAB/JMAAB）—— 109 条规则�
 | 场景 | 方式 |
 |------|------|
 | **无 MATLAB（AI 侧）** | 解析 slx 内 XML（`simulink/systems/system_*.xml` + `stateflow/chart_*.xml`），按规则目录做确定性检查（命名/结构/布局/信号对象），输出检查报告 |
-| **有 MATLAB（模型侧）** | `ModelAdvisor.run(Systems, CheckIDList)` 对接规则清单（CheckID 格式 `mathworks.jmaab.<rule>`，如 `mathworks.jmaab.ar_0001`；jmaab 120 检查位于 `toolbox/slcheck/styleguide/+slcheck/+jmaab/`，R2025b 实测可用），+ 仿真校核（G5 动态部分）。⚠️ **互斥约定（2026-08-27 C 方案）**：ModelAdvisor.run 为 MATLAB 落盘调用，执行前后必须走跨技能互斥锁 `python3 <script_dir>/matlab_lock.py`（`matlab_locked()` 上下文或 CLI probe 自检）——与 verify_layout / audit_model / run_mil_batch 同一把全机锁；锁不可得时如实标 BLOCKED 排队重试，禁止无锁裸跑 |
+| **有 MATLAB（模型侧）** | `ModelAdvisor.run(Systems, CheckIDList)` 对接规则清单（CheckID 格式 `mathworks.jmaab.<rule>`，如 `mathworks.jmaab.ar_0001`；jmaab 120 检查位于 `toolbox/slcheck/styleguide/+slcheck/+jmaab/`，R2025b 实测可用），+ 仿真校核（G5 动态部分）。⚠️ **互斥约定（2026-08-27 C 方案）**：ModelAdvisor.run 为 MATLAB 落盘调用，执行前后必须走跨技能互斥锁 `yxspec_swe_matlab_lock`（`command: 'probe'` 自检）——与 verify_layout / audit_model / run_mil_batch 同一把全机锁；锁不可得时如实标 BLOCKED 排队重试，禁止无锁裸跑 |
 | **人工复核** | 理由/参见类规则（需判断的）由 review 复核 |
 
 **检查报告格式**：`#` 规则ID、`判定`（PASS/FAIL/WAIVED）、`依据`（XML 位置/截图）、`偏离理由`（WAIVED 必填）。

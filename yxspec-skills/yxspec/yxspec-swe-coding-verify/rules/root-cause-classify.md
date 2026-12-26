@@ -86,5 +86,5 @@ id 未超范围）；仅当实参合法且根因确为 PC 无 NV seed/硬件时�
 | `protocol_compliance` | mqtt-check result（字段失配/CMD handler 缺失/参数读写无回包）；rs485-check result（帧结构/校验/长度/枚举/心跳序号失配，锚点 `proto_485.c`/`comm_rs485.c`；观察项 ADDR-MAP 等不驱动修复） | case_id, field, expected, actual, protocol_anchor, retest_k, source_file, candidate_modules, fix_hint |
 
 > protocol_compliance 结构化字段（case_id/field/expected/actual/protocol_anchor/retest_k）走 `extra_context`，
-> 字段级精准指引写入 `fix_hint`（build_fix_context.py 透传，不被通用模板覆盖）。三元组卡死检测按
+> 字段级精准指引写入 `fix_hint`（`yxspec_build_fix_context` 透传，不被通用模板覆盖）。三元组卡死检测按
 > `(case_id, field)` 细化，多字段协议缺陷可多轮逐个修复不被误判早停。BLOCKED VP 不进 fix loop。

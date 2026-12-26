@@ -20,7 +20,7 @@ worker.md 文件本体保留**完整内容**（不强制运行时 Read），在�
 <!-- END _shared/timestamp-convention.md -->
 ```
 
-未来可写 `update_workers_from_shared.py` 构建脚本批量同步，但不在当前实施范围。
+未来可由构建脚本批量同步，但不在当前实施范围。
 
 ## 不抽
 

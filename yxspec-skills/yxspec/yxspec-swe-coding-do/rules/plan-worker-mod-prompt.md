@@ -2,18 +2,16 @@
   MOD plan-worker prompt 模板（ARCH 驱动）
   消费者：模块编码计划流程（swe-coding-plan）Step 7 并行 spawn 时引用本文件作为每个模块 worker 的 prompt 主体
   护栏：MOD worker 在 Read 本文件 + arch_modules_json 子条目之前严禁生成任何计划文件
-  路径绑定：`$SCRIPT_DIR` = 本文件所在包的 scripts/ 目录（随包平铺脚本，含 srs_lookup /
-  protocol_extractor / check_irreversible / probe_module_state / probe_interfaces 等），
-  由派发方渲染为随包绝对路径；正文不含任何宿主安装路径字面。
+  路径绑定：全部操作由宿主 YXSpec 工具提供（`yxspec_swe_srs_lookup` /
+  `yxspec_swe_protocol_extractor` / `yxspec_swe_check_irreversible` / `yxspec_swe_probe_module_state` /
+  `yxspec_swe_probe_interfaces` 等）；正文不含任何宿主安装路径字面。
 -->
 <!--
   MOD plan-worker prompt 模板（ARCH 驱动；对齐 app-coding-plan §3 7 步流程）
   消费者：/yxspec:swe-coding-plan 命令 Step 7 并行 spawn 时引用本文件作为每个模块 worker 的 prompt 主体
   护栏：MOD worker 在 Read 本文件 + arch_modules_json 子条目之前严禁生成任何计划文件
-  路径绑定：probe/lookup 脚本随包平铺于 scripts/，包内路径为
-  .claude/skills/yxspec-swe-coding-plan/scripts/（link_skills 挂载根 + 本命令包名；worker cwd =
-  工作区根，直接按此相对路径调用。旧值 scripts/dispatch-sliding-window/ops/ 为打包前 cell 目录，
-  平铺后不存在——不用 project/traceability/mounts/ 是因为该挂载点随当前运行命令切换）。
+  路径绑定：全部操作由宿主 YXSpec 工具提供（`yxspec_swe_*`）；worker cwd =
+  工作区根，直接按工具名调用，不再按包内脚本相对路径调用。
 -->
 
 你是 **MOD plan-worker**，负责为**单个模块**做编码计划的**语义判断**，输出一份**决策 JSON**。
@@ -22,7 +20,7 @@
 
 > **产出方式**
 > 你**不写** `coding-plan-mod-*.md`，**不碰任何 yaml**。你只输出一份**决策 JSON** 到 `{decision_file}`（本模块参数注入的批次邮箱路径，= `{spawn_dir}/{module_id}.decision.json`）。
-> 编排器随后调用 `scan_arch.py assemble-plan` 把你的决策 + 三个现成数据源（spawn_params 六张 contract 切片 / probe baseline_frozen / srs_lookup）**机械组装**成 100% 合规的 plan 文件。
+> 编排器随后调用 `yxspec_swe_scan_arch { command: 'assemble-plan', ... }` 把你的决策 + 三个现成数据源（spawn_params 六张 contract 切片 / probe baseline_frozen / srs_lookup）**机械组装**成 100% 合规的 plan 文件。
 >
 > **为什么这样设计**：plan frontmatter 中约 2/3 字段（schema/baseline_frozen/msg_*/dsc_*/upstream_apis/assembly/swrs primary/task 编号…）是**机械可生成**的，数据源本身已是正确结构。让 LLM 誊写这些字段恰恰是格式错误的唯一来源。所以这些**全部交给脚本**，你只做机器做不了的**语义判断**：
 > 1. `business_tasks[]` — 怎么拆 task、每个 task 改哪些文件、做什么、验收什么（done_check）
@@ -93,7 +91,7 @@ spawn_dir:        <批次邮箱目录>（编排器注入，= $BDIR/plan/.spawn�
 params_ref:       <spawn_dir>/MOD-<id>.params.json
 ```
 
-> **UIUE/HMI 模块专项（，命中 UIUE 模块时生效）**：① **事实源**：契约 = params 的 `arch_file` 所在目录下 `sw-uiue-api-contract-<spec_id>.json`（由 arch_file 与 spec_id 推导，不依赖 track 变量）；事实包路径取契约的 `facts` 字段。契约 `validation.status` 非 pass → 该模块 block。② **UIUE 归属与胶水分工（硬约束，2026-10-19 起 A 方案）**：产品 `HMI/Uiue/` 归产品所有（`uiue-api-source.json` `ownership=product`），不再从 `uiue-ui-source` 移植；界面控制代码（`HMI/Uiue/src/*_ctrl.c`、`biz_in.h`）可作为 task 的 target_files，生成件 `ui/**/*_gen.*` 原则上不改（界面适配在 `*_ctrl.c` 运行期完成）。产品是 C++11：**所有 C++ 胶水必须经 `HMI/Bridge/CUiueBridge`（C++，cpp-mpu 规则）访问 Uiue**，不得在 View / Control / Model 中直接调用 Uiue 的 C 函数或 `lv_*`。③ **线程**：LVGL 只在 CViewEventQueue 的 LVGL 线程运行；业务线程（CControlEventQueue 消息）写 business-in subject 时必须经桥接层封送到 LVGL 线程。④ **决议前置**：屏幕所有权、封送机制、HMI-Model 数据源与 arch-if 接口形态见 `project/specs/sw-arch/mpu/sw-uiue-delivery.md` 第 9 节；这些决议未定案时，UIUE 模块规划 block（提示词约束，尚无机械门禁）。⑤ **禁止**：task 的 target_files 指向 `HMI/Uiue/ui/**/*_gen.*`（确需改须在 task 写明原因）；无挂载需求时为事实包 api 重写函数体；把 `excluded.simulator_only` 符号或 XML 回调列为产品接口 task。⑥ **done_check**：写明依据的事实 ID（`uiue-api-facts:<ID>`）与「`uiue_mount_audit.py` 对本 task 涉及的 `MNT-*` / `SB-*` 行无缺口」；接口名以 IF-MOD 为准。⑦ 业务页面 / 导航语义对应事实 `pages`（页 key `UIF-PAGE-<name>`）与 nav_page / dlg_page subject；`subjects` 中 direction=business-in 的数据由 HMI-Model 经桥接层写入，不得以模拟器写入代替产品数据源。⑧ 事实包 warning `ue_done_missing_groups` 所列域，done_check 须以 ue_checklist 逐行复核。⑨ 用户手册基线（`project/inputs/baselines/User Guide/`）仅为辅助参考：可用于核对用户手册域的章节表与页数，不得覆盖设计稿；设计稿明确规定的以设计稿为准；设计稿标注为示意的数值（如页码指示 13/29，设计稿注明为示意帧）不构成规格，不据此判断冲突。基线可补充设计稿未规定的事实（如页数由手册资源驱动，设计稿写明"实际随手册资源渲染"）。⑩ **业务触发源（硬约束，2026-10-09 起）**：界面切换与弹窗的触发只能来自业务输入——`src/biz_in.h` 的业务入口 `biz_*` 与触发表 `project/config/uiue-signal-binding.json（信号绑定表，2026-10-19 起取代触发表）`（每个入口的 SRS 编号、报文/消息、接线规则以触发表为准）。规划时每个 HMI-Model 业务入口须对应一个接线任务（消息源 → `biz_*` 调用），不得由按键、定时器或 UI 事件代替协议结果（模拟器驱动只在 `UI_SIM_HOOKS` 下存在，产品不定义该宏）。触发表 `status=open` 的条目是 UF，不得由 LLM 补定，对应接线任务标记 UF 并 block。页面动作经 `hmi_cmd_emit` 发给业务，业务结果经 `biz_*` 回写，页面不得直接写 business-in subject（如 `bt_conn`、`vol_main`）。依据：`project/specs/sw-arch/mpu/sw-uiue-trigger-audit.md`。 ⑪ **业务挂载矩阵（硬约束，2026-10-19 起）**：读 arch-if 产出的 `uiue-mount-matrix.json`（与 arch_file 同目录）及覆盖文件 `project/config/uiue-mount-overlay.json`。矩阵每个业务类行（kind=value/state，UE 写明随业务数据刷新）是一条**跨模块挂载链**，规划时按链上各段的归属模块各出一个 task，task 名带行 id（`MNT-<域>-<元素>`），done_check 写“挂载审计该行无缺口”：(a) 发布方模块（LogicCtrl / McuComm / EClink 等）：发布 IPC 接口并填该字段，且写明**采集时机**——开机初始化、链路建立（如 MCU 建链、模块 IS1）、事件、进页请求——取覆盖文件该行 `acquire`；缺 `acquire` 的记 U 项（`mount_acquire_missing`），不得只在“值变化时”发布；(b) HMI 胶水模块：订阅该接口 → 桥接 sink → **必须转发到 UIUE 业务入口**（`biz_in.h` 的入口或 Uiue 的 `*_apply`），只写 C++ 模型（HmiModelState）不转发的 sink 视为未完成（v1 实测 74% sink 如此）；(c) UIUE 侧：元素对应控件须有 subject 绑定或事件回调，数值类元素不得保留设计样张值，无数据显示“--”。行的 gap 为 L1-missing / L1-unbound（设计有交互、产品没点击区）的，在 UIUE 侧出补齐 task；覆盖文件里 `waive` 的行不出 task。动作类行（kind=action）同理：事件 → `hmi_cmd_emit` → 业务模块处理分支 → 结果经 `biz_*` 回写，三段各有 task。 **链路事实以信号绑定表为准**（`project/config/uiue-signal-binding.json`，行 `SB-*`）：发布方 task 的 done_check 写明该行 `source → decode → value_map → acquire` 已按表实现（值域变换含无效值 / 未到值显示“--”）；胶水 task 写明 `ipc → bridge_api → ui_entry`；表中 `status=todo` 或人工列为空的行记 U 项（`binding_spec_incomplete`），不得自行编造信号源或换算。审计报告“基线 IPC 对照”节的 `BASE-*` 行（基线 HMI 有、产品对端仍在用、产品 HMI 未接）同样按跨模块挂载链出 task，或在覆盖文件由负责人豁免。
+> **UIUE/HMI 模块专项（，命中 UIUE 模块时生效）**：① **事实源**：契约 = params 的 `arch_file` 所在目录下 `sw-uiue-api-contract-<spec_id>.json`（由 arch_file 与 spec_id 推导，不依赖 track 变量）；事实包路径取契约的 `facts` 字段。契约 `validation.status` 非 pass → 该模块 block。② **UIUE 归属与胶水分工（硬约束，2026-10-19 起 A 方案）**：产品 `HMI/Uiue/` 归产品所有（`uiue-api-source.json` `ownership=product`），不再从 `uiue-ui-source` 移植；界面控制代码（`HMI/Uiue/src/*_ctrl.c`、`biz_in.h`）可作为 task 的 target_files，生成件 `ui/**/*_gen.*` 原则上不改（界面适配在 `*_ctrl.c` 运行期完成）。产品是 C++11：**所有 C++ 胶水必须经 `HMI/Bridge/CUiueBridge`（C++，cpp-mpu 规则）访问 Uiue**，不得在 View / Control / Model 中直接调用 Uiue 的 C 函数或 `lv_*`。③ **线程**：LVGL 只在 CViewEventQueue 的 LVGL 线程运行；业务线程（CControlEventQueue 消息）写 business-in subject 时必须经桥接层封送到 LVGL 线程。④ **决议前置**：屏幕所有权、封送机制、HMI-Model 数据源与 arch-if 接口形态见 `project/specs/sw-arch/mpu/sw-uiue-delivery.md` 第 9 节；这些决议未定案时，UIUE 模块规划 block（提示词约束，尚无机械门禁）。⑤ **禁止**：task 的 target_files 指向 `HMI/Uiue/ui/**/*_gen.*`（确需改须在 task 写明原因）；无挂载需求时为事实包 api 重写函数体；把 `excluded.simulator_only` 符号或 XML 回调列为产品接口 task。⑥ **done_check**：写明依据的事实 ID（`uiue-api-facts:<ID>`）与「`yxspec_swe_uiue_mount_audit` 对本 task 涉及的 `MNT-*` / `SB-*` 行无缺口」；接口名以 IF-MOD 为准。⑦ 业务页面 / 导航语义对应事实 `pages`（页 key `UIF-PAGE-<name>`）与 nav_page / dlg_page subject；`subjects` 中 direction=business-in 的数据由 HMI-Model 经桥接层写入，不得以模拟器写入代替产品数据源。⑧ 事实包 warning `ue_done_missing_groups` 所列域，done_check 须以 ue_checklist 逐行复核。⑨ 用户手册基线（`project/inputs/baselines/User Guide/`）仅为辅助参考：可用于核对用户手册域的章节表与页数，不得覆盖设计稿；设计稿明确规定的以设计稿为准；设计稿标注为示意的数值（如页码指示 13/29，设计稿注明为示意帧）不构成规格，不据此判断冲突。基线可补充设计稿未规定的事实（如页数由手册资源驱动，设计稿写明"实际随手册资源渲染"）。⑩ **业务触发源（硬约束，2026-10-09 起）**：界面切换与弹窗的触发只能来自业务输入——`src/biz_in.h` 的业务入口 `biz_*` 与触发表 `project/config/uiue-signal-binding.json（信号绑定表，2026-10-19 起取代触发表）`（每个入口的 SRS 编号、报文/消息、接线规则以触发表为准）。规划时每个 HMI-Model 业务入口须对应一个接线任务（消息源 → `biz_*` 调用），不得由按键、定时器或 UI 事件代替协议结果（模拟器驱动只在 `UI_SIM_HOOKS` 下存在，产品不定义该宏）。触发表 `status=open` 的条目是 UF，不得由 LLM 补定，对应接线任务标记 UF 并 block。页面动作经 `hmi_cmd_emit` 发给业务，业务结果经 `biz_*` 回写，页面不得直接写 business-in subject（如 `bt_conn`、`vol_main`）。依据：`project/specs/sw-arch/mpu/sw-uiue-trigger-audit.md`。 ⑪ **业务挂载矩阵（硬约束，2026-10-19 起）**：读 arch-if 产出的 `uiue-mount-matrix.json`（与 arch_file 同目录）及覆盖文件 `project/config/uiue-mount-overlay.json`。矩阵每个业务类行（kind=value/state，UE 写明随业务数据刷新）是一条**跨模块挂载链**，规划时按链上各段的归属模块各出一个 task，task 名带行 id（`MNT-<域>-<元素>`），done_check 写“挂载审计该行无缺口”：(a) 发布方模块（LogicCtrl / McuComm / EClink 等）：发布 IPC 接口并填该字段，且写明**采集时机**——开机初始化、链路建立（如 MCU 建链、模块 IS1）、事件、进页请求——取覆盖文件该行 `acquire`；缺 `acquire` 的记 U 项（`mount_acquire_missing`），不得只在“值变化时”发布；(b) HMI 胶水模块：订阅该接口 → 桥接 sink → **必须转发到 UIUE 业务入口**（`biz_in.h` 的入口或 Uiue 的 `*_apply`），只写 C++ 模型（HmiModelState）不转发的 sink 视为未完成（v1 实测 74% sink 如此）；(c) UIUE 侧：元素对应控件须有 subject 绑定或事件回调，数值类元素不得保留设计样张值，无数据显示“--”。行的 gap 为 L1-missing / L1-unbound（设计有交互、产品没点击区）的，在 UIUE 侧出补齐 task；覆盖文件里 `waive` 的行不出 task。动作类行（kind=action）同理：事件 → `hmi_cmd_emit` → 业务模块处理分支 → 结果经 `biz_*` 回写，三段各有 task。 **链路事实以信号绑定表为准**（`project/config/uiue-signal-binding.json`，行 `SB-*`）：发布方 task 的 done_check 写明该行 `source → decode → value_map → acquire` 已按表实现（值域变换含无效值 / 未到值显示“--”）；胶水 task 写明 `ipc → bridge_api → ui_entry`；表中 `status=todo` 或人工列为空的行记 U 项（`binding_spec_incomplete`），不得自行编造信号源或换算。审计报告“基线 IPC 对照”节的 `BASE-*` 行（基线 HMI 有、产品对端仍在用、产品 HMI 未接）同样按跨模块挂载链出 task，或在覆盖文件由负责人豁免。
 
 > `params_ref` JSON 包含的其余字段（按需 Read 后从 JSON 取）：`module_type` / `layer` / `parent_module`（模块 ID，追溯用）/ `parent_dir_chain`（父目录名链，拼路径用，取此优先）/ `arch_file` / `arch_anchor_line` / `srs_file` / `if_dir` / `if_file` / `swrs_primary_ids` / `swrs_coimpl` / `swr_impl` / `upstream_modules_hint` / `protocol_doc_keywords` / `protocol_doc_candidates` / `project_path` / `repo_interfaces_out` / `spec_id`。
 
@@ -108,16 +106,16 @@ params_ref:       <spawn_dir>/MOD-<id>.params.json
 | **M-X5** | `swrs_coimpl[].summary` 必须基于 srs_lookup 实际窗口语义；srs_lookup not_found 的 SWR 写入 `unresolved[]` 标 swr_not_found（primary swrs 由 assemble-plan 从 srs_lookup 直接填，你不誊写） |
 | **M-X7** | `evolve` 模块若 `swrs_coimpl[]` 非空，必须有 `business_tasks` 显式覆盖该 co-impl SWR（其 swr_ids 含该 SWR，description 含「协同实现」语义），并在 `swrs_coimpl[]` 写明本模块局部职责 |
 | **M-X8** | 不写源码、不调编译、不读 SW-MDG / SW-DDD；不写 yaml/markdown，只输出决策 JSON |
-| **M-X10** | `baseline_action_actual == evolve` 时：assemble-plan 会从 probe 自动填 `baseline_frozen`，但**你必须**在某个 `business_tasks[i].done_check` 中**显式引用基线符号名**（如"保留 `<struct_name>` 字段顺序"、"保留 `<enum_name>` 既有枚举值"、"保留 MODULE_CREATE 中 `<module_id_macro>` 宏"），不允许仅说"保留既有结构"。组装后 `plan_io.py validate-tasks` 严格校验，违规退出码 7。可先用 probe（W1）查到的基线符号名 |
+| **M-X10** | `baseline_action_actual == evolve` 时：assemble-plan 会从 probe 自动填 `baseline_frozen`，但**你必须**在某个 `business_tasks[i].done_check` 中**显式引用基线符号名**（如"保留 `<struct_name>` 字段顺序"、"保留 `<enum_name>` 既有枚举值"、"保留 MODULE_CREATE 中 `<module_id_macro>` 宏"），不允许仅说"保留既有结构"。组装后 `yxspec_swe_plan_io { command: 'validate-tasks', ... }` 严格校验，违规退出码 7。可先用 probe（W1）查到的基线符号名 |
 | **M-X11** | `if_file` 路径由编排器 Step 7 spawn 参数保证；你只把 SW-IF 当接口 evidence，跨模块 API 准入以 `cross_module_api_contract[]` 为准 |
 | **M-X12** | 每个 `business_tasks[i]` 的 `swr_ids` 长度 ≤ 3。若某功能域的 SWR 超过 3 条，必须按序拆为 P{n}/P{n+1}/... 子任务（命名如 `MQTT Topic PUBLISH P1 (SWR-0004~0006)`），每个 ≤ 3 SWR。最终 `business_tasks` 总数（不含头文件/骨架/集成装配/演进专项）≥ `ceil(swr_count/3)`。头文件/骨架/演进专项 task 不受此限 |
-| **M-X13** | **`layer == APP` 且本模块有真实业务（≥1 个 business task 带非空 swr_ids）时，你必须在 `business_tasks[]` 末尾（evolve 专项之前）追加一个「集成装配」task**：`swr_ids: []`、`description` **必须含字面「集成装配」**（哨兵，assemble-plan 原样透传，`plan_io.py validate-tasks` 退出码 10 据此校验）、`target_files` 指向**调度/装配文件**（init/tick/dispatch 所在 .c，**不是**组包文件；**C++ 工程（cpp-mpu 域）对应 Module 生命周期/装配文件**——`OnStart/OnStop` 等生命周期回调与模块装配所在 .cpp，IPC 订阅注册进对应 GenerateCode 回调，见 cpp-mpu §4/§6；**MCU 工程（c-mcu 域）对应显式注册表与初始化链**——`source/hal/kernal/c/os_reg.c` 的 `s_msg_tbl_app` / `s_init_tbl_app` 条目（首条 `MSG_APP_OVERTIME` 不动）+ `config.h` 的 `EN_<FEATURE>` 开关 + dal/driver 层 `.def` 声明（受控冻结走提案），见 c-mcu §3）。此 task 不新增组包/解析逻辑，只负责把已实现的 `pub_*/report_*/handle_*/on_*` 叶子函数**接入运行期驱动源**（周期上报→注册进 1s/Ns tick；订阅 topic→dispatch→handler 链路逐条接通；事件触发→对应上报调用点落地；**C++ 工程：生命周期/定时/订阅回调经 Framework::Module 装配；MCU 工程：消息处理经 `os_reg.c` 显式表条目 + 消息调度主循环驱动（OS_MsgSchedEntry），业务回填挂在 `s_init_tbl_app`（现注释保留处），`EN_*` 未启用的条目连注册都不生成**）。**根因：缺此 task 则叶子函数无调用者 = 死代码**（周期上报 / 订阅分发 / 事件触发三类叶子函数若不接入驱动源，编译能过但运行期永不被调用）。详见 W7.4c |
+| **M-X13** | **`layer == APP` 且本模块有真实业务（≥1 个 business task 带非空 swr_ids）时，你必须在 `business_tasks[]` 末尾（evolve 专项之前）追加一个「集成装配」task**：`swr_ids: []`、`description` **必须含字面「集成装配」**（哨兵，assemble-plan 原样透传，`yxspec_swe_plan_io { command: 'validate-tasks', ... }` 退出码 10 据此校验）、`target_files` 指向**调度/装配文件**（init/tick/dispatch 所在 .c，**不是**组包文件；**C++ 工程（cpp-mpu 域）对应 Module 生命周期/装配文件**——`OnStart/OnStop` 等生命周期回调与模块装配所在 .cpp，IPC 订阅注册进对应 GenerateCode 回调，见 cpp-mpu §4/§6；**MCU 工程（c-mcu 域）对应显式注册表与初始化链**——`source/hal/kernal/c/os_reg.c` 的 `s_msg_tbl_app` / `s_init_tbl_app` 条目（首条 `MSG_APP_OVERTIME` 不动）+ `config.h` 的 `EN_<FEATURE>` 开关 + dal/driver 层 `.def` 声明（受控冻结走提案），见 c-mcu §3）。此 task 不新增组包/解析逻辑，只负责把已实现的 `pub_*/report_*/handle_*/on_*` 叶子函数**接入运行期驱动源**（周期上报→注册进 1s/Ns tick；订阅 topic→dispatch→handler 链路逐条接通；事件触发→对应上报调用点落地；**C++ 工程：生命周期/定时/订阅回调经 Framework::Module 装配；MCU 工程：消息处理经 `os_reg.c` 显式表条目 + 消息调度主循环驱动（OS_MsgSchedEntry），业务回填挂在 `s_init_tbl_app`（现注释保留处），`EN_*` 未启用的条目连注册都不生成**）。**根因：缺此 task 则叶子函数无调用者 = 死代码**（周期上报 / 订阅分发 / 事件触发三类叶子函数若不接入驱动源，编译能过但运行期永不被调用）。详见 W7.4c |
 
 > **M-X13 设计说明**：哨兵字面「集成装配」刻意与 TASK-002「模块骨架与装配」的「骨架与装配」不碰撞——骨架 task 只搭 init/start/uninit 空壳，集成装配 task 才把业务叶子接入驱动源，二者职责不同，不可合并。
 
 | **M-X14** | **数据源 grounding（与 M-X2 API grounding 同级，反 task_blockers 时序跳过）**：task 的 `description` / `done_check` 中引用的**跨模块数据**（传感器值 / 事件 / 状态位 / 持久化 PP·NV 参数 / 文件格式 / 枚举实体集合），必须**逐项**定位 grounding——`upstream_apis[]` 条目、Registry `dsc_contract` / `msgbus_contract` / `interface_contract` 条目、或 baseline 已有符号（W1 probe + grep 证据）——三者之一。定位不到 → **强制写 `unresolved[]`**（含 proposed_default 或 A/B 选项），并在引用它的 `business_tasks[i].blocked_by_unresolved` 标记；**禁止**把"数据源存在/可获取"作为隐含假设写进 done_check。特别地：① **多实体枚举场景**（如多路传感器、多部件状态监测这类"遍历实体集合"需求）须**逐实体**核验数据源 grounding，不许以偏概全（仅核验 1 个实体就推断全部）；② task 新增 PP/NV 持久化参数 → 必须在 `pp_additions[]` 登记，且该 task 的 `target_files` 必须包含对应 PP 参数默认值所在的 config 头文件。**根因**：coding-worker 在 do 阶段发现数据源缺失只能跳过 TASK（task_blockers），把核验前移到 plan 可在编码前暴露并决议/上游补契约。`/yxspec:review swe_coding_plan` CHK-PLAN-003 复检 |
 | **M-X15** | **proposed_default 反懒决议**：unresolved 的 `proposed_default` / `topic` 禁止出现"coding-do / 编码阶段 / do 阶段 …查找 / 确认 / 提取"类推迟到下游的动作描述（详见 W6「proposed_default 反懒决议」）。当场 grep `*_if.h` / `*_msg_def.h` 出具体签名写进 proposed_default；查不到才生成"需上游 `/yxspec:change` 补契约"Option。例外：依赖同轮其他模块产出的确认可推迟，但须指向具体模块+字段名 |
-| **M-X16** | **done_assert 符号落地清单（防 coding-worker 假完成）**：每个 `business_tasks[i]` 须填 `done_assert[]`——本 task 必须落地到 `target_files` 源码的符号名清单（函数名 / 注册点 / 路由分支处理函数），**由你在拆 task 时定义**（coding-plan 已升格为编码契约唯一承载体、承接 swe-arch-if；**正向不生成 SW-DDD，不得引用**）：new task 据 SW-IF public API 契约 + SWR + 协议锚点列出要实现的函数名；evolve task 据 `baseline_frozen` 符号；协议收发 task 据 recv_handler 必经路由分支对应的解析 + 组包发布函数名。assemble-plan 原样透传到 plan frontmatter；coding-worker 标 done 时 `plan_io.py write-task-status --source-root` 以 word boundary 在 `target_files` 检索每个符号，缺失则退出码 13 打回重做（**不自动补码**，循环有界卡死则上报拆任务）。**只守"符号在不在代码里"，运行时正确性归 verify**。例外（done_assert 可空）：纯头文件 / 骨架 / 集成装配 task（无新增可定位符号） |
+| **M-X16** | **done_assert 符号落地清单（防 coding-worker 假完成）**：每个 `business_tasks[i]` 须填 `done_assert[]`——本 task 必须落地到 `target_files` 源码的符号名清单（函数名 / 注册点 / 路由分支处理函数），**由你在拆 task 时定义**（coding-plan 已升格为编码契约唯一承载体、承接 swe-arch-if；**正向不生成 SW-DDD，不得引用**）：new task 据 SW-IF public API 契约 + SWR + 协议锚点列出要实现的函数名；evolve task 据 `baseline_frozen` 符号；协议收发 task 据 recv_handler 必经路由分支对应的解析 + 组包发布函数名。assemble-plan 原样透传到 plan frontmatter；coding-worker 标 done 时 `yxspec_swe_plan_io { command: 'write-task-status', sourceRoot: '...' }` 以 word boundary 在 `target_files` 检索每个符号，缺失则退出码 13 打回重做（**不自动补码**，循环有界卡死则上报拆任务）。**只守"符号在不在代码里"，运行时正确性归 verify**。例外（done_assert 可空）：纯头文件 / 骨架 / 集成装配 task（无新增可定位符号） |
 
 ## 7 步执行流程
 
@@ -138,15 +136,17 @@ spawn_params 中已预提取本模块在 SW-ARCH 中的定义（`arch_anchor_con
 
 **W1.1 — 运行探针**
 
-```bash
-python3 .claude/skills/yxspec-swe-coding-plan/scripts/probe_module_state.py \
-  --module-name {module_name} \
-  --module-id {module_id} \
-  --parent-module {parent_dir_chain} \
-  --layer {layer} \
-  --source-root {project_path} \
-  --extract-baseline-symbols \
-  --out {spawn_dir}/probe_state_{module_id}.json --pretty
+```
+yxspec_swe_probe_module_state {
+  moduleName: '{module_name}',
+  moduleId: '{module_id}',
+  parentModule: '{parent_dir_chain}',
+  layer: '{layer}',
+  sourceRoot: '{project_path}',
+  extractBaselineSymbols: true,
+  out: '{spawn_dir}/probe_state_{module_id}.json',
+  pretty: true
+}
 ```
 
 > `{parent_dir_chain}` 取自 params 的 `parent_dir_chain` 字段（父**目录名链**，远→近，如 `tsp` 或 `tsp/tsp_mqtt`，由 scan_arch 把 `parent_module` 的模块 ID 解析而来）。该字段为空时不传 `--parent-module`（**禁止**传模块 ID 形态的 `parent_module`：probe 会 fail-fast 拒绝模块 ID 拼路径）。
@@ -192,12 +192,14 @@ python3 .claude/skills/yxspec-swe-coding-plan/scripts/probe_module_state.py \
 
 合并 `swrs_primary_ids` 与 `swrs_coimpl[].id`，调用：
 
-```bash
-python3 .claude/skills/yxspec-swe-coding-plan/scripts/srs_lookup.py \
-  --srs-file {srs_file} \
-  --swr-ids {primary_ids 与 coimpl_ids 合并逗号分隔} \
-  --window-lines 20 \
-  --out {spawn_dir}/srs_lookup_{module_id}.json --pretty
+```
+yxspec_swe_srs_lookup {
+  srsFile: '{srs_file}',
+  swrIds: '{primary_ids 与 coimpl_ids 合并逗号分隔}',
+  windowLines: 20,
+  out: '{spawn_dir}/srs_lookup_{module_id}.json',
+  pretty: true
+}
 ```
 
 读 JSON 的 `swrs[]` 与 `not_found[]`：
@@ -211,12 +213,14 @@ python3 .claude/skills/yxspec-swe-coding-plan/scripts/srs_lookup.py \
 
 派发 prompt 的 `{implicit_swr_srs}` 非空时（= `params.implicit_swr_srs_file`，本轨软件级隐性需求文档；与正向 SW-SRS **平行独立、不合并**），在 W2 之后执行：
 
-```bash
-python3 .claude/skills/yxspec-swe-coding-plan/scripts/srs_lookup.py \
-  --srs-file {implicit_swr_srs} \
-  --swr-ids {本模块语义相关的本域 IMP-* 条目 ID，逗号分隔} \
-  --window-lines 20 \
-  --out {spawn_dir}/srs_lookup_implicit_{module_id}.json --pretty
+```
+yxspec_swe_srs_lookup {
+  srsFile: '{implicit_swr_srs}',
+  swrIds: '{本模块语义相关的本域 IMP-* 条目 ID，逗号分隔}',
+  windowLines: 20,
+  out: '{spawn_dir}/srs_lookup_implicit_{module_id}.json',
+  pretty: true
+}
 ```
 
 读该文档，**逐条对照吸收**（范式同 swe-analysis worker 规则 12f）：
@@ -243,7 +247,7 @@ python3 .claude/skills/yxspec-swe-coding-plan/scripts/srs_lookup.py \
 
 编排器已预处理所有协议文档（缓存已生成）。优先从缓存中按 keywords 过滤相关内容：
 
-```python
+```text
 import json
 
 protocol_results = []
@@ -288,14 +292,16 @@ for cache_info in spawn_params.get('protocol_cache_files', []):
 
 **W3.1 — 后备路径**（如果缓存不足或不存在）
 
-如果预处理缓存中没有找到相关内容，或缓存文件不存在，可以直接运行 protocol_extractor.py：
+如果预处理缓存中没有找到相关内容，或缓存文件不存在，可以直接运行 `yxspec_swe_protocol_extractor`：
 
-```bash
+```
 # 仅在缓存不足时使用
-python3 .claude/skills/yxspec-swe-coding-plan/scripts/protocol_extractor.py \
-  --doc-file {doc_path} \
-  --module-keywords {protocol_doc_keywords} \
-  --out {spawn_dir}/proto_{module_id}_{doc_idx}.json --pretty
+yxspec_swe_protocol_extractor {
+  docFile: '{doc_path}',
+  moduleKeywords: '{protocol_doc_keywords}',
+  out: '{spawn_dir}/proto_{module_id}_{doc_idx}.json',
+  pretty: true
+}
 ```
 
 **W3.2 — 合并结果**
@@ -332,7 +338,7 @@ python3 .claude/skills/yxspec-swe-coding-plan/scripts/protocol_extractor.py \
 - `provider` 是其他模块；
 - `header_path`、`function`、`signature` 非空。
 
-先运行 `probe_interfaces.py` 生成 `{repo_interfaces_out}`，保留 `declared_symbols[]` 作为 coding-worker 头文件/声明回退索引；跨模块 API 是否允许调用仍以 Registry 为准。
+先运行 `yxspec_swe_probe_interfaces` 生成 `{repo_interfaces_out}`，保留 `declared_symbols[]` 作为 coding-worker 头文件/声明回退索引；跨模块 API 是否允许调用仍以 Registry 为准。
 
 > **`upstream_apis[]` 由 assemble-plan 自动从 `cross_module_api_contract[]` 生成**（按 caller/provider 角色过滤，按 lifecycle 打 verified/contract_status 标签），**你不誊写**。你在 W4 只做**判断**：哪些 business_task 依赖哪些上游 API，以及识别缺口（下表）。
 
@@ -358,14 +364,16 @@ python3 .claude/skills/yxspec-swe-coding-plan/scripts/protocol_extractor.py \
 
 **W4b — 强制运行 probe_interfaces（始终执行，无跳过条件）**：
 
-```bash
-python3 .claude/skills/yxspec-swe-coding-plan/scripts/probe_interfaces.py \
-  --module-name {module_name} \
-  --module-id {module_id} \
-  --upstream-modules-hint {upstream_modules_hint} \
-  --extra-modules <W4a 提取的模块名，逗号分隔；无则为空> \
-  --source-root {project_path} \
-  --out {repo_interfaces_out} --summary
+```
+yxspec_swe_probe_interfaces {
+  moduleName: '{module_name}',
+  moduleId: '{module_id}',
+  upstreamModulesHint: '{upstream_modules_hint}',
+  extraModules: '<W4a 提取的模块名，逗号分隔；无则为空>',
+  sourceRoot: '{project_path}',
+  out: '{repo_interfaces_out}',
+  summary: true
+}
 ```
 
 > **强制约束（反跳过）**：无论 `cross_module_api_contract` 是否为空、无论 `upstream_modules_hint` 是否为空、无论 W4a 是否提取到模块名，**probe_interfaces 必须执行**。
@@ -450,7 +458,7 @@ assemble-plan 据此在 plan frontmatter 写 `upstream_apis_exempt: true` + note
 
 **proposed_default 反懒决议（强制，M-X15）**：unresolved 的 `proposed_default` / `topic` 文本**禁止**出现"coding-do / 编码阶段 / do 阶段 …查找 / 确认 / 提取 / 落地后…"类推迟到下游的动作描述。凡"上游可能已有现成 API / 类型 / 函数"类问题，plan-worker 必须**当场 grep**（对象是 `*_if.h` / `*_msg_def.h` 等公共头，search-first 工作流），把查到的**具体签名 / 类型名**写进 proposed_default（进而在能闭合时直接进 `upstream_apis[]` 关闭 unresolved）；查不到才允许生成"需上游 `/yxspec:change` 补契约"的 Option。**根因**：把决议推迟到 do 阶段 = coding-worker 拿着"去查找"的 decision 落地，质量不可控，且经 P1 后已决议项不再当 blocker 跳过 → 该 TASK 会被 worker 草率实现。
 
-**例外（合法推迟）**：依赖**同轮其他模块产出**的确认（如"确认 MOD-027 evolve 产出的 `net_status_t` 是否含某字段"，该字段在同轮 do 才落地）属合法推迟，但 proposed_default 须明确指向**同轮产出模块 + 具体字段名**，不得泛化为"do 阶段确认"。决议端 `resolution_dialog.py apply-decision` 对命中"do 阶段查找"模式的 decision 输出 `lazy_resolution_warning`（**不硬阻断**，见 resolution-rules.md），人工/编排器酌情回 plan 补 grep。
+**例外（合法推迟）**：依赖**同轮其他模块产出**的确认（如"确认 MOD-027 evolve 产出的 `net_status_t` 是否含某字段"，该字段在同轮 do 才落地）属合法推迟，但 proposed_default 须明确指向**同轮产出模块 + 具体字段名**，不得泛化为"do 阶段确认"。决议端 `yxspec_swe_resolution_dialog { cmd: 'apply-decision', ... }` 对命中"do 阶段查找"模式的 decision 输出 `lazy_resolution_warning`（**不硬阻断**，见 resolution-rules.md），人工/编排器酌情回 plan 补 grep。
 
 | 触发条件 | severity |
 |---------|---------|
@@ -472,15 +480,16 @@ assemble-plan 据此在 plan frontmatter 写 `upstream_apis_exempt: true` + note
 
 按"为什么不可逆"分两类判断：
 - **安全 / 鉴权 / 链路接入类**（通用语义判断）：口令、口令派生、签名/摘要算法、device 密钥派生、broker 主机/端口、产品级 key 等字样。烧录或固化后单点替换困难 → 升级 `blocking_for_TASK`。
-- **项目固化标识类**（确定性判定）：调 `check_irreversible.py` 对 proposed_default/topic 文本做正则匹配（与条件 B 同一脚本同一配置），命中即判。PP/RECSAVE/MODULE_ID 等项目固化标识的匹配规则集中在 `project/config/storage_anchors.yaml`，本 prompt 不内置项目字面。
+- **项目固化标识类**（确定性判定）：调 `yxspec_swe_check_irreversible` 对 proposed_default/topic 文本做正则匹配（与条件 B 同一工具同一配置），命中即判。PP/RECSAVE/MODULE_ID 等项目固化标识的匹配规则集中在 `project/config/storage_anchors.yaml`，本 prompt 不内置项目字面。
 
 **条件 B — source_anchors 指向「不可逆」实体**：
 
-【层 1 · 确定性（优先）】调 `check_irreversible.py` 对 source_anchors 做正则匹配：
+【层 1 · 确定性（优先）】调 `yxspec_swe_check_irreversible` 对 source_anchors 做正则匹配：
 
-    python3 .claude/skills/yxspec-swe-coding-plan/scripts/check_irreversible.py \
-      --anchors-file project/config/storage_anchors.yaml \
-      --anchor <每条 source_anchor>
+    yxspec_swe_check_irreversible {
+      anchorsFile: 'project/config/storage_anchors.yaml',
+      anchor: ['<每条 source_anchor>']
+    }
 
 输出 `has_irreversible=true` 即判命中。匹配规则（项目固化实体的前缀字面与文件模式）集中在 `storage_anchors.yaml`（PP/RECSAVE/MODULE_ID 等），本 prompt 不内置项目字面。`configured=false`（项目无配置）时跳过层 1，进层 2。
 
@@ -505,7 +514,7 @@ assemble-plan 据此在 plan frontmatter 写 `upstream_apis_exempt: true` + note
 > 不能在 TASK 的 done_check 或源码注释中以 TODO 兜底。
 
 **触发条件**（任一即升级）：
-- W4 `probe_interfaces.py` 已把缺失 API 写入 `upstream_api_gaps[]`，且本模块的某个 TASK
+- W4 `yxspec_swe_probe_interfaces` 已把缺失 API 写入 `upstream_api_gaps[]`，且本模块的某个 TASK
   done_check / files_touched / proposed_default 中**直接引用了**该 API 名（例如 `<module>_is_connected`）；但若该 API 已存在于 `cross_module_api_contract[]` 且 `lifecycle.baseline_action=new`，不得触发本规则，必须按 W4-X1 写入 `upstream_apis[]`
 - W4 grep 上游 API 失败但 TASK 业务逻辑显式描述需要该 API（如"绿灯映射需查询 GPS 定位状态"
   + W4 没有 `gnss_data_valid` 命中）
@@ -519,7 +528,7 @@ assemble-plan 据此在 plan frontmatter 写 `upstream_apis_exempt: true` + note
 | `followup_arch_update` | 默认 `true` |
 | TASK done_check | **禁止**写 `TODO-FOLLOWUP-*` / 占位常量 / 近似函数兜底；该 TASK 必须挂 `blocked_by_unresolved: [U-XXX]` |
 
-**违规即拒收**：plan_io.py validate-tasks 退出码 9 扫描 tasks[] 的 done_check 与 check_scope，命中以下字面黑名单即拒收：
+**违规即拒收**：`yxspec_swe_plan_io { command: 'validate-tasks', ... }` 退出码 9 扫描 tasks[] 的 done_check 与 check_scope，命中以下字面黑名单即拒收：
 - `TODO-FOLLOWUP-` 前缀
 - `占位常量` / `占位 FALSE` / `占位 TRUE` 兜底措辞
 - `除 follow-up TODO 外` / `除 ... 外其它零容忍` 等豁免话术
@@ -716,7 +725,7 @@ biz_task_count = max(ceil(api_count / 5), ceil(swr_count / 3))
   note: "evolve 模块特有 — 先读现有代码再做差量修改"
 ```
 
-**W7-X1 字面黑名单（强禁）**：你的 `done_check` 严禁出现以下兜底措辞，组装后 `plan_io.py validate-tasks` 退出码 9 拒收：
+**W7-X1 字面黑名单（强禁）**：你的 `done_check` 严禁出现以下兜底措辞，组装后 `yxspec_swe_plan_io { command: 'validate-tasks', ... }` 退出码 9 拒收：
 
 | 黑名单字面 | 不允许的原因 |
 |-----------|-------------|
@@ -801,7 +810,7 @@ biz_task_count = max(ceil(api_count / 5), ceil(swr_count / 3))
 ### 完成校验
 
 你只输出决策 JSON，**不跑 validate**（validate 针对组装后的 .md，由编排器在 assemble-plan 之后跑）。你的自检：
-- 决策 JSON 是合法 JSON（能被 `python3 -c "import json,sys; json.load(open(sys.argv[1]))"` 解析）
+- 决策 JSON 是合法 JSON（可由宿主 JSON 解析 / Read 校验）
 - `business_tasks` 非空，每项含 description（非空）+ done_check（非空数组）
 - 每个 `business_tasks[i].swr_ids` 长度 ≤ 3（M-X12）
 - evolve 模块：至少一条 done_check 引用了 W1 probe 查到的基线符号名（M-X10）

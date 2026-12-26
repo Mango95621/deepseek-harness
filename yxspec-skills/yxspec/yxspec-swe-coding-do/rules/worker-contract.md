@@ -29,7 +29,7 @@
 
 ## task_blockers 派生（步骤 6，仅未决议项强制）
 
-对每候选模块调 `plan_io.py read-resolution <plan_file>` 取 `unresolved_pending[]`（plan_io 已实现 severity≠resolved ∧ id∉resolution[] 的闭合语义），仅从 **pending** 项收集 severity 形如 `blocking_for_TASK-XXX` 的项，构造 `task_blockers={TASK-XXX:[U-AAA,...]}` 透传 worker。
+对每候选模块调 `yxspec_swe_plan_io { command: 'read-resolution', planFile: '<plan_file>' }` 取 `unresolved_pending[]`（plan_io 已实现 severity≠resolved ∧ id∉resolution[] 的闭合语义），仅从 **pending** 项收集 severity 形如 `blocking_for_TASK-XXX` 的项，构造 `task_blockers={TASK-XXX:[U-AAA,...]}` 透传 worker。
 
 > **已决议项一律不透传**：resolution[] 已闭合的 U 项（read-resolution 不在 unresolved_pending 中）即使 severity 仍是 blocking_for_TASK-XXX 也**不计入** task_blockers——其 decision 经 context pack resolution[] 字段传 worker 按 decision 落地实现，对应 TASK 正常编码、不跳过。把已决议项当 blocker 透传会导致 worker 跳过本该按 decision 实现的 TASK。
 

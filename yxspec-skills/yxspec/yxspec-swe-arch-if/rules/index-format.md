@@ -1,6 +1,6 @@
 # index-format — IF-INDEX 结构与 derived_from 闸门
 
-> 渲染来源：§1.1/§1.2/§2 由 `if_index_aggregate.py` 从落盘 IF-MOD md（单一事实源）机械聚合（§1.2 表头用中文「接口名称（函数名）」与 IF-MOD 一致，可被 `_parse_api_table_rows` 解析，使 IF-INDEX ↔ IF-MOD 对账、消除 P1 warning）；§1.3 接口拓扑由 AI 编写。聚合区禁止手改。
+> 渲染来源：§1.1/§1.2/§2 由 `yxspec_swe_if_index_aggregate` 从落盘 IF-MOD md（单一事实源）机械聚合（§1.2 表头用中文「接口名称（函数名）」与 IF-MOD 一致，可被表格解析器识别，使 IF-INDEX ↔ IF-MOD 对账、消除 P1 warning）；§1.3 接口拓扑由 AI 编写。聚合区禁止手改。
 
 ## IF-INDEX 结构（按 sw-if-index.md.tpl 渲染，从零构建）
 ```
@@ -15,7 +15,7 @@
 ```
 
 ## §1.2 derived_from 列硬约束
-每行 derived_from 必须非空，格式为「`contract.api_id` → `SWR-XXXX`」（上游 SWR-ID，子类型不限），禁止仅写 SWR 而缺 contract 接口 ID（追溯链断裂闸门）。由 if_index_check.py 校验：
+每行 derived_from 必须非空，格式为「`contract.api_id` → `SWR-XXXX`」（上游 SWR-ID，子类型不限），禁止仅写 SWR 而缺 contract 接口 ID（追溯链断裂闸门）。由 `yxspec_swe_if_index_check` 校验：
 - 必须含「接口动作表」节标题
 - 表格每行 derived_from 列非空且含「SWR-」与「→」
 - derived_from 列禁止仅写 SWR 而缺 contract.api_id

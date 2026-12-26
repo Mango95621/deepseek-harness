@@ -21,20 +21,23 @@ done
 echo "gate: 输入就绪（1 项）"
 ```
 
-**策略：prd-parse（PRD 结构化解析，确定性脚本）** —— 从 config 取 PRD 路径 → 新鲜度判定 → 解析落盘 prd_index.json。
+**策略：prd-parse（PRD 结构化解析，确定性宿主工具）** —— 从 config 取 PRD 路径 → 新鲜度判定 → 解析落盘 prd_index.json。
 
 ```bash
 TRACK="$(cat project/runtime/swe-analysis/track_current 2>/dev/null || true)"
 SWR="project/inputs/extracted/swe-swr${TRACK:+/$TRACK}"
 SRS="project/specs/sw-srs${TRACK:+/$TRACK}"
-python3 project/traceability/mounts/scripts/index-prd-parse.py --config ${SWR}/swe-swr-config.yaml --out ${SWR}/prd_index.json
+```
+
+```
+yxspec_swe_index_prd_parse { config: '${SWR}/swe-swr-config.yaml', out: '${SWR}/prd_index.json' }
 ```
 
 **结果判定**（读 JSON stats）：
 
 - `stats.skipped=true` → 新鲜度命中（gen-config 步顺产且 PRD 未变），本步自跳，直接 `--next`
 - `stats.skipped=false` → 已重解析，抄 `total_entries` / `domain_count` 进步指标台账
-- `ok=false` 且 0 entries → PRD 编号不在候选 pattern（编辑 `project/traceability/mounts/scripts/index_prd_parse_prd_parser.py` 的 `ID_CANDIDATES` 加新 pattern 后重跑本步）
+- `ok=false` 且 0 entries → PRD 编号不在候选 pattern（在宿主 `yxspec_swe_index_prd_parse` 的 PRD 解析器 `ID_CANDIDATES` 加新 pattern 后重跑本步）
 
 > 产物字段：`prd_id_pattern`（编号正则，全流程单源——brief/merge/verify 一律从本文件读取，禁止各自硬编码）、`prd_mtime`（新鲜度哨兵）、`entries[]`、`functional_domains[]`、`ref_docs[]`。
 >

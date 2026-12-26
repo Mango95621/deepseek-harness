@@ -1,7 +1,7 @@
 # L1/L2/L3 集成分组推导规则
 
 > 原型：旧单体 swe-integration-verify Step 2.4（逐字迁移 + 判据展开）。
-> 归属：grouping 步 layer-derive 策略（LLM 推导口径）；机械提取/范围过滤归 scripts/scan.py，本规则只管「怎么分组」。
+> 归属：grouping 步 layer-derive 策略（LLM 推导口径）；机械提取/范围过滤归 `yxspec_swe_integration_scan`，本规则只管「怎么分组」。
 
 ## 范围前置（先过滤后分组）
 

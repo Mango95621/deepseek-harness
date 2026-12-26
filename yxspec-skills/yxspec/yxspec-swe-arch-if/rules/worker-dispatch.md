@@ -18,4 +18,4 @@
 ## 门槛 vs 执行期边界
 - **门槛（硬停）**：Step 1 Gate Check 全部（上游产物存在性 + contract-assert + layout-check pre + 上游 integrity-check）、IF-B1（contract.freeze.confirmed=true）。
 - **软化形态**：IF-B7 needs_review（不 exit，IF-INDEX 标 pending + review_owner/review_reason，下游消费见 swe-coding-plan）。
-- **执行期（零阻塞）**：其余 SCAN rc≠0 / Worker 异常 / 断言失败 / brief 路径无效 / retry 上限耗尽 → 降级（捕获 rc + 诊断 + 单模块/单接口隔离 + 标 partial·草稿·unresolved + 落 UF 留痕 project/traceability/spawn/uf-if-<bn>.json + continue）。
+- **执行期（零阻塞）**：其余 host 工具 rc≠0 / Worker 异常 / 断言失败 / brief 路径无效 / retry 上限耗尽 → 降级（捕获 rc + 诊断 + 单模块/单接口隔离 + 标 partial·草稿·unresolved + 落 UF 留痕 project/traceability/spawn/uf-if-<bn>.json + continue）。

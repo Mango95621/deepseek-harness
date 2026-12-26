@@ -29,7 +29,7 @@
   连接保活/登录鉴权/命令字映射/透传/校验/跨协议映射/协议接口。
 - **业务编排类**（→ primary 留业务模块，协议模块进 secondary）：上报触发/周期调度/状态机/
   业务处理/业务状态持久化/联动判定。
-- **机械门**：`run.py --mode cohesion --families-file <protocol-families.json>`——违规 rc=14 停步；
+- **机械门**：`yxspec_swe_mapping_shard_parallel { mode: 'cohesion', familiesFile: '<protocol-families.json>', ... }`——违规 rc=14 停步；
   某族已声明关键词但尚无 `protocol_owner` 模块 → 只告警（候选清单），不阻断。
 - **机械门只硬判单族行**：标题（协议族关键词）命中 **>1 个族**的行（如「蓝牙数据透传（1002H/1003H/1008H）」
   同命中 `ble` 与 `intercore`）或含业务动作词的行，登记 `mixed` 交人工裁决，**不阻断**——关键词字面命中

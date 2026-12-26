@@ -28,7 +28,7 @@ metadata:
 # yxspec:swe-coding-verify-pc — PC 编码验证薄编排（六组超集版）
 
 > **取代 v1 `swe-coding-verify-pc`**：本版为 pc-verify 六组架构（G0/G1/G2/G3/S1/V/Req-Trace）唯一编排入口；
-> 规则在各 skill references/；阶段顺序由 `gate_coding_verify.py` 前置门禁保证（`--flow verify-pc --gate <stage>`，rc=2 即停）。
+> 规则在各 skill references/；阶段顺序由 `yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: '<stage>' }` 前置门禁保证（rc=2 即停）。
 > 脚本路径**唯一承载体**：`PCV_ROOT`（见「路径注入契约」）。SKILL 层禁止定义/硬编码任何 pc-verify 脚本路径。
 >
 > 📜 **全链修复纪律（贯穿三阶段，2026-09-07 嵌入）**：任何失败进入修复前，先到真理源确认正确行为——
@@ -44,7 +44,7 @@ metadata:
 - **`PCV_ROOT` = 已安装 `pc-verify` 技能的 `scripts/` 目录**（teamai 拍平分发唯一权威载体），由本编排器在进入 run 阶段前解析并注入
   （`export PCV_ROOT=...` 写入环境；run skill 及其内部调用的所有脚本一律经 `${PCV_ROOT}/<script>` 引用）。
 - **解析顺序**：优先 `.claude/skills/pc-verify/scripts`（claude harness）→ `.agents/skills/pc-verify/scripts`（agents harness）→ 兜底环境变量 `PCV_ROOT` 已存在则沿用。
-- **包内脚本（LD-037 自包含）**：`gate_coding_verify.py` / `coding_batch.py` 在本包 `scripts/`（coding_batch.py 已从 v1 包 vendor 同步）；`$SHARED_SCRIPTS*` 宿主注入已退役，运行时按包内路径解析。
+- **宿主工具**：`yxspec_swe_gate_coding_verify` / `yxspec_swe_coding_batch` 等由宿主直接提供；`$SHARED_SCRIPTS*` 宿主注入已退役。
 - **禁止**：任何 skill / worker / 脚本内硬编码 yxspec 仓根 `tools/pc-verify/` 相对路径或沿用旧镜像路径（漂移会直接执行错版本）。
 - **兼容**：`{effective_path}`（pc-env 注入的项目根）与 `PCV_ROOT` 是两个独立维度——前者是**被测项目**根，后者是**共享工具链**根。
 
@@ -56,13 +56,13 @@ metadata:
 ## 执行序列（严格顺序，禁止跳步/并行）
 每个阶段 skill 调用前必须先跑前置门禁；rc=2 即停，不进该 skill。
 
-1. **前置门禁**：`python3 <本包>/scripts/gate_coding_verify.py --flow verify-pc --gate plan`（coding_batch.py 已 vendor 进本包 scripts/，LD-037 自包含；不再依赖 v1 包或 `$SHARED_SCRIPTS` 注入）
+1. **前置门禁**：`yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: 'plan' }`
    rc=2 即停，提示先跑 `swe-coding-do 流程（入口以 yxspec-next 权威映射表为准）`。
    **Skill: swe-coding-verify-pc-plan**（阶段 1）。
-2. **前置门禁**：`... --gate run`；rc=2 即停，提示阶段 1 未产出 g1_keywords.txt。
+2. **前置门禁**：`yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: 'run' }`；rc=2 即停，提示阶段 1 未产出 g1_keywords.txt。
    **注入 `PCV_ROOT`**（见「路径注入契约」）。
    **Skill: swe-coding-verify-pc-run**（阶段 2，含 fix loop + 收官门；内部按 params.yaml enabled 位策略跑 7a~7f）。
-3. **前置门禁**：`... --gate report`；rc=2 即停，提示阶段 2 未收敛。
+3. **前置门禁**：`yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: 'report' }`；rc=2 即停，提示阶段 2 未收敛。
    **Skill: swe-coding-verify-pc-report**（阶段 3，含 pc-env 还原）。
 4. **确认报告**：阶段 3 已输出 report；建议下一步嵌入式 verify 或 unit-verify，不自动执行。
 

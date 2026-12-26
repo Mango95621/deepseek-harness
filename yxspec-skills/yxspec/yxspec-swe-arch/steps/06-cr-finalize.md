@@ -20,13 +20,16 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：stub-refill（CR 变更档案收尾，探测 + 回填）** —— 常规（非 CR）重跑自跳；仅当存在 pending stub（本次为某 CR 的 SWE.2 增量重跑）时执行回填三件套。
 
-**① 探测**（确定性脚本，零产物场景自跳）：
+**① 探测**（host 工具，零产物场景自跳）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/cr-stub-refill.py --specs-dir project/specs/sw-arch --out $EX/cr-finalize-status.json --json
+```
+
+```
+yxspec_swe_cr_stub_refill { specsDir: 'project/specs/sw-arch', out: '$EX/cr-finalize-status.json', json: true }
 ```
 
 `pending_count=0` → 本步自跳完成（判定留痕已落 `project/inputs/extracted/swe-arch/cr-finalize-status.json`，post 可检）。`pending_count>0` → 逐 stub 执行 ②③④。
@@ -41,11 +44,10 @@ python3 .agents/skills/yxspec-swe-arch/scripts/cr-stub-refill.py --specs-dir pro
 
 **③ 主文档变更历史追加版本行**——在 `project/specs/sw-arch` 下 `sw-arch-*.md` 命中的 SW-ARCH 主文档「## 变更历史」表追加一行（版本号递增），变更描述列含 CR-ID + 摘要 + 指向 `cr-{id}/cr-{id}-impact.md` 的相对链接。
 
-**④ 刷新 CR 索引**（副本 `.agents/skills/yxspec-swe-arch/scripts/scan_changes.py`，与 10 命令共用件同源）：
+**④ 刷新 CR 索引**（host 工具 `yxspec_swe_scan_changes`，与 10 命令共用同源）：
 
-```bash
-python3 .agents/skills/yxspec-swe-arch/scripts/scan_changes.py index \
-  --changes-dir project/changes --specs-dir project/specs
+```
+yxspec_swe_scan_changes { command: 'index', changesDir: 'project/changes', specsDir: 'project/specs' }
 ```
 
 **⑤ 台账**：pending_count / 回填 stub 数 / 变更历史追加行数抄进步指标台账；回填摘要（CR-ID 清单）记 `--summary`。

@@ -1,5 +1,5 @@
 
-> **本步原则**：docgen 前置断言（contract 步 if_contract_assert 语义）rc=0 才可生成；gen_sw_arch 只接受单一 --baseline-sw-arch（禁直接传 glob，多候选先 ls|sort|tail -1 解析）；结构校验 FAIL 走 --lenient partial 降级 + UF 不硬停，三方一致性/布局检查失败走半保留零阻塞（标 partial + UF + continue）；机械检测逻辑禁修改，--lenient 仅切退出码。
+> **本步原则**：docgen 前置断言（contract 步 `yxspec_swe_if_contract_assert` 语义）rc=0 才可生成；`yxspec_swe_gen_sw_arch` 的 `baselineSwArch` 只接受单一文件（禁直接传 glob，多候选先 ls|sort|tail -1 解析）；结构校验 FAIL 走 `lenient: true` partial 降级 + UF 不硬停，三方一致性/布局检查失败走半保留零阻塞（标 partial + UF + continue）；机械检测逻辑禁修改，`lenient` 仅切退出码。
 
 ## 会话台账（Step级）
 
@@ -22,46 +22,45 @@ echo "gate: 输入就绪（4 项）"
 ```
 
 **策略：generate（架构文档族生成 + 一致性校验）** —— 双冻结门禁 → sw-arch-{spec}.md → if-contract →
-modules 三件套 → 三方一致性 + 分层兜底 + 布局检查。flag 语义（glob 单文件化 / --lenient / rc 含义 /
+modules 三件套 → 三方一致性 + 分层兜底 + 布局检查。flag 语义（glob 单文件化 / `lenient` / rc 含义 /
 无基线降级）见 `project/traceability/mounts/rules/docgen-flags.md`；三方一致性门 + 收尾 UF 桶见
 `project/traceability/mounts/rules/consistency-gates.md`。
 
-**① 前置门禁 + 备料**（确定性脚本，rc≠0 停步——含旧 gate_arch --gate docgen 双冻结判定）：
+**① 前置门禁 + 备料**（host 工具，rc≠0 停步——含 docgen 双冻结判定）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/docgen-generate.py --mode entry --mapping $EX/mod-swr-mapping.json \
-  --preview $EX/sw-arch-framework-preview.md --spec-config project/config/yxspec.json
-python3 .agents/skills/yxspec-swe-arch/scripts/docgen-generate.py --mode context --mapping $EX/mod-swr-mapping.json \
-  --preview $EX/sw-arch-framework-preview.md --spec-config project/config/yxspec.json --json
 ```
 
-`context` 输出 spec_id 与 impl 负载聚合（`--json` 抄进步指标台账）；本步产物文件名以该 spec_id 派生
+```
+yxspec_swe_docgen_generate { mode: 'entry', mapping: '$EX/mod-swr-mapping.json', preview: '$EX/sw-arch-framework-preview.md', specConfig: 'project/config/yxspec.json' }
+yxspec_swe_docgen_generate { mode: 'context', mapping: '$EX/mod-swr-mapping.json', preview: '$EX/sw-arch-framework-preview.md', specConfig: 'project/config/yxspec.json', json: true }
+```
+
+`context` 输出 spec_id 与 impl 负载聚合（`json: true` 的结果抄进步指标台账）；本步产物文件名以该 spec_id 派生
 （`sw-arch-<spec_id>-<track>.md`，落 `project/specs/sw-arch/<track>/`）。基线 SW-ARCH 单文件解析 **按轨取**（双轨：MCU 轨取 MCU 侧基线、MPU 轨取 SOC 侧基线——注意 **SOC=MPU 命名**）：
 1. 首选配置路径 `project/inputs/baselines/基线产品软件架构详设docs/SW-ARCH-*.md` 经 `ls -1 … | sort | tail -1` 取字典序末位；
 2. 首选路径无命中 → 兜底 **Glob 发现** `project/inputs/baselines/**/SW-ARCH-*.md`，按**全路径字典序末位**取确定性唯一候选；
-3. **轨绑定**：命中多份时按轨挑——`$TRACK=mcu` → 文件名含 `-MCU`（如 `SW-ARCH-<project>-MCU.md`）；`$TRACK=mpu` → 文件名含 `-SOC`（如 `SW-ARCH-<project>-SOC.md`，SOC 即 MPU 侧）；该轨无专属基线 → 回退综合 `SW-ARCH-<project>.md`；均无 → 无基线降级。**glob 单文件化：生成器只接受单一 `--baseline-sw-arch`，禁止直接传 glob**。
-4. 两段皆空 → 无基线：跳过基线继承 + UF(`baseline_sw_arch_missing`) + 不传该参。
+3. **轨绑定**：命中多份时按轨挑——`$TRACK=mcu` → 文件名含 `-MCU`（如 `SW-ARCH-<project>-MCU.md`）；`$TRACK=mpu` → 文件名含 `-SOC`（如 `SW-ARCH-<project>-SOC.md`，SOC 即 MPU 侧）；该轨无专属基线 → 回退综合 `SW-ARCH-<project>.md`；均无 → 无基线降级。**glob 单文件化：生成器只接受单一 `baselineSwArch`，禁止直接传 glob**。
+4. 两段皆空 → 无基线：跳过基线继承 + UF(`baseline_sw_arch_missing`) + 不传 `baselineSwArch` 参数。
 
-**② 生成 sw-arch-{spec_id}-{track}.md**（vendored 生成器，§1~§9 含 cross_module_contract → §7/§8）：
+**② 生成 sw-arch-{spec_id}-{track}.md**（host 生成器，§1~§9 含 cross_module_contract → §7/§8）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/gen_sw_arch.py \
-  --mapping $EX/mod-swr-mapping.json --baseline-modules $EX/baseline-modules.json \
-  --track "$TRACK" \
-  [--baseline-sw-arch <单文件>] --mandatory-constraints project/design/arch-constraints-$TRACK.md \
-  --spec <spec_id> \
-  --out $ARCH --lenient
 ```
 
-rc=0 结构校验 ALL PASS；rc=2 partial（--lenient，标 `validation.status=partial` +
+```
+yxspec_swe_gen_sw_arch { mapping: '$EX/mod-swr-mapping.json', baselineModules: '$EX/baseline-modules.json', track: '$TRACK', baselineSwArch: '<单文件>', mandatoryConstraints: 'project/design/arch-constraints-$TRACK.md', spec: '<spec_id>', out: '$ARCH', lenient: true }
+```
+
+rc=0 结构校验 ALL PASS；rc=2 partial（`lenient: true`，标 `validation.status=partial` +
 UF(`structure_check_partial`) + continue）；其他 rc → UF + continue（不硬停）。机械检测逻辑（章节重复 /
-基线泄漏 / Mermaid 语法 / 模块表格行数）禁修改，`--lenient` 仅切退出码。
+基线泄漏 / Mermaid 语法 / 模块表格行数）禁修改，`lenient` 仅切退出码。
 
 **③ 生成 SWE.3 输入契约**：
 
@@ -69,11 +68,10 @@ UF(`structure_check_partial`) + continue）；其他 rc → UF + continue（不�
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/docgen_generate_scan_arch.py arch-if-contract-build \
-  --sw-arch $ARCH \
-  --mapping $EX/mod-swr-mapping.json \
-  --framework-preview $EX/sw-arch-framework-preview.md \
-  --out $EX/sw-arch-if-contract.json --spec-id <spec_id> --confirmed-at "$CONFIRMED_AT" --pretty
+```
+
+```
+yxspec_swe_scan_arch { variant: 'docgen', command: 'arch-if-contract-build', swArch: '$ARCH', mapping: '$EX/mod-swr-mapping.json', frameworkPreview: '$EX/sw-arch-framework-preview.md', out: '$EX/sw-arch-if-contract.json', specId: '<spec_id>', confirmedAt: '$CONFIRMED_AT', pretty: true }
 ```
 
 落点 `project/inputs/extracted/swe-arch/sw-arch-if-contract.json`；`confirmed_at` 用 freeze 步盖章回显值（同源同一次，缺省占位兜底
@@ -85,15 +83,15 @@ UF(`confirmed_at_missing_placeholder`)）。
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/docgen_generate_scan_arch.py list-modules \
-  $ARCH \
-  --module-action all --spec <spec_id> --mapping $EX/mod-swr-mapping.json \
-  --out $EX/sw-arch-modules.json --pretty
 ```
 
-⚠ `arch_file` 是**位置参数**（非 `--sw-arch`，传错 rc=2）；`--module-action all` 输出**全量**模块清单
+```
+yxspec_swe_scan_arch { variant: 'docgen', command: 'list-modules', archFile: '$ARCH', moduleAction: 'all', spec: '<spec_id>', mapping: '$EX/mod-swr-mapping.json', out: '$EX/sw-arch-modules.json', pretty: true }
+```
+
+⚠ 架构文档路径参数是 `archFile`（非 `swArch`，传错 rc=2）；`moduleAction: 'all'` 输出**全量**模块清单
 （默认 new,evolve 子集会致下游 module_set 对账 fail），落 `project/inputs/extracted/swe-arch/sw-arch-modules.json`。
-单源 = `project/inputs/extracted/swe-arch/mod-swr-mapping.json` 的 `module_catalog`（§6 表由 `gen_sw_arch.py` 从该 catalog 机械渲染，
+单源 = `project/inputs/extracted/swe-arch/mod-swr-mapping.json` 的 `module_catalog`（§6 表由 `yxspec_swe_gen_sw_arch` 从该 catalog 机械渲染，
 二者同源）；`module_catalog[*].quality_decisions.C5.answer=是` 作协议信号，使命令码 token 正则漏判的协议模块
 仍标 mixed。
 
@@ -105,9 +103,10 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch/$TRACK"
 ARCH="project/specs/sw-arch/$TRACK/sw-arch-<spec_id>-$TRACK.md"
 SRS="project/specs/sw-srs/$TRACK/sw-srs-<spec_id>-$TRACK.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/arch_consistency_gate.py --track "$TRACK" \
-  --ex "$EX" --srs "$SRS" --arch "$ARCH" \
-  --out project/traceability/swe-arch/arch-consistency-$TRACK.json
+```
+
+```
+yxspec_swe_arch_consistency_gate { track: '$TRACK', ex: '$EX', srs: '$SRS', arch: '$ARCH', out: 'project/traceability/swe-arch/arch-consistency-$TRACK.json' }
 ```
 
 rc=0 → 继续 ⑤；rc=1 → 按 `fail[*].rule` 分诊：C1/C2/C3 回 01-mapping，C4/C5 回 ④，C6 回 ②，C7 回 04-contract（冻结）。
@@ -118,26 +117,26 @@ rc=0 → 继续 ⑤；rc=1 → 按 `fail[*].rule` 分诊：C1/C2/C3 回 01-mappi
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/docgen_generate_scan_arch.py arch-if-consistency-check \
-  --contract $EX/sw-arch-if-contract.json --modules $EX/sw-arch-modules.json \
-  --mapping $EX/mod-swr-mapping.json --pretty
+```
+
+```
+yxspec_swe_scan_arch { variant: 'docgen', command: 'arch-if-consistency-check', contract: '$EX/sw-arch-if-contract.json', modules: '$EX/sw-arch-modules.json', mapping: '$EX/mod-swr-mapping.json', pretty: true }
 ```
 
 核对 `project/inputs/extracted/swe-arch/sw-arch-if-contract.json` / `project/inputs/extracted/swe-arch/sw-arch-modules.json` / `project/inputs/extracted/swe-arch/mod-swr-mapping.json` 的
 module_id 集合一致 + freeze.confirmed=true；失败（rc≠0）→ UF(`consistency_freeze_drift`，evidence=三方对账
 差集) + contract 标 `consistency.status=partial` + continue（不硬停，提示用户修正后重跑下游命令）。
 
-**⑥ 结构校验 + 布局检查 + 分层兜底（零阻塞 · ARCH-B13）**：结构卫生由 ② 的 `gen_sw_arch.py` 自带机械校验
+**⑥ 结构校验 + 布局检查 + 分层兜底（零阻塞 · ARCH-B13）**：结构卫生由 ② 的 `yxspec_swe_gen_sw_arch` 自带机械校验
 承担（rc=0 ALL PASS / rc=2 partial，机械检测章节重复 / 基线泄漏 / Mermaid 语法 / 模块表格行数），rc≠0 →
 UF(`post_arch_layout_fail` / `structure_check_partial`) + continue（pre 阶段门禁属 mapping 步 ①，此处仅
 卫生检查）：
 
-```bash
-python3 .agents/skills/yxspec-swe-arch/scripts/docgen_generate_scan_arch.py layout-check \
-  --spec <spec_id> --phase post-arch --strict --pretty
+```
+yxspec_swe_scan_arch { variant: 'docgen', command: 'layout-check', spec: '<spec_id>', phase: 'post-arch', strict: true, pretty: true }
 ```
 
-rc≠0 → UF(`post_arch_layout_fail`) + continue。分层兜底复用 contract 步 `--mode layer`（生成器层 ARCH-R1
+rc≠0 → UF(`post_arch_layout_fail`) + continue。分层兜底复用 contract 步 `yxspec_swe_contract_cross_module { mode: 'layer', ... }`（生成器层 ARCH-R1
 不再命中的二次保险），通过后在 `sw-arch-<spec_id>.md` 末尾追加「ARCH-R1 分层约束检查通过（0 处违规）+
 验证时间」。
 
@@ -152,10 +151,14 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
 DOC="project/inputs/baselines/${TRACK}-implicit-swr_srs.md"
-IC=".agents/skills/yxspec-swe-arch/scripts/implicit_coverage.py"
-[ -e "$DOC" ] && python3 $IC render --track "$TRACK" --mapping $EX/mod-swr-mapping.json --into "$ARCH" \
-  && python3 $IC validate --doc "$DOC" --track "$TRACK" --mapping $EX/mod-swr-mapping.json --arch-doc "$ARCH" --require-complete
 ```
+
+```
+yxspec_swe_implicit_coverage { command: 'render', track: '$TRACK', mapping: '$EX/mod-swr-mapping.json', into: '$ARCH' }
+yxspec_swe_implicit_coverage { command: 'validate', doc: '$DOC', track: '$TRACK', mapping: '$EX/mod-swr-mapping.json', archDoc: '$ARCH', requireComplete: true }
+```
+
+（以上两条仅当 `$DOC` 存在时执行。）
 
 rc≠0 **硬停**：台账有未承载条目，或某条承载未出现在架构文档中（不再记 UF 零阻塞）。章节由台账渲染，禁止手改。
 

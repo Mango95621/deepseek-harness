@@ -618,6 +618,7 @@
     { "path": "./packages/yxspec/yxspec-ui-skills" },
     { "path": "./packages/yxspec/yxspec-coding-skills" },
     { "path": "./packages/yxspec/yxspec-common-skills" },
+    { "path": "./packages/yxspec/yxspec-swe-skills" },
     { "path": "./packages/yxspec/yxspec-freeze" },
     { "path": "./packages/yxspec/yxspec-dispatch" },
     { "path": "./packages/extensions/cordis-host-runner" },

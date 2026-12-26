@@ -14,7 +14,7 @@
 - swr_primary_mapping
 - quality_decisions
 
-## freeze YAML 形态（由 arch_freeze_stamp.py --kind mapping 写入）
+## freeze YAML 形态（由 `yxspec_swe_arch_freeze_stamp { kind: 'mapping', ... }` 写入）
 ```yaml
 freeze_status: confirmed
 confirmed_at: YYYY-MM-DD HH:mm:ss
@@ -26,7 +26,7 @@ confirmed_scope:
 ```
 
 ## confirmed_at 捕获（缺陷修正）
-原流程 confirmed_at 只写文件未捕获到 shell 变量，任务 10.4 引用 `$CONFIRMED_AT` 时丢失。改由 arch_freeze_stamp.py 写入 preview 的同时回显到 stdout，编排器直接捕获（与 preview 写入值同源同一次）。
+原流程 confirmed_at 只写文件未捕获到 shell 变量，任务 10.4 引用 `$CONFIRMED_AT` 时丢失。改由 `yxspec_swe_arch_freeze_stamp` 写入 preview 的同时回显到 stdout，编排器直接捕获（与 preview 写入值同源同一次）。
 
 ## 用途边界
 - sw-arch-framework-preview.md：审查模块清单/module_action/负载分布

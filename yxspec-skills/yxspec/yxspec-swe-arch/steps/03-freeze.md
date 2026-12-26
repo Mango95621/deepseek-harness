@@ -26,30 +26,32 @@ REVIEW → 主会话向用户展示并等待确认 → 盖章。口径/列定义
 `project/traceability/mounts/rules/preview-format.md`；冻结交互协议（整体 vs 单项、scope 四项、confirmed_at 捕获）见
 `project/traceability/mounts/rules/freeze-protocol.md`。**本步必须主会话执行**（见本步原则：禁委派 subagent、禁自动跳过）。
 
-**① 前置门禁 + 机械统计**（确定性脚本，rc≠0 停步——含旧 gate_arch --gate freeze 判定）：
+**① 前置门禁 + 机械统计**（host 工具，rc≠0 停步——含 freeze 门控判定）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/freeze-user-confirm.py --mode entry --mapping $EX/mod-swr-mapping.json \
-  --preview $EX/sw-arch-framework-preview.md \
-  --threshold-m 10 --threshold-h 20 \
-  --threshold-u-spread 15 --json
+```
+
+```
+yxspec_swe_freeze_user_confirm { mode: 'entry', mapping: '$EX/mod-swr-mapping.json', preview: '$EX/sw-arch-framework-preview.md', thresholdM: 10, thresholdH: 20, thresholdUSpread: 15, json: true }
 ```
 
 rc=2（mapping 缺失 / 无 impl_status）→ 停步回上游；**质量机械门与本门同批核验**（同一 rc 语义）：new/evolve
 模块 `quality_decisions` 的 C1~C5 齐全且 answer∈{是,否}，缺失即 rc=2 + stderr 列名单，停步补齐（禁默认）。
-`--json` 的模块计数 / 负载分布（`load[]`：`level` 逐模块 N/M/H、`base_level` 原级、`u_spread` + `load_spread`
+`json: true` 返回的模块计数 / 负载分布（`load[]`：`level` 逐模块 N/M/H、`base_level` 原级、`u_spread` + `load_spread`
 全局不均）/ 极差直接抄进 PREVIEW（机械列禁手改）。
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
+```
+
+```
 # 质量决策机械门（旧 mapping-validate --require-arch-complete；与上条同一判据的 canonical 实现）
-python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py mapping-validate \
-  --mapping $EX/mod-swr-mapping.json --require-arch-complete --pretty
+yxspec_swe_scan_arch { variant: 'freeze', command: 'mapping-validate', mapping: '$EX/mod-swr-mapping.json', requireArchComplete: true, pretty: true }
 ```
 
 **① 续 · 隐性需求承载硬门（软件级隐性需求，文档存在时）** —— 冻结前每条 IMP 必须有承载（`MOD-NNN` 或已登记的 `PROPOSAL-*`），台账不得有未分配或 stale 条目；rc≠0 **硬停**（不是 UF 零阻塞，且不得由编排器自行豁免）：
@@ -59,11 +61,13 @@ TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 DOC="project/inputs/baselines/${TRACK}-implicit-swr_srs.md"
 [ -e "$DOC" ] || echo "gate: $DOC 缺席 → UF(implicit_swr_srs_missing)，本门跳过"
-[ -e "$DOC" ] && python3 .agents/skills/yxspec-swe-arch/scripts/implicit_coverage.py validate \
-  --doc "$DOC" --track "$TRACK" --mapping $EX/mod-swr-mapping.json --require-complete
 ```
 
-proposal 条目计为已承载，但须在 PREVIEW 中逐条列出，由用户在 ④ 冻结点裁决后方可冻结。渲染方式：`python3 .agents/skills/yxspec-swe-arch/scripts/implicit_coverage.py render --track "$TRACK" --mapping $EX/mod-swr-mapping.json --out $EX/implicit-carrier-preview.md`，把其中「提案承载」段粘入 PREVIEW（机械列禁手改）。
+```
+yxspec_swe_implicit_coverage { command: 'validate', doc: '$DOC', track: '$TRACK', mapping: '$EX/mod-swr-mapping.json', requireComplete: true }   # 仅当 $DOC 存在时
+```
+
+proposal 条目计为已承载，但须在 PREVIEW 中逐条列出，由用户在 ④ 冻结点裁决后方可冻结。渲染方式：`yxspec_swe_implicit_coverage { command: 'render', track: '$TRACK', mapping: '$EX/mod-swr-mapping.json', out: '$EX/implicit-carrier-preview.md' }`，把其中「提案承载」段粘入 PREVIEW（机械列禁手改）。
 
 **② 生成架构预览（project/inputs/extracted/swe-arch/sw-arch-framework-preview.md，完整表格）**——🚨 必须完整模块清单表格（禁省略 /
 「…共 N 个」/TBD）：模块清单表 + 负载分析（机械渲染单源，渲染后粘贴，**禁手改机械列**；AI 仅填
@@ -75,10 +79,11 @@ proposal 条目计为已承载，但须在 PREVIEW 中逐条列出，由用户�
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py mapping-preview-render \
-  --mapping $EX/mod-swr-mapping.json --pretty          # 模块清单表 + 负载分析（机械列）
-python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py quality-decisions-table \
-  --mapping $EX/mod-swr-mapping.json --pretty          # C1~C5 初判表（JSON 单源）
+```
+
+```
+yxspec_swe_scan_arch { variant: 'freeze', command: 'mapping-preview-render', mapping: '$EX/mod-swr-mapping.json', pretty: true }   # 模块清单表 + 负载分析（机械列）
+yxspec_swe_scan_arch { variant: 'freeze', command: 'quality-decisions-table', mapping: '$EX/mod-swr-mapping.json', pretty: true }   # C1~C5 初判表（JSON 单源）
 ```
 
 **③ 生成映射审核清单（project/inputs/extracted/swe-arch/sw-arch-mapping-review.md）**——按 primary 分组列全部已识别 SWR（每条仅
@@ -89,11 +94,11 @@ SWR-ID + 标题），从 mapping 渲染后粘贴禁手改；违反映射策略�
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py mapping-review-render \
-  --mapping $EX/mod-swr-mapping.json --pretty
-python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py mapping-divergence \
-  --mapping $EX/mod-swr-mapping.json --code-inventory $EX/code-module-inventory.json \
-  --symbols-json $EX/swr-impl-symbols.json --pretty      # 可选审计打标（覆盖严格高于 AI primary 的条目）
+```
+
+```
+yxspec_swe_scan_arch { variant: 'freeze', command: 'mapping-review-render', mapping: '$EX/mod-swr-mapping.json', pretty: true }
+yxspec_swe_scan_arch { variant: 'freeze', command: 'mapping-divergence', mapping: '$EX/mod-swr-mapping.json', codeInventory: '$EX/code-module-inventory.json', symbolsJson: '$EX/swr-impl-symbols.json', pretty: true }   # 可选审计打标（覆盖严格高于 AI primary 的条目）
 ```
 
 **④ ❄ 用户冻结点（BLOCKING，本步完成前置）**——主会话向用户展示审查项（可整体「确认/OK/通过」一键签字，
@@ -117,10 +122,13 @@ python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py 
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py contract-evidence-prescan \
-  --mapping $EX/mod-swr-mapping.json --baseline-sw-arch "${BASELINE_ARCH:-$(python3 .agents/skills/yxspec-swe-arch/scripts/arch_track_cfg.py --field baseline_doc)}" \
-  --code-inventory $EX/code-module-inventory.json --src-root "$(python3 .agents/skills/yxspec-swe-arch/scripts/arch_track_cfg.py --field src_root)" \
-  --out $EX/contract-evidence-cache.json --pretty
+BASELINE_ARCH="${BASELINE_ARCH:-<yxspec_swe_arch_track_cfg field=baseline_doc 的输出>}"
+```
+
+```
+yxspec_swe_arch_track_cfg { field: 'baseline_doc' }
+yxspec_swe_arch_track_cfg { field: 'src_root' }
+yxspec_swe_scan_arch { variant: 'freeze', command: 'contract-evidence-prescan', mapping: '$EX/mod-swr-mapping.json', baselineSwArch: '$BASELINE_ARCH', codeInventory: '$EX/code-module-inventory.json', srcRoot: '<yxspec_swe_arch_track_cfg field=src_root 的输出>', out: '$EX/contract-evidence-cache.json', pretty: true }
 ```
 
 产物（`project/inputs/extracted/swe-arch/contract-evidence-cache.json`）带 mapping sha256 指纹供 contract 阶段消费；指纹失配只对受
@@ -132,16 +140,18 @@ python3 .agents/skills/yxspec-swe-arch/scripts/freeze_user_confirm_scan_arch.py 
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-CONFIRMED_AT=$(python3 .agents/skills/yxspec-swe-arch/scripts/arch_freeze_stamp.py \
-  --preview $EX/sw-arch-framework-preview.md --kind mapping)
+```
+
+```
+yxspec_swe_arch_freeze_stamp { preview: '$EX/sw-arch-framework-preview.md', kind: 'mapping' }   # stdout 回显值作为 CONFIRMED_AT
 ```
 
 写入 `freeze_status: confirmed` + `confirmed_at` + `confirmed_scope`（module_catalog / module_action /
 swr_primary_mapping / quality_decisions 四项）；stdout 回显 confirmed_at（contract 步 if-contract
 `--confirmed-at` 复用，同源同一次）。
 
-> 幂等：已冻结（① rc=0 且 ⑥ 已盖章）→ 重入本步自跳（`--mode guard` rc=0 即已冻结），直接 `--next`；
-> 反向重入 mapping/impl-judge 的守卫在各自步的 run.py rc=2。解冻走变更管理或显式 `--rebuild`。
+> 幂等：已冻结（① rc=0 且 ⑥ 已盖章）→ 重入本步自跳（`yxspec_swe_freeze_user_confirm { mode: 'guard', mapping: '$EX/mod-swr-mapping.json', preview: '$EX/sw-arch-framework-preview.md', thresholdM: 10, thresholdH: 20, thresholdUSpread: 15 }` rc=0 即已冻结），直接下一步；
+> 反向重入 mapping/impl-judge 的守卫在各自步的 host 工具 rc=2。解冻走变更管理或显式重建授权。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 

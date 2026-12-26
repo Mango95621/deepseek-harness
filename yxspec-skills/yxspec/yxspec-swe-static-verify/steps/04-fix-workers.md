@@ -30,7 +30,7 @@ SESSION_DIR=$(ls -d "$STATIC_ROOT"/*/ 2>/dev/null | sort | tail -1); SESSION_DIR
 LAST_ROUND=$(ls -d "$SESSION_DIR"/round-* 2>/dev/null | sed 's/.*round-//' | sort -n | tail -1)
 ROUND_DIR="$SESSION_DIR/round-$LAST_ROUND"; ROUND="$LAST_ROUND"
 mkdir -p "$ROUND_DIR/fix-results"
-python3 -c "import json;p=json.load(open('$ROUND_DIR/fix-plan.json',encoding='utf-8'));print('\n'.join(f'{f}\t{d[\"issue_count\"]}' for f,d in p['issues_by_file'].items()))" | tr -d '\r'
+# 用 Read/宿主 JSON 解析读 $ROUND_DIR/fix-plan.json 的 issues_by_file，列出 file → issue_count
 ```
 
 **② 派发（全部文件一条 assistant 消息、一次性发出全部 invoke）** —— 先读一次 `project/traceability/mounts/prompts/fix-worker.md` 全文（role prompt，确认入参与输出契约），然后**同一条消息**里给 `issues_by_file` 的每个文件各发一个宿主通用 subagent invoke——一条消息 N 个 invoke，不是 N 条消息各 1 个；prompt = role prompt 全文 + 该文件绑参：
@@ -62,13 +62,14 @@ result_file: <ROUND_DIR>/fix-results/result-{sanitized}.json
 
 **④ 逐文件提交（宿主技能 `submodule-aware-commit`）** —— 每个文件读完结果后，若 `fixed` 非空，立即提交该文件（按 .gitmodules 自动归属 submodule 或主仓提交，封装 git-ai 锁规避与未初始化容错）：
 
-```bash
+```
 # rules_summary = fixed 列表 rule 去重前 3 项，超出写 "等{N}项"
-python3 .claude/skills/submodule-aware-commit/scripts/submodule_commit.py \
-  --files "<file_path>" \
-  --prefix Fixed \
-  --message-body "静态分析 第{ROUND}轮 <file_name> 修复{fixed_count}个问题（{rules_summary}）" \
-  --json
+yxspec_swe_submodule_commit {
+  files: '<file_path>',
+  prefix: 'Fixed',
+  messageBody: '静态分析 第{ROUND}轮 <file_name> 修复{fixed_count}个问题（{rules_summary}）',
+  json: true
+}
 ```
 
 > 返回 JSON `status` 非 `ok` 或 `blockers` 非空（文件未追踪 / 工作区无变更 / submodule 未初始化 / **宿主无该技能**）→ 记警告进 fix-log，不提交、不中止流程。
@@ -91,19 +92,10 @@ python3 .claude/skills/submodule-aware-commit/scripts/submodule_commit.py \
 
 **⑥ 轮次判定（只信机械计数，不凭记忆估数）** —— 从本轮 fix-log 解析已修复总数，rc 表达判定结果：
 
-```bash
-SESSION_DIR="$SESSION_DIR" ROUND="$ROUND" python3 - <<'PY'
-import json, os, re, sys
-from pathlib import Path
-session = Path(os.environ["SESSION_DIR"]); rnd = int(os.environ["ROUND"])
-log = (session / "fix-log.md").read_text(encoding="utf-8")
-sec = re.split(r"^## ", log, flags=re.M)
-cur = next((s for s in sec if s.startswith(f"第{rnd}轮修复")), "")
-fixed = sum(int(n) for n in re.findall(r"^\| [^|]+ \| (\d+) \| \d+ \|", cur, flags=re.M))
-plan = json.loads((session / f"round-{rnd}" / "fix-plan.json").read_text(encoding="utf-8"))
-print(json.dumps({"fixed": fixed, "fixable": plan["stats"]["fixable_count"]}, ensure_ascii=False))
-sys.exit(0 if fixed > 0 else 3)   # rc=0 有实际修复；rc=3 零修复（空转预警）
-PY
+```
+# 从 $SESSION_DIR/fix-log.md 的「## 第{ROUND}轮修复」表累加「已修复」列得 fixed；
+# 从 round-{ROUND}/fix-plan.json 的 stats.fixable_count 读 fixable
+# fixed > 0 → rc=0；fixed == 0 → rc=3（空转预警）
 ```
 
 - **rc=3（本轮实际修复数 = 0）→ 提前终止防空转**：向用户提示「本轮无实际修复，残留问题无法自动处理」，设计内跳转 `session-report`。

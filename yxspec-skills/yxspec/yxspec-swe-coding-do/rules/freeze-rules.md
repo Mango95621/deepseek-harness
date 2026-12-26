@@ -6,7 +6,7 @@
 
 ## Gate Check 字段处置（步骤 1）
 
-`do_gate.json` 由共享 `gate_check.py --command do` 产出。零阻塞模式（默认）不传 `--enforce-resolution` / `--enforce-review`，故 gate 的 blocking/审查分支不触发 block；门槛仅留输入物存在性 + planned>0 + submodule。
+`do_gate.json` 由共享 `yxspec_swe_gate_check { command: 'do' }` 产出。零阻塞模式（默认）不传 `--enforce-resolution` / `--enforce-review`，故 gate 的 blocking/审查分支不触发 block；门槛仅留输入物存在性 + planned>0 + submodule。
 
 | 字段 | 处置 |
 |------|------|
@@ -28,13 +28,11 @@
 `registry-consistency-check` 三项检查 + 返回码语义：
 - rc=0 → module_set / baseline_action / ifmod_coverage 全过，进步骤 5
 - rc=2（registry 文件缺失）→ 门槛失败停止，提示先运行 swe-arch-if 接口规范节点
-- rc≠0（module_set 不一致 或 ifmod_coverage 缺失，scan_arch.py 返回 ExitCode.INVALID_ARGS=1）→ **零阻塞**
+- rc≠0（module_set 不一致 或 ifmod_coverage 缺失，`yxspec_swe_scan_arch { command: 'registry-consistency-check' }` 返回 ExitCode.INVALID_ARGS=1）→ **零阻塞**
 
 零阻塞处置（rc≠0）：按 conflict type 解析冲突模块列表，逐个隔离：
-```bash
-python3 project/traceability/mounts/scripts/transition.py \
-  --module {module_id} --to blocked \
-  --extra-field "notes=registry 漂移 / IF-MOD 缺失，待 UF 闭环"
+```
+yxspec_swe_transition { module: '{module_id}', to: 'blocked', extraField: ['notes=registry 漂移 / IF-MOD 缺失，待 UF 闭环'] }
 ```
 冲突模块从本轮剔除，**evolve/AL/未冲突模块继续步骤 5**。仅当全部模块冲突（无可用输入）才门槛停止。
 
@@ -46,7 +44,7 @@ python3 project/traceability/mounts/scripts/transition.py \
 
 ## freeze-interfaces 分流与防护（步骤 5）
 
-`scan_arch.py freeze-interfaces` 统一承接全局共享文件的 new 模块写入协调（app_module_id_def.h / common/module_id_def.h 的 module_id 宏 append、app_main.c / fw_main.c 的装配序注册）。
+`yxspec_swe_scan_arch { command: 'freeze-interfaces' }` 统一承接全局共享文件的 new 模块写入协调（app_module_id_def.h / common/module_id_def.h 的 module_id 宏 append、app_main.c / fw_main.c 的装配序注册）。
 
 ### IF-MOD 合法缺失分流（delta=none）
 

@@ -38,6 +38,7 @@ YXSpec 包族把 ASPICE 软件流程从"每步请智能体自觉遵守"的文字
 | [`yxspec-skill-runtime/`](yxspec-skill-runtime/README.zh.md) | 把 YXSpec 技能共享协议操作暴露为宿主工具 | registers on `ctx.tools` |
 | [`yxspec-coding-skills/`](yxspec-coding-skills/README.zh.md) | 把 YXSpec 编码技能的修复循环、发布、静态核查与单元测试流水线操作暴露为宿主工具 | registers on `ctx.tools` |
 | [`yxspec-common-skills/`](yxspec-common-skills/README.zh.md) | 把 YXSpec 通用技能的缺陷报告、评审、项目引导与子模块提交操作暴露为宿主工具 | registers on `ctx.tools` |
+| [`yxspec-swe-skills/`](yxspec-swe-skills/README.zh.md) | 把 YXSpec SWE 技能的分析、架构、编码与验证操作暴露为宿主工具 | registers on `ctx.tools` |
 | [`ui-yxspec`](../client/ui-yxspec/README.zh.md) | 渲染阶段面板与采纳界面，并把空白会话挡在引导流程之后 | —（浏览器） |
 
 -----

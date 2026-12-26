@@ -27,16 +27,16 @@ new·evolve 依赖证据 / DSC / 消息总线 / 状态机 / 架构特性）见 `
 分层约束与违规处置（ARCH-B5 零阻塞）见 `project/traceability/mounts/rules/layer-constraint.md`。**本步必须主会话执行**
 （见本步原则）。
 
-**① 前置门禁**（确定性脚本，rc≠0 停步——含旧 gate_arch --gate contract 判定）：
+**① 前置门禁**（host 工具，rc≠0 停步——含 contract 门控判定）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/contract-cross-module.py --mode entry --mapping $EX/mod-swr-mapping.json \
-  --preview $EX/sw-arch-framework-preview.md \
-  --if-contract $EX/sw-arch-if-contract.json \
-  --layer-order APP:3,SRV:2,HAL:1,DRV:1,HAL_DRV:1,BSP:0 --json
+```
+
+```
+yxspec_swe_contract_cross_module { mode: 'entry', mapping: '$EX/mod-swr-mapping.json', preview: '$EX/sw-arch-framework-preview.md', ifContract: '$EX/sw-arch-if-contract.json', layerOrder: 'APP:3,SRV:2,HAL:1,DRV:1,HAL_DRV:1,BSP:0', json: true }
 ```
 
 rc=2（❄ 冻结点一未过）→ 停步回 freeze 步。
@@ -62,13 +62,12 @@ rc=2（❄ 冻结点一未过）→ 停步回 freeze 步。
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/contract-cross-module.py --mode layer --mapping $EX/mod-swr-mapping.json \
-  --preview $EX/sw-arch-framework-preview.md \
-  --if-contract $EX/sw-arch-if-contract.json \
-  --layer-order APP:3,SRV:2,HAL:1,DRV:1,HAL_DRV:1,BSP:0 --json
+```
+
+```
+yxspec_swe_contract_cross_module { mode: 'layer', mapping: '$EX/mod-swr-mapping.json', preview: '$EX/sw-arch-framework-preview.md', ifContract: '$EX/sw-arch-if-contract.json', layerOrder: 'APP:3,SRV:2,HAL:1,DRV:1,HAL_DRV:1,BSP:0', json: true }
 # deps 的 caller/callee MOD-ID 必须在 catalog（越界即停步补齐）
-python3 .agents/skills/yxspec-swe-arch/scripts/scan_arch.py mapping-validate \
-  --mapping $EX/mod-swr-mapping.json --pretty
+yxspec_swe_scan_arch { command: 'mapping-validate', mapping: '$EX/mod-swr-mapping.json', pretty: true }
 ```
 
 违规条目 → 跳过该依赖（不入 `cross_module_contract.dependencies[]`）+ 该依赖位记
@@ -85,25 +84,28 @@ MOD-ID 均在 catalog（越界即停步补齐）。
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/arch_freeze_stamp.py \
-  --preview $EX/sw-arch-framework-preview.md --kind contract
 ```
 
-写入 `contract_freeze_status: confirmed` + `contract_confirmed_at`（盖章脚本与 freeze 步同一原件
-arch_freeze_stamp.py，各自 cell scripts/ops/ 留副本；双冻结标记落同一 preview 单源）。
+```
+yxspec_swe_arch_freeze_stamp { preview: '$EX/sw-arch-framework-preview.md', kind: 'contract' }
+```
+
+写入 `contract_freeze_status: confirmed` + `contract_confirmed_at`（盖章 host 工具 `yxspec_swe_arch_freeze_stamp`
+与 freeze 步同一实现；双冻结标记落同一 preview 单源）。
 
 **⑥ docgen 前置断言（swe-arch-run 遗产落点，本步收口 rc 语义）**——if-contract 契约文件由 docgen 步生成后，
-其「可进入下游」断言收编在本 cell（双实现同语义：run.py `--mode assert` 与 vendored 原件）：
+其「可进入下游」断言收编在本 cell（两种等价 host 工具调用：`yxspec_swe_contract_cross_module` 的 `assert` 模式与 `yxspec_swe_if_contract_assert`）：
 
 ```bash
 TRACK="$(cat project/runtime/swe-arch/track_current 2>/dev/null || true)"
 EX="project/inputs/extracted/swe-arch${TRACK:+/$TRACK}"
 ARCH="project/specs/sw-arch${TRACK:+/$TRACK}/sw-arch-<spec_id>${TRACK:+-$TRACK}.md"
-python3 .agents/skills/yxspec-swe-arch/scripts/contract-cross-module.py --mode assert --mapping $EX/mod-swr-mapping.json \
-  --preview $EX/sw-arch-framework-preview.md \
-  --if-contract $EX/sw-arch-if-contract.json \
-  --layer-order APP:3,SRV:2,HAL:1,DRV:1,HAL_DRV:1,BSP:0
-# 或等价：python3 .agents/skills/yxspec-swe-arch/scripts/if_contract_assert.py --contract <if-contract 路径>
+```
+
+```
+yxspec_swe_contract_cross_module { mode: 'assert', mapping: '$EX/mod-swr-mapping.json', preview: '$EX/sw-arch-framework-preview.md', ifContract: '$EX/sw-arch-if-contract.json', layerOrder: 'APP:3,SRV:2,HAL:1,DRV:1,HAL_DRV:1,BSP:0' }
+# 或等价：
+yxspec_swe_if_contract_assert { contract: '<if-contract 路径>' }
 ```
 
 断言：`freeze.confirmed == True` + modules 非空 + cross_module_contract 存在。docgen 步正文以本断言 rc=0

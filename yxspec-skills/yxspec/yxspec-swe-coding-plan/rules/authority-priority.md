@@ -11,7 +11,7 @@
 3. `sw-arch-{spec}.md` / `sw-if-*-index.md` — 人读文档；派生的 `.arch_modules.json` / `.arch_common.json` 仅缓存切片，不作独立权威
 
 派生视图与 registry 不一致时**以 registry 为准并阻断报告**，不得静默取某一份。
-具体实现：`scan_arch.py registry-consistency-check` 退出码 5 = module_set 不一致（阻断）；
+具体实现：`yxspec_swe_scan_arch { command: 'registry-consistency-check', ... }` 退出码 5 = module_set 不一致（阻断）；
 baseline_action 差异仅 warning 不阻断。
 
 ## 软件级隐性需求的位置（需求侧，非契约侧）
@@ -25,7 +25,7 @@ baseline_action 差异仅 warning 不阻断。
   不静默取舍。隐性条目与正向 SWR 冲突（如正向声明「不实现」而基线仍保留）同办——登记待人工裁决。
 - **透传路径**：`params.implicit_swr_srs_file` → spawn-prompt 锚点 `{implicit_swr_srs}` → plan-worker W2b 吸收。
 - **承载归属（机械）**：每条 IMP 归哪个模块，以 swe-arch 承载台账 `project/inputs/extracted/swe-arch/<track>/implicit-coverage.json` 的 `carrier` 为唯一依据（映射步 ⑩ 分配）。plan-worker 只决定落在本模块哪个 task，不判断是否属于本模块。
-- **硬门**：文档存在时，01-contract-slice 要求台账完整（`implicit_coverage.py validate --require-complete`）；04-report 要求承载条目全部进入承载模块的 `business_tasks[].swr_ids` 且不挂入他模块（`implicit_coverage.py check-plan`）。两处 rc≠0 均硬停，不记 UF 零阻塞。
+- **硬门**：文档存在时，01-contract-slice 要求台账完整（`yxspec_swe_implicit_coverage { command: 'validate', requireComplete: true }`）；04-report 要求承载条目全部进入承载模块的 `business_tasks[].swr_ids` 且不挂入他模块（`yxspec_swe_implicit_coverage { command: 'check-plan' }`）。两处 rc≠0 均硬停，不记 UF 零阻塞。
 - **缺失处置**：文档未产出则 `params.implicit_swr_srs_file` 为空串、`{implicit_swr_srs}` 渲染为空、W2b 整体 skip，
   记 UF(`implicit_swr_srs_missing`)，**零阻塞**，不得因缺失停步。
 

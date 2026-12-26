@@ -22,47 +22,41 @@ echo "gate: 输入就绪（3 项）"
 
 **① 备料（队列生成，零派发回合）**：
 
-```bash
-python3 project/traceability/mounts/scripts/plan.py plan --proposal project/inputs/extracted/swe-it/it-grouping-proposal.md \
-  --meta-json project/tasks/.it-sandbox-meta.json --brief-dir project/inputs/extracted/swe-it \
-  --brief-prefix sw-it-brief --out project/tasks/task_sw_it.json \
-  --levels "L1,L2,L3" --batch-size 3 \
-  --solo-interface-min 10 --json
+```
+yxspec_swe_integration_plan { command: 'plan', proposal: 'project/inputs/extracted/swe-it/it-grouping-proposal.md', metaJson: 'project/tasks/.it-sandbox-meta.json', briefDir: 'project/inputs/extracted/swe-it', briefPrefix: 'sw-it-brief', out: 'project/tasks/task_sw_it.json', levels: 'L1,L2,L3', batchSize: 3, soloInterfaceMin: 10, json: true }
 ```
 
 产出 `project/tasks/task_sw_it.json`（meta 块：source_branch / sandbox_commit / pending_source_branches；`cherry_pick_log` 章节自 `project/tasks/.it-sandbox-meta.json` `pick_log` 逐字带上；分组表：group_id / group_name / level / participating_modules / covered_interfaces / status / test_count / it_start / it_done_at / duration）。排序 `L1,L2,L3`（下层先跑，避免上层依赖未知失败）；每批 ≤ 3 个分组；接口数 ≥ 10 的分组**独占槽位**（单独成批）。幂等 carry：队列已存在时既有行 status/test_count/it_start/it_done_at/duration 原样保留（**断点续传语义**：status=done 的分组重入跳过不重派；强制重做删其产物 + 行置 pending 后重跑本命令）。rc≠0（提案/brief 缺失）停步。
 
 **①a 续传确认（旧文 Step 3 断点续传检查收编为队列幂等 + 一次人工裁决）**——队列已存在（pipe 已解析出 done/pending/failed 计数）时**必须先向用户展示进度再动手**：`发现已有进度（N 个已完成，M 个待处理，K 个失败）。继续（跳过 done）还是重置？` —— 选**继续** = 本步按 carry 重入，status=done 的分组跳过不重派（failed 行保留，不自动重派）；选**重置** = 清空 `project/tasks/task_sw_it.json`（或删该文件）后重跑本步 plan，全部行回 pending。用户选择记入台账（decision 字段），**不得静默替用户裁决**。该交互与 grouping 的 [Y/E/A] 确认、sandbox-prepare 的三段交互同属人工决策点。
 
-**② 派发（每批一条 assistant 消息、一次性发出该批全部 invoke；禁止逐个阻塞等待 / 备料派发交替 / 一消息一 invoke）**——先读 role prompt（**仅首次执行**，后续批次不重复读）：`project/traceability/mounts/prompts/it-worker.md` 全文（注入制——Worker 不读定义文件、不派 subagent）。`spec_id` 运行期取值（防动态名自锁，正文零字面 spec）：
+**② 派发（每批一条 assistant 消息、一次性发出该批全部 invoke；禁止逐个阻塞等待 / 备料派发交替 / 一消息一 invoke）**——先读 role prompt（**仅首次执行**，后续批次不重复读）：`project/traceability/mounts/prompts/it-worker.md` 全文（注入制——Worker 不读定义文件、不派 subagent）。`spec_id` 运行期从 `project/config/yxspec.json` 取值（防动态名自锁，正文零字面 spec）：
 
-```bash
-SPEC_ID=$(python3 -c "import json;print(json.load(open('project/config/yxspec.json'))['spec_id'])")
+```
+Read { file_path: 'project/config/yxspec.json' }   # → 取 spec_id 赋给 SPEC_ID
 ```
 
 每批派发前打点：
 
 ```bash
-T_IT_START=$(python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))")
+T_IT_START="$(date '+%Y-%m-%d %H:%M:%S')"
 # 更新 project/tasks/task_sw_it.json 本批各行：status → in_progress，it_start → $T_IT_START
 ```
 
-**②a 机械渲染 role prompt（单次渲染；LD-018）**——派发前用 `project/traceability/mounts/scripts/render_prompt.py` 按锚点映射表把
+**②a 机械渲染 role prompt（单次渲染；LD-018）**——派发前用 `yxspec_render_prompt` 按锚点映射表把
 role prompt 渲染落盘 `project/traceability/dispatch/` 并计 sha256（渲染产物全文**不经 Command 上下文**）：
 
 ```bash
 GROUP_ID=L1-001 ; GROUP_SLUG=l1_001        # GROUP_SLUG 由 Command 机械派生 = group_id 小写 + `-`→`_`
-python3 project/traceability/mounts/scripts/render_prompt.py \
-  --prompt project/traceability/mounts/prompts/it-worker.md \
-  --map "{group_id}=${GROUP_ID}" \
-  --map "{group_id_lower}=${GROUP_SLUG}" \
-  --map "{group_name}=${GROUP_NAME}" \
-  --map "{briefing_pack_path}=${BRIEF_PATH}" \
-  --map "{trace_output_dir}=${TRACE_OUT}" \
-  --require "{group_id}" \
-  --require "{group_id_lower}" \
-  --require "{briefing_pack_path}" \
-  > project/traceability/dispatch/prompt_it_${GROUP_ID}.md
+```
+
+```
+yxspec_render_prompt { prompt: 'project/traceability/mounts/prompts/it-worker.md', map: ['{group_id}=${GROUP_ID}', '{group_id_lower}=${GROUP_SLUG}', '{group_name}=${GROUP_NAME}', '{briefing_pack_path}=${BRIEF_PATH}', '{trace_output_dir}=${TRACE_OUT}'], require: ['{group_id}', '{group_id_lower}', '{briefing_pack_path}'] }
+```
+
+将返回的 `output` 写入 `project/traceability/dispatch/prompt_it_${GROUP_ID}.md` 后计算哈希：
+
+```bash
 sha256sum project/traceability/dispatch/prompt_it_${GROUP_ID}.md   # → prompt_sha256
 ```
 
@@ -129,7 +123,7 @@ worker 只负责 source role 的输出（生成测试代码 + trace.yml + CMake 
 6. 批次打点：
 
 ```bash
-T_IT_DONE=$(python3 -c "from datetime import datetime; print(datetime.now().strftime('%Y-%m-%d %H:%M:%S'))")
+T_IT_DONE="$(date '+%Y-%m-%d %H:%M:%S')"
 # duration = T_IT_DONE - T_IT_START 格式化为 Xh Ym Zs
 # 更新 project/tasks/task_sw_it.json 本批各行：
 #   self_check=passed → status=done, it_done_at=$T_IT_DONE, test_count=N, duration=Xh Ym Zs
@@ -138,18 +132,8 @@ T_IT_DONE=$(python3 -c "from datetime import datetime; print(datetime.now().strf
 
 **④ 全量自检（本步收尾，rc≠0 停步）**——队列中全部分组状态 ∈ {done, failed}，无一悬空（pending/in_progress 残留 = 停步补派或补判定）：
 
-```bash
-python3 - <<'PY'
-import json, sys
-from pathlib import Path
-q = json.loads(Path("project/tasks/task_sw_it.json").read_text(encoding="utf-8"))
-stuck = [g["group_id"] for g in q["groups"] if g.get("status") not in ("done", "failed")]
-if stuck:
-    print(f"全量自检失败，状态悬空分组: {stuck[:5]}")
-    sys.exit(1)
-done = sum(1 for g in q["groups"] if g.get("status") == "done")
-print(f"全量自检通过：done={done}/{len(q['groups'])}，failed={len(q['groups'])-done}")
-PY
+```
+Read { file_path: 'project/tasks/task_sw_it.json' }   # 核对 groups[].status 全部 ∈ {done, failed}；有悬空即停步
 ```
 
 > 幂等：`done` 分组重入即跳过（队列 carry）；强制重做某分组删其产物 + 行置 `pending` 后重跑。旧文 5.8「git commit 本批产物」不在此执行——git 收口归 master 命令级收口策略（finalize 上移先例）。

@@ -218,6 +218,7 @@
     "@deepseek-ai/dsh-yxspec-coding-skills": "workspace:*",
     "@deepseek-ai/dsh-yxspec-common-skills": "workspace:*",
     "@deepseek-ai/dsh-yxspec-ui-skills": "workspace:*",
+    "@deepseek-ai/dsh-yxspec-swe-skills": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "commander": "^15.0.0",
     "open": "^11.0.2"

@@ -14,16 +14,16 @@
 
 **W0 · 读模块目录**（只读，不得凭记忆）：
 
-```bash
-python3 .agents/skills/yxspec-swe-arch/scripts/implicit_coverage.py catalog --mapping {mapping}
+```
+yxspec_swe_implicit_coverage { command: 'catalog', mapping: '{mapping}' }
 ```
 
 逐个模块看 `duty`（职责一句话）与 `layer`。承载只能选目录内的 `MOD-NNN`。
 
 **W1 · 逐条读原文**（每条一次，不得只看标题）：
 
-```bash
-python3 .agents/skills/yxspec-swe-arch/scripts/implicit_coverage.py excerpt --doc {doc} --id {id}
+```
+yxspec_swe_implicit_coverage { command: 'excerpt', doc: '{doc}', id: '{id}' }
 ```
 
 **W2 · 判定承载**：
@@ -49,9 +49,8 @@ python3 .agents/skills/yxspec-swe-arch/scripts/implicit_coverage.py excerpt --do
 1. 决定条数 == `{ids}` 条数，编号集合完全一致，无重复。
 2. 落台账（`apply` 任一条非法则整批不写，rc=1，错误写在 stdout）：
 
-```bash
-python3 .agents/skills/yxspec-swe-arch/scripts/implicit_coverage.py apply \
-  --track {track} --decisions {decisions_out} --mapping {mapping}
+```
+yxspec_swe_implicit_coverage { command: 'apply', track: '{track}', decisions: '{decisions_out}', mapping: '{mapping}' }
 ```
 
 rc≠0：按错误逐条修正决定文件后重跑 `apply`（最多 2 次）；仍失败则回报编排器，**不得**绕过 `apply` 直接改台账。

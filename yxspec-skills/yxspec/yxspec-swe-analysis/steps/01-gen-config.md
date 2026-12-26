@@ -11,8 +11,14 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-analysis', n
 
 **gate（前置门控）** —— 本步开始前确认**所需输入**就绪；缺任 → 停步，不得自报完成（三源输入 + 轨映射：PRD / 协处理器↔主处理器通信协议 / C25 硬件资源分配表 / swe-track-map.json）：
 
+先取 spec_id（`project/config/yxspec.json` 派生）：
+
+```
+yxspec_swe_yxspec_naming { command: 'spec-id' }
+```
+
 ```bash
-SPEC_ID="$(python3 -c "import json;print(json.load(open('project/config/yxspec.json'))['spec_id'])")"
+SPEC_ID="<spec_id>"
 for p in "project/specs/prd/prd-${SPEC_ID}.md" \
   "project/inputs/raw/03_功能规范与通信协议/多媒体屏_协处理器与主处理器通信协议V2.0(260814)(1).md" \
   "project/inputs/parsed/03_功能规范与通信协议/多媒体屏_协处理器与主处理器通信协议V2.0(260814)(1).md" \
@@ -28,39 +34,32 @@ echo "gate: 输入就绪（8 项）"
 
 > 可选输入（**不进硬 gate**）：产品级隐性需求 `project/inputs/baselines/<track>-implicit-prd.md`（定义与注入见策略 ④）——存在才引用，未产出降级零阻塞。
 
-**策略 ①：from-prd（母版 config 自动生成，确定性脚本）** —— 前置 CLQ 判定 → 从 PRD 派生母版 config（全功能域超集，无 track 字段）落盘 → 顺产母版 prd_index.json → selfcheck。母版产物是确定性派生物，每次重跑覆盖再生。
+**策略 ①：from-prd（母版 config 自动生成，确定性宿主工具）** —— 前置 CLQ 判定 → 从 PRD 派生母版 config（全功能域超集，无 track 字段）落盘 → 顺产母版 prd_index.json → selfcheck。母版产物是确定性派生物，每次重跑覆盖再生。
 
 PRD 存在性由本步 io.inputs 门控自代；上游 parsed/raw 至少一个非空由 io.inputs 同表核对。
 
-```bash
-python3 project/traceability/mounts/scripts/config-from-prd.py --prd project/specs/prd/prd-<spec_id>.md（spec_id 由 project/config/yxspec.json 派生） \
-  --out project/inputs/extracted/swe-swr/swe-swr-config.base.yaml --prd-index-out project/inputs/extracted/swe-swr/prd_index.json \
-  --clarify-root project/inputs/clarify --parsed-root project/inputs/parsed
 ```
+yxspec_swe_config_from_prd { prd: 'project/specs/prd/prd-<spec_id>.md', out: 'project/inputs/extracted/swe-swr/swe-swr-config.base.yaml', prdIndexOut: 'project/inputs/extracted/swe-swr/prd_index.json', clarifyRoot: 'project/inputs/clarify', parsedRoot: 'project/inputs/parsed' }
+```
+
+（`<spec_id>` 由 `yxspec_swe_yxspec_naming { command: 'spec-id' }` 返回。）
 
 - `ok=false` 且 issues 含 blocking CLQ → 按提示关闭对应 CLQ 后重跑本步（不得带病派发）
 - `stats.pre_clarify_present=true` → 后续 brief/worker prompt 自动注入最高优先级约束（提示不阻断）
 - selfcheck 不过（domains 空 / docs 路径不可解析）→ 修 PRD §3.2.x 功能域标题或人工精调母版后重跑
 
-**策略 ②：split-tracks（双轨拆分，确定性脚本）** —— 母版 + 轨映射 → 每轨子目录 `<out-root>/<track>/swe-swr-config.yaml`（域过滤 + 通信协议/C25 表文档绑定 + 轨 Scope 约束注入）与 `prd_index.json`（母版字节副本）。rc≠0（轨映射非法 / 某轨过滤后域空 / 文档路径不可解析）→ 停步，按 issues 修 `project/config/swe-track-map.json`（domain_targets 域名须与 PRD §3.2.x 标题逐字一致）后重跑。
+**策略 ②：split-tracks（双轨拆分，确定性宿主工具）** —— 母版 + 轨映射 → 每轨子目录 `<out-root>/<track>/swe-swr-config.yaml`（域过滤 + 通信协议/C25 表文档绑定 + 轨 Scope 约束注入）与 `prd_index.json`（母版字节副本）。rc≠0（轨映射非法 / 某轨过滤后域空 / 文档路径不可解析）→ 停步，按 issues 修 `project/config/swe-track-map.json`（domain_targets 域名须与 PRD §3.2.x 标题逐字一致）后重跑。
 
-```bash
-python3 project/traceability/mounts/scripts/config-split-tracks.py \
-  --base-config project/inputs/extracted/swe-swr/swe-swr-config.base.yaml \
-  --base-prd-index project/inputs/extracted/swe-swr/prd_index.json \
-  --track-map project/config/swe-track-map.json \
-  --out-root project/inputs/extracted/swe-swr
+```
+yxspec_swe_config_split_tracks { baseConfig: 'project/inputs/extracted/swe-swr/swe-swr-config.base.yaml', basePrdIndex: 'project/inputs/extracted/swe-swr/prd_index.json', trackMap: 'project/config/swe-track-map.json', outRoot: 'project/inputs/extracted/swe-swr' }
 ```
 
 **策略 ③：可选注入 · UI/UE 双树 + 显示层链 + 音频清单（config-inject-ue 策略，幂等；逐轨执行；未接入项目自动降级跳过）** —— `project/inputs/parsed_ui_ue/`（UI+UE 双树）、`project/config/uiue-display.json`（V40 显示层清单单源）或屏域映射存在时，把界面/音频事实源文档挂到**每轨** config 对应域 `docs[]`（供 brief §2 带给 Worker，是 verify V36 三源挂钩与 12b~12e 规则的前置数据链）：
 
-```bash
-UIUE_TRACKS="$(python3 -c "import json;t=json.load(open('project/config/swe-track-map.json')).get('uiue_tracks');print(' '.join(t) if t else '')" 2>/dev/null || echo "")"
-[ -z "$UIUE_TRACKS" ] && UIUE_TRACKS="$(python3 -c "import json;print(' '.join(json.load(open('project/config/swe-track-map.json'))['tracks']))")"
-for t in $UIUE_TRACKS; do
-  python3 project/traceability/mounts/scripts/config-inject-ue.py --config "project/inputs/extracted/swe-swr/$t/swe-swr-config.yaml" \
-    || { echo "inject-ue 失败于轨 $t"; exit 1; }
-done
+对 `project/config/swe-track-map.json` 的 `uiue_tracks`（未配置时取 `tracks`）逐轨执行（每轨一次调用；任一轨失败即停步）：
+
+```
+yxspec_swe_config_inject_ue { config: 'project/inputs/extracted/swe-swr/<track>/swe-swr-config.yaml' }
 ```
 
 - UI/UE 双树根自动探测：`project/specs/parsed_ui_ue` 优先，回退 `project/inputs/parsed_ui_ue`；屏域映射单源 = `project/config/uiue-screen-map.json`（键 = PRD §3.2.x 功能域名）
@@ -72,12 +71,10 @@ done
 
 **策略 ④：可选注入 · 产品级隐性需求（config-inject-implicit，幂等；逐轨执行；隐性需求文档未产出时自动降级跳过）** —— `project/inputs/baselines/<track>-implicit-prd.md`（MCU/MPU 轨产品级隐性软件需求。定义（暂定方案）= 正向 SW-SRS（本命令产出）与逆向软件需求 `project/design/srs-mcu/`、`project/design/srs-mpu/` 比对得出的隐性软件需求；文档模板与产品 PRD 需求保持一致；尚未产出属正常路径）存在时，把该文档挂到**本轨** config 两条注入链：constraint_files 追加（merger 写 SW-SRS §3.1「项目级约束」引用链 + validate-config 存在性校验）+ 各域 docs[] 追加（`implicit-prd/` 前缀，Worker 派生需求时对照吸收本域相关条目——已覆盖的隐性需求不得漏派、SWR 需求来源标注本文档，无关条目跳过）：
 
-```bash
-TRACKS="$(python3 -c "import json;print(' '.join(json.load(open('project/config/swe-track-map.json'))['tracks']))")"
-for t in $TRACKS; do
-  python3 project/traceability/mounts/scripts/config-inject-implicit.py --config "project/inputs/extracted/swe-swr/$t/swe-swr-config.yaml" \
-    || { echo "inject-implicit 失败于轨 $t"; exit 1; }
-done
+对 `project/config/swe-track-map.json` 的 `tracks` 逐轨执行（每轨一次调用；任一轨失败即停步）：
+
+```
+yxspec_swe_config_inject_implicit { config: 'project/inputs/extracted/swe-swr/<track>/swe-swr-config.yaml' }
 ```
 
 - `implicit_present=false`（`skip_reason=implicit_prd_missing`）= 隐性需求文档未产出，降级跳过零阻塞——**禁止因缺失停步**（机制为文档产出后重跑本步自动生效）
@@ -87,25 +84,24 @@ done
 **⑤ 产物消费**（本步完成后下游即有单源）：
 
 - `project/inputs/extracted/swe-swr/swe-swr-config.base.yaml`——母版（全功能域超集），仅 gen-config 步消费，人工精调分片在此改（改完重跑 ② 即可再分发到轨）
-- `project/inputs/extracted/swe-swr/<track>/swe-swr-config.yaml`——轨 config（分片/文档索引/约束的唯一载体，下游 parse-prd~cr-finalize 全部只读本轨 config）；`track` 字段使 swr_io.load_config 给 spec_id 追加 `-<track>` 后缀，SWR 编号与产物文件名（sw-srs-<裸 spec_id>-<track>.md 等）随之分轨
+- `project/inputs/extracted/swe-swr/<track>/swe-swr-config.yaml`——轨 config（分片/文档索引/约束的唯一载体，下游 parse-prd~cr-finalize 全部只读本轨 config）；宿主 config 加载层依 `track` 字段给 spec_id 追加 `-<track>` 后缀，SWR 编号与产物文件名（sw-srs-<裸 spec_id>-<track>.md 等）随之分轨
 - `project/inputs/extracted/swe-swr/prd_index.json` + `<track>/prd_index.json`——PRD 解析单份副本（parse-prd 步新鲜度命中即跳过；brief/merge/verify 直接消费本轨副本）
 - 幂等：PRD 未变时重跑本步产物字节相同；CLQ 索引缺席 = 无澄清记录，该项跳过
 
 **维护模式 · 深度校验既有 config**（旧 `validate-config` 子命令；非流程内动作，人工按需调用，不立步；双轨项目对每轨 config 各跑一次）：
 
-```bash
-python3 project/traceability/mounts/scripts/config-from-prd.py --mode validate-config --config <轨 config 路径> \
-  --prd-index <同轨 prd_index.json> --check-prd
+```
+yxspec_swe_config_from_prd { mode: 'validate-config', config: '<轨 config 路径>', prdIndex: '<同轨 prd_index.json>', checkPrd: true }
 ```
 
-校验项：constraint_files 存在 / docs 路径可解析 / protocol_anchors 引用已在 domains 声明 / prd_file 派生存在 /（`--check-prd`）每域 prd_ids 在 prd_index 中可寻。输出 errors[] / warnings[] / summary 与 **hardcoded_assumptions**（流水线未配置化清单）——接入新项目先读该清单，判断该改代码还是改 config。
+校验项：constraint_files 存在 / docs 路径可解析 / protocol_anchors 引用已在 domains 声明 / prd_file 派生存在 /（`checkPrd: true`）每域 prd_ids 在 prd_index 中可寻。输出 errors[] / warnings[] / summary 与 **hardcoded_assumptions**（流水线未配置化清单）——接入新项目先读该清单，判断该改代码还是改 config。
 
-**字段说明参考**：`project/traceability/mounts/references/config.example.yaml`——只在人工精调 config 字段时读；派生产物仍以本策略输出为准。轨映射字段说明见 `project/config/swe-track-map.json` 内嵌 description 与 config-split-tracks.py 模块头。
+**字段说明参考**：`project/traceability/mounts/references/config.example.yaml`——只在人工精调 config 字段时读；派生产物仍以本策略输出为准。轨映射字段说明见 `project/config/swe-track-map.json` 内嵌 description 与 `yxspec_swe_config_split_tracks` 工具说明。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 
 ```bash
-TRACKS="$(python3 -c "import json;print(' '.join(json.load(open('project/config/swe-track-map.json'))['tracks']))")"
+TRACKS="$(jq -r '.tracks[]' project/config/swe-track-map.json | tr -d '\r')"
 for p in project/inputs/extracted/swe-swr/swe-swr-config.base.yaml project/inputs/extracted/swe-swr/prd_index.json; do
   [ -e "$p" ] || { echo "post: 产物缺失 $p"; exit 1; }
 done

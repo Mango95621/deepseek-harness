@@ -48,13 +48,10 @@ lcov --rc lcov_branch_coverage=1 --summary project/tests/reports/coverage/{modul
 
 `extract_patterns` 由 brief §1 source_files_impl 生成——每个 source_file 一个兼容 pattern（*app_src*...* 兼容 Windows 反斜杠路径记录；多文件模块不得只 extract 单一 pattern；Unity/CMock/Mock*.c/support stub/test_*.c 不计入门控）。
 
-**④ 门控裁决**（`project/traceability/mounts/scripts/lcov_gate.py` 解析 .info 与轮次状态，`--json` 吐计数）：
+**④ 门控裁决**（`yxspec_swe_lcov_gate` 解析 .info 与轮次状态，返回 JSON 计数）：
 
-```bash
-python3 project/traceability/mounts/scripts/lcov_gate.py --module {module} --info project/tests/reports/coverage/{module}.module.info \
-  --line-threshold 80 --branch-threshold 70 \
-  --lite-line-gate 0 --max-rounds 3 \
-  --coverage-dir project/tests/reports/coverage --json
+```
+yxspec_swe_lcov_gate { module: '{module}', info: 'project/tests/reports/coverage/{module}.module.info', lineThreshold: 80, branchThreshold: 70, liteLineGate: 0, maxRounds: 3, coverageDir: 'project/tests/reports/coverage', json: true }
 ```
 
 - **full**：`line >= 80 && branch >= 70` → coverage=PASS；否则 coverage_gap。

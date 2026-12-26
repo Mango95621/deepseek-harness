@@ -11,7 +11,7 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **策略：plan-spawn（PC 验证计划生成）** —— 批次定位 → 门禁判定 → VP spawn（仅 new/evolve）→ G1 关键词派生 → 可选 M1 前置。判定口径见 `project/traceability/mounts/rules/vp-filter-rules.md` 与 `project/traceability/mounts/rules/m1-preflight.md`。幂等：`artifact.g1_keywords` 已存在且非空则本步自跳。
 
-**外部能力边界（ISS-032）**：本步只用本 cell assets + run.py，`pc-verify` / `pc-env` / `mqtt-check` 三件**均不参与**——三件缺失时本步仍可完整执行到底（首次需要它们时的 BLOCK 发生在 pc-build / pc-run-verify / report-restore 步）。
+**外部能力边界（ISS-032）**：本步只用本 cell assets + 宿主工具，`pc-verify` / `pc-env` / `mqtt-check` 三件**均不参与**——三件缺失时本步仍可完整执行到底（首次需要它们时的 BLOCK 发生在 pc-build / pc-run-verify / report-restore 步）。
 
 **宿主资产铺设（幂等，先于 ①）**：工作区根 `.claude/` 自备（清单见 references/host-deps.md）（VP worker agent；取 link_skills 挂载路径，重跑覆盖同源内容，换机/重克隆零手工供给）：
 
@@ -24,8 +24,8 @@ mkdir -p .claude/agents
 
 **① 批次定位 + 门禁判定**（确定性脚本，rc=2 停步——issues 即停步原因）：
 
-```bash
-python3 project/traceability/mounts/scripts/vp-plan-spawn.py --stage plan --platform win --done-min 1 --json
+```
+yxspec_swe_vp_plan_spawn { stage: 'plan', platform: 'win', doneMin: 1, json: true }
 ```
 
 读 JSON：`batch_dir`（$BDIR）与 `pc_dir`（$PCDIR=$BDIR/verify-pc，本命令唯一写入目录族）、`modules_by_status`、`project_path`；`ok=false` → 按 issues 停步（INDEX 缺失 / done < 1）。`review_swe_coding` 为软读取信息项（verdict ∈ {approved, conditional} 记录，缺位/未过**不阻塞**，报告阶段注明「编码完成机械门禁未执行，功能正确性由 PC 运行时验证兜底」）。快照落 `runtime.gate_report`（即 `$PCDIR/.spawn/verify_gate.json`）。
@@ -36,7 +36,7 @@ python3 project/traceability/mounts/scripts/vp-plan-spawn.py --stage plan --plat
 
 **派发通道（controller 自主技术决策，禁止作为用户决策点提问）**：默认 **spawn-file**——payload 以 `prompt_file`（绝对路径）+ `prompt_sha256` 交付；worker **首个动作** Read 该文件并核对 sha256，不符立即 `failed/prompt_hash_mismatch` 上报，核对通过后该文件即唯一 role 依据（语义等同注入）。仅当渲染产物 ≲4096B **且** 并发=1 才可 inline（`prompt_text` 全文注入）；并发>1 或注入体 ≳10240B/份 **必须**走 spawn-file，禁止降级串行。两通道 payload 均登记 `prompt_sha256`；同模块同参数重派渲染逐字节一致（同 hash）。禁令边界：worker 禁读的是 role prompt **原件**、切片库与迁移审计目录（未渲染件），**不是**渲染产物的合法落盘副本。
 
-payload 至少含：`worker_role` / `prompt_path`（溯源登记）/ `prompt_file` / `prompt_sha256` / `workspace_root` / `script_dir` / `shared_scripts_dir` / `platform: pc` / `attempt` / `run_parameters`（module_id · module_name · coding_plan_file · srs_file · module_dir · protocol_related · unresolved · task_blockers 派生数据）/ `output_contract`（worker 零写盘，仅返回结构化 VP 列表）/ `rules_inline: [{slice_id: worker-doc-base, sha256}]`；run 阶段 fix 重派额外承载 `retry_fix_context`（previous_failures / fix_context，retry 语义差异只由此承载）。
+payload 至少含：`worker_role` / `prompt_path`（溯源登记）/ `prompt_file` / `prompt_sha256` / `workspace_root` / `platform: pc` / `attempt` / `run_parameters`（module_id · module_name · coding_plan_file · srs_file · module_dir · protocol_related · unresolved · task_blockers 派生数据）/ `output_contract`（worker 零写盘，仅返回结构化 VP 列表）/ `rules_inline: [{slice_id: worker-doc-base, sha256}]`；run 阶段 fix 重派额外承载 `retry_fix_context`（previous_failures / fix_context，retry 语义差异只由此承载）。
 
 派发机械命令（每模块一次；渲染→落盘+hash→派发三步全 shell）：
 
@@ -54,19 +54,18 @@ PROMPT_SHA256=$(sha256sum "$DISPATCH_FILE" | cut -d" " -f1)     # 登记进 payl
 
 **④ M1 前置门禁（仅 `--mqtt-check` 开启且 `--platform≠linux`；缺省跳过）**——把「会被误判成 bug」的环境因素挡在 fix loop 外：
 
-```bash
-python3 project/traceability/mounts/scripts/check_imei_idle.py --base-url {mqtt_base_url} \
-  --imei {imei} --threshold 120 --timeout 10
+```
+yxspec_swe_check_imei_idle { baseUrl: '{mqtt_base_url}', imei: '{imei}', threshold: 120, timeout: 10 }
 ```
 
 IMEI 解析链：`--mqtt-imei` → 环境变量 `MQTT_IMEI` → mqtt-check 缺省测试 IMEI `860000000001076`（第三档只服务前置占用判定，**须记录来源**；run 阶段 M1 禁用该档）。base-url 取 `--mqtt-base-url`（无缺省）。rc=1（busy）→ 停步，提示换 `--mqtt-imei <空闲IMEI>`（避免与 win-sim/真机抢同 cid 踢线）；rc=0（idle）→ 放行；rc=2（请求/解析异常）→ 保守放行，报告标注请求异常。
 
-> 完成即衔接下一步（旧编排 `--gate run` 门禁 = 下一步入口判定 `g1_keywords.txt` 存在，由其 run.py rc 承担）。
+> 完成即衔接下一步（旧编排 `--gate run` 门禁 = 下一步入口判定 `g1_keywords.txt` 存在，由其宿主工具 rc 承担）。
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 for p in $PCDIR/g1_keywords.txt; do
   [ -e "$p" ] || { echo "post: 产物缺失 $p"; exit 1; }
@@ -76,8 +75,8 @@ echo "post: 产物就绪（1 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 ```
 

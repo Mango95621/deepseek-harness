@@ -11,8 +11,8 @@ yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'swe-coding-verif
 
 **gate（前置门控）** —— 本步开始前确认**所需输入**就绪；缺任 → 停步，不得自报完成：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 for p in $PCDIR/.spawn/run_state.json $PCDIR/verify_results.json $PCDIR/s1_stability.json; do
   [ -e "$p" ] || { echo "gate: 输入缺失 $p"; exit 1; }
@@ -24,23 +24,20 @@ echo "gate: 输入就绪（3 项）"
 
 **宿主资产铺设（幂等，先于 ①）**：工作区根 `.claude/` 自备（清单见 references/host-deps.md）（pc-env + coding-state-transition）：
 
-```bash
-# （host_supply=off：宿主件由工作区自备，包内不携带，清单见 references/host-deps.md）
-mkdir -p .claude/skills
-for p in project/traceability/mounts/scripts/pc_env_manager.py project/traceability/mounts/scripts/transition.py; do
-  [ -e "$p" ] || { echo "宿主依赖缺失（host_supply=off：工作区自备）: $p"; exit 1; }
-done
+```
+# 宿主工具：yxspec_swe_pc_env_manager / yxspec_swe_transition
+# 外部能力：宿主 pc-env 技能（环境还原，见「外部能力在位校验」）
 ```
 
-**⓪ 入口判定**（旧编排 `gate_coding_verify.py --flow verify-pc --gate report` 的继承位；rc=2 停步——issues 即停步原因）：
+**⓪ 入口判定**（旧编排 `yxspec_swe_gate_coding_verify { flow: 'verify-pc', gate: 'report' }` 的继承位；rc=2 停步——issues 即停步原因）：
 
-```bash
-python3 project/traceability/mounts/scripts/restore-close-out.py --gate report --json
+```
+yxspec_swe_restore_close_out { gate: 'report', json: true }
 ```
 
 **外部能力在位校验（ISS-032，先于 ③）**——本步**实际调用** `pc-env`（restore）。传入 `--keep-env` 时 restore 段不执行、**不触发本校验**（`--keep-env` 不因 pc-env 缺件 BLOCK）；否则 restore 前须在 `<宿主 skills 根>/pc-env/SKILL.md` 校验在位，缺件即**明确 BLOCK**（停在本步、不写成功结论、不降级为通过），输出三要素：①**缺失能力名**：`pc-env` ②**期望安装位置** `<宿主 skills 根>/pc-env/SKILL.md`（宿主显式给 skills 根后按名解析校验，**禁止猜测路径**、禁止以本包位置或 cwd 拼装）③**获取途径**（联系维护人；或从产品线分支完整安装 yxspec 框架后重跑本阶段）。
 
-**① mark-verified**（状态写回批次 INDEX，`$BDIR/coding-plan-index.md` 模块行 `verify_done_at`）——全 ✅ 模块逐个执行 `python3 project/traceability/mounts/scripts/transition.py`（或 `pipeline_state.py mark-verified`）写 `verify_done_at`；`verify_stuck` 模块保持状态，在报告「人工介入点」段列出。
+**① mark-verified**（状态写回批次 INDEX，`$BDIR/coding-plan-index.md` 模块行 `verify_done_at`）——全 ✅ 模块逐个执行 `yxspec_swe_transition { ..., markVerified: true }`（或 `yxspec_swe_pipeline_state { command: 'mark-verified', ... }`）写 `verify_done_at`；`verify_stuck` 模块保持状态，在报告「人工介入点」段列出。
 
 **② 报告生成**（按模板渲染，写 `artifact.report`，即 `$PCDIR/coding-verify-pc-report.md`）：
 
@@ -54,8 +51,8 @@ python3 project/traceability/mounts/scripts/restore-close-out.py --gate report -
 
 **post（后置门控）** —— 本步完成后确认**产出物**落盘；缺任 → 停步重做，不得自报完成：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 for p in $PCDIR/coding-verify-pc-report.md; do
   [ -e "$p" ] || { echo "post: 产物缺失 $p"; exit 1; }
@@ -65,8 +62,8 @@ echo "post: 产物就绪（1 项）"
 
 **step 快照（全局回溯点）** —— post 通过后把**本步产物**单独提交并打快照 tag（幂等/非仓不停步；回溯用法见总纲 §步协议）：
 
-```bash
-BATCH=$(python3 project/traceability/mounts/scripts/coding_batch.py current-batch --root . | tr -d '\r')
+```
+BATCH = yxspec_swe_coding_batch { command: 'current-batch', root: '.' }
 PCDIR=project/tasks/coding-$BATCH/verify-pc
 ```
 

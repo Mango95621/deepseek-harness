@@ -4,7 +4,7 @@
 
 ## IMEI 占用判定口径
 默认测试 IMEI 必有历史 LOGIN，故「有无历史报文」不构成 cid 占用；只有「当前活跃」（最近报文在阈值秒内）
-才构成 cid 抢占。判定由 `scripts/check_imei_idle.py` 完成：
+才构成 cid 抢占。判定由 `yxspec_swe_check_imei_idle` 完成：
 - 最近报文 `age < threshold`（默认 120s）→ busy（他人当前在线）→ 停止，换空闲 IMEI
 - 无报文 / `age ≥ threshold` / 解析失败 → idle 放行（解析失败保守放行，rc=2 区分）
 - 服务器 `created_at` 为本地时间字符串，按本机时区比对

@@ -17,10 +17,10 @@ metadata:
 
 > **双轨（MCU/MPU）承接约定**：
 > - **一次命令 = 一轨 = 一批次**。启动前 driver 先**进轨**：`mkdir -p project/runtime/swe-coding && printf '%s' "<mcu|mpu>" > project/runtime/swe-coding/track_current`（用户未指定时取 `project/runtime/swe-arch/track_current` 并向用户复述确认；两者皆无且存在 `project/config/swe-track-map.json` → 停步问轨，禁止猜）。
-> - 承接轨与全部上游路径（registry / SW-ARCH / SW-SRS / SW-IF index / mapping / 隐性需求 / 工程源码根 / 编码域）由包内 `scripts/track_env.py` **单源解析**，各步 bash 块首行 `TE=$(python3 project/traceability/mounts/scripts/track_env.py) || exit $?; eval "$TE"`；禁止在步内手拼 glob。
+> - 承接轨与全部上游路径（registry / SW-ARCH / SW-SRS / SW-IF index / mapping / 隐性需求 / 工程源码根 / 编码域）由宿主工具 `yxspec_swe_track_env` **单源解析**，各步序幕调 `yxspec_swe_track_env { ... }`；禁止在步内手拼 glob。
 > - 轨别随批次 INDEX 的 `arch_file` / `project_path` 固化，下游 `/yxspec-swe-coding-do` 据此反推轨。`coding_batch current-batch` 取的是**全局最新批次**——**同轨 plan → do → verify 闭环跑完再换轨**；若先后规划了两轨，do 会以运行态轨比对批次轨并在不一致时停步。
 > - 跨轨 MOD-ID 同号异义（MCU MOD-001 ≠ MPU MOD-001），批次目录天然隔离；跨批次引用模块必须带轨限定。
-> - plan-worker 并发窗口 = **8**（`--concurrency 8`；质量由 worker 自检 + collect_check schema 兜底，不靠压低并发）。
+> - plan-worker 并发窗口 = **8**（`yxspec_swe_dispatch_sliding_window { ..., concurrency: 8 }`；质量由 worker 自检 + `yxspec_swe_collect_check` schema 兜底，不靠压低并发）。
 
 ## 会话台账（命令级）
 
@@ -66,7 +66,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的结构化统计（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

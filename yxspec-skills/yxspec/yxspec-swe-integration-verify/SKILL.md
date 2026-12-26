@@ -1,7 +1,7 @@
 ---
 name: 'yxspec-swe-integration-verify'
 description: 'SWE.5 集成测试编排：沙盒分支准备/五门前置检查/L1-L2-L3 分组推导/集成 Briefing Pack/批次并发派发 it-worker/编译运行与修复收敛/分组与汇总报告，主 agent 一次一步派发。'
-principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + run.py rc 为唯一完成依据。git 分支手术（切 it-sandbox/cherry-pick）必须 dry-run 预览后人工确认，绝不自动执行；外部脚本（it-sandbox-prepare.sh / generate_it_report.py）属 project 仓资产——只声明调用书与退出码语义，不搬实现；失败只隔离分组不扩散——单分组 self_check=failed 只置 failed 不阻塞其他分组；门控软硬分明（G3 软门仅警告），不带病续跑也不误伤可选前置。'
+principle: '编排薄壳：主 agent 盲执行、一次一步；每步以落盘产物 + 本步宿主工具 rc 为唯一完成依据。git 分支手术（切 it-sandbox/cherry-pick）必须 dry-run 预览后人工确认，绝不自动执行；外部脚本（it-sandbox-prepare.sh / 项目仓报告脚本）属 project 仓资产——只声明调用书与退出码语义，不搬实现；失败只隔离分组不扩散——单分组 self_check=failed 只置 failed 不阻塞其他分组；门控软硬分明（G3 软门仅警告），不带病续跑也不误伤可选前置。'
 inputs: '{"app_src": "project/source/app_src", "app_main": "project/source/app_src/app/app_main.c", "sw_arch": "project/specs/sw-arch", "sw_if": "project/specs/sw-arch/sw-if", "review_dir": "project/tasks/coding-do", "tests_cmake": "project/tests/CMakeLists.txt", "it_cmake": "project/tests/integration/CMakeLists.txt", "report_script": "project/tests/reports/generate_it_report.py", "al_linux": "project/source/app_src/al/linux", "sandbox_meta": "project/tasks/.it-sandbox-meta.json", "proposal_dir": "project/inputs/extracted/swe-it", "integration_dir": "project/tests/integration", "task_queue": "project/tasks/task_sw_it.json", "build_dir": "project/tests/build", "trace_dir": "project/tests/reports/traceability"}'
 outputs: '{"sandbox_meta": "project/tasks/.it-sandbox-meta.json", "gate_snapshot": "project/traceability/invocations/swe-integration-verify/gate.json", "proposal_dir": "project/inputs/extracted/swe-it", "brief_dir": "project/inputs/extracted/swe-it", "task_queue": "project/tasks/task_sw_it.json", "integration_dir": "project/tests/integration", "trace_dir": "project/tests/reports/traceability", "build_dir": "project/tests/build", "report_dir": "project/tests/reports"}'
 disable-model-invocation: true
@@ -57,7 +57,7 @@ printf '| %s | milestone | %s | %s |\n' "$(date +'%F %T')" "<命令级事件/决
 
 > **步协议（每步收尾通用纪律）**——命令见各步正文，步尾「按总纲 §步协议 收尾」即指本节；字段细则、可选参数与回滚配方在 project/traceability/mounts/references/step-protocol.md（按需读取）。
 
-**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步 run.py 的 `--json` 输出（机械值），没吐的字段填 0。
+**台账**：post 通过后必须追加一行；append-only，重跑记新行；post 未通过停步也照记一行 `--signal other --note "<停步原因>"`，不得空缺；计数抄本步宿主工具返回的 JSON（机械值），没吐的字段填 0。
 
 **快照**：只提交本步产物；零产物步无快照；幂等重跑无变更、不在 git 仓一律记行且 rc=0 不停步。
 

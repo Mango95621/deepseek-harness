@@ -24,7 +24,7 @@ worker W0~W7 完成后自落盘；步骤 8 收口消费；assemble-plan 消费�
 | `upstream_apis_exempt_reason` | string | ✘ | exempt 理由（一句话），写入 plan notes |
 | `failure_reason` | object | ✘ | self_check=failed 时必出，见下 |
 
-**schema 校验闸门**（步骤 8 成功分支，`collect_check.py --check schema`）：
+**schema 校验闸门**（步骤 8 成功分支，`yxspec_swe_collect_check { check: 'schema', decisionFile: '...' }`）：
 7 必填 key 必须存在 —— `module_id` / `baseline_action_actual` / `protocol_related` /
 `protocol_docs` / `swrs_coimpl` / `business_tasks` / `unresolved`。缺失 → 标 failed 重跑。
 
@@ -56,5 +56,5 @@ worker 必须**先落盘 decision.json，再返回摘要**。编排器步骤 8 �
 
 ## 跨模块 API 白名单语义（W4 / Registry）
 
-worker 使用 Registry 作跨模块 API 契约来源，但仍须跑 `probe_interfaces.py` 产
+worker 使用 Registry 作跨模块 API 契约来源，但仍须跑 `yxspec_swe_probe_interfaces` 产
 `repo-interfaces-mod-{nnn}.json`（coding-worker 读 declared_symbols 作头文件/声明回退索引）。
