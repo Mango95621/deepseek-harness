@@ -20,16 +20,8 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：mastergo（切图包解析 + 暂存去重，脚本）** —— 读 `project/inputs/mastergo-src/manifest.json`（z 序与 1x 坐标的**权威来源**）、`00-*_切图注释.md`（分区语义/动态性）与 `组装渲染.png`（成品预期，留验收看）；每张 @2x PNG 调官方 resize-image.py 缩到 manifest 声明的 1x 尺寸，再按**像素 MD5 哈希**去重（与文件名/压缩无关，内容相同即同图），产出唯一 1x PNG 暂存集与 `project/inputs/mastergo-lvgl/staging/import_list.json`。切图包结构、命名规则与注释口径见 `project/traceability/mounts/references/cutout-package.md`。
 
-```bash
-python3 project/traceability/mounts/scripts/staging-mastergo.py stage \
-  --src project/inputs/mastergo-src \
-  --out project/inputs/mastergo-lvgl/staging \
-  --export-scale-expected 2 \
-  --import-list-name "import_list.json" \
-  --name-map "" \
-  --resize-script "" \
-  --designer-home "" \
-  --json
+```
+yxspec_mastergo_staging_mastergo { op: 'stage', src: 'project/inputs/mastergo-src', out: 'project/inputs/mastergo-lvgl/staging', exportScaleExpected: 2, importListName: 'import_list.json', nameMap: '', resizeScript: '', designerHome: '', json: true }
 ```
 
 - **停步语义（rc 即判据，不写 prose 判停）**：`rc=0` 通过；`rc=3` = `manifest.exportScale ≠ 2`（切图包不是 @2x 导出，1x 坐标口径不成立）或 `manifest.json` 缺 `canvas`/`elements`；`rc=4` = resize 脚本探测不到（三个探测位全空）或单张缩放失败；`rc=2` = 切图目录不可读。任一非零 → 停步上报原因，**不猜不补**。

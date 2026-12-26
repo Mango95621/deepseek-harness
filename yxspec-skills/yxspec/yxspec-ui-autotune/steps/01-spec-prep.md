@@ -1,5 +1,5 @@
 
-> **本步原则**：引擎唯一权威（只按通道调 scripts/engine/ui_pos_spec.py 与 ui_pos_detect.py --discover，并逐条复述引擎结论；不自造位置测量或规范化逻辑）。零臆造：--scan-code 只产候选——元素→宏映射须经人工确认后才写 fixmap.yaml（宏名/行号以源文件现读为准，禁止猜行号）。只读用户输入（位置笔记 / 手写 spec / 截图 / .c），产物幂等覆盖（spec.json 重算重写，同输入同输出）。
+> **本步原则**：引擎唯一权威（只按通道调 scripts/engine/yxspec_autotune_ui_pos_spec 与 yxspec_autotune_ui_pos_detect --discover，并逐条复述引擎结论；不自造位置测量或规范化逻辑）。零臆造：--scan-code 只产候选——元素→宏映射须经人工确认后才写 fixmap.yaml（宏名/行号以源文件现读为准，禁止猜行号）。只读用户输入（位置笔记 / 手写 spec / 截图 / .c），产物幂等覆盖（spec.json 重算重写，同输入同输出）。
 
 ## 会话台账（Step级）
 
@@ -9,28 +9,22 @@
 yxspec_ledger_step { traceRoot: 'project/traceability', stage: 'ui-autotune', node: 'spec-prep', action: '<策略标识，<capability>/<impl>>', inputCount: <输入规模>, outputCount: <产出规模>, skipped: <跳过数>, retry: <重试数>, error: <失败数>, summary: '<一句话 + 关键计数>' }
 ```
 
-**策略：multi-channel（规格与 fix-map 就绪，specgen）** —— 引擎唯一权威：`project/traceability/mounts/references/autotune-engine.md`（流水线 / spec schema `ui-autotune/spec@1` / 适配器契约 / 已知限制）+ `project/traceability/mounts/scripts/`（`ui_pos_spec.py` / `ui_pos_detect.py`，随本 cell 自包含）。本策略只按通道调引擎并复述结论，**不自造位置测量或规范化逻辑**。
+**策略：multi-channel（规格与 fix-map 就绪，specgen）** —— 引擎唯一权威：`project/traceability/mounts/references/autotune-engine.md`（流水线 / spec schema `ui-autotune/spec@1` / 适配器契约 / 已知限制）+ `project/traceability/mounts/scripts/`（`yxspec_autotune_ui_pos_spec` / `yxspec_autotune_ui_pos_detect`，随本 cell 自包含）。本策略只按通道调引擎并复述结论，**不自造位置测量或规范化逻辑**。
 
-```bash
-python3 project/traceability/mounts/scripts/specgen-multi-channel.py --root . --out-dir project/inputs/ui-autotune \
-  --runtime-dir project/traceability/invocations/ui-autotune --spec-file project/inputs/ui-autotune/spec.json \
-  --fixmap-file project/inputs/ui-autotune/fixmap.yaml --fixmap-candidates project/inputs/ui-autotune/fixmap.candidates.yaml \
-  --discovered project/inputs/ui-autotune/discovered.json \
-  --positions-md "<UE 位置笔记路径>" --spec-in "<手写 spec 路径>" --validate-file "<待校 spec 路径>" \
-  --code-file "<坐标宏 .c 路径>" --shot "<截图路径>" \
-  --top 30 --json
+```
+yxspec_autotune_specgen_multi_channel { root: '.', outDir: 'project/inputs/ui-autotune', runtimeDir: 'project/traceability/invocations/ui-autotune', specFile: 'project/inputs/ui-autotune/spec.json', fixmapFile: 'project/inputs/ui-autotune/fixmap.yaml', fixmapCandidates: 'project/inputs/ui-autotune/fixmap.candidates.yaml', discovered: 'project/inputs/ui-autotune/discovered.json', positionsMd: '<UE 位置笔记路径>', specIn: '<手写 spec 路径>', validateFile: '<待校 spec 路径>', codeFile: '<坐标宏 .c 路径>', shot: '<截图路径>', top: 30, json: true }
 ```
 
 **五通道互斥，一次只走一个**：把用户本次调用给出的那一个通道参数填成其路径（未指定的通道整体留 `""`，脚本按空串判「未选」）；**五个全空 = 闭环调用**（本步复核 `project/inputs/ui-autotune/spec.json` 存在且 schema 合法——源「前置 Gate Check」第 2 项）。
 
 | 通道 | 用户调用（源「用法」） | 引擎调用 | 产物 |
 |---|---|---|---|
-| `export-spec` | `--export-spec --positions-md UE_MAIN.md --out spec.json` | `ui_pos_spec.py --positions-md` | `project/inputs/ui-autotune/spec.json` |
-| `normalize` | `--json in.json --out spec.json`（手写 spec 校验/规范化） | `ui_pos_spec.py --json` | `project/inputs/ui-autotune/spec.json` |
-| `validate` | `--validate spec.json` | `ui_pos_spec.py --validate` | 无（仅结论） |
-| `scan-code` | `--scan-code <file.c> --out fixmap.candidates.yaml` | `ui_pos_spec.py --scan-code` | `project/inputs/ui-autotune/fixmap.candidates.yaml` |
-| `discover` | `--discover <shot.ppm>` | `ui_pos_detect.py --discover --top` | `project/inputs/ui-autotune/discovered.json` |
-| （全空） | `<screen> --spec spec.json`（闭环调用） | `ui_pos_spec.py --validate` | 无（复核 spec） |
+| `export-spec` | `--export-spec --positions-md UE_MAIN.md --out spec.json` | `yxspec_autotune_ui_pos_spec --positions-md` | `project/inputs/ui-autotune/spec.json` |
+| `normalize` | `--json in.json --out spec.json`（手写 spec 校验/规范化） | `yxspec_autotune_ui_pos_spec --json` | `project/inputs/ui-autotune/spec.json` |
+| `validate` | `--validate spec.json` | `yxspec_autotune_ui_pos_spec --validate` | 无（仅结论） |
+| `scan-code` | `--scan-code <file.c> --out fixmap.candidates.yaml` | `yxspec_autotune_ui_pos_spec --scan-code` | `project/inputs/ui-autotune/fixmap.candidates.yaml` |
+| `discover` | `--discover <shot.ppm>` | `yxspec_autotune_ui_pos_detect --discover --top` | `project/inputs/ui-autotune/discovered.json` |
+| （全空） | `<screen> --spec spec.json`（闭环调用） | `yxspec_autotune_ui_pos_spec --validate` | 无（复核 spec） |
 
 **fix-map 就绪纪律（源 Worker Step 2，禁止臆造）**：spec 未声明 `fixmap`、或 fix-map 缺元素项时，用 `scan-code` 通道产候选 → **人工（或调用方）确认元素→宏映射后**才写 `project/inputs/ui-autotune/fixmap.yaml`（`macro: [X宏, Y宏]` 或 `mode: align`，schema 见 `project/traceability/mounts/references/autotune-engine.md`）。本策略**不自动臆造映射、不代写 fixmap.yaml**；宏名/行号以源文件现读为准。
 

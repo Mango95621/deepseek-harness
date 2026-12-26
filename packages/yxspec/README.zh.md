@@ -34,6 +34,7 @@ YXSpec 包族把 ASPICE 软件流程从"每步请智能体自觉遵守"的文字
 | [`yxspec-dispatch/`](yxspec-dispatch/README.zh.md) | 渲染并落盘 worker 提示词，返回哈希句柄而非正文 | `ctx.yxspecDispatch` |
 | [`yxspec-remote/`](yxspec-remote/README.zh.md) | 声明构建服务器，并通过 OpenSSH 执行编译配方 | `ctx.yxspecRemote` |
 | [`yxspec-uiue-parse/`](yxspec-uiue-parse/README.zh.md) | 把 UIUE 解析 skill 的确定性 MasterGo 与 UI/UE 产物操作暴露为宿主工具 | registers on `ctx.tools` |
+| [`yxspec-ui-skills/`](yxspec-ui-skills/README.zh.md) | 把 YXSpec UI 技能链的 MasterGo 转 LVGL 与 UI 自动调优操作暴露为宿主工具 | registers on `ctx.tools` |
 | [`yxspec-skill-runtime/`](yxspec-skill-runtime/README.zh.md) | 把 YXSpec 技能共享协议操作暴露为宿主工具 | registers on `ctx.tools` |
 | [`yxspec-coding-skills/`](yxspec-coding-skills/README.zh.md) | 把 YXSpec 编码技能的修复循环、发布、静态核查与单元测试流水线操作暴露为宿主工具 | registers on `ctx.tools` |
 | [`yxspec-common-skills/`](yxspec-common-skills/README.zh.md) | 把 YXSpec 通用技能的缺陷报告、评审、项目引导与子模块提交操作暴露为宿主工具 | registers on `ctx.tools` |

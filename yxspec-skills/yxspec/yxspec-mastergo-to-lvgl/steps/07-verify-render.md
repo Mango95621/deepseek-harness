@@ -20,10 +20,8 @@ echo "gate: 输入就绪（3 项）"
 
 **策略：composite（合成差值门控，脚本）** —— 按 manifest 坐标把**暂存目录的唯一 1x PNG** 合成期望图，与官方 `组装渲染.png` 逐像素比 `mean_abs_diff`。这是「坐标 / 素材 / 层序是否正确」的硬校验。
 
-```bash
-python3 project/traceability/mounts/scripts/render-diff-composite.py composite --src project/inputs/mastergo-src \
-  --staging project/inputs/mastergo-lvgl/staging --official "" \
-  --threshold 2.0 --index project/inputs/mastergo-lvgl/verify-render-report.json --json
+```
+yxspec_mastergo_render_diff_composite { command: 'composite', src: 'project/inputs/mastergo-src', staging: 'project/inputs/mastergo-lvgl/staging', official: '', threshold: 2.0, index: 'project/inputs/mastergo-lvgl/verify-render-report.json', json: true }
 ```
 
 - **期望图**：按 z 序把每层在其 1x 坐标上 `alpha_composite`，落 `project/inputs/mastergo-lvgl/staging/expected_composite.png`（留档，也是下游「截图目检」的对照基准）。

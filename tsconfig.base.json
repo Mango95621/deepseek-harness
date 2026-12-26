@@ -692,6 +692,7 @@
       "@deepseek-ai/dsh-yxspec-remote": ["./packages/yxspec/yxspec-remote/src"],
       "@deepseek-ai/dsh-yxspec-skill-runtime": ["./packages/yxspec/yxspec-skill-runtime/src"],
       "@deepseek-ai/dsh-yxspec-step": ["./packages/yxspec/yxspec-step/src"],
+      "@deepseek-ai/dsh-yxspec-ui-skills": ["./packages/yxspec/yxspec-ui-skills/src"],
       "@deepseek-ai/dsh-yxspec-uiue-parse": ["./packages/yxspec/yxspec-uiue-parse/src"]
       // END generated package aliases
     }

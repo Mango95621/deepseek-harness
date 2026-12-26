@@ -20,16 +20,8 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：closed-loop（UI 位置调优闭环，autotune）** —— 引擎唯一权威：`project/traceability/mounts/references/autotune-engine.md`（流水线六步 / 子命令 / spec schema / 适配器契约 / 已知限制）+ `project/traceability/mounts/scripts/`（4 个脚本随本 cell 自包含）。源 `ui_pos_loop.sh`（bash 闭环编排器）逐逻辑搬运为本 cell 的 `scripts/run.py`（本仓运行环境无 bash；逐段对账表见 run.py docstring），另收编源 Worker Step 1/4/5 的预检、改动审计与摘要。**本策略只按参数调引擎、核对收敛、写报告与摘要——不自造测量/补丁逻辑。**
 
-```bash
-python3 project/traceability/mounts/scripts/autotune-closed-loop.py --root . \
-  --spec-file "project/inputs/ui-autotune/spec.json" --fixmap-file "project/inputs/ui-autotune/fixmap.yaml" \
-  --out-dir project/inputs/ui-autotune \
-  --runtime-dir project/traceability/invocations/ui-autotune --report project/inputs/ui-autotune/ui-autotune-report.md \
-  --summary project/inputs/ui-autotune/run-summary.json \
-  --screen "<目标屏 key；本轮非闭环调用留空>" --adapter "<root>/scripts/ui_autotune_adapter.sh" \
-  --adapter-shell bash \
-  --detect <auto|pixel|lvgl> --iters <最大迭代> --tol <容差 px> \
-  [--fix] [--apply] --coding-guide "<编码规则文档>" --json
+```
+yxspec_autotune_closed_loop { root: '.', specFile: 'project/inputs/ui-autotune/spec.json', fixmapFile: 'project/inputs/ui-autotune/fixmap.yaml', outDir: 'project/inputs/ui-autotune', runtimeDir: 'project/traceability/invocations/ui-autotune', report: 'project/inputs/ui-autotune/ui-autotune-report.md', summary: 'project/inputs/ui-autotune/run-summary.json', screen: '<目标屏 key；本轮非闭环调用留空>', adapter: '<root>/scripts/ui_autotune_adapter.sh', adapterShell: 'bash', detect: '<auto|pixel|lvgl>', iters: '<最大迭代>', tol: '<容差', codingGuide: '<编码规则文档>', json: true }
 ```
 
 **用户参数**：`--screen` / `--detect` / `--iters` / `--tol` / `--fix` / `--apply` / `--adapter` 取自用户本次调用（未指定按 config 默认：`detect=auto`、`iters=3`、`tol=8`、不加 `--fix`/`--apply`）。`--screen` 留空 = 本轮为规格通道调用 → **本步自跳**（写报告 + `status=skipped` 摘要，rc=0；源「范围外步幂等自跳」先例 = sqt-script-gen mode-scope）。

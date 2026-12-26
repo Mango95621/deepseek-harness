@@ -153,3 +153,5 @@
             name: '@deepseek-ai/dsh-yxspec-coding-skills'
           - id: yxspec-common-skills
             name: '@deepseek-ai/dsh-yxspec-common-skills'
+          - id: yxspec-ui-skills
+            name: '@deepseek-ai/dsh-yxspec-ui-skills'

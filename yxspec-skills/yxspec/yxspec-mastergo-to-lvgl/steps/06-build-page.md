@@ -22,10 +22,8 @@ echo "gate: 输入就绪（2 项）"
 
 **① 生成建页计划**：
 
-```bash
-python3 project/traceability/mounts/scripts/page-build-mcp-batch.py plan --manifest project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>/manifest.json \
-  --log project/inputs/mastergo-lvgl/asset-import-log.json --name-prefix "" \
-  --max-ops 40 --out project/traceability/invocations/mastergo-to-lvgl/build-plan.json --json
+```
+yxspec_mastergo_page_build_mcp_batch { op: 'plan', manifest: 'project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>/manifest.json', log: 'project/inputs/mastergo-lvgl/asset-import-log.json', namePrefix: '', maxOps: 40, out: 'project/traceability/invocations/mastergo-to-lvgl/build-plan.json', json: true }
 ```
 
 产出每层一条 `add_component_tree`（`componentType: image`、`name: img_<层名 ASCII 化>`、1x 坐标、`properties.{width,height,img_path}`），**操作数组顺序 = z 序**；`img_path` 取 `project/inputs/mastergo-lvgl/asset-import-log.json` 的 `z_to_asset[z].assetName`（**不许按计划名猜**）；按 `--max-ops` 切批并给每批载荷预估 KB。
@@ -41,10 +39,8 @@ python3 project/traceability/mounts/scripts/page-build-mcp-batch.py plan --manif
 
 **③ 对账**：
 
-```bash
-python3 project/traceability/mounts/scripts/page-build-mcp-batch.py record --manifest project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>/manifest.json \
-  --calls project/traceability/invocations/mastergo-to-lvgl/mcp-build-calls.json --readback project/traceability/invocations/mastergo-to-lvgl/mcp-build-readback.json \
-  --name-prefix "" --out project/inputs/mastergo-lvgl/page-build-report.json --json
+```
+yxspec_mastergo_page_build_mcp_batch { op: 'record', manifest: 'project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>/manifest.json', calls: 'project/traceability/invocations/mastergo-to-lvgl/mcp-build-calls.json', readback: 'project/traceability/invocations/mastergo-to-lvgl/mcp-build-readback.json', namePrefix: '', out: 'project/inputs/mastergo-lvgl/page-build-report.json', json: true }
 ```
 
 查四项：① 建页成功数 = 计划层数；② 读回组件名/类型/坐标/尺寸**逐项与 manifest 一致**；③ `createdCount` 期望值（**图片 4** = add + width + height + img_path，为 3 就是 `img_path` 丢到了 `tree` 层而非 `properties`——返回 `ok:true` 不报错，38 张无源图叠成整屏白；label 为 7）；④ 组件名 ASCII 合规。**建页证据链三件套**：`add_component_tree` 全部成功（n/n）+ 读回逐项与 manifest 一致 + 当前页缩略图目检——三件齐即可收工，不必强求高分辨率实机截图。

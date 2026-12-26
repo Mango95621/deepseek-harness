@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/yxspec/yxspec-ui-skills/README.md
+/:
+  en: 524a162e44231d92
+  zh: 3f205084b61b4bcc
+/deepseek-ai-dsh-yxspec-ui-skills:
+  en: 1d664b97ad9bceda
+  zh: 678d9a2050eeeb1a
+/deepseek-ai-dsh-yxspec-ui-skills/summary:
+  en: 38b09bec652dfb37
+  zh: 9cf4a10eeb58d31e
+/deepseek-ai-dsh-yxspec-ui-skills/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-yxspec-ui-skills/use-this-package:
+  en: 016293c872724d9c
+  zh: 43cc39528f08c118
+/deepseek-ai-dsh-yxspec-ui-skills/use-this-package/when-to-choose-it:
+  en: b862a81bc8fadb9f
+  zh: e82879ccd0d8b55f
+/deepseek-ai-dsh-yxspec-ui-skills/use-this-package/minimal-configuration:
+  en: ba89962e8a7a34c4
+  zh: d0db0ab4c37807f2
+/deepseek-ai-dsh-yxspec-ui-skills/use-this-package/tools:
+  en: 4f7a39c43ba15731
+  zh: 7549c71d89d10b0e
+/deepseek-ai-dsh-yxspec-ui-skills/understand-the-implementation:
+  en: e59298419a8d7aea
+  zh: 727e3ac2908a813d
+/deepseek-ai-dsh-yxspec-ui-skills/understand-the-implementation/source-map:
+  en: 500109b91982d42f
+  zh: aec18650831109c1
+/deepseek-ai-dsh-yxspec-ui-skills/further-exploration:
+  en: 21b3316b165a62b2
+  zh: 9436b15c47b0b734
+/deepseek-ai-dsh-yxspec-ui-skills/model-experience:
+  en: 215e7ba838619b7b
+  zh: a311da3843709f90
+/deepseek-ai-dsh-yxspec-ui-skills/model-experience/yxspec-ui-toolchain-tool-results:
+  en: 642b6ffde6e00a8c
+  zh: 656529d518c99ede
+/deepseek-ai-dsh-yxspec-ui-skills/model-experience/yxspec-ui-toolchain-tool-results/what-the-model-sees:
+  en: a0b6f88c1cd3f72b
+  zh: 5708040c8da842f0
+/deepseek-ai-dsh-yxspec-ui-skills/model-experience/yxspec-ui-toolchain-tool-results/token-effect:
+  en: 8ef4ecba57d91248
+  zh: 2d084ffc713751ed
+/deepseek-ai-dsh-yxspec-ui-skills/model-experience/yxspec-ui-toolchain-tool-results/kv-cache-effect:
+  en: f7e85ba95b5d30a9
+  zh: f2b12cbb4c3f0dfe
+/deepseek-ai-dsh-yxspec-ui-skills/known-limitations-and-deferred-work:
+  en: aab654d856f01d34
+  zh: 229371f6d97f6138
+/deepseek-ai-dsh-yxspec-ui-skills/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 8ec3e73528ddb1a6

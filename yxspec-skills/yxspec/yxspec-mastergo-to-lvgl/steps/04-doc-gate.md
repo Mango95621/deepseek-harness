@@ -22,21 +22,14 @@ echo "gate: 输入就绪（2 项）"
 
 **① 单屏门控**：
 
-```bash
-python3 project/traceability/mounts/scripts/docgate-hard-gates.py screen --page project/inputs/parsed_ui_ue/ui-v4/<域>/<屏> \
-  --ui-root project/inputs/parsed_ui_ue/ui-v4 --expect "效果图" \
-  --font "" --out "" \
-  --struct-max "" --all-max "" \
-  --index project/inputs/mastergo-lvgl/gate/gate-index.json --json
+```
+yxspec_mastergo_docgate_hard_gates { command: 'screen', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', expect: '效果图', font: '', out: '', structMax: '', allMax: '', index: 'project/inputs/mastergo-lvgl/gate/gate-index.json', json: true, page: ['project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>'] }
 ```
 
 **② 全库体检 / 提交前置**：
 
-```bash
-python3 project/traceability/mounts/scripts/docgate-hard-gates.py library --ui-root project/inputs/parsed_ui_ue/ui-v4 \
-  --out project/inputs/mastergo-lvgl/gate --jobs 4 \
-  --only "" --exclude "" \
-  --timeout 600 --index project/inputs/mastergo-lvgl/gate/gate-index.json --json
+```
+yxspec_mastergo_docgate_hard_gates { command: 'library', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', out: 'project/inputs/mastergo-lvgl/gate', jobs: 4, only: '', exclude: '', timeout: 600, index: 'project/inputs/mastergo-lvgl/gate/gate-index.json', json: true }
 ```
 
 加 `--staged` 即「只门控本次 staged 变更涉及的屏」（提交前置档；默认带 `--skip-geometry`，因为逐元素扫 ~20s/屏属「收工」粒度）。**批量扫描必须给 `--out`**——不给就会写各屏自己的 `_verify/`，其中一部分是已跟踪文件，会污染并发会话的工作树。

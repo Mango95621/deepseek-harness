@@ -20,12 +20,8 @@ echo "gate: 输入就绪（1 项）"
 
 **策略：uiue（文档健康检查 + 拼装预检，脚本）** —— 一条命令两件事：`check`（合法性）与 `assemble/diff`（聚合一致性）。判据、基线数值与踩坑见 `project/traceability/mounts/references/audit-criteria.md`。
 
-```bash
-python3 project/traceability/mounts/scripts/docverify-uiue.py verify --page project/inputs/parsed_ui_ue/ui-v4/<域>/<屏> \
-  --ui-root project/inputs/parsed_ui_ue/ui-v4 --expect "效果图" \
-  --mode all --font "" \
-  --out "" \
-  --index project/inputs/mastergo-lvgl/audit/audit-report.json --json
+```
+yxspec_mastergo_docverify_uiue { command: 'verify', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', expect: '效果图', mode: 'all', font: '', out: '', index: 'project/inputs/mastergo-lvgl/audit/audit-report.json', json: true, page: ['project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>'] }
 ```
 
 **① 健康检查（`--mode check`）** —— 逐条列出：**断链**（`file` 在页面目录与 ui 根目录两种基准下都解析不到）、**重名**（LVGL 组件名必须页内唯一）、**尺寸**（声明 w/h vs 实际 PNG 的 1x/2x 对应，容忍 @2x 的 ±1 取整）、**越界**（按 `manifest.canvas` 判，不是硬编码画布）、**z 序**（首项非 1 或存在重复 z）。
@@ -45,9 +41,8 @@ python3 project/traceability/mounts/scripts/docverify-uiue.py verify --page proj
 
 **① 状态白名单一致性（`visibility`）** —— 拼装器用 `state-visibility.json` 的 `visible[].z` 过滤元素（**按 z 不按名**）。凡回写过 manifest 并重编号 z 的屏，白名单必须**同批重生成**，否则静默失配：
 
-```bash
-python3 project/traceability/mounts/scripts/element-audit-five-checks.py visibility --ui-root project/inputs/parsed_ui_ue/ui-v4 \
-  --tol-ratio 0.3 --index project/inputs/mastergo-lvgl/audit/element-audit.json --json
+```
+yxspec_mastergo_element_audit_five_checks { command: 'visibility', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', tolRatio: 0.3, index: 'project/inputs/mastergo-lvgl/audit/element-audit.json', json: true }
 ```
 
 | 判定 | 含义 | 处置 |
@@ -60,16 +55,9 @@ python3 project/traceability/mounts/scripts/element-audit-five-checks.py visibil
 
 **② 逐元素坐标（`geometry`：效果图真值模板匹配；`locate`：FFT 定位一致性）** —— `uiue_verify check` 只验坐标的**合法性**（尺寸/越界/z 序/重名），拼装 diff 又是**聚合均值**，都不验**正确性**；这两个子命令做**逐元素**直接校验，真值 = 效果图：
 
-```bash
-python3 project/traceability/mounts/scripts/element-audit-five-checks.py geometry --page project/inputs/parsed_ui_ue/ui-v4/<域>/<屏> \
-  --ui-root project/inputs/parsed_ui_ue/ui-v4 --expect "效果图" \
-  --radius 40 --tol-pos 3.0 \
-  --min-gain 2.0 --max-elem-pct 60 \
-  --index project/inputs/mastergo-lvgl/audit/element-audit.json --json
-
-python3 project/traceability/mounts/scripts/element-audit-five-checks.py locate --page <屏目录> [--page <屏目录> ...] \
-  --search 72 --tol 8 \
-  --index project/inputs/mastergo-lvgl/audit/element-audit.json --json
+```
+yxspec_mastergo_element_audit_five_checks { command: 'geometry', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', expect: '效果图', radius: 40, tolPos: 3.0, minGain: 2.0, maxElemPct: 60, index: 'project/inputs/mastergo-lvgl/audit/element-audit.json', json: true, page: ['project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>'] }
+yxspec_mastergo_element_audit_five_checks { command: 'locate', search: 72, tol: 8, index: 'project/inputs/mastergo-lvgl/audit/element-audit.json', json: true, page: ['<屏目录>'] }
 ```
 
 检查项（`geometry`）：① **模板匹配定位**（切片在声明位置 ±radius 内粗到细滑动，取 fit 最小处 = 真实落点）——抓声明坐标与设计帧不符；② **ink bbox 复核**（TEXT 元素在效果图声明框内按阈值取墨迹 bbox，与声明框比位置/尺寸）——抓文字框错位/尺寸不符；③ **逐元素残差归属**（拼装 vs 效果图的差异按元素 bbox 归类）——图片元素全 0 而总残差高 ⇒ 问题在文字。
@@ -78,28 +66,22 @@ python3 project/traceability/mounts/scripts/element-audit-five-checks.py locate 
 
 **③ 元素表冗余粗筛（`redundancy`，仅提示）** —— 设计稿复制粘贴残留的重复图层渲染即重影：
 
-```bash
-python3 project/traceability/mounts/scripts/element-audit-five-checks.py redundancy --page <屏目录> [...] --ui-root project/inputs/parsed_ui_ue/ui-v4 \
-  --iou 0.4 --diff 15.0 \
-  --index project/inputs/mastergo-lvgl/audit/element-audit.json --json
+```
+yxspec_mastergo_element_audit_five_checks { command: 'redundancy', uiRoot: 'project/inputs/parsed_ui_ue/ui-v4', iou: 0.4, diff: 15.0, index: 'project/inputs/mastergo-lvgl/audit/element-audit.json', json: true, page: ['<屏目录>'] }
 ```
 
 ⚠ **本子命令只做粗筛**：若某屏素材全部取自同一张效果图，则任意两个 bbox 重叠的元素在重叠区**内容必然相同**，「内容差 ≈ 0」不构成冗余证据。**判据是 IoU + 语义**（同形两行/两处、同中心多层），最终由人判定。三类冗余：A 全屏层自叠（本质是底图取错，处置见 doc-gate 步检查 7）、B 同位分层残留（**一律压成一整图**——与「设计原生分组」一致，拆层的实机后果是接缝与互相加重）、C 复制粘贴层（**保留与同族其他屏一致的那一份**）。**⚠ 不重排 z**（白名单按 z 匹配），删除后 z 留缺号，语义 = 「已剔除的冗余重复层」，并在 manifest 写 `redundancy_note`。
 
 **④ 覆盖缺口（`gap`，漏元素探测器）** —— 全屏底图会把所有内容"吞"进自己的 bbox，使覆盖率恒为 0；剔除**真·全屏级元素**（宽高均 ≥ 画布）后重算，暴露未被任何具体元素表示的内容区：
 
-```bash
-python3 project/traceability/mounts/scripts/element-audit-five-checks.py gap --page <屏目录> [...] \
-  --lum-bg 45 --min-blob 60 \
-  --index project/inputs/mastergo-lvgl/audit/element-audit.json --json
+```
+yxspec_mastergo_element_audit_five_checks { command: 'gap', lumBg: 45, minBlob: 60, index: 'project/inputs/mastergo-lvgl/audit/element-audit.json', json: true, page: ['<屏目录>'] }
 ```
 
 **⑤ 墨迹差分（`ink`：判「是否渲染」的唯一可信手段）** ——
 
-```bash
-python3 project/traceability/mounts/scripts/element-audit-five-checks.py ink --page project/inputs/parsed_ui_ue/ui-v4/<域>/<屏> \
-  --bg "" --threshold 40 \
-  --index project/inputs/mastergo-lvgl/audit/element-audit.json --json
+```
+yxspec_mastergo_element_audit_five_checks { command: 'ink', bg: '', threshold: 40, index: 'project/inputs/mastergo-lvgl/audit/element-audit.json', json: true, page: ['project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>'] }
 ```
 
 `ink = (|效果图 − 底图| 的逐像素最示例项目道差 > threshold).sum()`，`ink == 0` → 该元素未渲染，**不要建**。**为什么不能用模板匹配判"在不在"**：稀疏图标（亮笔画 + 大片透明）会把候选匹配到别处的亮像素上——模板匹配**只在①类尺寸缺陷上可信**，位置类判断一律优先用已验证的同源屏先例值。⚠ **必须逐屏跑，不能跨屏推断**（同一元素在某屏渲染、在另一屏可能根本没有）。`` 必须是**真实背景层**（基线真实整屏背景，或金标准切图包里的真实背景层），**不能是效果图整屏裁切**——后者会让每个元素的 ink 都非 0，判据整体失效。

@@ -22,19 +22,16 @@ echo "gate: 输入就绪（2 项）"
 
 **① 环境预检（每次开工先跑；只探测不代启动）**：
 
-```bash
-python3 project/traceability/mounts/scripts/asset-import-mcp.py check-env --designer-home "" \
-  --bridge-port 39001 --bridge-timeout 2.0 \
-  --resize-script "" \
-  --snapshot project/traceability/invocations/mastergo-to-lvgl/preflight.json --json
+```
+yxspec_mastergo_asset_import_mcp { op: 'check-env', designerHome: '', bridgePort: 39001, bridgeTimeout: 2.0, resizeScript: '', snapshot: 'project/traceability/invocations/mastergo-to-lvgl/preflight.json', json: true }
 ```
 
 逐项：Designer 安装目录（显式 → `LVGL_DESIGNER_HOME` → 常见盘位/目录名）、**bridge 端口 `39001` 是否 LISTENING**、Python + Pillow、官方 `resize-image.py`、WSL 场景下 `WSLENV`/`ELECTRON_RUN_AS_NODE`/`LVGL_DESIGNER_BRIDGE` 三个变量是否到位。`rc=3` = bridge 不可达 → **停步提示用户启动 Designer，禁止盲试 MCP**；`rc=1` = 缺 Pillow 或 resize 脚本（按 hints 处置）。
 
 **② 入库契约（MCP 调用前读一次）**：
 
-```bash
-python3 project/traceability/mounts/scripts/asset-import-mcp.py schema --json
+```
+yxspec_mastergo_asset_import_mcp { op: 'schema', json: true }
 ```
 
 给出 7 个公开工具、`create_image_asset` 的参数与返回、**图片 `createdCount` 期望 `4`**（add + width + height + img_path；为 3 就是 `img_path` 丢到了 `tree` 层而非 `properties`——**返回 `ok:true` 但不报错，38 张无源图叠成整屏白**）、以及 errorCode → 处置对照表。
@@ -47,16 +44,14 @@ create_image_asset(name=<素材名，不含 .png>, imagePath=<Windows 侧可访�
                    aiWorkspacePath=<Designer 打开的 .ai-workspace 的 Windows 形态>)
 ```
 
-- `imagePath` 必须是 **Windows 侧可访问的绝对路径**（WSL 的 `/tmp` 不行）——用 `python3 project/traceability/mounts/scripts/asset-import-mcp.py extract-dir --windows-user ""` 取桥接临时目录。
+- `imagePath` 必须是 **Windows 侧可访问的绝对路径**（WSL 的 `/tmp` 不行）——用 `yxspec_mastergo_asset_import_mcp { op: 'extract-dir', windowsUser: '' }` 取桥接临时目录。
 - 后续组件引用**一律用返回的 `assetName`**（形如 `xxx.png`）。**同名不覆盖**，Designer 自动加 `_copy` 后缀。
 - 把每张的调用结果（含 `createdCount`）记进 `project/traceability/invocations/mastergo-to-lvgl/mcp-import-calls.json`；**已成功的那批名字与后续计划不一致时，以已成功的名字为准**（避免同名素材建两份）。
 
 **④ 结果对账（产台账，机械判定）**：
 
-```bash
-python3 project/traceability/mounts/scripts/asset-import-mcp.py record --calls project/traceability/invocations/mastergo-to-lvgl/mcp-import-calls.json \
-  --import-list project/inputs/mastergo-lvgl/staging/import_list.json --staging project/inputs/mastergo-lvgl/staging \
-  --out project/inputs/mastergo-lvgl/asset-import-log.json --json
+```
+yxspec_mastergo_asset_import_mcp { op: 'record', calls: 'project/traceability/invocations/mastergo-to-lvgl/mcp-import-calls.json', importList: 'project/inputs/mastergo-lvgl/staging/import_list.json', staging: 'project/inputs/mastergo-lvgl/staging', out: 'project/inputs/mastergo-lvgl/asset-import-log.json', json: true }
 ```
 
 逐条查：素材名 ASCII 合规（**禁中文**，只允许字母/数字/下划线且非数字起首）、`target` 尺寸与暂存 PNG **完全一致**（否则 `IMAGE_SIZE_MISMATCH`）、`createdCount == 4`、`assetName` 以 `.png` 结尾、**每条唯一素材都有入库记录**；并产 `z → assetName` 映射（去重层指向被复用素材的 assetName）供 build-page 步写 `img_path`。

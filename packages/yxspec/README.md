@@ -34,6 +34,7 @@ The YXSpec package family turns an ASPICE software-process flow from prose each 
 | [`yxspec-dispatch/`](yxspec-dispatch/README.md) | Renders and lands a worker prompt, returning a hash handle instead of the body | `ctx.yxspecDispatch` |
 | [`yxspec-remote/`](yxspec-remote/README.md) | Declares build servers and runs compile recipes over OpenSSH | `ctx.yxspecRemote` |
 | [`yxspec-uiue-parse/`](yxspec-uiue-parse/README.md) | Exposes the UIUE parse skill's deterministic MasterGo and UI/UE artifact operations as host tools | registers on `ctx.tools` |
+| [`yxspec-ui-skills/`](yxspec-ui-skills/README.md) | Exposes the YXSpec UI toolchain skills' MasterGo-to-LVGL and UI autotune operations as host tools | registers on `ctx.tools` |
 | [`yxspec-skill-runtime/`](yxspec-skill-runtime/README.md) | Exposes the shared YXSpec skill protocol operations as host tools | registers on `ctx.tools` |
 | [`yxspec-coding-skills/`](yxspec-coding-skills/README.md) | Exposes the YXSpec coding skills' fix-loop, release, static-verify, and UT pipeline operations as host tools | registers on `ctx.tools` |
 | [`yxspec-common-skills/`](yxspec-common-skills/README.md) | Exposes the YXSpec common skills' defect-report, review, bootstrap, and submodule-commit operations as host tools | registers on `ctx.tools` |

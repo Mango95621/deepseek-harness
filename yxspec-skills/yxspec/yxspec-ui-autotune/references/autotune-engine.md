@@ -13,9 +13,9 @@
 ```
 spec（UE 位置规格）
   └─→ 渲染截图（适配器 autotune_snapshot）
-        └─→ 检测（ui_pos_detect.py：像素亮区质心 / LVGL dump 权威坐标）
-              └─→ 偏差分析（ui_pos_diff.py：SHIFTED / MISSING 逐元素）
-                    └─→ [可选 --fix] 补丁生成（ui_pos_fix.py：按 fix-map 改坐标宏）
+        └─→ 检测（yxspec_autotune_ui_pos_detect：像素亮区质心 / LVGL dump 权威坐标）
+              └─→ 偏差分析（yxspec_autotune_ui_pos_diff：SHIFTED / MISSING 逐元素）
+                    └─→ [可选 --fix] 补丁生成（yxspec_autotune_ui_pos_fix：按 fix-map 改坐标宏）
                           └─→ [--apply] 重编译（适配器 autotune_build）→ 重渲染重检测 → 收敛即停
 ```
 
@@ -27,10 +27,10 @@ spec（UE 位置规格）
 
 | 脚本 | 职责 | 关键参数 |
 |------|------|----------|
-| `ui_pos_spec.py` | 位置规格生成/校验：UE positions md 表格 → spec；手写 spec 校验/规范化；`.c` 坐标宏 → fix-map 候选 | `--positions-md` / `--json` / `--scan-code` / `--validate` / `--out` |
-| `ui_pos_detect.py` | 截图检测（PPM/PNG）→ detected.json；`--discover` 全屏亮区扫描反推候选位置 | `--shot` / `--spec` / `--dump` / `--discover` / `--top` |
-| `ui_pos_diff.py` | spec ↔ detected 偏差分析 → deviations.json + md 报告 | `--spec` / `--detected` / `--tol`（默认 8px） |
-| `ui_pos_fix.py` | 按 deviations + fix-map 生成坐标补丁；`--apply` 落盘 | `--spec` / `--deviations` / `--fixmap` / `--apply` |
+| `yxspec_autotune_ui_pos_spec` | 位置规格生成/校验：UE positions md 表格 → spec；手写 spec 校验/规范化；`.c` 坐标宏 → fix-map 候选 | `--positions-md` / `--json` / `--scan-code` / `--validate` / `--out` |
+| `yxspec_autotune_ui_pos_detect` | 截图检测（PPM/PNG）→ detected.json；`--discover` 全屏亮区扫描反推候选位置 | `--shot` / `--spec` / `--dump` / `--discover` / `--top` |
+| `yxspec_autotune_ui_pos_diff` | spec ↔ detected 偏差分析 → deviations.json + md 报告 | `--spec` / `--detected` / `--tol`（默认 8px） |
+| `yxspec_autotune_ui_pos_fix` | 按 deviations + fix-map 生成坐标补丁；`--apply` 落盘 | `--spec` / `--deviations` / `--fixmap` / `--apply` |
 | `ui_pos_loop.sh` | 闭环编排上述四步（含迭代与重编译） | `<screen> --spec spec.json [--fix --apply --iters N --tol N]` |
 
 ## spec schema（`ui-autotune/spec@1`）

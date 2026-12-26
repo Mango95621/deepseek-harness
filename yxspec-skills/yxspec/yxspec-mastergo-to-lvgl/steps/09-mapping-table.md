@@ -22,13 +22,8 @@ echo "gate: 输入就绪（3 项）"
 
 **① 资源命名对照表（`table`）**：
 
-```bash
-python3 project/traceability/mounts/scripts/mapping-table-gen.py table --src project/inputs/mastergo-src \
-  --staging project/inputs/mastergo-lvgl/staging --page "<页面名>" \
-  --out project/specs/mastergo-lvgl/资源命名对照表.md --desc-map "" \
-  --text-like "" \
-  --product-config project/config/yxspec.json \
-  --report project/traceability/invocations/mastergo-to-lvgl/mapping-table.json --json
+```
+yxspec_mastergo_mapping_table_gen { command: 'table', src: 'project/inputs/mastergo-src', staging: 'project/inputs/mastergo-lvgl/staging', page: '<页面名>', out: 'project/specs/mastergo-lvgl/资源命名对照表.md', descMap: '', textLike: '', productConfig: 'project/config/yxspec.json', report: 'project/traceability/invocations/mastergo-to-lvgl/mapping-table.json', json: true }
 ```
 
 - **产物**：组件名 ↔ 素材名 ↔ 坐标尺寸 ↔ 语义 的**全图层表** + 「动态数据 ↔ 逻辑接口建议」。语义列优先取切图注释（`00-*_切图注释.md`）或 `--desc-map` 给出的 `{素材名: 中文语义}`；**两者都没有时如实标注缺语义，不编造**。
@@ -39,15 +34,8 @@ python3 project/traceability/mounts/scripts/mapping-table-gen.py table --src pro
 
 **② 上游交接件（`handoff`；补跨命令契约缺口，源无此产物）**：
 
-```bash
-python3 project/traceability/mounts/scripts/mapping-table-gen.py handoff --page "<页面名>" \
-  --mapping-table project/specs/mastergo-lvgl/资源命名对照表.md \
-  --ui-dir project/inputs/parsed_ui_ue/ui-v4 --cutout-src project/inputs/mastergo-src \
-  --pages-dir project/specs/ui-lvgl/pages \
-  --mapping-v1-name "ui-ue-mapping-v1.md" \
-  --dynamic-name "dynamic-elements.json" \
-  --schema "yxspec.ui-dynamic-elements/v1" \
-  --report project/traceability/invocations/mastergo-to-lvgl/mapping-handoff.json --json
+```
+yxspec_mastergo_mapping_table_gen { command: 'handoff', page: '<页面名>', mappingTable: 'project/specs/mastergo-lvgl/资源命名对照表.md', uiDir: 'project/inputs/parsed_ui_ue/ui-v4', cutoutSrc: 'project/inputs/mastergo-src', pagesDir: 'project/specs/ui-lvgl/pages', mappingV1Name: 'ui-ue-mapping-v1.md', dynamicName: 'dynamic-elements.json', report: 'project/traceability/invocations/mastergo-to-lvgl/mapping-handoff.json', json: true }
 ```
 
 产两件（落 `project/specs/ui-lvgl/pages/<页面名>/`，**每页一份**，**缺任一件下游 `ui-lvgl` 硬门⑤⑥ 即停步**）：

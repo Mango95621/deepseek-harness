@@ -151,10 +151,10 @@ ECO / NORMAL / SPORT 三种主题下**几何完全一致、只有底色差一点
 
 **本 skill 的处置是「识别 + 保守排除」，不是「猜」**：
 
-- `asset_index_regen.py` 输出**退化件普查**（三类分组计数 + 名单）；
-- `asset_dedup_scan.py` / `asset_dedup_cross.py` 把命中而这些件参与的对**单独归类**、
+- `yxspec_mastergo_asset_index_regen` 输出**退化件普查**（三类分组计数 + 名单）；
+- `yxspec_mastergo_asset_dedup_scan` / `yxspec_mastergo_asset_dedup_cross` 把命中而这些件参与的对**单独归类**、
   标注退化原因，**不计入可自动合并的结果**；
-- `asset_dedup_cluster.py` **不让退化件参与自动成簇** —— 宁可漏合，不可按不可信判据错合。
+- `yxspec_mastergo_asset_dedup_cluster` **不让退化件参与自动成簇** —— 宁可漏合，不可按不可信判据错合。
 
 **但这不等于它们不能去重**：**逐字节 md5 分支在退化判定之前执行**，
 所以「同尺寸且逐字节相同」的退化件仍会被正确合并（§1.1 第一层不受盲区影响）。
@@ -191,7 +191,7 @@ ECO / NORMAL / SPORT 三种主题下**几何完全一致、只有底色差一点
 ② `9.bkprj` 里只剩 1 次字符串引用。
 
 **正确做法**：删任何素材前，**对全库所有页做一次引用扫描**
-（`asset_dedup_usage.py` 就是为此写的：扫各页 plan 的 `op=add` 的 `asset` 字段）。
+（`yxspec_mastergo_asset_dedup_usage` 就是为此写的：扫各页 plan 的 `op=add` 的 `asset` 字段）。
 
 **修复时坐标不靠猜**：把候补素材按候选坐标合成后与该屏效果图比 ——
 实测 `(284,18)` 组在每一屏都优于 `(286,19)` 组且梯度极大
@@ -256,14 +256,14 @@ ECO / NORMAL / SPORT 三种主题下**几何完全一致、只有底色差一点
 
 ```
 1. 重建索引 + 退化件普查
-                   python3 scripts/asset_index_regen.py --assets <工程>/assets --out <tmp>/_lib_index.json
-2. 库内查重        python3 scripts/asset_dedup_scan.py  --assets <工程>/assets
-3. （仅候选）跨尺寸 python3 scripts/asset_dedup_cross.py --assets <工程>/assets   # 退化件不走此判据
-4. 成簇 + 引用表   python3 scripts/asset_dedup_cluster.py --assets <工程>/assets --plans "<暂存>/*/plan_*.json" --out <tmp>/_clusters.json
+                   yxspec_mastergo_asset_index_regen { assets: '<工程>/assets', out: '<tmp>/_lib_index.json' }
+2. 库内查重        yxspec_mastergo_asset_dedup_scan { assets: '<工程>/assets' }
+3. （仅候选）跨尺寸 yxspec_mastergo_asset_dedup_cross { assets: '<工程>/assets' }
+4. 成簇 + 引用表   yxspec_mastergo_asset_dedup_cluster { assets: '<工程>/assets', out: '<tmp>/_clusters.json', plans: ['<暂存>/*/plan_*.json'] }
 5. 人工裁决        # 主题色差(§2.1) / 退化件(§2.2、§2.4) / 状态变体 —— 判据机器给不出，必须人看
-6. 全库扫引用      python3 scripts/asset_dedup_usage.py --cluster <tmp>/_clusters.json --plans "<暂存>/*/plan_*.json"
+6. 全库扫引用      yxspec_mastergo_asset_dedup_usage { cluster: '<tmp>/_clusters.json', plans: ['<暂存>/*/plan_*.json'] }
                    # 决定「删哪个、要不要改指向」；**不是只扫"已知在用的页"**（§3.2）
-7. 生成改指向清单  python3 scripts/asset_dedup_plan.py  --cluster <tmp>/_clusters.json --plans "..." [--page-id-map <json>]
+7. 生成改指向清单  yxspec_mastergo_asset_dedup_plan { cluster: '<tmp>/_clusters.json', plans: ['...'] }
 8. 先改指向        update_component{img_path}；逐页核，读回 img_path（组件名不可信，§3.3）
 9. 移走文件        shutil.move → <工程>/.staging/_deleted/          # 不硬删
 10. 重出图复核     逐页均值误差，看方向；横比用 300×176 原生口径（§5）
@@ -293,16 +293,16 @@ ECO / NORMAL / SPORT 三种主题下**几何完全一致、只有底色差一点
 
 | 脚本 | 作用 | 关键约束 |
 |---|---|---|
-| `asset_index_regen.py` | 按 `assets/` 实际内容重建素材索引（md5/size/ink）+ **退化件普查**（§2.4 三类分组） | `--out` 必需，**不默认覆写工程内索引** |
-| `asset_dedup_scan.py` | 库内查重：A) md5；B) 同尺寸像素近似 | 阈值 `--md-max`，**默认 2.0** |
-| `asset_dedup_cross.py` | 跨尺寸**候选**检测 | **仅候选，判等价另见 §2.2** |
-| `asset_dedup_cluster.py` | 把重复并成「不同图形簇」+ 每簇引用表 | 输出 JSON，供下游 `usage`/`plan` |
-| `asset_dedup_usage.py` | 列出每件重复被哪些页引用 | **决定「删哪个、要不要改指向」** |
-| `asset_dedup_plan.py` | 生成「每页要改哪些组件的 `img_path`」清单 | `KEEP` 由 cluster 派生，不写死 |
-| `asset_metrics.py` | 共用度量：alpha 掩码 / IoU / **三通道平均**均差 / bbox 裁剪 / `degenerate_reason()` 退化判定 | 上列脚本的公共库；**改这里等于改全链路口径** |
+| `yxspec_mastergo_asset_index_regen` | 按 `assets/` 实际内容重建素材索引（md5/size/ink）+ **退化件普查**（§2.4 三类分组） | `--out` 必需，**不默认覆写工程内索引** |
+| `yxspec_mastergo_asset_dedup_scan` | 库内查重：A) md5；B) 同尺寸像素近似 | 阈值 `--md-max`，**默认 2.0** |
+| `yxspec_mastergo_asset_dedup_cross` | 跨尺寸**候选**检测 | **仅候选，判等价另见 §2.2** |
+| `yxspec_mastergo_asset_dedup_cluster` | 把重复并成「不同图形簇」+ 每簇引用表 | 输出 JSON，供下游 `usage`/`plan` |
+| `yxspec_mastergo_asset_dedup_usage` | 列出每件重复被哪些页引用 | **决定「删哪个、要不要改指向」** |
+| `yxspec_mastergo_asset_dedup_plan` | 生成「每页要改哪些组件的 `img_path`」清单 | `KEEP` 由 cluster 派生，不写死 |
+| `asset-metrics.ts` | 共用度量：alpha 掩码 / IoU / **三通道平均**均差 / bbox 裁剪 / `degenerate_reason()` 退化判定 | 上列脚本的公共库；**改这里等于改全链路口径** |
 
-> **与既有脚本的分工**：`stage_mastergo_assets.py` 做的是**入库前**的暂存去重（像素哈希，
-> 见 `SKILL.md` 步骤 2）；`redundancy_audit.py` 做的是**元素表冗余层**粗筛（§8.22）。
+> **与既有脚本的分工**：`yxspec_mastergo_stage_mastergo_assets` 做的是**入库前**的暂存去重（像素哈希，
+> 见 `SKILL.md` 步骤 2）；`yxspec_mastergo_redundancy_audit` 做的是**元素表冗余层**粗筛（§8.22）。
 > 本文这组做的是**入库后**的素材库去重，三者**阶段不同、不可互相替代**。
 
 ---

@@ -25,9 +25,11 @@ echo "gate: 输入就绪（2 项）"
 **① 重建索引 + 退化件普查**（每域开工前必跑；索引是**快照**，不随 Designer 素材更新自动刷新）：
 
 ```bash
-python3 project/traceability/mounts/scripts/dedup-library-chain.py index --assets project/specs/mastergo-lvgl/assets \
-  --out project/traceability/invocations/mastergo-to-lvgl/_lib_index.json
   --report project/inputs/mastergo-lvgl/asset-refine-report.json --json
+```
+
+```
+yxspec_mastergo_dedup_library_chain { op: 'index', assets: 'project/specs/mastergo-lvgl/assets', out: 'project/traceability/invocations/mastergo-to-lvgl/_lib_index.json' }
 ```
 
 照着过期索引判重会**双向出错**：漏判复用（实测漏判 22 件本可复用的库内件）／错误定性（把「已知图标族在本域未点亮」误判成「脏图层 → 删除」）。`--out` **必填且不默认指向工程内索引路径**——防误覆写历史归档。
@@ -35,15 +37,17 @@ python3 project/traceability/mounts/scripts/dedup-library-chain.py index --asset
 **② 库内查重**（`scan`）与 **③ 跨尺寸候选**（`cross`）：
 
 ```bash
-python3 project/traceability/mounts/scripts/dedup-library-chain.py scan  --assets project/specs/mastergo-lvgl/assets \
-  --md-max 2.0 --iou-min 0.85 \
-  --ink-min 20 --out project/traceability/invocations/mastergo-to-lvgl/_dedup_scan.json
   --report project/inputs/mastergo-lvgl/asset-refine-report.json --json
 
-python3 project/traceability/mounts/scripts/dedup-library-chain.py cross --assets project/specs/mastergo-lvgl/assets \
-  --md-max 4.0 --iou-min 0.9 \
-  --ink-min 8 --out project/traceability/invocations/mastergo-to-lvgl/_dedup_cross.json
   --report project/inputs/mastergo-lvgl/asset-refine-report.json --json
+```
+
+```
+yxspec_mastergo_dedup_library_chain { op: 'scan', assets: 'project/specs/mastergo-lvgl/assets', mdMax: 2.0, iouMin: 0.85, inkMin: 20, out: 'project/traceability/invocations/mastergo-to-lvgl/_dedup_scan.json' }
+```
+
+```
+yxspec_mastergo_dedup_library_chain { op: 'cross', assets: 'project/specs/mastergo-lvgl/assets', mdMax: 4.0, iouMin: 0.9, inkMin: 8, out: 'project/traceability/invocations/mastergo-to-lvgl/_dedup_cross.json' }
 ```
 
 - `scan`：A) **逐字节相同**（文件 md5）→ 命中即判同一，不设阈值；B) **同尺寸且视觉同一** → `IoU(alpha) > iou_min` 且 交集 ≥ 50% 较小者 且 交集内**三通道平均** RGB 均差 < `md_max`。**阈值默认 2.0，不是 3.0**——2~3 这一段正是「同一份设计、不同主题色」的区间（实测某两件均差 **2.97**，误并后该屏从 +4.43 **退化到 +5.28**）。**改完必须重出图**——检测器不会报这个错。
@@ -52,15 +56,17 @@ python3 project/traceability/mounts/scripts/dedup-library-chain.py cross --asset
 **④ 成簇 + 引用表**（`cluster`）→ **⑤ 全库引用表**（`usage`）：
 
 ```bash
-python3 project/traceability/mounts/scripts/dedup-library-chain.py cluster --assets project/specs/mastergo-lvgl/assets \
-  --plans "project/traceability/invocations/mastergo-to-lvgl/plan_*.json" \
-  --out project/traceability/invocations/mastergo-to-lvgl/_dedup_clusters.json
   --report project/inputs/mastergo-lvgl/asset-refine-report.json --json
 
-python3 project/traceability/mounts/scripts/dedup-library-chain.py usage --cluster project/traceability/invocations/mastergo-to-lvgl/_dedup_clusters.json \
-  --plans "project/traceability/invocations/mastergo-to-lvgl/plan_*.json" \
-  --out project/traceability/invocations/mastergo-to-lvgl/_dedup_usage.json
   --report project/inputs/mastergo-lvgl/asset-refine-report.json --json
+```
+
+```
+yxspec_mastergo_dedup_library_chain { op: 'cluster', assets: 'project/specs/mastergo-lvgl/assets', plans: 'project/traceability/invocations/mastergo-to-lvgl/plan_*.json', out: 'project/traceability/invocations/mastergo-to-lvgl/_dedup_clusters.json' }
+```
+
+```
+yxspec_mastergo_dedup_library_chain { op: 'usage', cluster: 'project/traceability/invocations/mastergo-to-lvgl/_dedup_clusters.json', plans: 'project/traceability/invocations/mastergo-to-lvgl/plan_*.json', out: 'project/traceability/invocations/mastergo-to-lvgl/_dedup_usage.json' }
 ```
 
 `cluster` 做**传递闭包**（A≡B、B≡C 并成一个 3 件簇），**保留件（keep）由引用数自动派生**（留被引用次数多的那件；引用数相同优先选无 `_vN` 后缀者）——**不写死**。`usage` 回答的是「不是所有重复都能直接删，每一件都可能各有页面在用」（实测一轮 9 个簇全部有页面在用，直接删会打空页面）。
@@ -68,10 +74,11 @@ python3 project/traceability/mounts/scripts/dedup-library-chain.py usage --clust
 **⑥ 改指向清单**（`plan`）→ 逐页列出要改哪些组件的 `img_path`：
 
 ```bash
-python3 project/traceability/mounts/scripts/dedup-library-chain.py plan --cluster project/traceability/invocations/mastergo-to-lvgl/_dedup_clusters.json \
-  --plans "project/traceability/invocations/mastergo-to-lvgl/plan_*.json" --page-id-map "" \
-  --out project/inputs/mastergo-lvgl/asset-dedup-plan.json
   --report project/inputs/mastergo-lvgl/asset-refine-report.json --json
+```
+
+```
+yxspec_mastergo_dedup_library_chain { op: 'plan', cluster: 'project/traceability/invocations/mastergo-to-lvgl/_dedup_clusters.json', plans: 'project/traceability/invocations/mastergo-to-lvgl/plan_*.json', pageIdMap: '', out: 'project/inputs/mastergo-lvgl/asset-dedup-plan.json' }
 ```
 
 **⑦ 执行（MCP + 文件系统，按序不可换）**：

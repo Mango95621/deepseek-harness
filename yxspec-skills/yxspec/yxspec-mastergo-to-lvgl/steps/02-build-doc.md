@@ -22,18 +22,16 @@ echo "gate: 输入就绪（2 项）"
 
 **⓪ 作业树就位（首跑必做：`project/inputs/parsed_ui_ue/ui` → `project/inputs/parsed_ui_ue/ui-v4`，源树只读）** —— `project/inputs/parsed_ui_ue/ui` 是 **uiue-parse 命令的独占产物**，本命令**只读不写**；重建与去重全部在作业树 `project/inputs/parsed_ui_ue/ui-v4`（= 本 cell io.outputs）里做。
 
-```bash
-python3 project/traceability/mounts/scripts/rebuild-v4.py stage-tree --src-ui project/inputs/parsed_ui_ue/ui --dst-ui project/inputs/parsed_ui_ue/ui-v4 --json
+```
+yxspec_mastergo_rebuild_v4 { op: 'stage-tree', srcUi: 'project/inputs/parsed_ui_ue/ui', dstUi: 'project/inputs/parsed_ui_ue/ui-v4', json: true }
 ```
 
 字节复制整棵 ui 树（已存在的文件默认**不覆盖**，保住上一轮 v4 成果；要强制刷新加 `--force`）。幂等：重跑只补缺件。
 
 **① 屏去重（批量作业第一步必跑，禁逐屏重复劳动）** —— 判定用**像素比对**，不用文件名/md5（同名副本的 PNG 编码可能不同但像素全等）。作业对象是**作业树**（ui-v4）——A/B 档「复用代表屏内容」的改动必须落进本命令的产物树，不得回写源树：
 
-```bash
-python3 project/traceability/mounts/scripts/rebuild-v4.py screens --ui-dir project/inputs/parsed_ui_ue/ui-v4 \
-  --same-max 0.0 --near-max 1.0 \
-  --variant-max 15.0 --json
+```
+yxspec_mastergo_rebuild_v4 { op: 'screens', uiDir: 'project/inputs/parsed_ui_ue/ui-v4', sameMax: 0.0, nearMax: 1.0, variantMax: 15.0, json: true }
 ```
 
 产「A 像素全等（mean=0）/ B 近似重复（mean<1.0 且差异局限局部）/ C 状态变体（成片）/ D 不同屏」四档分组。**A/B 档「复用代表屏内容」时必须一起处理 `file` 指向**（实测教训：只照抄 manifest、素材目录没复制/改指 → 47 条断链 + 拼装残差 26.017/255，且因没人对它跑过拼装校验而长期未暴露）；两种正解二选一——① 把素材复制到 alias 屏自己的 `project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>/assets/design/`；② 改指同库兄弟屏相对路径 `../<代表屏>/assets/design/zNNN_*.png`（**推荐 ②**，不产生 47×N 份重复素材；下游要求「单屏目录可独立拷走」时用 ①）。二者都不是引用外部包路径——禁的是 `mastergo-src` 那类**库外包**。
@@ -42,12 +40,8 @@ python3 project/traceability/mounts/scripts/rebuild-v4.py screens --ui-dir proje
 
 **③ 批量转化生产线（几十屏规模、零逐屏配置）** —— `--page` 传**作业树里的屏目录**（就地重建，源树不动）：
 
-```bash
-python3 project/traceability/mounts/scripts/rebuild-v4.py bulk-v4 --ui-root project/inputs/parsed_ui_ue \
-  --page project/inputs/parsed_ui_ue/ui-v4/<域>/<屏> [--page ... ] [--no-locate] \
-  --search-px 48 --step-px 4 \
-  --tol-px 8 --gain-max 5.0 \
-  --min-blob 60 --lum-bg 45 --json
+```
+yxspec_mastergo_rebuild_v4 { op: 'bulk-v4', uiRoot: 'project/inputs/parsed_ui_ue', searchPx: 48, stepPx: 4, tolPx: 8, gainMax: 5.0, minBlob: 60, lumBg: 45, json: true, page: ['project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>'] }
 ```
 
 七步全自动：① 剔退化 bbox（w/h ≤ 0）；② 剔**同 z 同位重复层**（bbox 完全相同，保留首个）；③ 剔**同名族同位副本**（去 `_数字` 后缀同名且 IoU ≥ 0.85，保留面积最大者）；④ **坐标自动校正**（切片模板匹配 FFT/SSD，**仅采纳 RMSE ≤ `--gain-max` 且改善 > 5 的强匹配**，低对比元素会匹配到噪声位置、必须靠这道门拦住）；⑤ **覆盖缺口自动补全**（排除真·全屏层后的连通域 → `decor_gapN`）；⑥ 名称 ASCII 安全化 + 页内唯一化；⑦ 逐元素自本屏效果图裁切（亮度→alpha，页内自包含）。已 v4 的屏自动跳过（幂等）。
@@ -57,9 +51,8 @@ python3 project/traceability/mounts/scripts/rebuild-v4.py bulk-v4 --ui-root proj
 
 **④ 单屏配置驱动精修**（样板屏或逐屏人工裁决后）：
 
-```bash
-python3 project/traceability/mounts/scripts/rebuild-v4.py one --ui-dir project/inputs/parsed_ui_ue/ui-v4/<域> --screen <屏名> \
-  --config <逐屏配置.json> --json
+```
+yxspec_mastergo_rebuild_v4 { op: 'one', uiDir: 'project/inputs/parsed_ui_ue/ui-v4/<域>', screen: '<屏名>', config: '<逐屏配置.json>', json: true }
 ```
 
 `--ui-dir` 传 **`project/inputs/parsed_ui_ue/ui-v4/<域>`**（v4_lib 的 `MG_PARSE_UI_DIR` 语义就是「域目录」，屏目录由 `--screen` 拼在其下），**不是** ui 树根——传根会报 `<屏>/manifest.json` 不存在。
@@ -68,9 +61,8 @@ python3 project/traceability/mounts/scripts/rebuild-v4.py one --ui-dir project/i
 
 **⑤ 压平层裁切（design-crop 的严格形态）**：
 
-```bash
-python3 project/traceability/mounts/scripts/rebuild-v4.py unpremultiply --fg <压平后的裁剪图.png> --bg <同尺寸场景底图.png> \
-  --out <本层墨迹.png> --json
+```
+yxspec_mastergo_rebuild_v4 { op: 'unpremultiply', fg: '<压平后的裁剪图.png>', bg: '<同尺寸场景底图.png>', out: '<本层墨迹.png>', json: true }
 ```
 
 已知背景 B 时反解 `a = clamp(max_c (P_c−B_c)/(255−B_c), 0, 1)`、`C = (P−(1−a)B)/a`，得**只含本层墨迹**的素材；放在任何其他背景上语义都正确（不会出矩形色块）。`--json` 里 `roundtrip_mean_err` = 量化误差，越小越好。**仅适用于线状件/环本体**；整块区域裁切（六边形面板等）可直接不透明（裁切内容即该区域的设计真值）。
@@ -85,18 +77,16 @@ python3 project/traceability/mounts/scripts/rebuild-v4.py unpremultiply --fg <�
 
 **① 生成 UI md（逐屏，与 manifest 同源）**：
 
-```bash
-python3 project/traceability/mounts/scripts/docgen-manifest-io.py ui-md --page project/inputs/parsed_ui_ue/ui-v4/<域>/<屏> --json
+```
+yxspec_mastergo_docgen_manifest_io { command: 'ui-md', page: 'project/inputs/parsed_ui_ue/ui-v4/<域>/<屏>', json: true }
 ```
 
 产 `<屏>.md`（缺 `manifest.screen` 时回退目录名）：按 z 序分区分节，表列 = 名称 | 设计图层 | 图片 | 基线资源（`base`）| 坐标 | 尺寸 | z | 语义/动态性（`dyn`）；配色矛盾、设计稿瑕疵、浮层清单单列小节；末尾「验证记录」节从 `_verify/blocks.json` 取 `mean` 自动填写。**该节不断言 PASS**——健康检查与门控结论的唯一源是 doc-audit / doc-gate 步的报告；UI md 写「✅ / 0 热区块」即属伪造验证证据（验证独立性红线），发现旧文档里有这种写法要一并改掉。
 
 **② 页面跳转索引（库级，机械重建）**：
 
-```bash
-python3 project/traceability/mounts/scripts/docgen-manifest-io.py transition-index --root project/inputs/parsed_ui_ue \
-  --out-json project/inputs/parsed_ui_ue/transition-index.json --out-md project/inputs/parsed_ui_ue/transition-index.md \
-  --date "" --json
+```
+yxspec_mastergo_docgen_manifest_io { command: 'transition-index', root: 'project/inputs/parsed_ui_ue', outJson: 'project/inputs/parsed_ui_ue/transition-index.json', outMd: 'project/inputs/parsed_ui_ue/transition-index.md', date: '', json: true }
 ```
 
 从 `ue/**/*.md` 的 §六 四列表**机械重建** `transition-index.json/.md`（§1 总览 / §2 A~E 对账 / §3 逐屏索引）。代码侧 `code_mode_switch_calls` 为**基线快照，原样继承不重算**。

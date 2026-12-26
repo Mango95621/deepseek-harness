@@ -58,13 +58,13 @@
 
 | 脚本 | 所属 cell | 作用 |
 | --- | --- | --- |
-| `stage_mastergo_assets.py` | stage-assets / staging·mastergo | 暂存去重（本步） |
-| `verify_render.py` | verify-render / render-diff·composite | 合成验收 |
-| `gen_mapping_table.py` | mapping-table / mapping·table-gen | 命名对照表 |
-| `uiue_verify.py` / `uiue_gate.py` / `uiue_gate_scan.py` / `state_visibility_audit.py` / `element_geometry_audit.py` / `redundancy_audit.py` / `coverage_gap_audit.py` / `element_offset_audit.py` | doc-audit、doc-gate 两 cell | 文档验证闭环：拼装/分区差异/健康检查、单屏收工门控、全库体检与提交前置、状态白名单、逐元素坐标、冗余粗筛、覆盖缺口 |
-| `bulk_v4.py` / `v4_lib.py` / `unpremultiply_crop.py` | build-doc / rebuild·v4 | v4 元素表重建生产线 + 压平层裁切 |
-| `gen_ui_md.py` / `gen_transition_index.py` | build-doc / docgen·manifest-io | UI md 机读生成 + 页面跳转索引机械重建 |
-| `asset_index_regen.py` / `asset_dedup_*.py` / `asset_metrics.py`（7 件） | asset-refine / dedup·library-chain | **入库后**素材库去重全链（判据/阈值/SOP 见该 cell `references/asset-dedup.md`） |
+| `yxspec_mastergo_stage_mastergo_assets` | stage-assets / staging·mastergo | 暂存去重（本步） |
+| `yxspec_mastergo_verify_render` | verify-render / render-diff·composite | 合成验收 |
+| `yxspec_mastergo_gen_mapping_table` | mapping-table / mapping·table-gen | 命名对照表 |
+| `yxspec_mastergo_uiue_verify` / `yxspec_mastergo_uiue_gate` / `yxspec_mastergo_uiue_gate_scan` / `yxspec_mastergo_state_visibility_audit` / `yxspec_mastergo_element_geometry_audit` / `yxspec_mastergo_redundancy_audit` / `yxspec_mastergo_coverage_gap_audit` / `yxspec_mastergo_element_offset_audit` | doc-audit、doc-gate 两 cell | 文档验证闭环：拼装/分区差异/健康检查、单屏收工门控、全库体检与提交前置、状态白名单、逐元素坐标、冗余粗筛、覆盖缺口 |
+| `yxspec_mastergo_bulk_v4` / `v4-lib.ts` / `unpremultiply-crop.ts` | build-doc / rebuild·v4 | v4 元素表重建生产线 + 压平层裁切 |
+| `yxspec_mastergo_gen_ui_md` / `yxspec_mastergo_gen_transition_index` | build-doc / docgen·manifest-io | UI md 机读生成 + 页面跳转索引机械重建 |
+| `yxspec_mastergo_asset_index_regen` / `asset_dedup_*.py` / `asset-metrics.ts`（7 件） | asset-refine / dedup·library-chain | **入库后**素材库去重全链（判据/阈值/SOP 见该 cell `references/asset-dedup.md`） |
 | `wsl-launch-mcp.sh` / `win-path.sh` | import-assets / asset-import·mcp | WSL→Windows 拉起 MCP server（`--check` 体检、`--print-config` 打配置）/ 路径转 Windows 形态 |
 | `resize-image.py` | build-page cell 的 `references/beken-lvgl-ui-designer/scripts/`（上游随包快照） | **官方原件，勿修改**；@2x→1x 缩放必须用它 |
 | `hooks/pre-commit` | doc-gate / docgate·hard-gates 的 `templates/hooks/` | UIUE 提交前置门控。**本命令不代装**——钩子作用于该仓所有协作者与并发会话 |

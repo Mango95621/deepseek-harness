@@ -1,5 +1,5 @@
 /**
- * Backfill `fontNote` provenance markers onto TEXT elements whose font field is empty.
+ * Backfill `fontNote` source markers onto TEXT elements whose font field is empty.
  * @module @deepseek-ai/dsh-yxspec-uiue-parse/src/scripts/font-note-backfill
  */
 
@@ -30,7 +30,7 @@ function globPath(path: string): string {
 }
 
 /** Model-facing description of the font-note backfill operation. */
-export const description = 'Backfill fontNote provenance markers onto TEXT elements whose font field is empty, '
+export const description = 'Backfill fontNote source markers onto TEXT elements whose font field is empty, '
   + 'recording that the MasterGo export API did not provide text style attributes.'
 
 /** Operation parameters mirroring the original `font_note_backfill.py` CLI arguments. */
