@@ -1,6 +1,6 @@
 /**
  * The build servers a project declared, what each one's last connection test concluded, and the
- * tree it builds: the Config page's section.
+ * tree it builds: a section of the project configuration dialog.
  *
  * The section is where a declaration is kept an eye on and where it is corrected. The wizard makes
  * a project's first one and answers "is the machine that compiles reachable?"; this page keeps
@@ -18,10 +18,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Button, IconQuestionOutlineRegular, Modal, PathLabel } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { YxspecRemoteServerView } from '@deepseek-ai/dsh-yxspec-api/types'
 import { messageOf } from './errors.ts'
-import { resolveConversationProjectId } from './project.ts'
 import { ServerForm, draftOfDeclaration, toDraft, type ServerDraft } from './ServerForm.tsx'
 import { ServerStateDot } from './ServerStateDot.tsx'
-import type {} from '@deepseek-ai/dsh-working-directory/types'
 import type { ServersSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
 
@@ -29,7 +27,7 @@ import css from './YxspecSection.module.css'
  * Render the project's declared build servers, or nothing when it declared none. Reads once on
  * mount and re-reads after every test and every edit: the outcome is stored on the declaration by
  * the host, so the list is what the host last recorded rather than an answer the component keeps.
- * @param props - Session hooks, the server loader, prober, declaration write, browser, and copy.
+ * @param props - the project to edit, the server loader, prober, declaration write, browser, and copy.
  * @returns the server cards, or null with nothing to show.
  */
 export function ServersSection(props: ServersSectionProps): ReactNode {
@@ -44,37 +42,23 @@ export function ServersSection(props: ServersSectionProps): ReactNode {
   // A refused write is the host's own words about the field at fault, and the form stays open over
   // them: the operator corrects that field rather than retyping the rest.
   const [failure, setFailure] = useState<string | undefined>(undefined)
-  const { loadServers, probeServer, declareServer, browseServer, useWorkspaces, useSessions, useProjection, sessionId, t } = props
-  // The project comes from the same two catalogues the wizard resolves it from, rather than from a
-  // prop the page owner would have to thread through every other section — and it is the project
-  // the Conversation belongs to, so every Session of one project reads the same declarations.
-  const workspaces = useWorkspaces(whole => whole)
-  const sessions = useSessions(whole => whole)
-  const workingDirectory = useProjection('workingDirectory')
-  const projectId = resolveConversationProjectId(workspaces, sessions, sessionId, workingDirectory)
-
+  const { workspaceId, loadServers, probeServer, declareServer, browseServer, t } = props
+  // The dialog names the project the operator chose, so every section edits the same project.
   const reload = useCallback((): void => {
-    if (projectId === undefined) {
-      setServers([])
-      return
-    }
-    void loadServers(projectId).then(
+    void loadServers(workspaceId).then(
       (value) => { setServers(value) },
       // An absent build-server namespace is not a failure of this section: the project simply has
       // no servers to show.
       () => { setServers([]) },
     )
-  }, [loadServers, projectId])
+  }, [loadServers, workspaceId])
 
   useEffect(() => { reload() }, [reload])
 
   const test = async (serverId: string): Promise<void> => {
-    /* v8 ignore next -- the control renders only for a resolved project, so this guard is a second
-     * line of defence rather than a live path. */
-    if (projectId === undefined) return
     setProbing(serverId)
     try {
-      await probeServer(projectId, serverId)
+      await probeServer(workspaceId, serverId)
     } catch (error) {
       // A refused call leaves the stored state as it was; the card keeps saying what it last knew,
       // and the wizard is where a refusal is explained. The write below reports its own, because a
@@ -99,11 +83,11 @@ export function ServersSection(props: ServersSectionProps): ReactNode {
    * tool perform — so the card reads the host's answer rather than assuming its own draft landed.
    */
   const submit = async (): Promise<void> => {
-    if (projectId === undefined || editing === undefined) return
+    if (editing === undefined) return
     setDeclaring(true)
     setFailure(undefined)
     try {
-      await declareServer(projectId, toDraft(editing.draft))
+      await declareServer(workspaceId, toDraft(editing.draft))
       setEditing(undefined)
       reload()
     } catch (error) {
@@ -179,7 +163,7 @@ export function ServersSection(props: ServersSectionProps): ReactNode {
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={probing !== undefined || projectId === undefined}
+                    disabled={probing !== undefined}
                     onClick={() => { edit(server) }}
                   >
                     {t('server.edit')}

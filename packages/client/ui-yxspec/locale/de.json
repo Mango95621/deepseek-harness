@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "YXSpec-Prozessfenster",
-    "description": "Zeigt das ASPICE-Stufenmodell und den Ankunftsstatus der Artefakte je Stufe aus dem Remote-Namensraum yxspec."
+    "title": "YXSpec-Prozessoberflächen",
+    "description": "Zeigt das ASPICE-Stufenmodell und den Ankunftsstatus der Artefakte je Stufe, und pflegt Repositorien, Eingangsdokumente und Build-Server des Projekts im Dialog „Projekt bearbeiten“."
   }
 }

@@ -1,6 +1,6 @@
 /**
  * The YXSpec plugin's two halves: the browser entry's registrations against the real
- * SlotRegistry (dictionaries, the process section, the build-server section, and the onboarding
+ * SlotRegistry (dictionaries, the process section, the project settings sections, and the onboarding
  * gate) and the inert node entry.
  *
  * The registrations are the contract these specs own. The gate's own decision is covered by the
@@ -174,7 +174,7 @@ async function bench() {
     children: {
       [HERO_FRAME]: { kind: 'hoc', scope: 'root' },
       [PANEL_SECTION]: { kind: 'list', scope: 'session' },
-      [CONFIG_SECTION]: { kind: 'list', scope: 'session' },
+      [CONFIG_SECTION]: { kind: 'list', scope: 'root' },
     },
   } as never, () => null)
 
@@ -568,7 +568,7 @@ describe('the build-server section data face', () => {
   ])('shows no server when %s', async (_name, namespace, expected) => {
     const b = await bench()
     b.setYxspecRemote(namespace)
-    // A missing build-server plugin is not a failure of the Config page: the project simply has
+    // A missing build-server plugin is not a failure of the configuration dialog: the project simply has
     // no servers to show, exactly as the wizard's step reads it.
     await expect(b.servers.loadServers('solo')).resolves.toEqual(expected)
   })
@@ -656,7 +656,7 @@ describe('the repositories section data face', () => {
   })
 })
 
-describe('the Config page’s inputs section data face', () => {
+describe('the project configuration dialog’s inputs section data face', () => {
   it('unwraps the roster the host projects', async () => {
     const b = await bench()
     b.setYxspec({ inputs: () => Promise.resolve({ ok: true, value: [INPUT] }) })

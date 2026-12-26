@@ -7182,10 +7182,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface CommandInvocation {\n    readonly commandId: CommandId;\n    readonly agent: Agent;\n    readonly rawInput: string;\n    readonly attachments: readonly (ImageBlock | FileBlock)[];\n    readonly signal: AbortSignal;\n}',
   },
   {
-    name: 'CommandResult',
-    declaration: 'export type CommandResult = {\n    readonly kind: \'success\';\n    readonly text?: string;\n    readonly sourceEventSeq?: SessionSeq;\n} | {\n    readonly kind: \'error\';\n    readonly text: string;\n};',
-  },
-  {
     name: 'CommandRunInput',
     declaration: 'export interface CommandRunInput {\n    command: string;\n    args: string;\n    origin: PromptOrigin;\n}',
   },
@@ -7360,6 +7356,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ConnectorOperationResult',
     declaration: 'export interface ConnectorOperationResult<Kind extends string, Failure = unknown> {\n    readonly id: ConnectorOperationId;\n    readonly kind: Kind;\n    readonly outcome: \'succeeded\' | \'cancelled\' | \'failed\';\n    readonly failure?: Failure;\n}',
+  },
+  {
+    name: 'Container',
+    declaration: 'export class Container {\n    Id: string | null;\n    arrayLikeIndexOp: boolean;\n    stdStringLike: boolean;\n    constructor(element: XmlElement);\n}',
   },
   {
     name: 'ContentBlockMap',
@@ -8190,6 +8190,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface FsWriteOutcome {\n    operation: \'create\' | \'update\';\n    version: FsVersion;\n    before: string | null;\n    after: string;\n}',
   },
   {
+    name: 'Function',
+    declaration: 'export class Function {\n    Id: string | null;\n    argument: Record<number, Variable>;\n    argumentId: Record<number, string | null>;\n    token: Token | null;\n    tokenId: string | null;\n    tokenDef: Token | null;\n    tokenDefId: string | null;\n    name: string | null;\n    type: string | null;\n    access: string | null;\n    isImplicitlyVirtual: boolean;\n    hasVirtualSpecifier: boolean;\n    isInlineKeyword: boolean;\n    isStatic: boolean;\n    isAttributeNoreturn: boolean;\n    overriddenFunction: boolean;\n    nestedIn: Scope | null;\n    constructor(element: XmlElement, nestedIn: Scope | null);\n    setId(IdMap: IdMap): void;\n}',
+  },
+  {
     name: 'GenerateOptions',
     declaration: 'export interface GenerateOptions<Purpose extends string = LlmRequestPurpose> {\n    provider: string;\n    model: string;\n    reasoningEffort?: ReasoningEffortId;\n    messages: RequestMessage[];\n    system?: string;\n    tools?: ToolSchema[];\n    toolHistory?: ToolHistory;\n    temperature?: number;\n    maxTokens?: number;\n    stop?: string[];\n    signal?: AbortSignal;\n    sessionId?: Branded<\'SessionId\'>;\n    purpose?: Purpose;\n}',
   },
@@ -8280,6 +8284,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'HostConnectionRpc',
     declaration: 'export interface HostConnectionRpc {\n    handle(channel: string, handler: ConnectionRpcHandler): () => Promise<void>;\n    intercept(channel: \'/api\', matches: ConnectionRpcEndpointMatcher, handler: ConnectionRpcHandler): () => Promise<void>;\n}',
+  },
+  {
+    name: 'IdMap',
+    declaration: 'export type IdMap = Map<string | null, IdMapValue>;',
+  },
+  {
+    name: 'IdMapValue',
+    declaration: 'export type IdMapValue = Token | Scope | Container | Function | Variable | Value[] | null;',
   },
   {
     name: 'ImageAttachmentLimits',
@@ -8490,10 +8502,6 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type JsonSchemaType = \'object\' | \'array\' | \'string\' | \'number\' | \'integer\' | \'boolean\' | \'null\';',
   },
   {
-    name: 'JsonValue',
-    declaration: 'export type JsonValue = null | boolean | number | string | JsonValue[] | {\n    [key: string]: JsonValue;\n};',
-  },
-  {
     name: 'KnownSubagentCatalogFields',
     declaration: 'export type KnownSubagentCatalogFields = {\n    readonly mode: \'one-shot\';\n    readonly label?: string;\n} | {\n    readonly mode: \'external\';\n    readonly label?: string;\n    readonly name?: string;\n} | {\n    readonly mode: \'continuable\';\n    readonly label: string;\n    readonly name?: string;\n};',
   },
@@ -8616,6 +8624,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'LocalizedText',
     declaration: 'export type LocalizedText = string | {\n    readonly en: string;\n    readonly [locale: string]: string;\n};',
+  },
+  {
+    name: 'LocationLike',
+    declaration: 'export interface LocationLike {\n    file: string | null;\n    linenr: number;\n    column: number;\n}',
   },
   {
     name: 'LogExporterOptions',
@@ -11310,6 +11322,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export interface ToastOptions {\n    timeoutMs?: number;\n}',
   },
   {
+    name: 'Token',
+    declaration: 'export class Token implements LocationLike {\n    Id: string | null;\n    str;\n    next: Token | null;\n    previous: Token | null;\n    linkId: string | null;\n    link: Token | null;\n    scopeId: string | null;\n    scope: Scope | null;\n    isName;\n    isNumber;\n    isInt;\n    isFloat;\n    isString;\n    strlen: number | null;\n    isChar;\n    isBoolean;\n    isOp;\n    isArithmeticalOp;\n    isAssignmentOp;\n    isComparisonOp;\n    isLogicalOp;\n    isCast;\n    isUnsigned;\n    isSigned;\n    externLang: string | null;\n    macroName: string | null;\n    isExpandedMacro;\n    isRemovedVoidParameter;\n    isSplittedVarDeclComma;\n    isSplittedVarDeclEq;\n    isImplicitInt;\n    isComplex;\n    isRestrict;\n    isAttributeExport;\n    isAnonymous;\n    exprId: number | null;\n    varId: number | null;\n    variableId: string | null;\n    variable: Variable | null;\n    functionId: string | null;\n    function: Function | null;\n    valuesId: string | null;\n    values: Value[] | null;\n    impossible_values: Value[] | null;\n    valueType: ValueType | null;\n    typeScopeId: string | null;\n    typeScope: Scope | null;\n    type: string | null;\n    astParentId: string | null;\n    astParent: Token | null;\n    astOperand1Id: string | null;\n    astOperand1: Token | null;\n    astOperand2Id: string | null;\n    astOperand2: Token | null;\n    originalName: string | null;\n    file: string | null;\n    linenr;\n    column;\n    constructor(element: XmlElement);\n    setId(IdMap: IdMap): void;\n    getValue(v: number): Value  /* …truncated — full shape in source */',
+  },
+  {
     name: 'TokenMeasurement',
     declaration: 'export interface TokenMeasurement {\n    readonly logRevision: SessionLogOffset;\n    readonly baseline: TokenMeasurementBaseline;\n    readonly surfaceDeltaTokens: number;\n    readonly totalTokens: number;\n    readonly surfaceTokens: number;\n    readonly nodes: readonly TokenSurfaceNode[];\n}',
   },
@@ -11732,6 +11748,18 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'UserMessage',
     declaration: 'export interface UserMessage extends MessageBase {\n    readonly role: \'user\';\n}',
+  },
+  {
+    name: 'Value',
+    declaration: 'export class Value {\n    intvalue: number | null;\n    tokvalue: Token | null;\n    floatvalue: string | null;\n    movedvalue: string | null;\n    uninit: string | null;\n    bufferSize: string | null;\n    containerSize: string | null;\n    iteratorStart: string | null;\n    iteratorEnd: string | null;\n    lifetimeScope: string | null;\n    lifetimeKind: string | null;\n    symbolicDelta: string | null;\n    bound: string | null;\n    condition: number | null;\n    valueKind: string | null;\n    path: string | null;\n    _tokvalueId: string | null;\n    _lifetimeId: string | null;\n    _symbolicId: string | null;\n    lifetime: Token | null;\n    symbolic: Token | null;\n    constructor(element: XmlElement);\n    setId(IdMap: IdMap): void;\n    isKnown(): boolean;\n    isPossible(): boolean;\n    isImpossible(): boolean;\n    isInconclusive(): boolean;\n}',
+  },
+  {
+    name: 'ValueType',
+    declaration: 'export class ValueType {\n    type: string | null;\n    sign: string | null;\n    bits: number | null;\n    constness;\n    pointer;\n    reference: string | null;\n    typeScopeId: string | null;\n    typeScope: Scope | null;\n    originalTypeName: string | null;\n    constructor(element: XmlElement);\n    setId(IdMap: IdMap): void;\n    isIntegral(): boolean;\n    isFloat(): boolean;\n    isEnum(): boolean;\n}',
+  },
+  {
+    name: 'Variable',
+    declaration: 'export class Variable {\n    Id: string | null;\n    nameTokenId: string | null;\n    nameToken: Token | null;\n    typeStartTokenId: string | null;\n    typeStartToken: Token | null;\n    typeEndTokenId: string | null;\n    typeEndToken: Token | null;\n    access: string | null;\n    scopeId: string | null;\n    scope: Scope | null;\n    isArgument: boolean;\n    isArray: boolean;\n    isClass: boolean;\n    isConst: boolean;\n    isExtern: boolean;\n    isGlobal: boolean;\n    isLocal: boolean;\n    isPointer: boolean;\n    isReference: boolean;\n    isStatic: boolean;\n    isVolatile: boolean;\n    constness: number;\n    constructor(element: XmlElement);\n    setId(IdMap: IdMap): void;\n}',
   },
   {
     name: 'VerifiedWebhookDelivery',

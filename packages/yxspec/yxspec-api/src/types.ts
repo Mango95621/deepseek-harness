@@ -268,7 +268,7 @@ export interface YxspecStatusValue {
  * One declared build server, as the client renders it.
  *
  * The declaration as its surfaces read it, which is also what a re-declaration has to carry
- * back: the wizard writes one from a form, and the Config page's card edits the declaration a
+ * back: the wizard writes one from a form, and the project configuration dialog's card edits the declaration a
  * project already holds, so the recipe command templates travel here for the same reason the
  * form's own fields do — they are what the operator is editing.
  */

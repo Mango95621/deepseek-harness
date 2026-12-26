@@ -169,8 +169,6 @@ Factory: conversation.content [ConversationContent]
 │     │  ├─ id=subagents [SubagentsView]
 │     │  │  ├─ conversation.subagents.section [list]
 │     │  │  └─ conversation.subagents.section.actions [keyed]
-│     │  ├─ id=config [ConfigView]
-│     │  │  └─ conversation.config.section [list]
 │     │  └─ conversation.chat.flow [ChatFlow]
 │     │     └─ conversation.chat.node [ChatNodeSeat dispatch]
 │     │        ├─ key=user [UserMessageNodeView]
@@ -229,6 +227,8 @@ Factory: conversation.user.text [UserText]
 Factory: conversation.images.content [MessageImagesContent / ImageGallery]
 Factory: conversation.chat.reasoning.content [ReasoningContent / MarkdownText]
 ```
+
+Outside this Conversation tree, the `shell.overlay` list carries the project configuration dialog, which owns `conversation.config.section` [list, root scope] and renders it for the workspace its Edit project command names.
 
 All four image Slots default to `MessageImages`, which calls `conversation.images.content` with the caller's image references and authorized loader. User and output image replacements are independent. The `conversation.user.text` Factory is shared by user content, Queue, and Goal; its `inline: true` keyed Slot renders span anchors and inline error placeholders rather than block wrappers.
 

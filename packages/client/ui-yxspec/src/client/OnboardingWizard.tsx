@@ -69,9 +69,9 @@ import { messageOf } from './errors.ts'
 import type { NS } from './locales.ts'
 import { onboardingTargetLost, resolveOnboardingProject } from './project.ts'
 // The declaration form belongs to the declaration rather than to the step that opens it: the
-// Config page's card edits the same record, and two forms for one record would drift.
+// project configuration dialog's card edits the same record, and two forms for one record would drift.
 import { ServerForm, emptyServerDraft, toDraft, type ServerDraft } from './ServerForm.tsx'
-// The status wording is shared with the Config page's section, so the two surfaces cannot
+// The status wording is shared with the project configuration dialog's section, so the two surfaces cannot
 // describe one declaration differently.
 import { ServerStateDot } from './ServerStateDot.tsx'
 import {

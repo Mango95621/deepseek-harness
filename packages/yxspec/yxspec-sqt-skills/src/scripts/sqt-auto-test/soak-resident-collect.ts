@@ -303,7 +303,7 @@ export async function run(args: Args, ctx: ScriptContext): Promise<ScriptResult>
     if (pyTruthy(args.bench)) extra.push('--bench', args.bench ?? '')
     if (args.smoke === true) extra.push('--smoke')
     if (args.report === true) {
-      warnings.push('--report 重入：不启动新采集（据 docs/soak-report-template.md + events-*.jsonl 渲染报告；报告器未落地前由 AI 填充）')
+      warnings.push('--report 重入：不启动新采集（据既有 soak-report 模板 + events-*.jsonl 渲染报告；报告器未落地前由 AI 填充）')
       payload['rc'] = 0
     } else if (args.smoke === true) {
       const [rc, stdout, stderr] = runModule(args.monitorModule, extra)

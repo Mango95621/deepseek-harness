@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Abschnittsseiten",
-    "description": "Konversationsseiten, die die Angaben einer Sitzung als Karten sammeln: Umgebung, Subagenten und Konfiguration."
+    "description": "Konversationsseiten, die die Angaben einer Sitzung als Karten sammeln: Umgebung und Subagenten; „Projekt bearbeiten“ im Projektmenü öffnet den Konfigurationsdialog."
   }
 }

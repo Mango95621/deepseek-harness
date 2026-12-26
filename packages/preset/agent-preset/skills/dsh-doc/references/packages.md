@@ -135,7 +135,7 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-client-ui-user-questions` | no | Web ask_user_question composer takeover and plan-review presentation UI |
 | `@deepseek-ai/dsh-client-ui-workflow-run` | no | Durable workflow-run Conversation Node and nested member disclosure for dsh web |
 | `@deepseek-ai/dsh-client-ui-workspace` | no | Workspace picker plugin: one WorkspacePicker registered into the sidebar and empty-state workspace slots |
-| `@deepseek-ai/dsh-client-ui-yxspec` | no | YXSpec process surfaces: the Environment page renders the ASPICE stage model with each stage's artifact landing status, and the Config page the project's build servers, from the `yxspec` and `yxspecRemote` Remote namespaces |
+| `@deepseek-ai/dsh-client-ui-yxspec` | no | YXSpec process surfaces: the Environment page renders the ASPICE stage model with each stage's artifact landing status, and the project configuration dialog edits its repositories, inputs, and build servers through the `yxspec` and `yxspecRemote` Remote namespaces |
 
 ## compaction
 
@@ -574,8 +574,17 @@ Every package below exports a Cordis plugin that a bundle patch can name in a Lo
 | `@deepseek-ai/dsh-yxspec-api` | no | Host Remote owner: exposes the YXSpec ASPICE stage model and stage status to the desktop client as the `yxspec` namespace |
 | `@deepseek-ai/dsh-yxspec-arch-gate` | yes | YXSpec architecture gate: denies a source write that makes a lower layer depend on a higher one, on tools/pre-execute |
 | `@deepseek-ai/dsh-yxspec-artifact` | yes | YXSpec artifact ledger: the on-disk completion criterion that decides whether a flow step finished, replacing agent self-report |
+| `@deepseek-ai/dsh-yxspec-coding-skills` | no | YXSpec coding skills: the fix-loop, release, static-verify, and UT pipeline script operations exposed as host tools |
+| `@deepseek-ai/dsh-yxspec-common-skills` | no | YXSpec common skills: the defect-report, review, bootstrap, and submodule-commit script operations exposed as host tools |
 | `@deepseek-ai/dsh-yxspec-dispatch` | yes | YXSpec blind dispatch: renders a worker role prompt, hashes it, and delegates via ctx.subagents without the controller reading the rendered body |
 | `@deepseek-ai/dsh-yxspec-freeze` | yes | YXSpec freeze points: routes the ASPICE ❄ human-signoff steps through ctx.approval so an unattended flow fails closed instead of self-signing |
 | `@deepseek-ai/dsh-yxspec-gate` | yes | YXSpec stage gate: turns the ASPICE step gates from prose into host-level interception on tools/pre-execute |
+| `@deepseek-ai/dsh-yxspec-product-skills` | no | YXSpec product skills: the PRD analysis, clarification, initialization, review, change, and product migration script operations exposed as host tools |
 | `@deepseek-ai/dsh-yxspec-remote` | yes | YXSpec remote build verification: declared build servers and compile/verify runs executed against them over the platform's own OpenSSH client |
+| `@deepseek-ai/dsh-yxspec-skill-runtime` | no | YXSpec skill runtime: shared step-ledger, snapshot, fault-capture, and step-dispensing operations exposed as host tools |
+| `@deepseek-ai/dsh-yxspec-sqt-skills` | no | YXSpec SQT skills: the test automation, case design, traceability, strategy, scaffolding, defect feedback, and PC verification script operations exposed as host tools |
 | `@deepseek-ai/dsh-yxspec-step` | yes | YXSpec step driver: the model-facing yxspec_next/yxspec_status tools replacing the inject.py paper-feed loop, advancing one step at a time on disk evidence |
+| `@deepseek-ai/dsh-yxspec-swe-skills` | no | YXSpec SWE skills: the analysis, architecture, coding, and verification script operations exposed as host tools |
+| `@deepseek-ai/dsh-yxspec-ui-design-skills` | no | YXSpec UI design skills: the LVGL design replica, UI LVGL, visual workbench, and UI asset family script operations exposed as host tools |
+| `@deepseek-ai/dsh-yxspec-ui-skills` | no | YXSpec UI toolchain skills: the MasterGo-to-LVGL and UI autotune script operations exposed as host tools |
+| `@deepseek-ai/dsh-yxspec-uiue-parse` | no | UIUE parse toolchain: the MasterGo parse and UI/UE artifact operations, exposed as host tools |

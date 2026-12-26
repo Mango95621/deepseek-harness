@@ -5842,6 +5842,15 @@ export interface Config {
 | `@deepseek-ai/dsh-webhook` | `agents` · `agentDefaultModel` · `agentPresets` · `permissionPresets` · `sessionTitle` · `workspaceRegistry` | [`packages/experimental/webhook/src/index.ts`](../packages/experimental/webhook/src/index.ts) |
 | `@deepseek-ai/dsh-workspace` | `storageDomain` · `sessionPersistence` | [`packages/workspace/workspace/src/index.ts`](../packages/workspace/workspace/src/index.ts) |
 | `@deepseek-ai/dsh-yxspec-api` | — | [`packages/yxspec/yxspec-api/src/index.ts`](../packages/yxspec/yxspec-api/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-coding-skills` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-coding-skills/src/index.ts`](../packages/yxspec/yxspec-coding-skills/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-common-skills` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-common-skills/src/index.ts`](../packages/yxspec/yxspec-common-skills/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-product-skills` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-product-skills/src/index.ts`](../packages/yxspec/yxspec-product-skills/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-skill-runtime` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-skill-runtime/src/index.ts`](../packages/yxspec/yxspec-skill-runtime/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-sqt-skills` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-sqt-skills/src/index.ts`](../packages/yxspec/yxspec-sqt-skills/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-swe-skills` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-swe-skills/src/index.ts`](../packages/yxspec/yxspec-swe-skills/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-ui-design-skills` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-ui-design-skills/src/index.ts`](../packages/yxspec/yxspec-ui-design-skills/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-ui-skills` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-ui-skills/src/index.ts`](../packages/yxspec/yxspec-ui-skills/src/index.ts) |
+| `@deepseek-ai/dsh-yxspec-uiue-parse` | `tools` · `workingDirectory` · `workspaceRegistry` | [`packages/yxspec/yxspec-uiue-parse/src/index.ts`](../packages/yxspec/yxspec-uiue-parse/src/index.ts) |
 <!-- END GENERATED config-catalog:no-config -->
 
 ## Seam 包（不可直接加载）

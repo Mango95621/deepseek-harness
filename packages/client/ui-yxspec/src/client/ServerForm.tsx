@@ -2,7 +2,7 @@
  * The declaration form for one build server, and the picker that chooses the tree it builds.
  *
  * Two surfaces ask an operator for a declaration: the onboarding wizard's server step, where a
- * project's first server is made, and the Config page's card, where one already declared is
+ * project's first server is made, and the project configuration dialog's card, where one already declared is
  * edited. They ask the same question — every field the declaration record holds — so they render
  * the same form and differ only in what happens behind the submit: the wizard completes a step,
  * the card re-reads its list.

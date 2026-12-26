@@ -1,6 +1,6 @@
 /**
  * The input documents a project runs its process for, and the controls that add,
- * edit, and drop one: the Config page's inputs section.
+ * edit, and drop one: a section of the project configuration dialog.
  *
  * This is management, not a search. What it lists is the project's inputs — the
  * project's own flow first, because that is the one a delivery starts with, and
@@ -27,7 +27,6 @@ import type {
   YxspecInputView,
 } from '@deepseek-ai/dsh-yxspec-api/types'
 import { DocumentChoices } from './DocumentChoices.tsx'
-import { resolveConversationProjectId } from './project.ts'
 import type { InputsSectionProps } from './slots.ts'
 import css from './YxspecSection.module.css'
 
@@ -75,18 +74,13 @@ function unrun(input: YxspecInputView): boolean {
 
 /**
  * Render the project's inputs, with the controls that add one and drop an unrun one.
- * @param props - Session hooks, the roster loader, the document candidates, the writes, and copy.
- * @returns the roster and its controls, or null while no project resolves.
+ * @param props - the project to edit, the roster loader, the document candidates, the writes, and copy.
+ * @returns the roster and its controls.
  */
 export function InputsSection(props: InputsSectionProps): ReactNode {
   const {
-    sessionId, useWorkspaces, useSessions, useProjection,
-    loadInputs, loadDocuments, addInput, removeInput, setOwnInput, registerInstance, t,
+    workspaceId, loadInputs, loadDocuments, addInput, removeInput, setOwnInput, registerInstance, t,
   } = props
-  const workspaces = useWorkspaces(whole => whole)
-  const sessions = useSessions(whole => whole)
-  const workingDirectory = useProjection('workingDirectory')
-  const projectId = resolveConversationProjectId(workspaces, sessions, sessionId, workingDirectory)
 
   const [inputs, setInputs] = useState<readonly YxspecInputView[]>([])
   // The project's own flow is named after the document it runs against, not after the project:
@@ -109,11 +103,10 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
   const documents = listing?.documents ?? []
 
   const reload = useCallback((): void => {
-    if (projectId === undefined) { setInputs([]); return }
-    void loadInputs(projectId).then(setInputs, () => { setInputs([]) })
+    void loadInputs(workspaceId).then(setInputs, () => { setInputs([]) })
     // One read serves both places a document is chosen: the add control's candidates, and the
     // document the project's own flow runs against until the operator names another.
-    void loadDocuments(projectId).then(
+    void loadDocuments(workspaceId).then(
       (listing) => {
         if (listing === undefined) return
         setListing(listing)
@@ -125,20 +118,15 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
       // this one's, and a form that still held it would write it back as if it had been chosen.
       () => { setOwnName(undefined); setOwnDocument('') },
     )
-  }, [loadDocuments, loadInputs, projectId])
+  }, [loadDocuments, loadInputs, workspaceId])
   useEffect(() => { reload() }, [reload])
 
   /** Read the documents the project holds now, so a choice is made from what is there. */
   const browse = useCallback((): void => {
-    /* v8 ignore next -- the candidates are re-read from a rendered control, and the section
-     * renders none until a project resolves. */
-    if (projectId === undefined) return
     // A refused read leaves the listing as it was: the last answer still describes the project,
     // and clearing it would take away the choice along with the failure.
-    void loadDocuments(projectId).then(setListing, () => undefined)
-  }, [loadDocuments, projectId])
-
-  if (projectId === undefined) return null
+    void loadDocuments(workspaceId).then(setListing, () => undefined)
+  }, [loadDocuments, workspaceId])
 
   /**
    * Open one row's edit form, on the document that row runs against as it stands.
@@ -160,7 +148,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
     const title = typed.trim() === '' ? namedFrom(document).title : typed.trim()
     setBusy(true)
     setFailure(undefined)
-    void addInput({ workspaceId: projectId, id, title, document }).then(async (views) => {
+    void addInput({ workspaceId: workspaceId, id, title, document }).then(async (views) => {
       setInputs(views)
       const created = views.find(view => view.id === id)
       // The instance is a project of its own, which is what a Session is opened in; the wizard
@@ -183,7 +171,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
     setBusy(true)
     setFailure(undefined)
     void setOwnInput({
-      workspaceId: projectId,
+      workspaceId: workspaceId,
       title,
       ...(picked === '' ? {} : { document: picked }),
     }).then((views) => {
@@ -199,7 +187,7 @@ export function InputsSection(props: InputsSectionProps): ReactNode {
     setNaming(false)
     setBusy(true)
     setFailure(undefined)
-    void removeInput({ workspaceId: projectId, id }).then(setInputs, (error: unknown) => {
+    void removeInput({ workspaceId: workspaceId, id }).then(setInputs, (error: unknown) => {
       setFailure(error instanceof Error ? error.message : String(error))
     }).finally(() => { setBusy(false) })
   }

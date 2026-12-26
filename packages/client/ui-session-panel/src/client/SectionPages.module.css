@@ -336,3 +336,33 @@
     color: var(--dsw-alias-label-secondary);
   }
 }
+
+/* The project configuration dialog: wide enough for a repository path and a
+   build-server card, capped against the Modal's padding box, and scrolling its
+   body so the title stays in place while the project's sections move. */
+.configDialog {
+  width: min(680px, 100%);
+  max-height: min(720px, 100%);
+}
+
+.configBody {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Inside the dialog the page is the body's column, not a centered page of its
+   own: the dialog already supplies the horizontal inset and width. */
+.configDialog .page {
+  max-width: none;
+  padding: 0;
+}
+
+/* A project with no section to show states that inside the same dialog. */
+.configEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 12px;
+  color: var(--dsw-alias-label-tertiary);
+}

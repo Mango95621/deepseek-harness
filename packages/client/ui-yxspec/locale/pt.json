@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Painel de processo YXSpec",
-    "description": "Exibe o modelo de estágios ASPICE e o estado de chegada dos artefatos de cada estágio a partir do namespace remoto yxspec."
+    "title": "Superfícies de processo YXSpec",
+    "description": "Exibe o modelo de estágios ASPICE e o estado de chegada dos artefatos de cada estágio, e mantém os repositórios, documentos de entrada e servidores de build do projeto no diálogo «Editar projeto»."
   }
 }

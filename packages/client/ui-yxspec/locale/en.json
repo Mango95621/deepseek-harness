@@ -1,5 +1,6 @@
 {
   "meta": {
-    "title": "ui-yxspec"
+    "title": "YXSpec process surfaces",
+    "description": "Renders the ASPICE stage model with each stage's artifact landing state, and maintains the project's repositories, inputs, and build servers in the Edit project dialog."
   }
 }

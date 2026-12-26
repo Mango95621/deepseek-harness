@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Panel de proceso YXSpec",
-    "description": "Muestra el modelo de etapas ASPICE y el estado de llegada de los artefactos de cada etapa desde el espacio de nombres remoto yxspec."
+    "title": "Superficies de proceso YXSpec",
+    "description": "Muestra el modelo de etapas ASPICE y el estado de llegada de los artefactos de cada etapa, y mantiene los repositorios, documentos de entrada y servidores de compilación del proyecto en el diálogo «Editar proyecto»."
   }
 }

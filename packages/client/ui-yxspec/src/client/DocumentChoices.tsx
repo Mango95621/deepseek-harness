@@ -1,7 +1,7 @@
 /**
  * The documents the host enumerated for a project, as the rows an operator picks one from.
  *
- * Two surfaces ask this of the same list: the Config page's inputs section, where a flow is given
+ * Two surfaces ask this of the same list: the project configuration dialog's inputs section, where a flow is given
  * the document it runs against, and the process panel's items, where an information item is bound
  * to a document the project already holds. Both are the operator's act rather than the model's,
  * and both are answered from the host's own enumeration — the operator recognises the document

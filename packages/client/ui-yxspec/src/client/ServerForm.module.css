@@ -2,7 +2,7 @@
  * The build-server declaration form: one labelled field per record field, one row per recipe, and
  * the directory picker that chooses the compile tree on the machine that holds it.
  *
- * The form is drawn on two surfaces — the onboarding wizard's step and the Config page's card —
+ * The form is drawn on two surfaces — the onboarding wizard's step and the project configuration dialog's card —
  * so it carries its own layout rather than either surface's, and every figure comes from the
  * shared alias variables so both themes are covered without a second declaration.
  */

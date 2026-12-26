@@ -157,7 +157,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'useSessionAccess: (sessionId: SessionId, action: RemoteEndpoint) => boolean',
       'useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean',
     ],
-    keyDomain: 'open: any string the owner dispatches (no compile-time key set), already taken: open-in-app.application, reference.addToChat, sidebar.close',
+    keyDomain: 'open: any string the owner dispatches (no compile-time key set), already taken: open-in-app.application, reference.addToChat, session-panel.project-config, sidebar.close',
     hookContext: '',
     slotInject: '',
     declaredBy: 'an entry in \'shell.overlay\' (client-ui-context-menu), so it exists while that entry is mounted',
@@ -167,6 +167,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-open-in-app Icon',
       'client-ui-open-in-app ContextMenuApplicationIcon key \'open-in-app.application\'',
       'client-ui-reference IconPlusOutlineRegular key \'reference.addToChat\'',
+      'client-ui-session-panel IconSlidersTwoOutlineRegular key \'session-panel.project-config\'',
       'client-ui-sidebar-right IconCloseOutlineRegular key \'sidebar.close\'',
       'client-ui-workspace Icon',
       'session-log-export Icon',
@@ -1034,9 +1035,9 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
   {
     key: 'conversation.config.section',
     kind: 'list',
-    scope: 'session',
-    summary: 'Sections of the Config page, with the Environment page\'s addressing and card rules.',
-    doc: 'Sections of the Config page, with the Environment page\'s addressing and\ncard rules.',
+    scope: 'root',
+    summary: 'Sections of the project configuration dialog, addressed by the project the dialog edits and drawn with the section pages\' card rules.',
+    doc: 'Sections of the project configuration dialog, addressed by the project\nthe dialog edits and drawn with the section pages\' card rules.',
     registerOptions: [
       {
         name: 'id',
@@ -1058,7 +1059,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       },
     ],
     ownerProps: [
-      '/** Values every section receives from the page that draws it. */\nexport interface SectionOwnerProps {\n  /**\n   * Select the Chat View of this Session, where the composer lives.\n   *\n   * A section that hands work to the Session\'s agent writes into the composer\n   * (there is one composer per Session, and it belongs to the Chat View), so it\n   * needs the way back to it. No other View is named: the View a section wants\n   * it shown in is the one every Session starts in.\n   */\n  readonly showChat: () => void\n}',
+      '/** Values every project configuration section receives from the dialog that draws it. */\nexport interface ConfigSectionOwnerProps {\n  /** The project whose configuration the dialog edits. */\n  readonly workspaceId: WorkspaceId\n}',
     ],
     ownerPropsReferences: [],
     standardProps: [
@@ -1072,20 +1073,11 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'useSessionRetainInfo: UseSessionRetainInfo',
       'useSessionAccess: (sessionId: SessionId, action: RemoteEndpoint) => boolean',
       'useWorkspaceAccess: (workspaceId: WorkspaceId, action: RemoteEndpoint) => boolean',
-      'useChat: UseChat',
-      'useConversation: UseConversation',
-      'useInput: SnapshotSelectorHook<InputState>',
-      'inputActions: InputActions',
-      'useSession: SessionSnapshotSelector',
-      'sessionId: SessionId',
-      'useProjection: UseProjection',
-      'useAccess: (action: RemoteEndpoint) => boolean',
-      'useTrajectory: UseTrajectory',
     ],
     keyDomain: '',
     hookContext: '',
     slotInject: '',
-    declaredBy: 'an entry in \'conversation.view\' (client-ui-session-panel), so it exists while that entry is mounted',
+    declaredBy: 'an entry in \'shell.overlay\' (client-ui-session-panel), so it exists while that entry is mounted',
     occupants: [
       'client-ui-yxspec RepositoriesSection id \'repositories\'',
       'client-ui-yxspec InputsSection id \'inputs\'',
@@ -1093,7 +1085,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.config.section\', () => ctx.slots.register(\n      { name: \'conversation.config.section\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-session-panel/src/client/slots.ts:43',
+    source: 'packages/client/ui-session-panel/src/client/slots.ts:45',
   },
   {
     key: 'conversation.environment.row',
@@ -1156,7 +1148,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.environment.row\', () => ctx.slots.register(\n      { name: \'conversation.environment.row\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-session-panel/src/client/slots.ts:49',
+    source: 'packages/client/ui-session-panel/src/client/slots.ts:51',
   },
   {
     key: 'conversation.environment.section',
@@ -1222,7 +1214,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.environment.section\', () => ctx.slots.register(\n      { name: \'conversation.environment.section\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-session-panel/src/client/slots.ts:21',
+    source: 'packages/client/ui-session-panel/src/client/slots.ts:23',
   },
   {
     key: 'conversation.environment.section.actions',
@@ -1271,7 +1263,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.environment.section.actions\', () => ctx.slots.register(\n      { name: \'conversation.environment.section.actions\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-session-panel/src/client/slots.ts:27',
+    source: 'packages/client/ui-session-panel/src/client/slots.ts:29',
   },
   {
     key: 'conversation.header',
@@ -1723,6 +1715,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     ownerPropsReferences: [
       'InputState',
+      'Point',
       'SessionSnapshot',
     ],
     standardProps: [
@@ -2705,7 +2698,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'none',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.subagents.section\', () => ctx.slots.register(\n      { name: \'conversation.subagents.section\', id: \'my-entry\', order: 100, label: \'My entry\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-session-panel/src/client/slots.ts:32',
+    source: 'packages/client/ui-session-panel/src/client/slots.ts:34',
   },
   {
     key: 'conversation.subagents.section.actions',
@@ -2753,7 +2746,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
     ],
     replaceRisk: 'shadows-shipped-ui',
     example: 'return {\n  inject: [\'slots\'],\n  apply(ctx) {\n    ctx.slots.inject(\'conversation.subagents.section.actions\', () => ctx.slots.register(\n      { name: \'conversation.subagents.section.actions\', key: \'<one key the owner dispatches>\' },\n      () => React.createElement(\'div\', null, \'hello\'),\n    ))\n  },\n}',
-    source: 'packages/client/ui-session-panel/src/client/slots.ts:38',
+    source: 'packages/client/ui-session-panel/src/client/slots.ts:40',
   },
   {
     key: 'conversation.trajectory.images',
@@ -2921,7 +2914,6 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-git-panel (props: { sessionId?: string; useContextMenu?: UseContext… id \'git-panel\'',
       'client-ui-session-panel EnvironmentView id \'environment\'',
       'client-ui-session-panel SubagentsView id \'subagents\'',
-      'client-ui-session-panel ConfigView id \'config\'',
       'client-ui-trajectory TrajectoryView id \'trajectory\'',
       'experimental-client-ui-stats StatsView id \'stats\'',
     ],
@@ -4793,6 +4785,7 @@ export const CLIENT_SLOT_API: readonly ClientSlotEntry[] = [
       'client-ui-open-in-app OpenInAppToast id \'open-in-app.toast\'',
       'client-ui-plugin-manager PluginRefreshToast id \'plugin-manager.refresh-toast\'',
       'client-ui-schedule ScheduleDeleteToast id \'schedule.delete-toast\'',
+      'client-ui-session-panel ProjectConfigDialog id \'session-panel.project-config\'',
       'client-ui-settings-account DesktopOnboardingEntry id \'desktop-onboarding\'',
       'client-ui-settings-account AccountPlatformHost id \'account.platform-page\'',
       'client-ui-settings-general DesktopChannelToast id \'desktop-channel-toast\'',

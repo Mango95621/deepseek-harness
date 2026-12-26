@@ -11,10 +11,7 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type {
   YxspecAddInputRequest,
   YxspecDocumentListing,
@@ -29,8 +26,6 @@ import { standardProps } from './standard-props.ts'
 
 const t = makeTranslate(zh) as InputsSectionProps['t']
 afterEach(cleanup)
-
-const sid = (id: string): SessionId => id as SessionId
 
 /** One input row, complete so a new required field breaks this fixture at compile time. */
 function input(overrides: Partial<YxspecInputView> = {}): YxspecInputView {
@@ -50,36 +45,12 @@ function candidate(path: string): YxspecDocumentView {
   return { path, title: path, size: 10, rootIndex: 0 }
 }
 
-const SESSIONS: SessionListState = {
-  ids: [sid('s1')],
-  byId: { [sid('s1')]: { id: sid('s1'), displayTitle: 's1', running: false, blank: false, updatedAt: 0, retainedBy: { mainView: 1 } } as SessionSummary },
-  phase: 'ready',
-  projectionsBySession: {},
-}
-const WORKSPACES: WorkspaceSnapshot = {
-  items: [{
-    workspaceId: 'ws-1' as WorkspaceView['workspaceId'], roots: ['/projects/ws-1'], path: '/projects/ws-1',
-    title: 'ivi', sessionIds: [sid('s1')], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-  }],
-  archivedSessionIds: [], pinnedSessionIds: [], state: 'idle', phase: 'ready', error: null,
-}
-const useSessions = bindSnapshotSelector({ getSnapshot: () => SESSIONS, subscribe: () => () => {} })
-const useWorkspaces = bindSnapshotSelector({ getSnapshot: () => WORKSPACES, subscribe: () => () => {} })
-const useProjection = (key: string): string | null | undefined => key === 'workingDirectory' ? '/projects/ws-1' : undefined
-
-/** The workspace list before its first answer, from which no project resolves. */
-const UNARRIVED_WORKSPACES: WorkspaceSnapshot = {
-  items: [], archivedSessionIds: [], pinnedSessionIds: [], state: 'loading', phase: 'pending', error: null,
-}
-const useUnarrivedWorkspaces = bindSnapshotSelector({ getSnapshot: () => UNARRIVED_WORKSPACES, subscribe: () => () => {} })
-
 /** Render the section with the roster, the candidates, and the writes scripted. */
 function view(options: {
   inputs?: readonly YxspecInputView[]
   documents?: readonly string[]
   loadInputs?: InputsSectionProps['loadInputs']
   loadDocuments?: InputsSectionProps['loadDocuments']
-  unarrived?: boolean
   addInput?: InputsSectionProps['addInput']
   removeInput?: InputsSectionProps['removeInput']
   setOwnInput?: (request: YxspecSetOwnInputRequest) => Promise<readonly YxspecInputView[]>
@@ -96,7 +67,7 @@ function view(options: {
   })
   const props: InputsSectionProps = {
     ...standardProps,
-    sessionId: sid('s1'),
+    workspaceId: 'ws-1' as InputsSectionProps['workspaceId'],
     loadInputs: options.loadInputs ?? (() => Promise.resolve([...roster])),
     loadDocuments: options.loadDocuments ?? (() => Promise.resolve({
       documents: (options.documents ?? ['project/specification/hicar.doc']).map(candidate),
@@ -107,11 +78,7 @@ function view(options: {
     removeInput: options.removeInput ?? (() => Promise.resolve([])),
     setOwnInput: options.setOwnInput ?? (() => Promise.resolve([])),
     registerInstance: options.registerInstance ?? (() => Promise.resolve()),
-    t, useSessions,
-    useWorkspaces: options.unarrived === true ? useUnarrivedWorkspaces : useWorkspaces,
-    useProjection,
-    // The section hands nothing to the composer, and the seat arrives from the page that draws it.
-    showChat: () => {},
+    t,
   }
   return render(<InputsSection {...props} />)
 }
@@ -160,13 +127,6 @@ describe('InputsSection', () => {
     expect(buttons).toHaveLength(1)
     fireEvent.click(buttons[0]!)
     await vi.waitFor(() => { expect(removed).toEqual(['unrun']) })
-  })
-
-  it('renders nothing, and reads nothing, while the workspace list has not answered', () => {
-    const loadInputs = vi.fn(() => Promise.resolve([] as readonly YxspecInputView[]))
-    const section = view({ loadInputs, unarrived: true })
-    expect(section.container.querySelector('[data-yxspec-inputs]')).toBeNull()
-    expect(loadInputs).not.toHaveBeenCalled()
   })
 
   it('keeps its controls, and lists nothing, when the host refuses the roster read', async () => {

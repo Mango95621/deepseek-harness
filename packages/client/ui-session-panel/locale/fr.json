@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Pages de sections",
-    "description": "Pages de conversation qui rassemblent les informations de la session sous forme de cartes : Environnement, Sous-agents et Configuration."
+    "description": "Pages de conversation qui rassemblent les informations de la session sous forme de cartes : Environnement et Sous-agents ; « Modifier le projet » dans le menu du projet ouvre la fenêtre de configuration."
   }
 }

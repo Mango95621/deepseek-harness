@@ -2,9 +2,10 @@
  * Slot-owner contract for the YXSpec process section, the project-settings sections
  * (repositories and build servers), and the onboarding wizard frame.
  *
- * The sections reuse the section pages' own `conversation.environment.section` and
- * `conversation.config.section` slots, so their owner values are the pages'; this module
- * only names the sections' own registration values. The wizard layer rides
+ * The environment section reuses the section pages' `conversation.environment.section` slot,
+ * and the project configuration sections reuse the dialog's `conversation.config.section`
+ * slot, whose owner names the project being edited; this module only names the sections'
+ * own registration values. The wizard layer rides
  * `conversation.hero.frame`, whose owner share is the conversation package's — nothing is
  * added to it, because the wizard resolves its own project from the standard `useSessions`
  * kit rather than from a prop the owner would have to thread through.

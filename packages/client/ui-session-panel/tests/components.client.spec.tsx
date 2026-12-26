@@ -9,9 +9,9 @@ import { EnvironmentSection } from '../src/client/EnvironmentSection.tsx'
 import { PanelDetails } from '../src/client/PanelDetails.tsx'
 import { PanelFold } from '../src/client/PanelFold.tsx'
 import { ProjectRow } from '../src/client/ProjectRow.tsx'
-import { ConfigView, EnvironmentView, SubagentsView } from '../src/client/SectionPages.tsx'
+import { EnvironmentView, ProjectConfigDialog, SubagentsView } from '../src/client/SectionPages.tsx'
 import type {
-  ConfigViewProps, EnvironmentSectionProps, EnvironmentViewProps, PanelDetailsProps, ProjectRowProps,
+  EnvironmentSectionProps, EnvironmentViewProps, PanelDetailsProps, ProjectConfigDialogProps, ProjectRowProps,
   SectionPageEntry, SubagentsViewProps,
 } from '../src/client/slots.ts'
 import { en, zh } from '../src/client/locales.ts'
@@ -227,8 +227,11 @@ describe('SubagentsView', () => {
   })
 })
 
-describe('ConfigView', () => {
-  it('draws its own section list and renders no trailing-actions container, since that list declares none', () => {
+describe('ProjectConfigDialog', () => {
+  function dialogProps(over: {
+    request?: { readonly workspaceId: string } | null
+    sections?: readonly SectionPageEntry[]
+  } = {}) {
     interface Rendered {
       readonly slot: string
       readonly owner: object
@@ -238,45 +241,49 @@ describe('ConfigView', () => {
     const renderSlot = ((key: string, owner: object, opts?: { only?: string }): ReactNode => {
       rendered.push({ slot: key, owner, opts })
       return <p>{`${opts?.only ?? ''} body`}</p>
-    }) as ConfigViewProps['renderSlot']
-    const sections: readonly SectionPageEntry[] = [{ id: 'servers', label: '编译服务器' }]
-    const openSessionView = vi.fn<() => void>()
+    }) as ProjectConfigDialogProps['renderSlot']
+    const close = vi.fn<() => void>()
+    const request = over.request === undefined ? { workspaceId: 'ws-1' } : over.request
+    const sections = over.sections ?? [{ id: 'servers', label: '编译服务器' }]
     const props = {
-      sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView, t,
-    } as ConfigViewProps
-    const view = render(<ConfigView {...props} />)
-    const page = view.container.querySelector('[data-config-view]') as HTMLElement
-    expect(page.getAttribute('aria-label')).toBe('配置')
+      useRequest: selectorOf(request),
+      useSections: selectorOf(sections),
+      renderSlot,
+      close,
+      t,
+    } as ProjectConfigDialogProps
+    return { props, rendered, close }
+  }
+
+  it('renders nothing while no project requested the dialog', () => {
+    const { props } = dialogProps({ request: null })
+    render(<ProjectConfigDialog {...props} />)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('draws the requested project configuration sections inside a dialog titled Edit project', () => {
+    const { props, rendered, close } = dialogProps()
+    render(<ProjectConfigDialog {...props} />)
+    const dialog = screen.getByRole('dialog', { name: '编辑项目' })
+    expect(screen.getByRole('heading', { name: '编辑项目' })).toBeTruthy()
+    expect(dialog.querySelector('[data-config-dialog]')).not.toBeNull()
     expect(rendered).toEqual([
-      { slot: 'conversation.config.section', owner: { showChat: openSessionView }, opts: { only: 'servers' } },
+      { slot: 'conversation.config.section', owner: { workspaceId: 'ws-1' }, opts: { only: 'servers' } },
     ])
     expect(screen.getByText('servers body')).toBeTruthy()
-    const card = page.querySelector('[data-session-panel-section]') as HTMLElement
+    const card = screen.getByRole('heading', { name: '编译服务器' }).closest('[data-session-panel-section]') as HTMLElement
+    // The dialog list declares no trailing-actions slot, so the card head holds only its title.
     expect([...(card.firstElementChild as HTMLElement).children].map(child => child.tagName)).toEqual(['H2'])
+
+    fireEvent.click(screen.getByRole('button', { name: zh['project.close'] }))
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it('says nothing is configured yet while the section that lists the settings shows nothing', () => {
-    const renderSlot = ((): ReactNode => null) as ConfigViewProps['renderSlot']
-    const sections: readonly SectionPageEntry[] = [{ id: 'servers', label: '编译服务器' }]
-    const props = {
-      sessionId: SID, useSections: selectorOf(sections), renderSlot, openSessionView: vi.fn(), t,
-    } as ConfigViewProps
-    const view = render(<ConfigView {...props} />)
-    expect(pageLines(view)).toEqual(['暂无配置项', '项目跨越的代码库目录与它声明的编译服务器会出现在这里。'])
-  })
-
-  it('opens at the head of the Conversation scrollport, and again when it shows another Session', () => {
-    const renderSlot = ((): ReactNode => null) as ConfigViewProps['renderSlot']
-    const props = {
-      sessionId: SID, useSections: selectorOf([{ id: 'servers', label: '编译服务器' }]), renderSlot,
-      openSessionView: vi.fn<() => void>(), t,
-    } as ConfigViewProps
-    const scrollport = scrollportAt(120)
-    const view = render(<ConfigView {...props} />, { container: scrollport.element })
-    expect(scrollport.position()).toBe(0)
-    scrollport.setPosition(90)
-    view.rerender(<ConfigView {...props} sessionId={'session-2' as SessionId} />)
-    expect(scrollport.position()).toBe(0)
+  it('says nothing is configured yet while the dialog has no section to show', () => {
+    const { props } = dialogProps({ sections: [] })
+    render(<ProjectConfigDialog {...props} />)
+    expect(screen.getByText(zh['empty.config'])).toBeTruthy()
+    expect(screen.getByText(zh['empty.configDetail'])).toBeTruthy()
   })
 })
 

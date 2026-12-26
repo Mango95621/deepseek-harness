@@ -75,7 +75,7 @@ export type Args = InferArgs<typeof parameters>
 /** Script lines printed after successful workbench initialization. */
 function executionScriptLines(model: string, ws: string): string[] {
   return [
-    '---- 后续执行剧本（每工作台一份，流程见 docs/MULTI-PROJECT-CONCURRENCY-A.md §执行剧本）----',
+    '---- 后续执行剧本（每工作台一份，流程见多工作台并发说明 §执行剧本）----',
     '1. 冒烟:           mcp__matlab__run_matlab_file(tools/proj_smoke.m)        '
       + '# junction 语义检测（实体副本应 OK）',
     '2. 001:9 核验(锁): verify_lock.py acquire → tools/probe_001_9.m → release; '

@@ -3,23 +3,23 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-yxspec/README.md
 /:
-  en: f8b53adb9f2c3d9d
-  zh: b4bbc0a047f68d45
+  en: 6a18104f50a12437
+  zh: c83971c009250da1
 /deepseek-ai-dsh-client-ui-yxspec:
   en: b539f89fd512a9e8
   zh: e63c2656a0b31bd9
 /deepseek-ai-dsh-client-ui-yxspec/summary:
-  en: 2a30d3daa35f2b9b
-  zh: c34bf7de3ab8ce4d
+  en: 3585d91ae5925b9c
+  zh: c6202e7fc3b47582
 /deepseek-ai-dsh-client-ui-yxspec/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package:
-  en: 713767a1254da629
-  zh: 10f47571a2966e9c
+  en: 6f8f5578889a711e
+  zh: f88959043260f9f3
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/which-project-the-pages-read:
-  en: d5f4d4bb3edca2f5
-  zh: a2cf7432d378eeaf
+  en: 63a91ca34b9fbf04
+  zh: e9546374d287855e
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/when-to-choose-it:
   en: 342a6bb520a4a0cc
   zh: 2df221bc90ef843b
@@ -27,8 +27,8 @@
   en: 86ed2b8b2c881bfd
   zh: 24e006be0313fff6
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/the-five-onboarding-prerequisites:
-  en: c63996f9c44879ac
-  zh: 714711c42ed592a6
+  en: 9502c96ca75a321e
+  zh: fbe0c83b5e417410
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/what-the-section-draws:
   en: 7779c50e8dbbd234
   zh: f7a8a6b8c8ed4148
@@ -36,17 +36,17 @@
   en: 8975cec7ebeba883
   zh: ad555c286f136b8d
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/choosing-the-project-s-inputs:
-  en: fa8ea86d26b8513e
-  zh: 1517079c1d9d4761
+  en: 266091bf9393f178
+  zh: fe8df2b410c1f704
 /deepseek-ai-dsh-client-ui-yxspec/use-this-package/correcting-a-build-server-s-declaration:
-  en: 0b8b040b2e45357e
-  zh: 6caa0c1582dce8d9
+  en: ad5feae087485189
+  zh: 0a2d36ecab121046
 /deepseek-ai-dsh-client-ui-yxspec/understand-the-implementation:
-  en: ba5328cf64c4300d
-  zh: adb453a63876d743
+  en: 391318ec060fd4ac
+  zh: 3791db372dc95f29
 /deepseek-ai-dsh-client-ui-yxspec/understand-the-implementation/source-map:
-  en: 762fb74811e32072
-  zh: 5902ca367c19c01a
+  en: 19851cf8e9b1b360
+  zh: 7122f01c4f952900
 /deepseek-ai-dsh-client-ui-yxspec/further-exploration:
   en: 747b8af84343281c
   zh: f41999f4702ce339

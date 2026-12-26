@@ -1,6 +1,6 @@
 /**
  * YXSpec process surfaces, browser half: the Environment page's ASPICE stage section, the
- * Config page's repositories and build-server sections, and the onboarding gate that stands
+ * project configuration dialog's repositories, inputs, and build-server sections, and the onboarding gate that stands
  * in front of a blank Conversation.
  *
  * The stage section reads `ctx.remote.yxspec`, the Remote namespace `yxspec-api` owns. It
@@ -181,14 +181,14 @@ export function apply(ctx: ClientContext): void {
 
   ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-yxspec: dictionaries')
 
-  // Bound once and handed to both surfaces: the Config page's section shows a server's state and the
+  // Bound once and handed to both surfaces: the configuration dialog's section shows a server's state and the
   // wizard declares and tests one, and two copies of these two calls could drift apart at the wire.
   const loadServers = loadServersFor(ctx)
   const probeServer = probeServerFor(ctx)
   const declareServer = declareServerFor(ctx)
   const browseServer = browseServerFor(ctx)
   // One bridge for the one write both naming surfaces perform: the wizard names a project's own
-  // flow as its document is chosen, and the Config page renames it later.
+  // flow as its document is chosen, and the configuration dialog renames it later.
   const setOwnInput = recordOwnInputFor(ctx)
 
   const load = async (workspaceId: string | undefined, landedStages?: string[]): Promise<YxspecStatusValue | undefined> => {
@@ -272,7 +272,7 @@ export function apply(ctx: ClientContext): void {
   }, ProcessList))
 
 
-  // What a project is made of, on the page that holds its own settings: the directories it
+  // What a project is made of, on the dialog that holds its own settings: the directories it
   // spans — the ones the wizard chose, and the ones an operator adds or drops here — and the
   // machines it builds on. Both write to the project rather than to the Conversation, so every
   // Session of one project reads the same rows.
@@ -333,7 +333,7 @@ export function apply(ctx: ClientContext): void {
   }, InputsSection))
 
   // The build servers are watched, not declared, from here: the wizard's server step is where a
-  // declaration is made, and this page is where the operator asks whether the machine that
+  // declaration is made, and this dialog is where the operator asks whether the machine that
   // compiles the work is reachable while the project runs.
   ctx.slots.inject('conversation.config.section', () => ctx.slots.register({
     name: 'conversation.config.section',
@@ -352,7 +352,7 @@ export function apply(ctx: ClientContext): void {
 /**
  * Read the build servers one project declared.
  *
- * Both surfaces that show a server — the Config page's section and the wizard's server step —
+ * Both surfaces that show a server — the configuration dialog's section and the wizard's server step —
  * read through this, so a deployment without the `yxspecRemote` namespace shows no servers in
  * either place rather than one place disagreeing with the other.
  * @param workspaceId - the project whose declarations to read.
@@ -370,7 +370,7 @@ const loadServersFor = (ctx: ClientContext) =>
  * Record the name a project's own flow is listed under, and the document it runs against.
  *
  * Both surfaces that name a flow write through this: the wizard's specification step, where the
- * flow is named as its document is chosen, and the Config page's inputs section, where an operator
+ * flow is named as its document is chosen, and the configuration dialog's inputs section, where an operator
  * renames it afterwards. A refusal throws with the host's own words, which is what both callers
  * report in place — an empty answer would be indistinguishable from a write that never happened.
  * @param ctx - the client root context.
@@ -576,7 +576,7 @@ function registerOnboarding(ctx: ClientContext): void {
    * @param projectId - the project this walk resolved, or undefined before it has one.
    * @param title - the operator's name for the project.
    */
-  // Every build-server binding is built once, by the same factory the Config page's section binds:
+  // Every build-server binding is built once, by the same factory the configuration dialog's section binds:
   // the wizard and the card make the same calls, and two copies of one call would drift at the wire.
   const probeServer = probeServerFor(ctx)
   const browseServer = browseServerFor(ctx)

@@ -186,7 +186,7 @@ export async function acquire(
         + '  说明：声明值必须等于【调用方自身】的 pid。\n'
         + '  经中间包装（shell 脚本/计划任务/IDE）或从 MSYS/Git Bash 直调时，\n'
         + '  两者处于不同 pid 编号域，会不一致 —— 此时请【省略 --holder-pid】，\n'
-        + '  改走锁龄路径（docs/MULTI-PROJECT-CONCURRENCY-A.md 的既有用法）。',
+        + '  改走锁龄路径（多工作台并发说明的既有用法）。',
         'stderr',
       )
       return 2

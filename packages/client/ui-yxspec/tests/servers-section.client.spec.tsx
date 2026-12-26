@@ -9,12 +9,9 @@
  * `loadServers`/`probeServer` seats and assert on what the next read answers.
  */
 
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import type {
   YxspecRemoteBrowseRequest,
   YxspecRemoteProbe,
@@ -43,54 +40,8 @@ function server(overrides: Partial<YxspecRemoteServerView> = {}): YxspecRemoteSe
   }
 }
 
-const sid = (id: string): SessionId => id as SessionId
-
-/** One Session row, complete so a new required field breaks this fixture at compile time. */
-function summary(id: string, overrides: Partial<SessionSummary> = {}): SessionSummary {
-  return {
-    id: sid(id), displayTitle: id, running: false, blank: false, updatedAt: 0, retainedBy: {}, ...overrides,
-  }
-}
-
-/** One project row, complete for the same reason. */
-function project(id: string, sessionIds: readonly string[], title: string): WorkspaceView {
-  return {
-    workspaceId: id as WorkspaceView['workspaceId'], roots: [`/projects/${id}`], path: `/projects/${id}`,
-    title, sessionIds: sessionIds.map(sid), createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  }
-}
-
-/** A ready catalogue naming one main-view session, which is the project the section resolves. */
-const SESSIONS: SessionListState = {
-  ids: [sid('s1')],
-  byId: { [sid('s1')]: summary('s1', { retainedBy: { mainView: 1 } }) },
-  phase: 'ready',
-  projectionsBySession: {},
-}
-const WORKSPACES: WorkspaceSnapshot = {
-  items: [project('ws-1', ['s1'], 'ivi')],
-  archivedSessionIds: [],
-  pinnedSessionIds: [],
-  state: 'idle',
-  phase: 'ready',
-  error: null,
-}
-/** A ready catalogue holding no project at all, which names none for the section to read. */
-const NO_WORKSPACES: WorkspaceSnapshot = { ...WORKSPACES, items: [] }
-
-/** The two catalogue hooks the section resolves its project through. */
-const useSessions = bindSnapshotSelector({ getSnapshot: () => SESSIONS, subscribe: () => () => {} })
-const useWorkspaces = bindSnapshotSelector({ getSnapshot: () => WORKSPACES, subscribe: () => () => {} })
-
-/** The working-directory projection seat; this project's Session is one the project lists. */
-const useProjection = (key: string): string | null | undefined => key === 'workingDirectory' ? '/projects/ws-1' : undefined
-
 /**
  * Render the section with one list answer and one probe answer.
- *
- * The catalogues are supplied because the section resolves the project for itself, the way the
- * skeleton's global and session standard props deliver them.
  */
 function view(options: {
   servers?: readonly YxspecRemoteServerView[]
@@ -99,7 +50,6 @@ function view(options: {
   declareServer?: ServersSectionProps['declareServer']
   browseServer?: ServersSectionProps['browseServer']
   probing?: (workspaceId: string, serverId: string) => void
-  useWorkspaces?: ServersSectionProps['useWorkspaces']
 } = {}) {
   const loadServers = options.loadServers ?? (() => Promise.resolve([...(options.servers ?? [])]))
   const probeServer = options.probeServer ?? (async (workspaceId: string, serverId: string) => {
@@ -117,8 +67,7 @@ function view(options: {
     timeoutMs: draft.timeoutMs ?? 900000,
   }))
   const props = {
-    sessionId: 's1', loadServers, probeServer, declareServer, t, useSessions, useProjection, showChat: () => {},
-    useWorkspaces: options.useWorkspaces ?? useWorkspaces,
+    workspaceId: 'ws-1', loadServers, probeServer, declareServer, t,
     // A host that answers a listing with nothing below it: the picker tests here walk a tree of
     // their own, and every other case only needs the control to be there.
     browseServer: options.browseServer ?? (async (request: YxspecRemoteBrowseRequest) => ({
@@ -354,42 +303,6 @@ describe('ServersSection', () => {
     expect(declareServer).not.toHaveBeenCalled()
   })
 
-  it('writes nothing for a project the catalogues stop naming, even as a read brings the card back', async () => {
-    const held = server()
-    const pending: ((value: YxspecRemoteServerView[]) => void)[] = []
-    const declareServer = vi.fn(async (_workspaceId: string, draft: YxspecRemoteServerDraft) => server({ serverId: draft.serverId }))
-    const catalogue: { value: WorkspaceSnapshot } = { value: WORKSPACES }
-    const section = view({
-      loadServers: () => new Promise<YxspecRemoteServerView[]>((resolve) => { pending.push(resolve) }),
-      declareServer,
-      useWorkspaces: bindSnapshotSelector({ getSnapshot: () => catalogue.value, subscribe: () => () => {} }),
-    })
-
-    // The mount's read answers with one card; the card's test issues a second read that stays in
-    // flight while the form is opened on that card.
-    await act(async () => { pending[0]?.([held]) })
-    await screen.findByText('Build farm')
-    fireEvent.click(screen.getByRole('button', { name: zh['server.probe'] }))
-    await vi.waitFor(() => { expect(pending).toHaveLength(2) })
-    fireEvent.click(screen.getByRole('button', { name: zh['server.edit'] }))
-
-    // The catalogues stop naming the project, and the next render drops the list with it.
-    catalogue.value = NO_WORKSPACES
-    fireEvent.change(screen.getByLabelText(zh['server.field.title']), { target: { value: 'Renamed' } })
-    await vi.waitFor(() => { expect(section.container.innerHTML).toBe('') })
-
-    // The read issued while the project was still named lands after it went away, so the card and
-    // the form are back on a project the section can no longer address.
-    await act(async () => { pending[1]?.([held]) })
-    const submit = screen.getByRole('button', { name: zh['server.submit'] }) as HTMLButtonElement
-    expect(submit.disabled).toBe(false)
-    fireEvent.click(submit)
-
-    expect(declareServer).not.toHaveBeenCalled()
-    // The form stays open over the edit rather than being taken for a write.
-    expect(screen.getByLabelText(zh['server.field.id'])).toBeTruthy()
-  })
-
   it('reports a connection whose probe named no platform as connected all the same', async () => {
     // The platform is a detail of a success rather than a state of its own: a host that answered
     // without one is reachable, and the row must not read as untested for the missing detail.
@@ -403,19 +316,6 @@ describe('ServersSection', () => {
   it('renders nothing for a project that declared none', async () => {
     const section = view()
     await vi.waitFor(() => { expect(section.container.innerHTML).toBe('') })
-  })
-
-  it('shows nothing, and reads nothing, while the catalogues name no project', async () => {
-    // Every server belongs to a project, so a deployment the catalogues name none for has none of
-    // this section's subject to ask the host about.
-    const loadServers = vi.fn(() => Promise.resolve([server()]))
-    const section = view({
-      loadServers,
-      useWorkspaces: bindSnapshotSelector({ getSnapshot: () => NO_WORKSPACES, subscribe: () => () => {} }),
-    })
-
-    expect(loadServers).not.toHaveBeenCalled()
-    expect(section.container.innerHTML).toBe('')
   })
 
   it('reads a refusal to list servers as having none, not as a broken page', async () => {

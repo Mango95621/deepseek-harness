@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Páginas de secciones",
-    "description": "Páginas de conversación que reúnen los datos de la sesión como tarjetas: Entorno, Subagentes y Configuración."
+    "description": "Páginas de conversación que reúnen los datos de la sesión como tarjetas: Entorno y Subagentes; «Editar proyecto» en el menú del proyecto abre el diálogo de configuración."
   }
 }

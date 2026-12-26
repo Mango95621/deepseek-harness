@@ -5,12 +5,16 @@
  * actions, and its body wherever the page puts it and gains the width the
  * whole transcript column offers. A page with nothing to show — no section
  * registered, or every section rendering nothing — says so rather than
- * presenting an empty column.
+ * presenting an empty column. The project configuration dialog draws the same
+ * cards for the project a Workspace row chose.
  */
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { IconQueueOutlineRegular, IconSlidersTwoOutlineRegular, IconLayersOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  IconLayersOutlineRegular, IconQueueOutlineRegular, Modal,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/types'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { ConfigViewProps, EnvironmentViewProps, SubagentsViewProps } from './slots.ts'
+import type { EnvironmentViewProps, ProjectConfigDialogProps, SubagentsViewProps } from './slots.ts'
 import css from './SectionPages.module.css'
 
 /**
@@ -204,26 +208,24 @@ export function SubagentsView({ sessionId, useSections, renderSlot, openSessionV
   )
 }
 
-/**
- * Render every section of the Config page as a card, in the order the section
- * roster gives.
- * @param props - the Session, the section roster, the child renderer, the View selection, and copy.
- * @returns the Config page.
- */
-export function ConfigView({ sessionId, useSections, renderSlot, openSessionView, t }: ConfigViewProps): ReactNode {
+/** The body of the project configuration dialog: one card per registered section. */
+function ProjectConfigBody({ workspaceId, useSections, renderSlot, t }: {
+  readonly workspaceId: WorkspaceId
+  readonly useSections: ProjectConfigDialogProps['useSections']
+  readonly renderSlot: ProjectConfigDialogProps['renderSlot']
+  readonly t: ProjectConfigDialogProps['t']
+}): ReactNode {
   const sections = useSections(entries => entries)
   const page = useRef<HTMLDivElement | null>(null)
   const empty = usePageEmpty(page)
-  usePageHead(page, sessionId)
-  const owner = { showChat: openSessionView }
+  const owner = { workspaceId }
   return (
-    <div ref={page} className={css.page} data-config-view="" aria-label={t('view.config')}>
+    <div ref={page} className={css.page} data-config-dialog="">
       {empty ? (
-        <PageEmpty
-          icon={<IconSlidersTwoOutlineRegular size={24} />}
-          text={t('empty.config')}
-          detail={t('empty.configDetail')}
-        />
+        <div className={css.configEmpty} data-section-page-empty="">
+          <p className={css.emptyText}>{t('empty.config')}</p>
+          <p className={css.emptyDetail}>{t('empty.configDetail')}</p>
+        </div>
       ) : null}
       {sections.map(section => (
         <SectionCard
@@ -234,5 +236,35 @@ export function ConfigView({ sessionId, useSections, renderSlot, openSessionView
         />
       ))}
     </div>
+  )
+}
+
+/**
+ * Render the project configuration dialog opened from a project row's menu.
+ * @param props - the dialog request, section roster, child renderer, close action, and copy.
+ * @returns the modal for the requested project, or null while none is open.
+ */
+export function ProjectConfigDialog({
+  useRequest, useSections, renderSlot, close, t,
+}: ProjectConfigDialogProps): ReactNode {
+  const request = useRequest(value => value)
+  if (request === null) return null
+  return (
+    <Modal
+      open
+      onClose={close}
+      title={t('project.edit')}
+      closeLabel={t('project.close')}
+      className={css.configDialog as string}
+      bodyClassName={css.configBody as string}
+    >
+      <ProjectConfigBody
+        key={request.workspaceId}
+        workspaceId={request.workspaceId}
+        useSections={useSections}
+        renderSlot={renderSlot}
+        t={t}
+      />
+    </Modal>
   )
 }

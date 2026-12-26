@@ -171,8 +171,6 @@ Factory: conversation.content [ConversationContent]
 │     │  ├─ id=subagents [SubagentsView]
 │     │  │  ├─ conversation.subagents.section [list]
 │     │  │  └─ conversation.subagents.section.actions [keyed]
-│     │  ├─ id=config [ConfigView]
-│     │  │  └─ conversation.config.section [list]
 │     │  └─ conversation.chat.flow [ChatFlow]
 │     │     └─ conversation.chat.node [ChatNodeSeat dispatch]
 │     │        ├─ key=user [UserMessageNodeView]
@@ -231,6 +229,8 @@ Factory: conversation.user.text [UserText]
 Factory: conversation.images.content [MessageImagesContent / ImageGallery]
 Factory: conversation.chat.reasoning.content [ReasoningContent / MarkdownText]
 ```
+
+对话树之外，`shell.overlay` 列表承载项目配置弹窗，它拥有 `conversation.config.section` [list，root 作用域]，并为「编辑项目」命令指定的项目渲染该列表。
 
 四个图片 Slot 默认均填入 `MessageImages`，由它携带调用者的图片引用和授权 loader 调用 `conversation.images.content`。用户与输出图片的替换互不影响。`conversation.user.text` Factory 由用户内容、Queue 和 Goal 共用；其 `inline: true` keyed Slot 使用 span 锚点及行内错误占位，而不是块级包装。
 

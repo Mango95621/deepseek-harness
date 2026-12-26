@@ -52,6 +52,15 @@ describe('SectionPages.module.css page geometry', () => {
     })
   })
 
+  it('sizes the project configuration dialog and resets the page column inside it', () => {
+    expect(declarationsOf('.configDialog')).toMatchObject({
+      width: 'min(680px, 100%)', 'max-height': 'min(720px, 100%)',
+    })
+    expect(declarationsOf('.configBody')).toMatchObject({ 'min-height': '0', 'overflow-y': 'auto' })
+    expect(declarationsOf('.configDialog .page')).toMatchObject({ 'max-width': 'none', padding: '0' })
+    expect(declarationsOf('.configEmpty')).toMatchObject({ display: 'flex', 'flex-direction': 'column', 'align-items': 'center' })
+  })
+
   it('lets the trailing actions take what the title leaves, and renders nothing without them', () => {
     expect(declarationsOf('.actions')).toMatchObject({ 'display': 'inline-flex', 'justify-content': 'flex-end' })
     expect(declarationsOf('.title')).toMatchObject({ 'overflow': 'hidden', 'text-overflow': 'ellipsis', 'white-space': 'nowrap' })

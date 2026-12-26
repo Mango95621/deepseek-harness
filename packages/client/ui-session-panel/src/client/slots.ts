@@ -4,9 +4,11 @@ import type {
   InjectFace, PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime,
 } from '@deepseek-ai/dsh-client-ui-slots'
 import type { RemoteHostFacts } from '@deepseek-ai/dsh-api-remotes/client'
+import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/types'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type { NS } from './locales.ts'
 
@@ -37,13 +39,13 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
     /** Trailing controls of one Subagents section title, keyed by the section's `id`. */
     'conversation.subagents.section.actions': { kind: 'keyed'; scope: 'session' }
     /**
-     * Sections of the Config page, with the Environment page's addressing and
-     * card rules.
+     * Sections of the project configuration dialog, addressed by the project
+     * the dialog edits and drawn with the section pages' card rules.
      */
     'conversation.config.section': {
       kind: 'list'
-      scope: 'session'
-      owner: SectionOwnerProps
+      scope: 'root'
+      owner: ConfigSectionOwnerProps
     }
     /** Rows of the built-in Environment section in ascending `order`. */
     'conversation.environment.row': { kind: 'list'; scope: 'session' }
@@ -131,6 +133,29 @@ export interface ProjectRowInjected {
   readonly hooks: { readonly host: ObservableSnapshot<RemoteHostFacts> }
 }
 
+/** Values every project configuration section receives from the dialog that draws it. */
+export interface ConfigSectionOwnerProps {
+  /** The project whose configuration the dialog edits. */
+  readonly workspaceId: WorkspaceId
+}
+
+/** One request to open the project configuration dialog. */
+export interface ProjectConfigRequest {
+  /** The project the operator chose from its row's context menu. */
+  readonly workspaceId: WorkspaceId
+}
+
+/** Business face of the project configuration dialog. */
+export interface ProjectConfigDialogInjected {
+  /** The dialog request and the project configuration section roster. */
+  readonly hooks: {
+    readonly request: ObservableSnapshot<ProjectConfigRequest | null>
+    readonly sections: ObservableSnapshot<readonly SectionPageEntry[]>
+  }
+  /** Close the dialog and clear its request. */
+  readonly close: () => void
+}
+
 /** Values every section receives from the page that draws it. */
 export interface SectionOwnerProps {
   /**
@@ -158,11 +183,11 @@ export type SubagentsViewProps =
   & InjectFace<SectionPageInjected>
   & PropsLocale<typeof NS>
 
-/** Full props of the Config page. */
-export type ConfigViewProps =
-  PropsRuntime<'conversation.view'>
+/** Full props of the project configuration dialog. */
+export type ProjectConfigDialogProps =
+  PropsRuntime<'shell.overlay'>
   & PropsRenderSlots<'conversation.config.section'>
-  & InjectFace<SectionPageInjected>
+  & InjectFace<ProjectConfigDialogInjected>
   & PropsLocale<typeof NS>
 
 /** Full props of the built-in Environment section. */

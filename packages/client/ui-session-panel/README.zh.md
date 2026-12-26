@@ -1,5 +1,5 @@
 ---
-description: "分栏页面：以其他插件注册的分栏为卡片的对话视图，并内置「环境」分栏。"
+description: "分栏页面与项目配置弹窗：以其他插件注册的分栏为卡片，并内置「环境」分栏。"
 kind: "package-reference"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-`dsh-client-ui-session-panel` 在对话中新增**环境**、**子智能体**与**配置**三个视图：操作者在视图标签行里选择的页面，与「对话」并列，开启开发者工具后还有「轨迹」。每个页面为注册进它自己的分栏列表的每个分栏画一张卡片，分栏内容交给注册分栏的插件；「环境」页内置「环境」分栏及其工作目录行。页面关闭时也必须可见的信息（例如正在运行的任务或子智能体）标记在该页面的标签上。
+`dsh-client-ui-session-panel` 在对话中新增**环境**与**子智能体**两个视图：与「对话」并列、由视图标签行选择的页面，每个页面为注册进它自己分栏列表的每个分栏画一张卡片；「环境」页内置「环境」分栏及其工作目录行。页面关闭时也必须可见的信息标记在该页面的标签上。本包还在每个项目行的菜单中、「在文件夹显示」下方加入**编辑项目**，打开标题为「编辑项目」的项目配置弹窗。
 
 ## 目录
 
@@ -36,11 +36,12 @@ kind: "package-reference"
 |---|---|---|
 | `environment` | `conversation.environment.section` | `conversation.environment.section.actions` |
 | `subagents` | `conversation.subagents.section` | `conversation.subagents.section.actions` |
-| `config` | `conversation.config.section` | （该页面未声明） |
 
-缺少 label 的分栏会报告到控制台，并且不显示。内置的分栏依次是「环境」页上的「环境」（`order: 0`）、[forge 套件](../../experimental/client-ui-forge/README.zh.md)的「变更请求」（`100`）、[「共享任务」](../ui-agent-team/README.zh.md)（`250`）与[「后台任务」](../ui-jobs/README.zh.md)（`300`），同页还有 [YXSpec 流程](../ui-yxspec/README.zh.md)（`20`）；「子智能体」页上是[「子智能体」](../ui-subagent/README.zh.md)（`0`）；「配置」页上是[编译服务器](../ui-yxspec/README.zh.md)（`0`）。
+项目配置弹窗是一次 `shell.overlay` 注册，而不是对话视图。它声明 root 作用域的分栏列表 `conversation.config.section`；每个分栏收到弹窗的 owner 值 `{ workspaceId }`，编辑该弹窗所打开的项目，而不是从当前会话解析项目。弹窗不声明标题尾部控件 slot，操作者点击关闭控件、按 Esc 或点击遮罩时关闭。
 
-页面没有内容可显示时会画一个占位，而不是一列空白：该页类型的图标压在三级文字色的一行说明上，其下是更安静的一行、说明这里会出现什么，由分栏页面的样式表居中。有没有内容由页面自己测量——分栏在渲染时决定自己是否为空，也就是什么都不渲染——因此页面读它画出的正文，在没有一份正文含有内容时显示占位：一张卡片都没有、卡片的正文出口为空，或正文里只有一个空的行出口。卡片内容变化时页面会重新测量，因此分栏一旦有了行，占位就会消失。「环境」页说明暂无内容、本会话的信息会出现在这里；「子智能体」页说明暂无子智能体、智能体委派工作时它们会出现在这里；「配置」页说明暂无配置项、项目声明的编译服务器会出现在这里。无论哪种情况标签都在：页面由命名它的插件注册，而不是由填充它的插件注册。
+缺少 label 的分栏会报告到控制台，并且不显示。内置的分栏依次是「环境」页上的「环境」（`order: 0`）、[forge 套件](../../experimental/client-ui-forge/README.zh.md)的「变更请求」（`100`）、[「共享任务」](../ui-agent-team/README.zh.md)（`250`）与[「后台任务」](../ui-jobs/README.zh.md)（`300`），同页还有 [YXSpec 流程](../ui-yxspec/README.zh.md)（`20`）；「子智能体」页上是[「子智能体」](../ui-subagent/README.zh.md)（`0`）；项目配置弹窗中是 [YXSpec 的代码库路径、输入物与编译服务器](../ui-yxspec/README.zh.md)（`0`、`5`、`10`）。
+
+页面没有内容可显示时会画一个占位，而不是一列空白：该页类型的图标压在三级文字色的一行说明上，其下是更安静的一行、说明这里会出现什么，由分栏页面的样式表居中。有没有内容由页面自己测量——分栏在渲染时决定自己是否为空，也就是什么都不渲染——因此页面读它画出的正文，在没有一份正文含有内容时显示占位：一张卡片都没有、卡片的正文出口为空，或正文里只有一个空的行出口。卡片内容变化时页面会重新测量，因此分栏一旦有了行，占位就会消失。「环境」页说明暂无内容、本会话的信息会出现在这里；「子智能体」页说明暂无子智能体、智能体委派工作时它们会出现在这里；项目配置弹窗说明暂无配置项、项目的代码库目录、输入物与声明的编译服务器会出现在这里。无论哪种情况标签都在：页面由命名它的插件注册，而不是由填充它的插件注册。
 
 多个插件共用一个标题时，把行注册到分栏拥有者的行 slot 中。内置「环境」分栏（`id: 'environment'`，`order: 0`）声明 `conversation.environment.row`，其中的 `project` 行（`order: 0`）显示会话的工作目录：`workingDirectory` 投影记录的当前目录；投影尚未送达或没有记录时，依次取会话创建时所在的目录、列出本会话的工作区目录。该行先显示目录名，再以三级文字色显示父目录，放不下时以省略号截断；悬停 500ms 后出现的提示写明工作目录并给出完整路径。两处都把宿主家目录缩写为 `~`。右键该行或点其「更多」按钮会打开共享的 `directory` 上下文菜单。forge 套件在 order 20 与 30 处添加检出行与本地变更行。拥有共享分栏的插件用同样方式声明自己的行 slot。
 
@@ -73,16 +74,18 @@ kind: "package-reference"
 <details>
 <summary>实现内幕——点击展开</summary>
 
-每个页面都是 [`dsh-client-ui-conversation`](../ui-conversation/README.zh.md) 中 `conversation.view` 的一次注册，与「对话」「轨迹」同属一个列表，因此由会话标题栏的标签行选中，并在常驻滚动容器里一次渲染一页。`conversation.view` 的注册把子 slot 声明在注册自身，这三个注册各自声明一个分栏列表，因此名单归该页面所有，`dsh-client-ui-conversation` 无需了解它。选中标签就是全部操作：除了会话的视图选择（由 `dsh-client-ui-conversation` 按会话持久化）之外，不保存其他状态。
+每个页面都是 [`dsh-client-ui-conversation`](../ui-conversation/README.zh.md) 中 `conversation.view` 的一次注册，与「对话」「轨迹」同属一个列表，因此由会话标题栏的标签行选中，并在常驻滚动容器里一次渲染一页。`conversation.view` 的注册把子 slot 声明在注册自身，这两个注册各自声明一个分栏列表，因此名单归该页面所有，`dsh-client-ui-conversation` 无需了解它。选中标签就是全部操作：除了会话的视图选择（由 `dsh-client-ui-conversation` 按会话持久化）之外，不保存其他状态。
 
-页面把它自己那份分栏列表的实时注册（`entriesOfSlot`，因此同 `id` 且优先级更高的注册会替换已发布的分栏）投影为 `{ id, label }` 行，只在该台账版本或语言版本变化时重新计算。它在各分栏自己的卡片里用 `renderSlot(..., { only: id })` 渲染内容；CSS `:has()` 规则隐藏正文出口为空的卡片，也包括行出口为空的共享分栏。三个页面共用一个卡片组件和一份样式表，因此分栏在两个页面之间移动时标记无需改动。
+项目配置弹窗是一次 `shell.overlay` 注册，其 `inject` face 暴露请求 store 与 `conversation.config.section` 名单。插件向 `workspace` 上下文菜单贡献 `session-panel.edit-project`，`order: 250` 使它位于「在文件夹显示」（`200`）之后、「删除项目」（`300`）之前；选中它把 `{ workspaceId }` 写进请求 store。弹窗只在有请求时渲染标题为「编辑项目」的 `Modal`，用与页面相同的组件与样式表画分栏卡片，并在关闭时清空请求。root 作用域的分栏列表由这次 overlay 注册自身声明。
+
+页面与弹窗各自把它所辖分栏列表的实时注册（`entriesOfSlot`，因此同 `id` 且优先级更高的注册会替换已发布的分栏）投影为 `{ id, label }` 行，只在该台账版本或语言版本变化时重新计算。它用 `renderSlot(..., { only: id })` 在各分栏自己的卡片里渲染内容；CSS `:has()` 规则隐藏正文出口为空的卡片，也包括行出口为空的共享分栏。页面与弹窗共用一个卡片组件和一份样式表，因此分栏在它们之间移动时标记无需改动。
 
 | 文件 | 作用 |
 |---|---|
-| [`src/client/index.ts`](src/client/index.ts) | 字典、三个页面注册、「环境」分栏与项目行 |
+| [`src/client/index.ts`](src/client/index.ts) | 字典、两个页面注册、项目配置弹窗与「编辑项目」命令、「环境」分栏与项目行 |
 | [`src/client/slots.ts`](src/client/slots.ts) | Slot 声明与组件 props |
 | [`src/client/sections.ts`](src/client/sections.ts) | 单个分栏列表的分栏名单投影 |
-| [`src/client/SectionPages.tsx`](src/client/SectionPages.tsx) | 每个分栏一张卡片，含标题、标题尾部操作与正文 |
+| [`src/client/SectionPages.tsx`](src/client/SectionPages.tsx) | 每个分栏一张卡片，含标题、标题尾部操作与正文；项目配置弹窗 |
 | [`src/client/SectionPages.module.css`](src/client/SectionPages.module.css) | 页面、卡片，以及带标记的行的样式规则 |
 | [`src/client/ProjectRow.tsx`](src/client/ProjectRow.tsx) | 工作目录行 |
 | [`src/client/PanelFold.tsx`](src/client/PanelFold.tsx) | 被收起列表的收起控件，以 Component Factory 提供 |
